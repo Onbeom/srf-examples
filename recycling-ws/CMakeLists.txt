@@ -12,6 +12,9 @@ set(SRF_BUILD_BENCH OFF)
 set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_EXAMPLES OFF)
 add_subdirectory(../srf-libs/srf-engine engine_build)
+# 주행 (nav2 · navigator · velocity_smoother · collision_monitor) 과 팔 (moveit · arm_servo · arm_chain) 은 엔진 밖 레포 (하위 모듈)
+add_subdirectory(../srf-libs/srf-nav srf_nav_build)
+add_subdirectory(../srf-libs/srf-manipulation srf_manipulation_build)
 
 # 하드웨어 드라이버 (각자 레포 · 하위 모듈): 장치 + 그 장치의 센서/제어 노드
 set(SRF_RECYCLING_WS_OPENCR_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/opencr-srf" CACHE PATH "opencr-srf checkout")
@@ -57,7 +60,7 @@ add_executable(srf_recycling_ws_real ${SRF_RECYCLING_WS_REAL_SOURCES})
 target_include_directories(srf_recycling_ws_real PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engine
   ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(srf_recycling_ws_real PRIVATE srf::core opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(srf_recycling_ws_real PRIVATE srf::core srf::nav srf::manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 # RealSense 장치는 librealsense2 가 있을 때만 (없으면 카메라 없이 빌드 — --no-camera 와 같다)
 if(TARGET realsense_srf::device)
   target_link_libraries(srf_recycling_ws_real PRIVATE realsense_srf::device)
@@ -187,7 +190,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   target_link_libraries(srf_recycling_ws_vla_demos PRIVATE opencr_srf::opencr_srf realsense_srf::realsense_srf)
   target_include_directories(srf_recycling_ws_vla_demos PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf::core srf::simulator srf::simulator_assets
+  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf::core srf::nav srf::manipulation srf::simulator srf::simulator_assets
     srf_recycling_ws_sim_world Qt6::Gui Qt6::Widgets)
   target_compile_definitions(srf_recycling_ws_vla_demos PRIVATE
     SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
@@ -242,7 +245,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     message(FATAL_ERROR "srf_recycling_ws_simulator: Qt6 simulator window가 필요하다")
   endif()
   target_link_libraries(srf_recycling_ws_simulator PRIVATE
-    srf::core srf::simulator_assets srf::simulator srf::simulator_qt srf_recycling_ws_sim_world)
+    srf::core srf::nav srf::manipulation srf::simulator_assets srf::simulator srf::simulator_qt srf_recycling_ws_sim_world)
   if(TARGET Qt6::OpenGLWidgets)
     target_link_libraries(srf_recycling_ws_simulator PRIVATE Qt6::OpenGLWidgets)
     target_compile_definitions(srf_recycling_ws_simulator PRIVATE SRF_RECYCLING_WS_HAS_OPENGL=1)
@@ -311,7 +314,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf-engine/tests
   )
-  target_link_libraries(srf_recycling_ws_tests PRIVATE srf::core realsense_srf::realsense_srf)
+  target_link_libraries(srf_recycling_ws_tests PRIVATE srf::core srf::nav srf::manipulation realsense_srf::realsense_srf)
   target_compile_definitions(srf_recycling_ws_tests PRIVATE SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
     SRF_RECYCLING_WS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs"
     SRF_RECYCLING_WS_GRIPPER_MASK="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/detector/real_realsense_gripper_ignore_mask.json")

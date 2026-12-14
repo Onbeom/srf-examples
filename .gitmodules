@@ -26,3 +26,11 @@
 	path = srf-libs/srf-viz
 	url = git@github.com:dooboostore-robotics/srf-viz.git
 	branch = main
+[submodule "srf-libs/srf-nav"]
+	path = srf-libs/srf-nav
+	url = git@github.com:dooboostore-robotics/srf-nav.git
+	branch = main
+[submodule "srf-libs/srf-manipulation"]
+	path = srf-libs/srf-manipulation
+	url = git@github.com:dooboostore-robotics/srf-manipulation.git
+	branch = main

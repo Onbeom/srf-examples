@@ -12,7 +12,9 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 ```
 srf-libs/                 srf libraries, as git submodules
   srf/                    the srf command (topic · service · bag), srf::bag recording, and the family's docs
-  srf-engine/             the core library: nodes, topics, TF, actions, control, Nav2/MoveIt-style nodes
+  srf-engine/             the core library: nodes, topics, TF, actions, control, SLAM, maps
+  srf-nav/                navigation: Nav2-style stack, navigator, velocity smoother, collision monitor
+  srf-manipulation/       arm: MoveIt-style planning, arm servo, URDF arm chain
   srf-viz/                viewers: Qt (3D/2D), web, terminal
   srf-simulator/          MuJoCo-based simulator core and truth view
   opencr-srf/             ROBOTIS OpenCR driver (wheels, arm, IMU) + board firmware

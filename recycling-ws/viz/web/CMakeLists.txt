@@ -3,7 +3,7 @@
 # 로 추가된다. HTTP 게이트웨이는 srf::viz_web 코어를 그대로 쓴다.
 
 add_executable(srf_recycling_ws_viz_web main.cpp)
-target_link_libraries(srf_recycling_ws_viz_web PRIVATE srf::viz_web)
+target_link_libraries(srf_recycling_ws_viz_web PRIVATE srf::viz_web srf::manipulation)  # mission_manager.hpp 가 moveit 헤더를 쓴다
 target_include_directories(srf_recycling_ws_viz_web PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../engine")  # recycle action 코덱 (engine/nodes/mission/mission_manager.hpp)
 target_compile_definitions(srf_recycling_ws_viz_web PRIVATE
   SRF_RECYCLING_WS_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/www")
