@@ -9,8 +9,8 @@
 #include <thread>
 
 #include "srf/action.hpp"
-#include "srf/msgs/moveit_msgs.hpp"
-#include "srf/msgs/nav2_msgs.hpp"
+#include "srf/manipulation/msgs.hpp"
+#include "srf/nav/msgs.hpp"
 #include "srf/node.hpp"
 #include "srf/util/json.hpp"
 
@@ -33,12 +33,12 @@ class PickPlaceNode final : public srf::Node {
   void emergency_stop();
 
  private:
-  using MoveClient = srf::ActionClient<srf::msgs::moveit::MoveGroupGoal,
-                                         srf::msgs::moveit::MoveGroupFeedback,
-                                         srf::msgs::moveit::MoveGroupResult>;
-  using NavClient = srf::ActionClient<srf::msgs::nav2::NavigateToPoseGoal,
-                                        srf::msgs::nav2::NavigateToPoseFeedback,
-                                        srf::msgs::nav2::NavigateToPoseResult>;
+  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
+                                         srf::manipulation::MoveGroupFeedback,
+                                         srf::manipulation::MoveGroupResult>;
+  using NavClient = srf::ActionClient<srf::nav::NavigateToPoseGoal,
+                                        srf::nav::NavigateToPoseFeedback,
+                                        srf::nav::NavigateToPoseResult>;
 
   srf::msgs::String handle_command(const srf::msgs::String& request);
   void worker_loop();

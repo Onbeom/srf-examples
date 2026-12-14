@@ -11,9 +11,9 @@
 
 #include "srf/util/strings.hpp"
 #include "srf/tf/math.hpp"
-#include "srf/nodes/nav2/controllers/dwb_local_planner.hpp"
-#include "srf/nodes/nav2/controllers/mppi_controller.hpp"
-#include "srf/nodes/nav2/controllers/regulated_pure_pursuit_controller.hpp"
+#include "srf/nav/controllers/dwb_local_planner.hpp"
+#include "srf/nav/controllers/mppi_controller.hpp"
+#include "srf/nav/controllers/regulated_pure_pursuit_controller.hpp"
 #include "ml/model_catalog.hpp"
 
 #ifndef SRF_DEFAULT_WS_MODELS_DIR
@@ -153,11 +153,11 @@ void RlNavController::configure(srf::Node& node, const std::string& name) {
 bool RlNavController::set_fallback_locked(const std::string& kind) {
   std::unique_ptr<NavControllerPlugin> inner;
   if (kind == "mppi") {
-    inner = std::make_unique<srf::nodes::nav2::MPPIController>();
+    inner = std::make_unique<srf::nav::MPPIController>();
   } else if (kind == "dwb") {
-    inner = std::make_unique<srf::nodes::nav2::DWBLocalPlanner>();
+    inner = std::make_unique<srf::nav::DWBLocalPlanner>();
   } else if (kind == "rpp") {
-    inner = std::make_unique<srf::nodes::nav2::RegulatedPurePursuitController>();
+    inner = std::make_unique<srf::nav::RegulatedPurePursuitController>();
   }
   if (!inner) {
     return false;
@@ -348,7 +348,7 @@ std::vector<float> RlNavController::waypoints(const Pose2& pose,
   };
   double accumulated = 0.0;
   double wanted = step;
-  std::size_t index = srf::nodes::nav2::closest_index(pose, path);
+  std::size_t index = srf::nav::closest_index(pose, path);
   while (out.size() < static_cast<std::size_t>(2 * count) && index + 1 < path.size()) {
     const auto& a = path[index];
     const auto& b = path[index + 1];
@@ -524,8 +524,8 @@ RlNavController::Velocity RlNavController::compute_velocity_commands(
       }
     }
     if (!fallback_) {
-      throw srf::nodes::nav2::ControllerError(
-          srf::msgs::nav2::FollowPathResult::NO_VALID_CONTROL, "RL fallback이 없다");
+      throw srf::nav::ControllerError(
+          srf::nav::FollowPathResult::NO_VALID_CONTROL, "RL fallback이 없다");
     }
     const Velocity command = fallback_->compute_velocity_commands(pose, velocity, path, costmap, dt);
     local_plan_ = fallback_->local_plan();
@@ -582,7 +582,7 @@ RlNavController::Velocity RlNavController::compute_velocity_commands(
   const double linear = std::max(static_cast<double>(a0) * max_linear,
                                  v_min_ratio_.value() * max_linear);
   const double angular = static_cast<double>(a1) * max_angular;
-  local_plan_ = srf::nodes::nav2::simulate(pose, linear, angular, 1.0, 0.1);
+  local_plan_ = srf::nav::simulate(pose, linear, angular, 1.0, 0.1);
   const Velocity command{linear, angular};
   publish_status_locked(command, 0, true, inference_ms);
   return command;

@@ -8,7 +8,7 @@
 
 #include "srf/action.hpp"
 #include "srf/msgs.hpp"
-#include "srf/msgs/nav2_msgs.hpp"
+#include "srf/nav/msgs.hpp"
 #include "srf/node.hpp"
 #include "srf/tf/tf.hpp"
 #include "srf/tf/tf_ros.hpp"
@@ -44,19 +44,19 @@ std::optional<CellPlan> plan_route(const srf::msgs::MapMarkers& markers, const s
                                    const std::vector<srf::msgs::Pose2D>& goals, std::string& error);
 
 // 플랜 웨이포인트 → bt_navigator navigate_through_poses 목표 (map 좌표)
-srf::msgs::nav2::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const srf::msgs::Header& header);
+srf::nav::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const srf::msgs::Header& header);
 
 class NavCellPlanner final : public srf::Node {
  public:
   explicit NavCellPlanner(srf::Context& context);
 
  private:
-  using ThroughClient = srf::ActionClient<srf::msgs::nav2::NavigateThroughPosesGoal, srf::msgs::nav2::NavigateThroughPosesFeedback,
-                                          srf::msgs::nav2::NavigateThroughPosesResult>;
+  using ThroughClient = srf::ActionClient<srf::nav::NavigateThroughPosesGoal, srf::nav::NavigateThroughPosesFeedback,
+                                          srf::nav::NavigateThroughPosesResult>;
   enum class Mode { Plan, Go, Preview };
   srf::msgs::String handle(const srf::msgs::String& request, Mode mode);
-  using ComputeClient = srf::ActionClient<srf::msgs::nav2::ComputePathThroughPosesGoal, srf::msgs::nav2::ComputePathThroughPosesFeedback,
-                                          srf::msgs::nav2::ComputePathThroughPosesResult>;
+  using ComputeClient = srf::ActionClient<srf::nav::ComputePathThroughPosesGoal, srf::nav::ComputePathThroughPosesFeedback,
+                                          srf::nav::ComputePathThroughPosesResult>;
   std::unique_ptr<ComputeClient> compute_;
 
   srf::Buffer tf_buffer_;
@@ -70,8 +70,8 @@ class NavCellPlanner final : public srf::Node {
   std::unique_ptr<ThroughClient> through_;
   std::mutex mutex_;
   srf::msgs::MapMarkers markers_;
-  std::shared_ptr<srf::ClientGoalHandle<srf::msgs::nav2::NavigateThroughPosesGoal, srf::msgs::nav2::NavigateThroughPosesFeedback,
-                                        srf::msgs::nav2::NavigateThroughPosesResult>>
+  std::shared_ptr<srf::ClientGoalHandle<srf::nav::NavigateThroughPosesGoal, srf::nav::NavigateThroughPosesFeedback,
+                                        srf::nav::NavigateThroughPosesResult>>
       goal_;
 };
 

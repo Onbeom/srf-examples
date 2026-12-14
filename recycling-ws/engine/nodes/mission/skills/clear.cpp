@@ -149,7 +149,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
       why = "내려다볼 팔 자세가 없다";
       return std::nullopt;
     }
-    srf::msgs::moveit::MoveGroupGoal look;
+    srf::manipulation::MoveGroupGoal look;
     look.joint_goal = {(*q)[0], (*q)[1], (*q)[2], (*q)[3]};
     look.grip = -1.0;  // 그리퍼 그대로 (들고 가는 것을 놓지 않게)
     look.speed = pol_.pick.arm_fast;
@@ -253,7 +253,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
     error = "팔 관절 (joint_states) 을 모른다";
     return false;
   }
-  srf::msgs::moveit::MoveGroupGoal sweep;
+  srf::manipulation::MoveGroupGoal sweep;
   sweep.joint_goal = {to, (*low)[1], (*low)[2], (*low)[3]};
   sweep.speed = pol_.pick.arm_sweep;
   sweep.cartesian = false;
@@ -262,7 +262,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   sweep.speed = pol_.pick.arm_fast;
   if (!arm(handle, generation, sweep, error)) return false;
   // 3) 팔을 쓸기 전 자세로 (모르면 home)
-  srf::msgs::moveit::MoveGroupGoal back;
+  srf::manipulation::MoveGroupGoal back;
   if (before) {
     back.joint_goal = {(*before)[0], (*before)[1], (*before)[2], (*before)[3]};
     back.grip = std::max((*before)[4], 0.0);

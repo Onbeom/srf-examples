@@ -19,29 +19,29 @@ namespace srf::nodes {
 class Cartographer;
 class Ekf;
 class ResourceMonitor;  // 장비 CPU·RAM·GPU → diagnostics
-class FrontierExplorer;
-class MapCatalog;
 class MapMarker;
-class MapSaver;
-class MapServer;
 class RobotStatePublisher;
 class TwistMux;
 class JointStateMux;
-class ArmServo;
-class VelocitySmoother;
-class CollisionMonitor;
 }
-namespace srf::moveit {
+namespace srf::manipulation {
+class ArmServo;
 class MoveGroup;
 class MoveItPlanner;
 class MoveItExecutor;
 }
-namespace srf::nodes::nav2 {
+namespace srf::nav {
 class BehaviorServer;
 class BtNavigator;
+class CollisionMonitor;
 class ControllerServer;
 class Costmap2DROS;
+class FrontierExplorer;
+class MapCatalog;
+class MapSaver;
+class MapServer;
 class PlannerServer;
+class VelocitySmoother;
 }
 
 namespace opencr_srf {
@@ -171,29 +171,29 @@ class Engine {
   std::unique_ptr<srf::nodes::ResourceMonitor> resource_monitor_;
   std::unique_ptr<srf::control::ControllerManager> controller_manager_;
   std::unique_ptr<srf::nodes::Ekf> ekf_;
-  std::unique_ptr<srf::moveit::MoveItPlanner> moveit_planner_;
-  std::unique_ptr<srf::moveit::MoveItExecutor> moveit_executor_;
-  std::unique_ptr<srf::moveit::MoveGroup> move_group_;
+  std::unique_ptr<srf::manipulation::MoveItPlanner> moveit_planner_;
+  std::unique_ptr<srf::manipulation::MoveItExecutor> moveit_executor_;
+  std::unique_ptr<srf::manipulation::MoveGroup> move_group_;
 
   std::unique_ptr<srf::nodes::Cartographer> cartographer_;
-  std::unique_ptr<srf::nodes::MapServer> map_server_;
-  std::unique_ptr<srf::nodes::MapSaver> map_saver_;
+  std::unique_ptr<srf::nav::MapServer> map_server_;
+  std::unique_ptr<srf::nav::MapSaver> map_saver_;
   std::unique_ptr<srf::nodes::MapMarker> map_marker_;
-  std::unique_ptr<srf::nodes::MapCatalog> map_catalog_;
+  std::unique_ptr<srf::nav::MapCatalog> map_catalog_;
   std::unique_ptr<srf::nodes::RobotStatePublisher> robot_state_;
 
-  std::unique_ptr<srf::nodes::nav2::Costmap2DROS> global_costmap_;
-  std::unique_ptr<srf::nodes::nav2::Costmap2DROS> local_costmap_;
-  std::unique_ptr<srf::nodes::nav2::PlannerServer> planner_;
-  std::unique_ptr<srf::nodes::nav2::ControllerServer> controller_;
-  std::unique_ptr<srf::nodes::nav2::BehaviorServer> behavior_;
-  std::unique_ptr<srf::nodes::nav2::BtNavigator> bt_navigator_;
-  std::unique_ptr<srf::nodes::FrontierExplorer> explorer_;
+  std::unique_ptr<srf::nav::Costmap2DROS> global_costmap_;
+  std::unique_ptr<srf::nav::Costmap2DROS> local_costmap_;
+  std::unique_ptr<srf::nav::PlannerServer> planner_;
+  std::unique_ptr<srf::nav::ControllerServer> controller_;
+  std::unique_ptr<srf::nav::BehaviorServer> behavior_;
+  std::unique_ptr<srf::nav::BtNavigator> bt_navigator_;
+  std::unique_ptr<srf::nav::FrontierExplorer> explorer_;
   std::unique_ptr<srf::nodes::TwistMux> mux_;
   std::unique_ptr<srf::nodes::JointStateMux> joint_mux_;  // 팔 관절 명령: MoveIt (JTC 토픽) · 손 조작 → arm_joint_command
-  std::unique_ptr<srf::nodes::ArmServo> arm_servo_;  // 바뀌는 목표를 부드럽게 따라간다 → joint_state_mux (40)
-  std::unique_ptr<srf::nodes::VelocitySmoother> smoother_;
-  std::unique_ptr<srf::nodes::CollisionMonitor> collision_;
+  std::unique_ptr<srf::manipulation::ArmServo> arm_servo_;  // 바뀌는 목표를 부드럽게 따라간다 → joint_state_mux (40)
+  std::unique_ptr<srf::nav::VelocitySmoother> smoother_;
+  std::unique_ptr<srf::nav::CollisionMonitor> collision_;
 
   bool started_ = false;
   std::chrono::steady_clock::time_point last_status_{};

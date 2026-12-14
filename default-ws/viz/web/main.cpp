@@ -10,10 +10,12 @@
 #include "srf/app.hpp"
 #include "srf/tf/math.hpp"
 #include "srf/msgs.hpp"
-#include "srf/msgs/moveit_msgs.hpp"
+#include "srf/manipulation/msgs.hpp"
 #include "srf/viz_web/viz_web.hpp"
 #include "srf/viz_web/viz_web_cli.hpp"
 #include "srf/viz_web/viz_web_plugins.hpp"
+#include "srf/manipulation/codecs.hpp"
+#include "srf_nav_web_plugins.hpp"
 #include "lds03_srf_web_plugin.hpp"
 #include "opencr_srf_web_plugin.hpp"
 #include "realsense_srf_web_plugin.hpp"
@@ -24,16 +26,16 @@
 
 namespace {
 
-using MoveClient = srf::ActionClient<srf::msgs::moveit::MoveGroupGoal,
-                                       srf::msgs::moveit::MoveGroupFeedback,
-                                       srf::msgs::moveit::MoveGroupResult>;
-using MoveHandle = srf::ClientGoalHandle<srf::msgs::moveit::MoveGroupGoal,
-                                           srf::msgs::moveit::MoveGroupFeedback,
-                                           srf::msgs::moveit::MoveGroupResult>;
+using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
+                                       srf::manipulation::MoveGroupFeedback,
+                                       srf::manipulation::MoveGroupResult>;
+using MoveHandle = srf::ClientGoalHandle<srf::manipulation::MoveGroupGoal,
+                                           srf::manipulation::MoveGroupFeedback,
+                                           srf::manipulation::MoveGroupResult>;
 
 struct MoveState {
   explicit MoveState(srf::Context& context)
-      : client(std::make_shared<MoveClient>(context, srf::msgs::moveit::MOVE_ACTION)) {}
+      : client(std::make_shared<MoveClient>(context, srf::manipulation::MOVE_ACTION)) {}
   std::shared_ptr<MoveClient> client;
   std::shared_ptr<MoveHandle> handle;
   bool active = false;
@@ -60,7 +62,7 @@ void register_move_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
               result["error"] = "busy";
               return result;
             }
-            srf::msgs::moveit::MoveGroupGoal goal;
+            srf::manipulation::MoveGroupGoal goal;
             goal.preset = params["preset"].as_string();
             goal.plan_only = params["plan_only"].as_bool(false);
             goal.cartesian = params["cartesian"].as_bool(true);
@@ -79,7 +81,7 @@ void register_move_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
               goal.target_pose.pose.orientation = srf::tfmath::from_rpy(0.0, pitch, yaw);
             }
             state->handle = state->client->send_goal(
-                goal, [notify](const srf::msgs::moveit::MoveGroupFeedback& feedback) {
+                goal, [notify](const srf::manipulation::MoveGroupFeedback& feedback) {
                   srf::Json event = srf::Json::object();
                   event["progress"] = feedback.progress;
                   event["state"] = feedback.state;
@@ -204,8 +206,9 @@ int main(int argc, char** argv) {
 
   // 코어 플러그인 + srf_default_ws 프로젝트 플러그인.
   srf::viz_web::VizWebPluginRegistry registry;
-  srf::viz_web::register_core_web_plugins(registry,
-                                            {"slam", "navigation", "teleop", "diagnostics", "markers"});
+  // 주행·지도 패널 (slam · navigation) 은 srf-nav 의 viz/web 이 준다
+  srf::nav::viz::register_web_plugins(registry, {"slam", "navigation"});
+  srf::viz_web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers"});
   // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/web (플러그인이 configure() 에서 자기 www 폴더를 더한다)
   opencr_srf::viz::register_web_plugin(registry);
   lds03_srf::viz::register_web_plugin(registry);
@@ -247,6 +250,7 @@ int main(int argc, char** argv) {
   }
   network.token = options.token;
   srf::App app(nullptr, network);
+  srf::manipulation::register_codecs();  // moveit/* RPC 가 move_action goal 을 로봇으로 보낸다
   srf::viz_web::VizWeb web(std::move(options), std::move(registry), app.context());
   register_move_rpc(web.rpc(), app.context());
   register_arm_rpc(web.rpc(), app.context());

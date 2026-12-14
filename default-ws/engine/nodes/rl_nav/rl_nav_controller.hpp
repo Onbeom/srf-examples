@@ -9,7 +9,7 @@
 
 #include "srf/msgs.hpp"
 #include "srf/node.hpp"
-#include "srf/nodes/nav2/controllers/controller.hpp"
+#include "srf/nav/controllers/controller.hpp"
 #include "srf/tf/tf.hpp"
 #include "srf/tf/tf_ros.hpp"
 #include "srf/time/timer.hpp"
@@ -22,11 +22,11 @@ namespace srf_default_ws {
 // nav2 controller 플러그인: ONNX 정책이 가능하면 cmd_vel_nav를 RL로 내고,
 // 꺼져 있거나 정책/스캔이 없으면 inner fallback(mppi/dwb/rpp)에 위임한다.
 // ROS 2/Python 예제의 rl_nav_controller와 같은 위치(ControllerServer 플러그인)다.
-class RlNavController final : public srf::nodes::nav2::NavControllerPlugin {
+class RlNavController final : public srf::nav::NavControllerPlugin {
  public:
-  using Pose2 = srf::nodes::nav2::Pose2;
-  using Velocity = srf::nodes::nav2::Velocity;
-  using Costmap = srf::nodes::nav2::Costmap;
+  using Pose2 = srf::nav::Pose2;
+  using Velocity = srf::nav::Velocity;
+  using Costmap = srf::nav::Costmap;
 
   RlNavController();
   ~RlNavController() override;
@@ -86,7 +86,7 @@ class RlNavController final : public srf::nodes::nav2::NavControllerPlugin {
   srf::Parameter<double> diagnostics_period_;
 
   mutable std::mutex mutex_;
-  std::unique_ptr<srf::nodes::nav2::NavControllerPlugin> fallback_;
+  std::unique_ptr<srf::nav::NavControllerPlugin> fallback_;
   ml::OnnxPolicy policy_;
   std::string policy_error_;
   std::string current_model_;

@@ -40,7 +40,7 @@ MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int
     } catch (const std::exception&) {
       return std::nullopt;
     }
-    srf::msgs::moveit::MoveGroupGoal look;
+    srf::manipulation::MoveGroupGoal look;
     look.joint_goal = {std::clamp(std::atan2(s.p.y, s.p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
     look.grip = k.grip_closed;  // 끌 때 손끝이 가늘게
     look.speed = pol_.search.look_speed;

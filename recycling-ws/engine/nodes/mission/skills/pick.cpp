@@ -21,7 +21,7 @@ bool MissionManager::vla_pick(Handle& handle, int generation, const std::string&
   // 학습 시범의 시작 자세 (manipulator.json vla_start = teacher.json ready_pose [0, −1.0, 0.3, 0.7]) · 그리퍼 연 채로 — 주행 자세 (cruise, 팔 접음) 에서
   //   넘겼더니 처음 보는 자세라 첫 묶음에 바로 done 을 냈다 (사용자 2026-12-14)
   const auto start = find_pose(poses_, "vla_start") ? pose("vla_start") : pose("cruise");
-  srf::msgs::moveit::MoveGroupGoal ready;
+  srf::manipulation::MoveGroupGoal ready;
   ready.joint_goal = {start[0], start[1], start[2], start[3]};
   ready.grip = pol_.pick.grip_open;
   ready.speed = pol_.pick.arm_fast;
@@ -167,7 +167,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
         error.clear();
         // 다시 하기 전에 지금 깊이로 다시 잰다 — 앞 시도에서 손이 물체를 쳐 옮겼는데 처음 잰 자리를 그대로 줘 8 cm 옆을 짚었다 (사용자 2026-12-14)
         {  // 형태 보기 자세로 물체 쪽을 본다 (놓기는 팔을 주행 자세로 접어 카메라에 물체가 안 든다)
-          srf::msgs::moveit::MoveGroupGoal look;
+          srf::manipulation::MoveGroupGoal look;
           look.joint_goal = {std::clamp(std::atan2(p.y, p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
           look.grip = k.grip_open;
           look.speed = pol_.search.look_speed;
@@ -212,7 +212,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
       q = joints_;
     }
     if (!q) return fail("팔 관절 (joint_states) 을 모른다");
-    srf::msgs::moveit::MoveGroupGoal close;
+    srf::manipulation::MoveGroupGoal close;
     close.joint_goal = {(*q)[0], (*q)[1], (*q)[2], (*q)[3]};
     close.grip = k.grip_closed;
     close.speed = k.arm_fast;
@@ -222,7 +222,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
     // 쥔 채로는 느리게 (arm_sweep 의 반) · 들고 가는 자세에서도 그리퍼는 닫힘 (목표 없음 -1 이면 풀렸다)
     if (!arm_to(handle, generation, above, -1.0, k.arm_sweep * 0.5, error, prefer)) return fail(error);
   }
-  srf::msgs::moveit::MoveGroupGoal carry;
+  srf::manipulation::MoveGroupGoal carry;
   carry.joint_goal = {pose("carry")[0], pose("carry")[1], pose("carry")[2], pose("carry")[3]};
   carry.grip = k.grip_closed;
   carry.speed = k.arm_sweep * 0.5;

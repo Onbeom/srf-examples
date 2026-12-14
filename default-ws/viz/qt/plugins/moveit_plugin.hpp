@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "srf/action.hpp"
-#include "srf/msgs/moveit_msgs.hpp"
+#include "srf/manipulation/msgs.hpp"
 #include "srf/viz/viz_plugin.hpp"
 
 class QCheckBox;
@@ -62,13 +62,13 @@ class MoveItPlugin final : public srf::viz::VizPlugin {
   QTimer* refresh_timer_ = nullptr;
   QTimer* preview_timer_ = nullptr;
   QTimer* scrub_timer_ = nullptr;
-  using MoveClient = srf::ActionClient<srf::msgs::moveit::MoveGroupGoal,
-                                         srf::msgs::moveit::MoveGroupFeedback,
-                                         srf::msgs::moveit::MoveGroupResult>;
+  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
+                                         srf::manipulation::MoveGroupFeedback,
+                                         srf::manipulation::MoveGroupResult>;
   std::unique_ptr<MoveClient> client_;
-  std::shared_ptr<srf::ClientGoalHandle<srf::msgs::moveit::MoveGroupGoal,
-                                          srf::msgs::moveit::MoveGroupFeedback,
-                                          srf::msgs::moveit::MoveGroupResult>> handle_;
+  std::shared_ptr<srf::ClientGoalHandle<srf::manipulation::MoveGroupGoal,
+                                          srf::manipulation::MoveGroupFeedback,
+                                          srf::manipulation::MoveGroupResult>> handle_;
   int scrub_index_ = 0;
   bool dragging_ = false;
   double last_drag_publish_ = 0.0;

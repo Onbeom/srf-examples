@@ -274,8 +274,8 @@ MissionManager::MissionManager(srf::Context& context, std::string aim_offset, de
   register_recycle_action_codec();
   publish_status("idle", "", "");
   tf_listener_ = std::make_unique<srf::TransformListener>(tf_buffer_, *this);
-  through_ = std::make_unique<ThroughClient>(context, srf::msgs::nav2::NAVIGATE_THROUGH_POSES_ACTION);
-  move_ = std::make_unique<MoveClient>(context, srf::msgs::moveit::MOVE_ACTION);
+  through_ = std::make_unique<ThroughClient>(context, srf::nav::NAVIGATE_THROUGH_POSES_ACTION);
+  move_ = std::make_unique<MoveClient>(context, srf::manipulation::MOVE_ACTION);
   vla_ = std::make_unique<VlaClient>(context, "vla_pick");
   map_subscription_ = subscribe<srf::msgs::OccupancyGrid>("map", [this](const srf::msgs::OccupancyGrid& m) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -472,7 +472,7 @@ MissionManager::~MissionManager() {
 }
 
 bool MissionManager::arm_pose(Handle& handle, int generation, const std::array<double, 4>& q, const std::string& preset, std::string& error) {
-  srf::msgs::moveit::MoveGroupGoal goal;
+  srf::manipulation::MoveGroupGoal goal;
   if (preset.empty()) {
     goal.joint_goal = {q[0], q[1], q[2], q[3]};
   } else {  // 자세 이름 (poses_) — 그리퍼도 그 자세대로 (open · close, 없으면 그대로)
@@ -1108,8 +1108,8 @@ MissionManager::Drive MissionManager::drive_once(Handle& handle, int generation,
     const auto done = nav->result(0.1);  // Nav2 가 먼저 끝났으면 (도착·실패) 치우지 않는다
     if (done.status != srf::GoalStatus::Accepted) {
       // bt_navigator 는 길을 못 내도 Succeeded 로 끝내고 결과의 error_code 에 담는다 — 그것도 실패다
-      const auto* r = std::any_cast<srf::msgs::nav2::NavigateThroughPosesResult>(&done.result);
-      if (done.status == srf::GoalStatus::Succeeded && r && r->error_code == srf::msgs::nav2::NavigateThroughPosesResult::NONE) return Drive::Arrived;
+      const auto* r = std::any_cast<srf::nav::NavigateThroughPosesResult>(&done.result);
+      if (done.status == srf::GoalStatus::Succeeded && r && r->error_code == srf::nav::NavigateThroughPosesResult::NONE) return Drive::Arrived;
       error = r && !r->error_msg.empty() ? r->error_msg : "bt_navigator 가 멈췄다 (code " + std::to_string(r ? r->error_code : -1) + ")";
       return Drive::Failed;
     }
@@ -1196,7 +1196,7 @@ MissionManager::Drive MissionManager::look_around(Handle& handle, int generation
         const double from = step == 0 ? kPans[0] : kPans[step - 1], to = kPans[step];
         const int parts = from == to ? 1 : std::max(1, pol_.search.look_steps);  // 0.52 rad 씩 — 손목 카메라 화각 안에서 겹치게
         for (int k = 1; k <= parts; ++k) {
-          srf::msgs::moveit::MoveGroupGoal goal;
+          srf::manipulation::MoveGroupGoal goal;
           goal.joint_goal = {from + (to - from) * k / parts, h[0], h[1], h[2]};
           goal.grip = pol_.pick.grip_open;
           goal.speed = pol_.search.look_speed;
@@ -1223,7 +1223,7 @@ MissionManager::Drive MissionManager::look_around(Handle& handle, int generation
   }
   logger().info("MissionManager: [둘러보기] 한 바퀴 다 봤다 (%.1f s 벽시계) — 고른 것 없음",
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
-  srf::msgs::moveit::MoveGroupGoal back;
+  srf::manipulation::MoveGroupGoal back;
   back.joint_goal = {pose("cruise")[0], pose("cruise")[1], pose("cruise")[2], pose("cruise")[3]};
   back.speed = pol_.pick.arm_fast;
   back.cartesian = false;
@@ -1592,14 +1592,14 @@ bool MissionManager::release(Handle& handle, int generation, std::string& error)
     q = joints_;
     held_category_.clear();  // 놓는다 — 잡기 확인 · 넣기가 보는 종류도 비운다
   }
-  srf::msgs::moveit::MoveGroupGoal open;
+  srf::manipulation::MoveGroupGoal open;
   if (q) open.joint_goal = {(*q)[0], (*q)[1], (*q)[2], (*q)[3]};
   else open.preset = "home";
   open.grip = pol_.pick.grip_open;
   open.speed = pol_.pick.arm_fast;
   open.cartesian = false;
   if (!arm(handle, generation, open, error)) return false;
-  srf::msgs::moveit::MoveGroupGoal up;
+  srf::manipulation::MoveGroupGoal up;
   up.joint_goal = {pose("cruise")[0], pose("cruise")[1], pose("cruise")[2], pose("cruise")[3]};
   up.grip = pol_.pick.grip_open;
   up.speed = pol_.pick.arm_fast;
@@ -1740,7 +1740,7 @@ bool MissionManager::grab_frame(Handle& handle, int generation, detector::Frame&
   return true;
 }
 
-bool MissionManager::arm(Handle& handle, int generation, srf::msgs::moveit::MoveGroupGoal goal, std::string& error, const std::function<bool()>& stop) {
+bool MissionManager::arm(Handle& handle, int generation, srf::manipulation::MoveGroupGoal goal, std::string& error, const std::function<bool()>& stop) {
   // 관절 목표는 한계 안으로 (재 둔 관절 값이 한계를 조금 넘으면 MoveIt 이 거부했다 — 집기 닫기)
   for (std::size_t i = 0; i < goal.joint_goal.size() && i < 4; ++i) goal.joint_goal[i] = std::clamp(goal.joint_goal[i], kArmLower[i] + 1e-4, kArmUpper[i] - 1e-4);
   // 들고 가는 중 (carrying_) 의 팔 동작 — 밀쳐내기 등 — 은 그리퍼를 닫힘으로 고정하고 느리게: 그리퍼 목표 없음 (-1) 이면 풀려 쥔 캔이 빠졌다 (넣으러 가다 쳐내기, 사용자 2026-12-13)
@@ -1756,7 +1756,7 @@ bool MissionManager::arm(Handle& handle, int generation, srf::msgs::moveit::Move
     }
     const bool to_folded = goal.joint_goal.size() >= 2 && goal.joint_goal[1] < -1.7;
     if (q && (*q)[1] < -1.7 && !to_folded && (*q)[3] > pol_.pick.unfold_wrist_rad + 0.1) {
-      srf::msgs::moveit::MoveGroupGoal lift;
+      srf::manipulation::MoveGroupGoal lift;
       lift.joint_goal = {(*q)[0], (*q)[1], (*q)[2], pol_.pick.unfold_wrist_rad};
       lift.grip = -1.0;
       lift.speed = std::min(goal.speed, pol_.pick.arm_sweep);
@@ -1774,7 +1774,7 @@ bool MissionManager::arm(Handle& handle, int generation, srf::msgs::moveit::Move
     sim_sleep(pol_.lockon.release_wait_s);
     head_held_ = false;
   }
-  std::shared_ptr<srf::ClientGoalHandle<srf::msgs::moveit::MoveGroupGoal, srf::msgs::moveit::MoveGroupFeedback, srf::msgs::moveit::MoveGroupResult>> h;
+  std::shared_ptr<srf::ClientGoalHandle<srf::manipulation::MoveGroupGoal, srf::manipulation::MoveGroupFeedback, srf::manipulation::MoveGroupResult>> h;
   try {
     h = move_->send_goal(goal);
   } catch (const std::exception& e) {
@@ -1795,8 +1795,8 @@ bool MissionManager::arm(Handle& handle, int generation, srf::msgs::moveit::Move
       return false;
     }
   }
-  const auto* r = std::any_cast<srf::msgs::moveit::MoveGroupResult>(&result.result);
-  if (result.status == srf::GoalStatus::Succeeded && r && r->error_code == srf::msgs::moveit::MoveGroupResult::NONE) return true;
+  const auto* r = std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
+  if (result.status == srf::GoalStatus::Succeeded && r && r->error_code == srf::manipulation::MoveGroupResult::NONE) return true;
   error = "팔: " + (r && !r->error_msg.empty() ? r->error_msg : std::string("MoveIt 실패"));
   return false;
 }
@@ -1810,7 +1810,7 @@ bool MissionManager::arm_to(Handle& handle, int generation, const srf::msgs::Poi
   const auto order = wrist_order(tcp, prefer, footprint_z);  // 기구학으로 닿는 손목 각을 prefer 에 가까운 차례로 4 개까지 (grasp.hpp)
   const double yaw = std::atan2(tcp.y, tcp.x + kArmYawX);
   for (const double pitch : order) {
-    srf::msgs::moveit::MoveGroupGoal goal;
+    srf::manipulation::MoveGroupGoal goal;
     goal.target_pose.header.frame_id = "base_link";
     goal.target_pose.pose.position = tcp;
     goal.target_pose.pose.orientation = srf::tfmath::from_rpy(0.0, pitch * kPi / 180.0, yaw);

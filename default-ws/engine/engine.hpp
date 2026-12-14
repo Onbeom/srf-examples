@@ -18,24 +18,24 @@ class SensorManager;
 namespace srf::nodes {
 class Cartographer;
 class Ekf;
-class MapCatalog;
 class MapMarker;
-class MapSaver;
-class MapServer;
 class RobotStatePublisher;
 class TwistMux;
-class VelocitySmoother;
-class CollisionMonitor;
 }
-namespace srf::moveit {
+namespace srf::manipulation {
 class MoveGroup;
 }
-namespace srf::nodes::nav2 {
+namespace srf::nav {
 class BehaviorServer;
 class BtNavigator;
+class CollisionMonitor;
 class ControllerServer;
 class Costmap2DROS;
+class MapCatalog;
+class MapSaver;
+class MapServer;
 class PlannerServer;
+class VelocitySmoother;
 }
 
 namespace opencr_srf {
@@ -174,24 +174,24 @@ class Engine {
   std::unique_ptr<AiContextNode> ai_context_;
   std::unique_ptr<srf::control::ControllerManager> controller_manager_;
   std::unique_ptr<srf::nodes::Ekf> ekf_;
-  std::unique_ptr<srf::moveit::MoveGroup> move_group_;
+  std::unique_ptr<srf::manipulation::MoveGroup> move_group_;
 
   std::unique_ptr<srf::nodes::Cartographer> cartographer_;
-  std::unique_ptr<srf::nodes::MapServer> map_server_;
-  std::unique_ptr<srf::nodes::MapSaver> map_saver_;
+  std::unique_ptr<srf::nav::MapServer> map_server_;
+  std::unique_ptr<srf::nav::MapSaver> map_saver_;
   std::unique_ptr<srf::nodes::MapMarker> map_marker_;
-  std::unique_ptr<srf::nodes::MapCatalog> map_catalog_;
+  std::unique_ptr<srf::nav::MapCatalog> map_catalog_;
   std::unique_ptr<srf::nodes::RobotStatePublisher> robot_state_;
 
-  std::unique_ptr<srf::nodes::nav2::Costmap2DROS> global_costmap_;
-  std::unique_ptr<srf::nodes::nav2::Costmap2DROS> local_costmap_;
-  std::unique_ptr<srf::nodes::nav2::PlannerServer> planner_;
-  std::unique_ptr<srf::nodes::nav2::ControllerServer> controller_;
-  std::unique_ptr<srf::nodes::nav2::BehaviorServer> behavior_;
-  std::unique_ptr<srf::nodes::nav2::BtNavigator> bt_navigator_;
+  std::unique_ptr<srf::nav::Costmap2DROS> global_costmap_;
+  std::unique_ptr<srf::nav::Costmap2DROS> local_costmap_;
+  std::unique_ptr<srf::nav::PlannerServer> planner_;
+  std::unique_ptr<srf::nav::ControllerServer> controller_;
+  std::unique_ptr<srf::nav::BehaviorServer> behavior_;
+  std::unique_ptr<srf::nav::BtNavigator> bt_navigator_;
   std::unique_ptr<srf::nodes::TwistMux> mux_;
-  std::unique_ptr<srf::nodes::VelocitySmoother> smoother_;
-  std::unique_ptr<srf::nodes::CollisionMonitor> collision_;
+  std::unique_ptr<srf::nav::VelocitySmoother> smoother_;
+  std::unique_ptr<srf::nav::CollisionMonitor> collision_;
 
   bool started_ = false;
   std::chrono::steady_clock::time_point last_status_{};

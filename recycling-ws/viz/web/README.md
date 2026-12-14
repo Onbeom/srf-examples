@@ -46,7 +46,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | Tab | Source | What it does |
 |---|---|---|
 | Map · 3D | srf core (`app.js`) | 2D map · 3D scene (robot · laser · path …) |
-| Map Editor | srf core `mapeditor` | Paint map cells · save |
+| Map Editor | srf-nav `mapeditor` | Paint map cells · save |
 | **Camera** | `camera.js` | Wrist D435 color · depth images, detection boxes overlaid (`object_detector/seen`), field of view (`camera/fov`) |
 | **MoveIt** | `moveit.js` | Set the arm target pose by dragging |
 | **미션-마커** (Mission markers) | `mission.js` | Place bin areas, approach spots, start point (`robot_home`), cells, gates and search points on the map and save them to the map's `markers`; cell path planning, preview and move |
@@ -55,8 +55,8 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 
 | Panel | Source | What it does |
 |---|---|---|
-| SLAM / Map | core `slam` | Build · load maps |
-| Navigation | core `navigation` | Send goals · cancel |
+| SLAM / Map | srf-nav `slam` | Build · load maps |
+| Navigation | srf-nav `navigation` | Send goals · cancel |
 | Teleop | core `teleop` | Manual driving |
 | Diagnostics | core `diagnostics` | Diagnostic items |
 | 지도 마커 · 구역 (Map markers · zones) | core `markers` | Edit markers and zones |
@@ -73,7 +73,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | **RealSense** | `realsense.js` | Wrist D435 depth processing (`depth_processor`): floor noise filter (floor plane fit) on / off (`depth_processor/set_floor_fit`), corrected angle and height for this frame, corrected camera pose (`camera/depth/image_rect_raw/process/pose`) |
 | **VLA** | `vla.js` | Grasp method (script · VLA server · cloude-ai) · server and model selection (`vla_pilot/model`), last result · requests · stats |
 
-Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 8 core plugins above.
+Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 5 core plugins above; `slam`, `navigation` and `mapeditor` (and their `nav/*` · `map/*` RPCs) come from `../srf-libs/srf-nav/viz/web` (`srf::nav::viz::register_web_plugins`, see the srf-nav README "Viewer plugins").
 
 ## What the gateway does (`main.cpp`)
 

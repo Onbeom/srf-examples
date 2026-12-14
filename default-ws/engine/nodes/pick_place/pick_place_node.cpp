@@ -62,9 +62,9 @@ PickPlaceNode::PickPlaceNode(srf::Context& context, std::string objects_topic,
       objects_topic_(std::move(objects_topic)),
       info_topic_(std::move(info_topic)),
       move_(std::make_unique<MoveClient>(context,
-                                         srf::msgs::moveit::MOVE_ACTION)),
+                                         srf::manipulation::MOVE_ACTION)),
       nav_(std::make_unique<NavClient>(context,
-                                       srf::msgs::nav2::NAVIGATE_TO_POSE_ACTION)) {
+                                       srf::nav::NAVIGATE_TO_POSE_ACTION)) {
   objects_subscription_ = subscribe<srf::msgs::Path>(
       objects_topic_, [this](const srf::msgs::Path& message) {
         std::lock_guard<std::mutex> lock(object_mutex_);
@@ -233,7 +233,7 @@ bool PickPlaceNode::switch_arm(std::string& error) {
 bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
                             double x, double y, double z, double pitch_deg,
                             double grip_m, std::string& error) {
-  srf::msgs::moveit::MoveGroupGoal goal;
+  srf::manipulation::MoveGroupGoal goal;
   goal.target_pose.header = srf::msgs::Header{now(), "base_link"};
   goal.target_pose.pose.position = {x, y, z};
   const double yaw = std::atan2(y, x + 0.08);  // joint1 축 기준
@@ -248,7 +248,7 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
   for (int attempt = 0; attempt < 2; ++attempt) {
     try {
       const auto handle = move_->send_goal(
-          goal, [this, id, stage](const srf::msgs::moveit::MoveGroupFeedback& feedback) {
+          goal, [this, id, stage](const srf::manipulation::MoveGroupFeedback& feedback) {
             publish_status(id, stage, fields({{"progress", feedback.progress}, {"state", feedback.state}}));
           });
       {
@@ -266,9 +266,9 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
         if (result.result.has_value()) {
           try {
             const auto* move_result =
-                std::any_cast<srf::msgs::moveit::MoveGroupResult>(&result.result);
+                std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
             if (move_result != nullptr &&
-                move_result->error_code != srf::msgs::moveit::MoveGroupResult::NONE) {
+                move_result->error_code != srf::manipulation::MoveGroupResult::NONE) {
               error = move_result->error_msg.empty() ? "MoveIt 계획/실행 실패"
                                                      : move_result->error_msg;
               return false;
@@ -281,7 +281,7 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
       if (result.result.has_value()) {
         try {
           const auto* move_result =
-              std::any_cast<srf::msgs::moveit::MoveGroupResult>(&result.result);
+              std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
           if (move_result != nullptr && !move_result->error_msg.empty()) {
             error = move_result->error_msg;
           }
@@ -504,7 +504,7 @@ bool PickPlaceNode::navigate_to_puck(std::uint64_t id, std::string& error) {
   }
   const double goal_x = ox + (rx - ox) / range * kStandoff;
   const double goal_y = oy + (ry - oy) / range * kStandoff;
-  srf::msgs::nav2::NavigateToPoseGoal goal;
+  srf::nav::NavigateToPoseGoal goal;
   goal.pose.header = srf::msgs::Header{now(), "odom"};
   goal.pose.pose.position = {goal_x, goal_y, 0.0};
   goal.pose.pose.orientation =
@@ -512,7 +512,7 @@ bool PickPlaceNode::navigate_to_puck(std::uint64_t id, std::string& error) {
   publish_status(id, "navigating", fields({{"goal", xy(goal_x, goal_y)}}));
   try {
     const auto handle = nav_->send_goal(
-        goal, [this, id](const srf::msgs::nav2::NavigateToPoseFeedback& feedback) {
+        goal, [this, id](const srf::nav::NavigateToPoseFeedback& feedback) {
           publish_status(id, "navigating", fields({{"remaining", feedback.distance_remaining}}));
         });
     {
@@ -531,7 +531,7 @@ bool PickPlaceNode::navigate_to_puck(std::uint64_t id, std::string& error) {
     }
     if (result.result.has_value()) {
       try {
-        const auto* nav_result = std::any_cast<srf::msgs::nav2::NavigateToPoseResult>(
+        const auto* nav_result = std::any_cast<srf::nav::NavigateToPoseResult>(
             &result.result);
         if (nav_result != nullptr && !nav_result->error_msg.empty()) {
           error = nav_result->error_msg;

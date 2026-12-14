@@ -46,7 +46,7 @@ NavBehaviorNode::NavBehaviorNode(srf::Context& context, std::string costmap_topi
       costmap_topic_(std::move(costmap_topic)),
       scan_topic_(std::move(scan_topic)),
       nav_(std::make_unique<NavClient>(context,
-                                       srf::msgs::nav2::NAVIGATE_TO_POSE_ACTION)) {
+                                       srf::nav::NAVIGATE_TO_POSE_ACTION)) {
   tf_listener_ = std::make_unique<srf::TransformListener>(tf_buffer_, *this);
   grid_subscription_ = subscribe<srf::msgs::OccupancyGrid>(
       costmap_topic_, [this](const srf::msgs::OccupancyGrid& message) {
@@ -281,7 +281,7 @@ bool NavBehaviorNode::run_hide(std::string& error) {
       frame = grid_.header.frame_id;
     }
   }
-  srf::msgs::nav2::NavigateToPoseGoal goal;
+  srf::nav::NavigateToPoseGoal goal;
   goal.pose.header = srf::msgs::Header{now(), frame};
   goal.pose.pose.position = {goal_x, goal_y, 0.0};
   goal.pose.pose.orientation = srf::tfmath::from_yaw(0.0);
@@ -289,7 +289,7 @@ bool NavBehaviorNode::run_hide(std::string& error) {
   publish_status(id, "navigating", fields({{"goal", xy(goal_x, goal_y)}}));
   try {
     const auto handle = nav_->send_goal(
-        goal, [this](const srf::msgs::nav2::NavigateToPoseFeedback& feedback) {
+        goal, [this](const srf::nav::NavigateToPoseFeedback& feedback) {
           publish_status(active_id_.load(), "navigating", fields({{"remaining", feedback.distance_remaining}}));
         });
     {
@@ -309,7 +309,7 @@ bool NavBehaviorNode::run_hide(std::string& error) {
     if (result.result.has_value()) {
       try {
         const auto* nav_result =
-            std::any_cast<srf::msgs::nav2::NavigateToPoseResult>(&result.result);
+            std::any_cast<srf::nav::NavigateToPoseResult>(&result.result);
         if (nav_result != nullptr && !nav_result->error_msg.empty()) {
           error = nav_result->error_msg;
         }

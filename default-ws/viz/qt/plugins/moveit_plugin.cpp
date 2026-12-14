@@ -23,6 +23,7 @@
 
 #include "srf/tf/math.hpp"
 #include "srf/tf/math.hpp"
+#include "srf/manipulation/codecs.hpp"
 #include "srf/msgs.hpp"
 #include "srf/qos.hpp"
 #include "srf/viz/scene_view.hpp"
@@ -102,8 +103,9 @@ void MoveItPlugin::initialize(srf::viz::VizHost& host) {
                    [this] { on_drag_finished(); });
 
   build_dock();
+  srf::manipulation::register_codecs();  // move_action goals go to the robot over the peer network
   client_ = std::make_unique<MoveClient>(host.model().node().context(),
-                                         srf::msgs::moveit::MOVE_ACTION);
+                                         srf::manipulation::MOVE_ACTION);
   preview_timer_ = new QTimer(&host.window());
   preview_timer_->setSingleShot(true);
   preview_timer_->setInterval(180);
@@ -269,7 +271,7 @@ void MoveItPlugin::send_goal(bool plan_only, const std::string& preset) {
     }
     return;
   }
-  srf::msgs::moveit::MoveGroupGoal goal;
+  srf::manipulation::MoveGroupGoal goal;
   goal.plan_only = plan_only;
   goal.cartesian = cartesian_ != nullptr ? cartesian_->isChecked() : true;
   goal.grip = gripper_ != nullptr ? gripper_->value() / 1000.0 : -1.0;
@@ -281,7 +283,7 @@ void MoveItPlugin::send_goal(bool plan_only, const std::string& preset) {
     goal.target_pose.pose.position = {x_->value(), y_->value(), z_->value()};
     goal.target_pose.pose.orientation = srf::tfmath::from_rpy(0.0, pitch, yaw);
   }
-  handle_ = client_->send_goal(goal, [this](const srf::msgs::moveit::MoveGroupFeedback& feedback) {
+  handle_ = client_->send_goal(goal, [this](const srf::manipulation::MoveGroupFeedback& feedback) {
     if (status_label_ != nullptr) {
       status_label_->setText(QString("MoveIt: %1 %2%")
                                  .arg(QString::fromStdString(feedback.state))
@@ -491,8 +493,8 @@ void MoveItPlugin::refresh() {
         status_label_->setText("MoveIt: goal rejected");
       } else if (result.result.has_value()) {
         try {
-          const auto& move = std::any_cast<const srf::msgs::moveit::MoveGroupResult&>(result.result);
-          if (move.error_code != srf::msgs::moveit::MoveGroupResult::NONE) {
+          const auto& move = std::any_cast<const srf::manipulation::MoveGroupResult&>(result.result);
+          if (move.error_code != srf::manipulation::MoveGroupResult::NONE) {
             status_label_->setText(QString("MoveIt: %1 (%2)")
                                        .arg(QString::fromStdString(move.error_msg))
                                        .arg(move.error_code));

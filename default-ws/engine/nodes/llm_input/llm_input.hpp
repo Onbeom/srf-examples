@@ -12,7 +12,7 @@
 
 #include "srf/action.hpp"
 #include "srf/msgs.hpp"
-#include "srf/msgs/moveit_msgs.hpp"
+#include "srf/manipulation/msgs.hpp"
 #include "srf/node.hpp"
 #include "srf/util/json.hpp"
 
@@ -38,9 +38,9 @@ class LlmInput final : public srf::Node {
   void emergency_stop();
 
  private:
-  using MoveClient = srf::ActionClient<srf::msgs::moveit::MoveGroupGoal,
-                                         srf::msgs::moveit::MoveGroupFeedback,
-                                         srf::msgs::moveit::MoveGroupResult>;
+  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
+                                         srf::manipulation::MoveGroupFeedback,
+                                         srf::manipulation::MoveGroupResult>;
 
   struct Request {
     std::uint64_t id = 0;

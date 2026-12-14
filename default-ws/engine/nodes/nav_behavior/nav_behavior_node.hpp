@@ -9,7 +9,7 @@
 #include <thread>
 
 #include "srf/action.hpp"
-#include "srf/msgs/nav2_msgs.hpp"
+#include "srf/nav/msgs.hpp"
 #include "srf/node.hpp"
 #include "srf/util/json.hpp"
 #include "srf/tf/tf.hpp"
@@ -33,9 +33,9 @@ class NavBehaviorNode final : public srf::Node {
   void emergency_stop();
 
  private:
-  using NavClient = srf::ActionClient<srf::msgs::nav2::NavigateToPoseGoal,
-                                        srf::msgs::nav2::NavigateToPoseFeedback,
-                                        srf::msgs::nav2::NavigateToPoseResult>;
+  using NavClient = srf::ActionClient<srf::nav::NavigateToPoseGoal,
+                                        srf::nav::NavigateToPoseFeedback,
+                                        srf::nav::NavigateToPoseResult>;
 
   srf::msgs::String handle_hide(const srf::msgs::String& request);
   srf::msgs::String handle_approach(const srf::msgs::String& request);

@@ -332,7 +332,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     if (!t) return;
     try {
       const auto b = srf::tfmath::apply(srf::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), t->pose.position);
-      srf::msgs::moveit::MoveGroupGoal goal;
+      srf::manipulation::MoveGroupGoal goal;
       goal.joint_goal = {std::clamp(std::atan2(b.y, b.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
       goal.grip = pol_.pick.grip_open;
       goal.speed = pol_.search.look_speed;

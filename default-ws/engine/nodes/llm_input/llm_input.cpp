@@ -222,7 +222,7 @@ LlmInput::LlmInput(srf::Context& context, std::string ollama_url, std::string mo
     : Node(context, "llm_input"),
       client_(std::make_unique<OllamaClient>(std::move(ollama_url), std::move(model),
                                              timeout_s)),
-      move_(std::make_unique<MoveClient>(context, srf::msgs::moveit::MOVE_ACTION)),
+      move_(std::make_unique<MoveClient>(context, srf::manipulation::MOVE_ACTION)),
       mode_(std::move(mode)),
       camera_topic_(std::move(camera_topic)),
       include_image_(include_image) {
@@ -849,14 +849,14 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
     } catch (const std::exception&) {
     }
   }
-  srf::msgs::moveit::MoveGroupGoal goal;
+  srf::manipulation::MoveGroupGoal goal;
   goal.preset = preset;
   goal.plan_only = false;
   goal.cartesian = true;
   goal.grip = -1.0;
   try {
     const auto handle = move_->send_goal(
-        goal, [this, id](const srf::msgs::moveit::MoveGroupFeedback& feedback) {
+        goal, [this, id](const srf::manipulation::MoveGroupFeedback& feedback) {
           publish_status(id, "moveit", fields({{"tool", "arm_preset"}, {"progress", feedback.progress}, {"state", feedback.state}}));
         });
     {
@@ -881,7 +881,7 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
     if (result.result.has_value()) {
       try {
         const auto* move_result =
-            std::any_cast<srf::msgs::moveit::MoveGroupResult>(&result.result);
+            std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
         if (move_result != nullptr && !move_result->error_msg.empty()) {
           detail = move_result->error_msg;
         }

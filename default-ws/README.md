@@ -74,8 +74,8 @@ SLAM/Map, Navigation, MoveIt, RL 도킹이 기본으로 붙는다. 텔레옵/매
 `./run-viz.sh --screenshot /tmp/viz.png --duration 3`, `./run-viz.sh --no-moveit`.
 
 기본 플러그인은 `project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,camera`이며
-`SRF_DEFAULT_WS_VIZ_PLUGINS`로 바꿀 수 있다. 코어 플러그인은 `teleop`, `slam`, `navigation`,
-`manipulator`이고 프로젝트 플러그인은 `project_panel`, `moveit`, `rl_nav`, `ai`, `camera`다.
+`SRF_DEFAULT_WS_VIZ_PLUGINS`로 바꿀 수 있다. 코어 플러그인은 `teleop`, `resources`, 주행·지도 패널 `slam`·`navigation` 은
+`../srf-libs/srf-nav` 의 `viz/qt`, 팔 패널 `manipulator` 는 `../srf-libs/srf-manipulation` 의 `viz/qt` 가 주고 (각 README "Viewer plugins"), 프로젝트 플러그인은 `project_panel`, `moveit`, `rl_nav`, `ai`, `camera`다.
 하드웨어 패널 `opencr`·`lds03`·`realsense` 는 드라이버 저장소의 `viz/qt` 가 준다
 (`../srf-libs/<드라이버>/README.md` 의 "Viewer plugins" — `viz/qt/CMakeLists.txt` 가 드라이버 `viz/` 를 더하고 `main.cpp` 가 `register_qt_plugin` 을 부른다).
 
@@ -241,7 +241,8 @@ class MyPlugin final : public srf::viz::VizPlugin {
 
 ```cpp
 srf::viz::VizPluginRegistry registry;
-srf::viz::register_core_plugins(registry, {"slam", "navigation"});
+srf::viz::register_core_plugins(registry, {"teleop", "resources"});
+srf::nav::viz::register_qt_plugins(registry, {"slam", "navigation"});  // srf-nav viz/qt (srf::nav_viz_qt)
 registry.add("my_plugin", [] { return std::make_unique<MyPlugin>(); });
 
 srf::viz::VizOptions options;
@@ -281,9 +282,9 @@ SRF_DEFAULT_WS_VIZ_HOST=10.2.150.138 ./run-viz-web.sh
   드라이버의 `VizWebPlugin::configure()` 가 그 폴더를 게이트웨이 정적 폴더로 더한다
 - 정적 파일은 프로젝트 www (`VizWebOptions::overlay_root`) → 플러그인 폴더들 → 코어 www 순으로 찾는다
 - `/plugins.json`은 main이 등록한 레지스트리에서 동적으로 생성된다
-- 코어 Viz 플러그인: `srf/viz/qt/plugins/teleop_plugin.cpp`(주행 텔레옵),
-  `slam_plugin.cpp`(SLAM/지도), `navigation_plugin.cpp`(2D Pose/Goal/Multi Goal),
-  `manipulator_plugin.cpp`(수동 관절).
+- 코어 Viz 플러그인: `srf-viz/src/qt/plugins/teleop_plugin.cpp`(주행 텔레옵), `resources_plugin.cpp`.
+  주행·지도: `srf-nav/viz/qt/slam_plugin.cpp`(SLAM/지도), `navigation_plugin.cpp`(2D Pose/Goal/Multi Goal).
+  팔: `srf-manipulation/viz/qt/manipulator_plugin.cpp`(수동 관절).
 - 프로젝트 플러그인: `default-ws/viz/qt/plugins/project_panel.cpp`, `moveit_plugin.cpp`, `rl_nav_plugin.cpp`.
 - 남은 코어 후보: Displays/Topics 패널의 플러그인화, YAML 프로필 로딩.
 
@@ -439,7 +440,7 @@ MoveIt 뷰:
 
 Viz의 **MoveIt** 도킹 패널/탭은 `default-ws/viz/qt/plugins/moveit_plugin.cpp` 플러그인이다.
 코어 `srf/viz/qt`에는 MoveIt이 없고, 프로젝트 Viz 앱에서만 로드한다.
-계산은 Pi의 `srf::moveit::MoveGroup` 노드가 하고, Viz는 `move_action` 액션/서비스
+계산은 Pi의 `srf::manipulation::MoveGroup` 노드가 하고, Viz는 `move_action` 액션/서비스
 클라이언트로 명령하고 `moveit_*` 상태 토픽을 구독한다.
 내부는 ROS 2처럼 플러그인으로 나뉜다:
 
@@ -522,8 +523,8 @@ cmake --build default-ws/build --target srf_default_ws_real -j
   `move_group/scrub` 서비스
 - 상태: `moveit_status`, `moveit_state`, `moveit_target_pose`, `moveit_arm`, `moveit_path`
 
-핵심 계산은 `srf/engine/core/manipulation/arm_chain.cpp`, MoveIt 플러그인/노드는
-`srf/engine/include/srf/nodes/moveit/`와 `srf/engine/core/nodes/moveit/move_group.cpp`에 있다.
+핵심 계산은 `../srf-libs/srf-manipulation/src/arm_chain.cpp`, MoveIt 플러그인/노드는
+`../srf-libs/srf-manipulation/include/srf/manipulation/`와 `src/move_group.cpp`에 있다.
 control 레이어는 `srf/engine/include/srf/control/`, 실기 하드웨어 플러그인은
 `../srf-libs/opencr-srf` 의 `OpenCrControl`이고 `default-ws/engine/main.cpp`에서 조립한다.
 LDS-03은 `../srf-libs/lds03-srf` 의 물리 장치 `Lds03Device`와

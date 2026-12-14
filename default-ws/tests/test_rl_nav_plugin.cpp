@@ -2,9 +2,9 @@
 #include <vector>
 
 #include "srf/msgs.hpp"
-#include "srf/nodes/nav2/controller_server.hpp"
-#include "srf/nodes/nav2/controllers/controller.hpp"
-#include "srf/nodes/nav2/costmap/costmap_2d_ros.hpp"
+#include "srf/nav/controller_server.hpp"
+#include "srf/nav/controllers/controller.hpp"
+#include "srf/nav/costmap/costmap_2d_ros.hpp"
 
 #include "nodes/rl_nav/rl_nav_controller.hpp"
 
@@ -28,7 +28,7 @@ SRF_TEST(rl_nav_plugin_publishes_status_and_diagnostics) {
         got_diagnostics = true;
       });
 
-  srf::nodes::nav2::Costmap2DROS local(
+  srf::nav::Costmap2DROS local(
       context, "local_costmap",
       {{"global_frame", "odom"},
        {"robot_base_frame", "base_footprint"},
@@ -38,10 +38,10 @@ SRF_TEST(rl_nav_plugin_publishes_status_and_diagnostics) {
        {"height", 2.0},
        {"resolution", 0.05}});
 
-  srf::nodes::nav2::ControllerRegistry registry = srf::nodes::nav2::builtin_controllers();
+  srf::nav::ControllerRegistry registry = srf::nav::builtin_controllers();
   registry.add("rl_nav_controller::RlNavController",
                [] { return std::make_unique<srf_default_ws::RlNavController>(); });
-  srf::nodes::nav2::ControllerServer server(
+  srf::nav::ControllerServer server(
       context, local, "controller_server",
       {{"controller_plugins", std::vector<std::string>{"FollowPath"}},
        {"FollowPath.plugin", std::string("rl_nav_controller::RlNavController")},

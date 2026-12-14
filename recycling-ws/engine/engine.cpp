@@ -23,26 +23,26 @@
 #endif
 #include "srf/control/controller_manager.hpp"
 #include "srf/nodes/cartographer.hpp"
-#include "srf/nodes/collision_monitor.hpp"
+#include "srf/nav/collision_monitor.hpp"
 #include "srf/nodes/ekf.hpp"
-#include "srf/nodes/map/map_catalog.hpp"
-#include "srf/nodes/map/map_saver.hpp"
-#include "srf/nodes/explore/frontier_explorer.hpp"
+#include "srf/nav/map_catalog.hpp"
+#include "srf/nav/map_saver.hpp"
+#include "srf/nav/explore/frontier_explorer.hpp"
 #include "srf/nodes/map/map_marker.hpp"
-#include "srf/nodes/map/map_server.hpp"
-#include "srf/nodes/moveit/move_group.hpp"
-#include "srf/nodes/moveit/moveit_executor.hpp"
-#include "srf/nodes/moveit/moveit_planner.hpp"
-#include "srf/nodes/nav2/behavior_server.hpp"
-#include "srf/nodes/nav2/bt_navigator.hpp"
-#include "srf/nodes/nav2/controller_server.hpp"
-#include "srf/nodes/nav2/costmap/costmap_2d_ros.hpp"
-#include "srf/nodes/nav2/planner_server.hpp"
+#include "srf/nav/map_server.hpp"
+#include "srf/manipulation/move_group.hpp"
+#include "srf/manipulation/moveit_executor.hpp"
+#include "srf/manipulation/moveit_planner.hpp"
+#include "srf/nav/behavior_server.hpp"
+#include "srf/nav/bt_navigator.hpp"
+#include "srf/nav/controller_server.hpp"
+#include "srf/nav/costmap/costmap_2d_ros.hpp"
+#include "srf/nav/planner_server.hpp"
 #include "srf/nodes/robot_state_publisher.hpp"
 #include "srf/nodes/twist_mux.hpp"
 #include "srf/nodes/joint_state_mux.hpp"
-#include "srf/nodes/arm_servo.hpp"
-#include "srf/nodes/velocity_smoother.hpp"
+#include "srf/manipulation/arm_servo.hpp"
+#include "srf/nav/velocity_smoother.hpp"
 #include "srf/msgs.hpp"
 #include "srf/qos.hpp"
 #include "srf/sensor/sensor_manager.hpp"
@@ -217,7 +217,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   const std::vector<double> arm_upper_limits(kArmUpper.begin(), kArmUpper.end());
   if (options_.enable_arm) {
     joint_mux_ = std::make_unique<srf::nodes::JointStateMux>(context_, "joint_state_mux");  // 기본: moveit 10 · servo 40 · mission 50 · teleop 100 → arm_joint_command
-    arm_servo_ = std::make_unique<srf::nodes::ArmServo>(
+    arm_servo_ = std::make_unique<srf::manipulation::ArmServo>(
         context_, "arm_servo",
         std::map<std::string, srf::ParamValue>{{"lower_limits", arm_lower_limits}, {"upper_limits", arm_upper_limits}});
   }
@@ -273,11 +273,11 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
       moveit_parameters["pose_names"] = names;
     }
     // nav2처럼 planning(planner)과 실행(executor)을 별도 노드로 나눈다.
-    moveit_planner_ = std::make_unique<srf::moveit::MoveItPlanner>(
+    moveit_planner_ = std::make_unique<srf::manipulation::MoveItPlanner>(
         context_, "moveit_planner", moveit_parameters);
-    moveit_executor_ = std::make_unique<srf::moveit::MoveItExecutor>(
+    moveit_executor_ = std::make_unique<srf::manipulation::MoveItExecutor>(
         context_, "moveit_executor", moveit_parameters);
-    move_group_ = std::make_unique<srf::moveit::MoveGroup>(
+    move_group_ = std::make_unique<srf::manipulation::MoveGroup>(
         context_, "move_group", moveit_parameters);
   }
 
@@ -297,15 +297,15 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
             {"map_publish_period_sec", 2.0},
             {"tf_publish_period_sec", 0.02},
             {"tf_smoothing", 0.35}});
-    map_server_ = std::make_unique<srf::nodes::MapServer>(
+    map_server_ = std::make_unique<srf::nav::MapServer>(
         context_, "map_server",
         std::map<std::string, srf::ParamValue>{{"maps_directory", options_.maps_dir}});
-    map_saver_ = std::make_unique<srf::nodes::MapSaver>(
+    map_saver_ = std::make_unique<srf::nav::MapSaver>(
         context_, "map_saver",
         std::map<std::string, srf::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
     map_marker_ = std::make_unique<srf::nodes::MapMarker>(context_, "map_marker");
-    map_catalog_ = std::make_unique<srf::nodes::MapCatalog>(
+    map_catalog_ = std::make_unique<srf::nav::MapCatalog>(
         context_, "map_catalog",
         std::map<std::string, srf::ParamValue>{
             {"maps_directory", options_.maps_dir},
@@ -324,7 +324,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   // 원점(바퀴 축)이 앞쪽이라 뒤로 0.197, 앞으로 0.069. 원(robot_radius)으로는 회전·후진 때 뒤 꼭짓점(반경 0.24 m)이 벽·상자에 닿는다.
   // 주면 Nav2 처럼 robot_radius 는 안 쓰고, inscribed(0.069) 로 팽창하고 controller·spin·backup 이 자세마다 몸 다각형으로 충돌을 본다.
   const std::string footprint = "[[0.069, 0.133], [0.069, -0.133], [-0.197, -0.133], [-0.197, 0.133]]";
-  global_costmap_ = std::make_unique<srf::nodes::nav2::Costmap2DROS>(
+  global_costmap_ = std::make_unique<srf::nav::Costmap2DROS>(
       context_, "global_costmap",
       std::map<std::string, srf::ParamValue>{
           {"global_frame", std::string("map")},
@@ -342,7 +342,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           //   주의: 2026-12-07 에 0.25 · 4.0 으로 키웠던 까닭 — 0.1 이면 경로가 벽에 붙어 제자리 회전 때 몸 뒤 모서리 (반경 0.24 m) 가 벽 끝 기둥에 닿았다
           {"inflation_radius", 0.1},
           {"cost_scaling_factor", 1.0}});
-  local_costmap_ = std::make_unique<srf::nodes::nav2::Costmap2DROS>(
+  local_costmap_ = std::make_unique<srf::nav::Costmap2DROS>(
       context_, "local_costmap",
       std::map<std::string, srf::ParamValue>{
           {"global_frame", std::string("odom")},
@@ -363,7 +363,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"inflation_radius", 0.1},  // 최소값으로 (사용자 지시 2026-12-06)
           {"cost_scaling_factor", 1.0}});
 
-  planner_ = std::make_unique<srf::nodes::nav2::PlannerServer>(
+  planner_ = std::make_unique<srf::nav::PlannerServer>(
       context_, *global_costmap_, "planner_server",
       std::map<std::string, srf::ParamValue>{
           {"planner_plugins", std::vector<std::string>{"GridBased", "Theta", "Smac2D",
@@ -374,12 +374,12 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"SmacHybrid.plugin", std::string("nav2_smac_planner::SmacPlannerHybrid")},
           {"SmacHybrid.minimum_turning_radius", 0.2}});
 
-  srf::nodes::nav2::ControllerRegistry controller_registry =
-      srf::nodes::nav2::builtin_controllers();
+  srf::nav::ControllerRegistry controller_registry =
+      srf::nav::builtin_controllers();
   // RPP (2026-12-08 실기): MPPI 로 두 판 돌려 보니 제자리 한 바퀴 넘게 5번 (RPP 판 0번) · 넣은 수도 같거나 적어 되돌렸다
   std::string follow_plugin =
       "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController";
-  controller_ = std::make_unique<srf::nodes::nav2::ControllerServer>(
+  controller_ = std::make_unique<srf::nav::ControllerServer>(
       context_, *local_costmap_, "controller_server",
       std::map<std::string, srf::ParamValue>{
           {"controller_plugins", std::vector<std::string>{"FollowPath"}},
@@ -407,15 +407,15 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"max_angular_accel", 0.0}},
       controller_registry);
   // local_costmap 을 주면 spin·backup 도 footprint 로 돌/물러날 자리를 보고, 닿으면 멈추고 실패한다
-  behavior_ = std::make_unique<srf::nodes::nav2::BehaviorServer>(
+  behavior_ = std::make_unique<srf::nav::BehaviorServer>(
       context_, *local_costmap_, "behavior_server", std::map<std::string, srf::ParamValue>{{"cmd_vel_topic", std::string("cmd_vel_nav")}});
-  bt_navigator_ = std::make_unique<srf::nodes::nav2::BtNavigator>(
+  bt_navigator_ = std::make_unique<srf::nav::BtNavigator>(
       context_, "bt_navigator",
       std::map<std::string, srf::ParamValue>{{"replanning_period", 1.0},
                                                {"number_of_recoveries", std::int64_t{3}},
                                                {"recovery_backup", true}});
   // 탐사: SLAM 지도의 프론티어를 따라 돈다 (viz 등에서 부른다)
-  explorer_ = std::make_unique<srf::nodes::FrontierExplorer>(
+  explorer_ = std::make_unique<srf::nav::FrontierExplorer>(
       context_, "explore", std::map<std::string, srf::ParamValue>{{"robot_base_frame", std::string("base_footprint")}});
   nav_cell_planner_ = std::make_unique<NavCellPlanner>(context_);  // 셀 사이 이동 (bt_navigator 의 navigate_through_poses)
   }  // enable_nav2
@@ -437,7 +437,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"teleop.topic", std::string("cmd_vel_teleop")},
           {"teleop.priority", std::int64_t{100}},
           {"teleop.timeout", 0.5}});
-  smoother_ = std::make_unique<srf::nodes::VelocitySmoother>(
+  smoother_ = std::make_unique<srf::nav::VelocitySmoother>(
       context_, "velocity_smoother",
       std::map<std::string, srf::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_mux")},
@@ -450,7 +450,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"frequency", 100.0},
           {"input_timeout", 0.5}});
   if (options_.enable_collision_monitor) {
-  collision_ = std::make_unique<srf::nodes::CollisionMonitor>(
+  collision_ = std::make_unique<srf::nav::CollisionMonitor>(
       context_, "collision_monitor",
       std::map<std::string, srf::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_smoothed")},

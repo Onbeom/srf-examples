@@ -14,9 +14,9 @@
 #include "srf/manipulation/arm_chain.hpp"
 #include "srf/tf/math.hpp"
 #include "srf/context.hpp"
-#include "srf/nodes/moveit/move_group.hpp"
-#include "srf/nodes/moveit/moveit_executor.hpp"
-#include "srf/nodes/moveit/moveit_planner.hpp"
+#include "srf/manipulation/move_group.hpp"
+#include "srf/manipulation/moveit_executor.hpp"
+#include "srf/manipulation/moveit_planner.hpp"
 #include "srf/msgs.hpp"
 #include "srf/node.hpp"
 #include "srf/control/controller_manager.hpp"
@@ -176,9 +176,9 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
       {"controller_manager.plugin", std::string("srf_moveit/SimpleControllerManager")},
       {"controller_manager.action",
        std::string("joint_trajectory_controller/follow_joint_trajectory")}};
-  srf::moveit::MoveItPlanner planner_node(context, "moveit_planner", moveit_parameters);
-  srf::moveit::MoveItExecutor executor_node(context, "moveit_executor", moveit_parameters);
-  srf::moveit::MoveGroup move_group(context, "move_group", moveit_parameters);
+  srf::manipulation::MoveItPlanner planner_node(context, "moveit_planner", moveit_parameters);
+  srf::manipulation::MoveItExecutor executor_node(context, "moveit_executor", moveit_parameters);
+  srf::manipulation::MoveGroup move_group(context, "move_group", moveit_parameters);
 
   srf::Node monitor(context, "monitor");
   std::mutex status_mutex;
@@ -207,7 +207,7 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
 
   const double yaw = std::atan2(target.y, target.x + 0.08);
   const double pitch = pitch_deg * 3.14159265358979323846 / 180.0;
-  srf::msgs::moveit::MoveGroupGoal target_goal;
+  srf::manipulation::MoveGroupGoal target_goal;
   target_goal.target_pose.header = srf::msgs::Header{0.0, "base_link"};
   target_goal.target_pose.pose.position = {target.x, target.y, target.z};
   target_goal.target_pose.pose.orientation = srf::tfmath::from_rpy(0.0, pitch, yaw);
@@ -215,24 +215,24 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
   target_goal.grip = 0.0;
   target_goal.plan_only = true;
   {
-    srf::ActionClient<srf::msgs::moveit::MoveGroupGoal, srf::msgs::moveit::MoveGroupFeedback,
-                        srf::msgs::moveit::MoveGroupResult>
-        planner(context, srf::msgs::moveit::MOVE_ACTION);
+    srf::ActionClient<srf::manipulation::MoveGroupGoal, srf::manipulation::MoveGroupFeedback,
+                        srf::manipulation::MoveGroupResult>
+        planner(context, srf::manipulation::MOVE_ACTION);
     const auto handle = planner.send_goal(target_goal);
     const auto result = handle->result(5.0);
     CHECK(result.status == srf::GoalStatus::Succeeded);
     CHECK(result.result.has_value());
-    CHECK_EQ(srf::msgs::moveit::MoveGroupResult::NONE,
-             std::any_cast<srf::msgs::moveit::MoveGroupResult>(result.result).error_code);
+    CHECK_EQ(srf::manipulation::MoveGroupResult::NONE,
+             std::any_cast<srf::manipulation::MoveGroupResult>(result.result).error_code);
   }
   CHECK(wait_until([&] { return status_contains("Plan OK"); }, 5.0));
 
   const double before = hardware->command("joint2");
   target_goal.plan_only = false;
   {
-    srf::ActionClient<srf::msgs::moveit::MoveGroupGoal, srf::msgs::moveit::MoveGroupFeedback,
-                        srf::msgs::moveit::MoveGroupResult>
-        executor(context, srf::msgs::moveit::MOVE_ACTION);
+    srf::ActionClient<srf::manipulation::MoveGroupGoal, srf::manipulation::MoveGroupFeedback,
+                        srf::manipulation::MoveGroupResult>
+        executor(context, srf::manipulation::MOVE_ACTION);
     const auto handle = executor.send_goal(target_goal);
     const auto result = handle->result(20.0);
     CHECK(result.status == srf::GoalStatus::Succeeded);
@@ -244,18 +244,18 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
   }
 
   // move_action 액션도 같은 스택으로 동작한다 (joint goal, joint-space).
-  srf::ActionClient<srf::msgs::moveit::MoveGroupGoal, srf::msgs::moveit::MoveGroupFeedback,
-                      srf::msgs::moveit::MoveGroupResult>
-      client(context, srf::msgs::moveit::MOVE_ACTION);
-  srf::msgs::moveit::MoveGroupGoal action_goal;
+  srf::ActionClient<srf::manipulation::MoveGroupGoal, srf::manipulation::MoveGroupFeedback,
+                      srf::manipulation::MoveGroupResult>
+      client(context, srf::manipulation::MOVE_ACTION);
+  srf::manipulation::MoveGroupGoal action_goal;
   action_goal.joint_goal = {0.0, 0.0, 0.0, 0.0};
   action_goal.cartesian = false;
   const auto handle = client.send_goal(action_goal);
   const auto action_result = handle->result(20.0);
   CHECK(action_result.status == srf::GoalStatus::Succeeded);
   CHECK(action_result.result.has_value());
-  CHECK_EQ(srf::msgs::moveit::MoveGroupResult::NONE,
-           std::any_cast<srf::msgs::moveit::MoveGroupResult>(action_result.result).error_code);
+  CHECK_EQ(srf::manipulation::MoveGroupResult::NONE,
+           std::any_cast<srf::manipulation::MoveGroupResult>(action_result.result).error_code);
   CHECK(wait_until([&] { return std::abs(hardware->command("joint1")) < 1e-6; }, 2.0));
 }
 

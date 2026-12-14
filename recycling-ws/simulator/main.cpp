@@ -31,7 +31,7 @@
 #include "srf/util/json.hpp"
 #include "srf/context.hpp"
 #include "srf/msgs.hpp"
-#include "srf/msgs/nav2_srv.hpp"
+#include "srf/nav/map_srv.hpp"
 #include "srf/node.hpp"
 #include "srf/qos.hpp"
 #include "srf/tf/math.hpp"

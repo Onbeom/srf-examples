@@ -163,8 +163,8 @@ std::optional<CellPlan> plan_route(const srf::msgs::MapMarkers& markers, const s
   return route;
 }
 
-srf::msgs::nav2::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const srf::msgs::Header& header) {
-  srf::msgs::nav2::NavigateThroughPosesGoal nav;
+srf::nav::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const srf::msgs::Header& header) {
+  srf::nav::NavigateThroughPosesGoal nav;
   for (const auto& w : plan.waypoints) {
     srf::msgs::PoseStamped pose;
     pose.header = header;
@@ -177,8 +177,8 @@ srf::msgs::nav2::NavigateThroughPosesGoal through_poses_goal(const CellPlan& pla
 
 NavCellPlanner::NavCellPlanner(srf::Context& context) : Node(context, "nav_cell_planner") {
   tf_listener_ = std::make_unique<srf::TransformListener>(tf_buffer_, *this);
-  through_ = std::make_unique<ThroughClient>(context, srf::msgs::nav2::NAVIGATE_THROUGH_POSES_ACTION);
-  compute_ = std::make_unique<ComputeClient>(context, srf::msgs::nav2::COMPUTE_PATH_THROUGH_POSES_ACTION);
+  through_ = std::make_unique<ThroughClient>(context, srf::nav::NAVIGATE_THROUGH_POSES_ACTION);
+  compute_ = std::make_unique<ComputeClient>(context, srf::nav::COMPUTE_PATH_THROUGH_POSES_ACTION);
   markers_subscription_ = subscribe<srf::msgs::MapMarkers>("map_markers", [this](const srf::msgs::MapMarkers& m) {
     std::lock_guard<std::mutex> lock(mutex_);
     markers_ = m;
@@ -274,7 +274,7 @@ srf::msgs::String NavCellPlanner::handle(const srf::msgs::String& request, Mode 
     from.pose.position = {start.x, start.y, 0.0};
     from.pose.orientation = srf::tfmath::from_yaw(start.theta);
     for (std::size_t i = 0; i < nav.poses.size(); ++i) {
-      srf::msgs::nav2::ComputePathThroughPosesGoal compute;
+      srf::nav::ComputePathThroughPosesGoal compute;
       compute.goals = {nav.poses[i]};
       compute.start = from;
       compute.use_start = true;
@@ -283,7 +283,7 @@ srf::msgs::String NavCellPlanner::handle(const srf::msgs::String& request, Mode 
         const auto handle = compute_->send_goal(compute);
         if (!handle->accepted()) throw std::runtime_error("bt_navigator 가 거부");
         const auto done = handle->result(10.0);
-        const auto* r = std::any_cast<srf::msgs::nav2::ComputePathThroughPosesResult>(&done.result);
+        const auto* r = std::any_cast<srf::nav::ComputePathThroughPosesResult>(&done.result);
         if (r == nullptr) throw std::runtime_error("bt_navigator 답이 없다 (10 s)");
         if (r->error_code != 0) throw std::runtime_error(r->error_msg.empty() ? "경로 없음 (code " + std::to_string(r->error_code) + ")" : r->error_msg);
         for (const auto& p : r->path.poses) {

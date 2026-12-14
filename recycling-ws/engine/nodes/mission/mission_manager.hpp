@@ -27,7 +27,7 @@
 #include "srf/net/rpc.hpp"
 #include "srf/net/rpc_codec.hpp"
 #include "srf/node.hpp"
-#include "srf/nodes/moveit/move_group.hpp"
+#include "srf/manipulation/move_group.hpp"
 #include "srf/tf/tf.hpp"
 #include "srf/tf/tf_ros.hpp"
 #include "srf/util/json.hpp"
@@ -146,8 +146,8 @@ class MissionManager final : public srf::Node {
  private:
   using Server = srf::ActionServer<srf::msgs::String, srf::msgs::String, srf::msgs::String>;
   using Handle = srf::ServerGoalHandle<srf::msgs::String, srf::msgs::String>;
-  using MoveClient = srf::ActionClient<srf::msgs::moveit::MoveGroupGoal, srf::msgs::moveit::MoveGroupFeedback,
-                                       srf::msgs::moveit::MoveGroupResult>;
+  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal, srf::manipulation::MoveGroupFeedback,
+                                       srf::manipulation::MoveGroupResult>;
   struct Blocker {
     std::string name, category;
     srf::msgs::Point front;   // 막은 라이다 점 (base_link)
@@ -157,8 +157,8 @@ class MissionManager final : public srf::Node {
     srf::msgs::Vector3 size;  // 마커 크기 (depth 로 잰 길이·폭·높이)
   };
   using VlaClient = srf::ActionClient<srf::msgs::String, srf::msgs::String, srf::msgs::String>;  // vla_pilot 의 vla_pick
-  using ThroughClient = srf::ActionClient<srf::msgs::nav2::NavigateThroughPosesGoal, srf::msgs::nav2::NavigateThroughPosesFeedback,
-                                          srf::msgs::nav2::NavigateThroughPosesResult>;
+  using ThroughClient = srf::ActionClient<srf::nav::NavigateThroughPosesGoal, srf::nav::NavigateThroughPosesFeedback,
+                                          srf::nav::NavigateThroughPosesResult>;
   enum class Drive { Arrived, Found, Stopped, Failed };
   struct Target {  // 찾은 물체 (object_detector 마커 — depth 로 잰 자리·긴 축·크기)
     std::string name, category;
@@ -261,7 +261,7 @@ class MissionManager final : public srf::Node {
   std::optional<srf::msgs::Point> front();                 // 원본 scan 으로 몸 앞 통로의 가장 가까운 점 (base_link)
   std::optional<Blocker> blocker(double stop_x);           // 그 점이 stop_x 보다 가깝고 검출한 물체면
   bool clear_aside(Handle& handle, int generation, const Blocker& b, std::string& error);  // 붙어서 팔로 옆으로 쓴다
-  bool arm(Handle& handle, int generation, srf::msgs::moveit::MoveGroupGoal goal, std::string& error, const std::function<bool()>& stop = {});  // stop 이 참이면 그 자리에서 멈춘다 (false)
+  bool arm(Handle& handle, int generation, srf::manipulation::MoveGroupGoal goal, std::string& error, const std::function<bool()>& stop = {});  // stop 이 참이면 그 자리에서 멈춘다 (false)
   bool arm_pose(Handle& handle, int generation, const std::array<double, 4>& q, const std::string& preset, std::string& error);  // 관절 자세 또는 자세 이름 (poses_ — stow · cruise …)
   // prefer: 먼저 해 볼 손목 각 (도, 아래로 +) — 서 있는 것 집기는 88 (위에서), 그 밖 60
   bool arm_to(Handle& handle, int generation, const srf::msgs::Point& tcp, double grip, double speed, std::string& error, double prefer = 60.0);
