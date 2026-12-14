@@ -6,7 +6,7 @@ An Ubuntu 26.04 container to build and test the srf stack with GCC, and to see t
 - Qt6 Core/Gui/Widgets (QPA offscreen, xcb)
 - Xvfb + openbox + x11vnc + noVNC (a desktop in the browser), scrot for screenshots
 
-Sources are not baked into the image: the host `srf-examples/` checkout (with `git submodule update --init`) is mounted at `/workspace`. The default working directory is `/workspace/srf-libs/srf`.
+Sources are not baked into the image: the host `srf-examples/` checkout (with `git submodule update --init`) is mounted at `/workspace`. The default working directory is `/workspace/libs/srf`.
 
 ## 1. Image
 
@@ -23,7 +23,7 @@ Sources are not baked into the image: the host `srf-examples/` checkout (with `g
 ./docker/compile.sh RelWithDebInfo --clean
 ```
 
-Inside the container (`/workspace/srf-libs/srf`) this runs a workspace build of srf — srf-engine, srf-viz and srf-simulator next to it are built too — and its tests:
+Inside the container (`/workspace/libs/srf`) this runs a workspace build of srf — srf-engine, srf-viz and srf-simulator next to it are built too — and its tests:
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=g++

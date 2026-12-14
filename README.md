@@ -10,7 +10,7 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 ## Layout
 
 ```
-srf-libs/                 srf libraries, as git submodules
+libs/                     the libraries and tools these examples use, as git submodules
   srf/                    the srf command (topic · service · bag), srf::bag recording, and the family's docs
   srf-engine/             the core library: nodes, topics, TF, actions, control, SLAM, maps
   srf-nav/                navigation: Nav2-style stack, navigator, velocity smoother, collision monitor
@@ -20,13 +20,14 @@ srf-libs/                 srf libraries, as git submodules
   opencr-srf/             ROBOTIS OpenCR driver (wheels, arm, IMU) + board firmware
   lds03-srf/              ROBOTIS LDS-03 lidar driver
   realsense-srf/          Intel RealSense D400 camera driver
+  data-studio/            robot learning data: detection labels (the labeler); imitation-learning episodes next
 recycling-ws/             example: recycling-sorting robot
 default-ws/               example: base TurtleBot3 workspace
 ```
 
 Not a submodule: the [ROS 2 bridge](https://github.com/dooboostore-robotics/ros2-bridge-srf) — the examples don't need it. To build an example with `-D<APP>_WITH_ROS2=ON`, clone it next to srf-examples (`../ros2-bridge-srf`).
 
-The examples find the libraries at `../srf-libs/<name>`; each library also builds on its own (see its README).
+The examples find the libraries at `../libs/<name>`; each library also builds on its own (see its README).
 
 ## Getting started
 
@@ -52,5 +53,5 @@ Requirements and the full setup (Python environments, models, AI servers, deploy
 The submodules are pinned to the commits these examples were tested with. To move to the latest:
 
 ```bash
-git submodule update --remote srf-libs/srf     # or any other srf-libs/<name>
+git submodule update --remote libs/srf     # or any other libs/<name>
 ```

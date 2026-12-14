@@ -6,7 +6,6 @@ compile_commands.json
 snapshot/
 
 # labeler 전용 venv / 내려받은 YOLO 가중치
-data-maker/labeler/.venv/
 artifacts/models/yolo/
 yolo*.pt
 artifacts/models/sam2/

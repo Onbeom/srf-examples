@@ -1,36 +1,40 @@
-[submodule "srf-libs/srf"]
-	path = srf-libs/srf
-	url = git@github.com:dooboostore-robotics/srf.git
+[submodule "libs/srf"]
+	path = libs/srf
+	url = https://github.com/dooboostore-robotics/srf.git
 	branch = main
-[submodule "srf-libs/srf-simulator"]
-	path = srf-libs/srf-simulator
-	url = git@github.com:dooboostore-robotics/srf-simulator.git
+[submodule "libs/srf-simulator"]
+	path = libs/srf-simulator
+	url = https://github.com/dooboostore-robotics/srf-simulator.git
 	branch = main
-[submodule "srf-libs/realsense-srf"]
-	path = srf-libs/realsense-srf
-	url = git@github.com:dooboostore-robotics/realsense-srf.git
+[submodule "libs/realsense-srf"]
+	path = libs/realsense-srf
+	url = https://github.com/dooboostore-robotics/realsense-srf.git
 	branch = main
-[submodule "srf-libs/lds03-srf"]
-	path = srf-libs/lds03-srf
-	url = git@github.com:dooboostore-robotics/lds03-srf.git
+[submodule "libs/lds03-srf"]
+	path = libs/lds03-srf
+	url = https://github.com/dooboostore-robotics/lds03-srf.git
 	branch = main
-[submodule "srf-libs/opencr-srf"]
-	path = srf-libs/opencr-srf
-	url = git@github.com:dooboostore-robotics/opencr-srf.git
+[submodule "libs/opencr-srf"]
+	path = libs/opencr-srf
+	url = https://github.com/dooboostore-robotics/opencr-srf.git
 	branch = main
-[submodule "srf-libs/srf-engine"]
-	path = srf-libs/srf-engine
-	url = git@github.com:dooboostore-robotics/srf-engine.git
+[submodule "libs/srf-engine"]
+	path = libs/srf-engine
+	url = https://github.com/dooboostore-robotics/srf-engine.git
 	branch = main
-[submodule "srf-libs/srf-viz"]
-	path = srf-libs/srf-viz
-	url = git@github.com:dooboostore-robotics/srf-viz.git
+[submodule "libs/srf-viz"]
+	path = libs/srf-viz
+	url = https://github.com/dooboostore-robotics/srf-viz.git
 	branch = main
-[submodule "srf-libs/srf-nav"]
-	path = srf-libs/srf-nav
-	url = git@github.com:dooboostore-robotics/srf-nav.git
+[submodule "libs/srf-nav"]
+	path = libs/srf-nav
+	url = https://github.com/dooboostore-robotics/srf-nav.git
 	branch = main
-[submodule "srf-libs/srf-manipulation"]
-	path = srf-libs/srf-manipulation
-	url = git@github.com:dooboostore-robotics/srf-manipulation.git
+[submodule "libs/srf-manipulation"]
+	path = libs/srf-manipulation
+	url = https://github.com/dooboostore-robotics/srf-manipulation.git
+	branch = main
+[submodule "libs/data-studio"]
+	path = libs/data-studio
+	url = https://github.com/dooboostore-robotics/data-studio.git
 	branch = main

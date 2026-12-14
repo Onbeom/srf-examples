@@ -21,7 +21,7 @@ git -C "$root" fetch -q origin
 git -C "$wt" checkout -q -- .  # 배포용 트리 — 여기서 고친 것은 없어야 한다
 old="$(git -C "$wt" rev-parse HEAD)"
 git -C "$wt" checkout -q --detach "$ref"
-git -C "$wt" submodule update -q --init srf-libs/srf srf-libs/srf-simulator srf-libs/opencr-srf srf-libs/lds03-srf srf-libs/realsense-srf
+git -C "$wt" submodule update -q --init libs/srf libs/srf-simulator libs/opencr-srf libs/lds03-srf libs/realsense-srf
 new="$(git -C "$wt" rev-parse --short HEAD)"
 echo "[ship] $new $(git -C "$wt" log -1 --format=%s | cut -c1-80)"
 
@@ -41,6 +41,6 @@ else
   echo "[ship] 엔진이 안 떴다 — pak:$dst/artifacts/logs/engine.log" >&2
   exit 1
 fi
-if ! git -C "$wt" diff --quiet "$old" HEAD -- recycling-ws/viz srf-libs/srf; then
+if ! git -C "$wt" diff --quiet "$old" HEAD -- recycling-ws/viz libs/srf; then
   echo "[ship] viz 가 바뀌었다 — PC 의 viz 를 다시 켠다: cd $ws && ./run-viz-web.sh (화면만 바뀐 것은 새로고침으로 충분)"
 fi

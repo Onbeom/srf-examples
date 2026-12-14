@@ -8,7 +8,7 @@ Images come from two sources, and labels are added with one tool. All three shar
 | **maker** (PC, Qt app) | Connects to the real robot (or simulator), moves it through a fixed sequence and saves D435 color · depth (· Pi camera) | `data-maker/maker/` |
 | **engines/engine-pi** | Minimal robot-side engine that maker connects to (lidar, map, Nav2, MoveIt off) | `data-maker/engines/engine-pi/` |
 | **engines/engine-simulator-detector** | Generates images + ground-truth labels in one go from the simulator (no robot) | `data-maker/engines/engine-simulator-detector/` |
-| **labeler** (web) | Adds bbox labels to session images and exports a training dataset (train/val/test) | `data-maker/labeler/` |
+| **labeler** (web) | Adds bbox labels to session images and exports a training dataset (train/val/test) | [data-studio](https://github.com/dooboostore-robotics/data-studio) (`libs/data-studio`), started by `data-maker/run-labeler.sh` |
 
 Why split it this way: simulator images come with free ground truth but look different from real photos. Real photos must be labeled by hand.
 With a shared session format, the two can be mixed and exported together (`export.py --session sim real …`).
@@ -171,15 +171,14 @@ Details: [engines/engine-simulator-detector/README.md](engines/engine-simulator-
 ## 3. labeler — labeling and export
 
 ```bash
-./data-maker/labeler/setting-venv.sh     # once
-./data-maker/run-labeler.sh              # → http://127.0.0.1:7860/   stop: ./data-maker/stop-labeler.sh
+./data-maker/run-labeler.sh              # → http://127.0.0.1:7860/   stop: ./data-maker/stop-labeler.sh  (the first run sets up libs/data-studio/.venv)
 ```
 
 The labeler opens **only sessions under `artifacts/data-maker/labeling/`**.
 - Simulator sessions (`engines/…`) are copied into `labeling/` with the labeler's **가져오기** (Import) (the original is left untouched).
 - maker sessions are either saved straight into `labeling/` (`OUT=artifacts/data-maker/labeling ./data-maker/run-maker.sh`) or moved there. Import only accepts sessions under `engines/`.
 
-Details: [labeler/README.md](labeler/README.md).
+The labeler is the stand-alone tool [data-studio](https://github.com/dooboostore-robotics/data-studio); `run-labeler.sh` passes this app's classes (read from `ml/detector/train.py`, word aliases in `labeler-aliases.json`), session and dataset folders and the detector server (`--detect-url`). The session folder format both collectors write is data-studio's [session format](https://github.com/dooboostore-robotics/data-studio/blob/main/docs/session-format.md).
 
 ## 4. Generating VLM training Q&A (optional)
 

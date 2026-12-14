@@ -8,7 +8,7 @@
 # 1) srf_recycling_ws_real_steps: 라벨의 보이는 물체 → 엔진과 같은 step_prompt / rule_steps 로 step 샘플
 # 2) ml/vlm/vqa.py: step 샘플 + detect 샘플 → {train,val,test}.jsonl
 # 결과: <데이터셋>-vlm/{train,val,test}.jsonl  (ml/vlm/train.py --data 로 쓴다)
-# 데이터셋은 labeler 의 "학습 데이터 만들기" 버튼(또는 data-maker/labeler/export.py)이 만든 것.
+# 데이터셋은 labeler 의 "학습 데이터 만들기" 버튼(또는 libs/data-studio 의 data-studio export)이 만든 것.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

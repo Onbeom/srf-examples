@@ -16,8 +16,8 @@
 #     labels.jsonl "depth" · "depth_aligned" · "depth_camera" (fx·fy·cx·cy · color_from_depth t·r) / frames.jsonl "rs_depth" · "rs_depth_aligned"
 #   labels.jsonl 물체마다 "polygon": 보이는 윤곽 [[x,y],...] (원본 픽셀) · 카메라 내부값은 "camera" (fx·fy·cx·cy)
 #
-# labeler:  ./data-maker/labeler/run-labeler.sh       (세션 목록에 뜬다)
-# 학습셋:   data-maker/labeler/export.py --session artifacts/data-maker/engines/engine-simulator-detector/<SESSION> \
+# labeler:  ./data-maker/run-labeler.sh       (세션 목록에 뜬다 — data-studio)
+# 학습셋:   libs/data-studio/.venv/bin/data-studio export --session artifacts/data-maker/engines/engine-simulator-detector/<SESSION> \
 #             --out artifacts/datasets/data-maker/<이름> --all
 # sh(dash)로 실행하면 bash로 다시 실행한다 (pipefail 등 bash 문법).
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
@@ -275,5 +275,5 @@ PY
 
 log "완료: $S"
 du -sh "$S" 2>/dev/null || true
-log "labeler:  ./data-maker/labeler/run-labeler.sh"
-log "학습셋:   data-maker/labeler/export.py --session $S --out artifacts/datasets/data-maker/$SESSION --all"
+log "labeler:  ./data-maker/run-labeler.sh"
+log "학습셋:   ../libs/data-studio/.venv/bin/data-studio export --session $S --out artifacts/datasets/data-maker/$SESSION --all"

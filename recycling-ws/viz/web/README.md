@@ -8,7 +8,7 @@ browser ──HTTP/WebSocket (:8080, /ws)── srf_recycling_ws_viz_web (PC) �
 ```
 
 Why: robot topics are SRF binary frames that a browser cannot read directly. The gateway relays topics (frames passed through unchanged over WebSocket),
-and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../srf-libs/srf-viz/web/`);
+and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../libs/srf-viz/web/`);
 this folder only adds the **plugins and RPCs** specific to the recycling robot.
 
 ## Running
@@ -27,7 +27,7 @@ SRF_RECYCLING_WS_VIZ_HOST=10.42.0.203 ./run-viz-web.sh
 | `SRF_RECYCLING_WS_VIZ_WEB_BIND` | `0.0.0.0` | Bind address (reachable from other devices on the same network) |
 
 Remaining arguments are passed to the binary. Binary arguments: `--robot HOST:PORT` · `--port` · `--bind` · `--token` (same token as the robot) · `--www DIR`.
-Binary location: `$SRF_BUILD_DIR/viz/web/srf_recycling_ws_viz_web` (Linux `../srf-libs/srf/build/…`, macOS `../srf-libs/srf/build-mac/…` — `paths.sh`).
+Binary location: `$SRF_BUILD_DIR/viz/web/srf_recycling_ws_viz_web` (Linux `../libs/srf/build/…`, macOS `../libs/srf/build-mac/…` — `paths.sh`).
 
 With the simulator: `./run-simulator-vizweb.sh` (simulator :9000 + web :8080, log `/tmp/srf_recycling_ws_simulator_vizweb.log`);
 with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./stop-simulator-vizweb-ai.sh`). `./stop-simulator.sh` also stops the web Viz.
@@ -62,9 +62,9 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | 지도 마커 · 구역 (Map markers · zones) | core `markers` | Edit markers and zones |
 | 스케줄 (Schedule) | core `scheduler` | Action goals at set times |
 | Resources | core `resources` | CPU · RAM · temperature, etc. |
-| *OpenCR* | `../srf-libs/opencr-srf/viz/web` | Board status (`diagnostics` "OpenCR"): battery (3S 9.6–12.6 V, rough %) · wheel temperature and current · last error · link counters · uptime, buzzer Beep |
-| *LDS-03* | `../srf-libs/lds03-srf/viz/web` | Lidar status (`diagnostics` "LDS-03"): scans · bad packets · scan age, polar plot of the latest `scan` |
-| *RealSense* | `../srf-libs/realsense-srf/viz/web` | Camera status (`diagnostics` "RealSense D435"): color / depth fps and frame age · frame counts · serial · firmware; wrist depth processing (`depth_processor`): one toggle per step (mask, range, floor fit, body, gap filling) and this frame's floor correction and filled pixels |
+| *OpenCR* | `../libs/opencr-srf/viz/web` | Board status (`diagnostics` "OpenCR"): battery (3S 9.6–12.6 V, rough %) · wheel temperature and current · last error · link counters · uptime, buzzer Beep |
+| *LDS-03* | `../libs/lds03-srf/viz/web` | Lidar status (`diagnostics` "LDS-03"): scans · bad packets · scan age, polar plot of the latest `scan` |
+| *RealSense* | `../libs/realsense-srf/viz/web` | Camera status (`diagnostics` "RealSense D435"): color / depth fps and frame age · frame counts · serial · firmware; wrist depth processing (`depth_processor`): one toggle per step (mask, range, floor fit, body, gap filling) and this frame's floor correction and filled pixels |
 | **MoveIt** | `moveit.js` | HOME · STOW presets, Plan · Execute · Cancel, planner and controller selection, trajectory scrubbing (`moveit/*` RPCs) |
 | **Manipulator** | `manipulator.js` | Joint sliders (joint1–4 · gripper), torque for all or per joint, E-STOP, pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
 | **분리수거** (Recycling) | `recycle.js` | Recycle · stop · stop and return to start, mission policy selection (`recycle/policies`), handling of VLA failures, detection view, status (`recycle/status`), detection and VLA lines |
@@ -72,7 +72,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | **Object Detector** | `object_detector.js` | Detection view on/off, detection server and model selection (`object_detector/model`), requests · stats · last response |
 | **VLA** | `vla.js` | Grasp method (script · VLA server · cloude-ai) · server and model selection (`vla_pilot/model`), last result · requests · stats |
 
-Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 5 core plugins above; `slam`, `navigation` and `mapeditor` (and their `nav/*` · `map/*` RPCs) come from `../srf-libs/srf-nav/viz/web` (`srf::nav::viz::register_web_plugins`, see the srf-nav README "Viewer plugins").
+Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 5 core plugins above; `slam`, `navigation` and `mapeditor` (and their `nav/*` · `map/*` RPCs) come from `../libs/srf-nav/viz/web` (`srf::nav::viz::register_web_plugins`, see the srf-nav README "Viewer plugins").
 
 ## What the gateway does (`main.cpp`)
 

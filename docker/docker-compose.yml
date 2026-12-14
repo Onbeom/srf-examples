@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: srf:ubuntu-26.04
-    working_dir: /workspace/srf-libs/srf
+    working_dir: /workspace/libs/srf
     volumes:
       # Sources are not baked into the image: the host srf-examples checkout is mounted at /workspace.
       - ..:/workspace
@@ -22,7 +22,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: srf:ubuntu-26.04
-    working_dir: /workspace/srf-libs/srf
+    working_dir: /workspace/libs/srf
     volumes:
       - ..:/workspace
     ports:
@@ -37,7 +37,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: srf:ubuntu-26.04
-    working_dir: /workspace/srf-libs/srf
+    working_dir: /workspace/libs/srf
     volumes:
       - ..:/workspace
     environment:

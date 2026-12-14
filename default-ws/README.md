@@ -75,9 +75,9 @@ SLAM/Map, Navigation, MoveIt, RL 도킹이 기본으로 붙는다. 텔레옵/매
 
 기본 플러그인은 `project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,camera`이며
 `SRF_DEFAULT_WS_VIZ_PLUGINS`로 바꿀 수 있다. 코어 플러그인은 `teleop`, `resources`, 주행·지도 패널 `slam`·`navigation` 은
-`../srf-libs/srf-nav` 의 `viz/qt`, 팔 패널 `manipulator` 는 `../srf-libs/srf-manipulation` 의 `viz/qt` 가 주고 (각 README "Viewer plugins"), 프로젝트 플러그인은 `project_panel`, `moveit`, `rl_nav`, `ai`, `camera`다.
+`../libs/srf-nav` 의 `viz/qt`, 팔 패널 `manipulator` 는 `../libs/srf-manipulation` 의 `viz/qt` 가 주고 (각 README "Viewer plugins"), 프로젝트 플러그인은 `project_panel`, `moveit`, `rl_nav`, `ai`, `camera`다.
 하드웨어 패널 `opencr`·`lds03`·`realsense` 는 드라이버 저장소의 `viz/qt` 가 준다
-(`../srf-libs/<드라이버>/README.md` 의 "Viewer plugins" — `viz/qt/CMakeLists.txt` 가 드라이버 `viz/` 를 더하고 `main.cpp` 가 `register_qt_plugin` 을 부른다).
+(`../libs/<드라이버>/README.md` 의 "Viewer plugins" — `viz/qt/CMakeLists.txt` 가 드라이버 `viz/` 를 더하고 `main.cpp` 가 `register_qt_plugin` 을 부른다).
 
 Viz 단축키(한글 두벌식 레이아웃에서도 동작):
 
@@ -119,7 +119,7 @@ OPENCR_PORT=/dev/opencr LIDAR_PORT=/dev/tb3_lidar ./default-ws/run.sh
 ## 원격 viz (맥)
 
 ```bash
-cd srf-examples/srf-libs/srf
+cd srf-examples/libs/srf
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build -j
@@ -143,7 +143,7 @@ cmake --build build -j
 - 실기 URDF: `engine/description/urdf/turtlebot3_real.urdf`
 - 시뮬레이터 URDF: `simulator/robot/urdf/turtlebot3_real.urdf` (의도된 복제본, 공식 visual STL + collision 근사)
 - 장착: 3층 판 맨 앞 중앙, `base_link` 기준 `x=+0.047985, y=-0.000230, z=+0.130175`
-- OpenCR: joint1~4 = ID 11~14, gripper = ID 15 (`../srf-libs/opencr-srf/firmware/turtlebot_opencr/arm_config.h`)
+- OpenCR: joint1~4 = ID 11~14, gripper = ID 15 (`../libs/opencr-srf/firmware/turtlebot_opencr/arm_config.h`)
 - `joint_states`는 control `joint_state_broadcaster`가 바퀴+팔 관절을 모두 발행한다
 - 팔 명령은 MoveIt → `joint_trajectory_controller/follow_joint_trajectory` 액션으로 내려간다.
   수동 `arm_joint_command`(`sensor_msgs/JointState`)는 `arm_command_controller`(forward controller)가
@@ -397,7 +397,7 @@ Pi에 D435를 붙이면 `srf_default_ws_real`이 `librealsense2`를 찾았을 �
 ./run.sh --camera-rate 5 --camera-depth-rate 2
 ```
 
-- `../srf-libs/realsense-srf` (하위 모듈) — 물리 장치 `RealSenseDevice` (pipeline, JPEG 인코딩, 최신 프레임) + `RealSenseSensor` (`Image` 토픽 발행 + diagnostics)
+- `../libs/realsense-srf` (하위 모듈) — 물리 장치 `RealSenseDevice` (pipeline, JPEG 인코딩, 최신 프레임) + `RealSenseSensor` (`Image` 토픽 발행 + diagnostics)
 - 토픽: `camera/color/image_raw` (JPEG), `camera/depth/image_rect_raw` (16UC1 mm)
 - 웹 Viz **Camera** 탭에서 color/depth를 본다.
 
@@ -487,14 +487,14 @@ Viz의 **MoveIt** 도킹 패널/탭은 `default-ws/viz/qt/plugins/moveit_plugin.
 ### 녹화 · 실시간 보기 (srf 명령)
 
 ```bash
-./build.sh tools                                              # srf 명령 빌드 → ../srf-libs/srf/build-mac/srf (Pi: ../srf-libs/srf/build/srf)
+./build.sh tools                                              # srf 명령 빌드 → ../libs/srf/build-mac/srf (Pi: ../libs/srf/build/srf)
 srf topic echo rosout --robot <pi-ip>:9000                    # 실시간 로그
 srf bag record -a -o run1.mcap --robot <pi-ip>:9000 --compress  # PC에서 녹화
 ./build/srf_default_ws_real --record /data/run1.mcap          # 로봇 안에서 빠짐없이 녹화
 srf bag report run1.mcap -o report.html                       # 요약 보고서
 ```
 
-자세한 것은 `../srf-libs/srf/docs/bag.md`.
+자세한 것은 `../libs/srf/docs/bag.md`.
 
 ### ROS 2와 잇기 (선택)
 
@@ -523,11 +523,11 @@ cmake --build default-ws/build --target srf_default_ws_real -j
   `move_group/scrub` 서비스
 - 상태: `moveit_status`, `moveit_state`, `moveit_target_pose`, `moveit_arm`, `moveit_path`
 
-핵심 계산은 `../srf-libs/srf-manipulation/src/arm_chain.cpp`, MoveIt 플러그인/노드는
-`../srf-libs/srf-manipulation/include/srf/manipulation/`와 `src/move_group.cpp`에 있다.
+핵심 계산은 `../libs/srf-manipulation/src/arm_chain.cpp`, MoveIt 플러그인/노드는
+`../libs/srf-manipulation/include/srf/manipulation/`와 `src/move_group.cpp`에 있다.
 control 레이어는 `srf/engine/include/srf/control/`, 실기 하드웨어 플러그인은
-`../srf-libs/opencr-srf` 의 `OpenCrControl`이고 `default-ws/engine/main.cpp`에서 조립한다.
-LDS-03은 `../srf-libs/lds03-srf` 의 물리 장치 `Lds03Device`와
+`../libs/opencr-srf` 의 `OpenCrControl`이고 `default-ws/engine/main.cpp`에서 조립한다.
+LDS-03은 `../libs/lds03-srf` 의 물리 장치 `Lds03Device`와
 scan을 발행하는 sensor 논리 레이어 `Lds03Sensor`로 나뉜다.
 OpenCR은 물리 `hardwares/opencr/opencr_serial.cpp`, 제어 `controls/opencr/opencr_control.cpp`,
 IMU `sensors/opencr/opencr_imu.cpp`로 나뉘고 SensorManager/ControlManager가 주기 실행한다.
@@ -568,7 +568,7 @@ default-ws/
 
 ## 펌웨어
 
-OpenCR 펌웨어는 드라이버와 짝이라 `../srf-libs/opencr-srf/firmware` 에 있다 (드라이버 `OpenCrSerial` 과 같은 프로토콜).
+OpenCR 펌웨어는 드라이버와 짝이라 `../libs/opencr-srf/firmware` 에 있다 (드라이버 `OpenCrSerial` 과 같은 프로토콜).
 
 ```bash
 cd ~/ros2/opencr-srf/firmware

@@ -30,7 +30,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh      # the venv scripts use uv (
 
 ```bash
 git clone git@github.com:dooboostore-robotics/srf-examples.git && cd srf-examples
-git submodule update --init             # srf-libs/: srf, srf-simulator and the hardware drivers
+git submodule update --init             # libs/: srf, srf-simulator and the hardware drivers
 cd recycling-ws
 ```
 
@@ -45,13 +45,13 @@ cd recycling-ws
 |---|---|
 | `robot` | `srf_recycling_ws_real` (robot engine) |
 | `simulator` (PC) | `srf_recycling_ws_simulator` · `_snapshot` · `_dataset` · `_vla_demos` · `_data_maker` |
-| `viz-web` (PC) | `srf_recycling_ws_viz_web` (→ `../srf-libs/srf/build/viz/web/`) |
+| `viz-web` (PC) | `srf_recycling_ws_viz_web` (→ `../libs/srf/build/viz/web/`) |
 | `data-maker` (PC) | `srf_recycling_ws_data_maker` |
 | `data-engine` | Same as `robot` (the data-maker profile uses the same binary with `--profile data-maker`) |
 | `tools` | `srf` command (bag · topic) |
 | `tests` | Test binaries |
 
-Build folders: Linux `build/` · `../srf-libs/srf/build/`, macOS `build-mac/` · `../srf-libs/srf/build-mac/`. Parallel jobs via `SRF_RECYCLING_WS_JOBS`; `git pull` before building via `SRF_RECYCLING_WS_PULL=1`.
+Build folders: Linux `build/` · `../libs/srf/build/`, macOS `build-mac/` · `../libs/srf/build-mac/`. Parallel jobs via `SRF_RECYCLING_WS_JOBS`; `git pull` before building via `SRF_RECYCLING_WS_PULL=1`.
 
 ## 4. Python environments (venv) — once per machine
 
@@ -62,7 +62,7 @@ venvs are not in git. Each job gets its own — torch · lerobot versions differ
 | `tools/.venv` | `./tools/setting-venv.sh` (`--cpu` · `--cuda`) | Detector server `tools/detect_server.py` `:8768` |
 | `ml/vla/.venv` | `./ml/vla/setting-venv.sh` (uv required, lerobot 0.7.0 · torch 2.15.0 cu128) | VLA server `tools/vla_server.py` `:8766` · SmolVLA training `ml/vla/train-smolvla.sh` |
 | `ml/.venv` | `./ml/setting-venv.sh` (`--cpu` · `--cuda`) | Detector training `ml/detector/train.py` · simulator data cleanup (`engine-simulator-detector/run.sh`) · `make-vlm-data.sh` |
-| `data-maker/labeler/.venv` | `./data-maker/labeler/setting-venv.sh` | bbox labeler (borrows torch from `ml/.venv` — create `ml/.venv` first to save disk) |
+| `libs/data-studio/.venv` | created by `./data-maker/run-labeler.sh` on its first run | labeler ([data-studio](https://github.com/dooboostore-robotics/data-studio); borrows torch from `ml/.venv` when it exists — create `ml/.venv` first to save disk) |
 
 ### Detector GPU — `tools/.ort-cuda12`
 
@@ -90,7 +90,7 @@ Without `tools/.venv` it runs on the system `python3`.
 | SmolVLA checkpoint | `artifacts/ml/vla/runs/<run>/checkpoints/<step>/pretrained_model` | `tools/vla_server.py` — model name is `<run>/<step>` |
 | Hugging Face cache | `artifacts/ml/hf-cache` | `tools/run-vla.sh` uses it as `HF_HOME` (`HF_HUB_OFFLINE=1`) |
 | Model selection | `artifacts/configs/ml/model.json` (in git) | Engine — the robot rewrites it when you pick in viz |
-| SAM checkpoints (labeler) | `artifacts/models/sam2/…` · `artifacts/models/sam/…` | [labeler README](../data-maker/labeler/README.md) |
+| SAM checkpoints (labeler) | `artifacts/models/sam2/…` · `artifacts/models/sam/…` | [data-studio README](https://github.com/dooboostore-robotics/data-studio#readme) |
 
 ```bash
 R=pa200@pa200.local:<path to recycling-ws on pa200>

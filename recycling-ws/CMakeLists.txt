@@ -11,15 +11,15 @@ set(SRF_BUILD_TESTS OFF)
 set(SRF_BUILD_BENCH OFF)
 set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_EXAMPLES OFF)
-add_subdirectory(../srf-libs/srf-engine engine_build)
+add_subdirectory(../libs/srf-engine engine_build)
 # 주행 (nav2 · navigator · velocity_smoother · collision_monitor) 과 팔 (moveit · arm_servo · arm_chain) 은 엔진 밖 레포 (하위 모듈)
-add_subdirectory(../srf-libs/srf-nav srf_nav_build)
-add_subdirectory(../srf-libs/srf-manipulation srf_manipulation_build)
+add_subdirectory(../libs/srf-nav srf_nav_build)
+add_subdirectory(../libs/srf-manipulation srf_manipulation_build)
 
 # 하드웨어 드라이버 (각자 레포 · 하위 모듈): 장치 + 그 장치의 센서/제어 노드
-set(SRF_RECYCLING_WS_OPENCR_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/opencr-srf" CACHE PATH "opencr-srf checkout")
-set(SRF_RECYCLING_WS_LDS03_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/lds03-srf" CACHE PATH "lds03-srf checkout")
-set(SRF_RECYCLING_WS_REALSENSE_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/realsense-srf" CACHE PATH "realsense-srf checkout")
+set(SRF_RECYCLING_WS_OPENCR_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libs/opencr-srf" CACHE PATH "opencr-srf checkout")
+set(SRF_RECYCLING_WS_LDS03_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libs/lds03-srf" CACHE PATH "lds03-srf checkout")
+set(SRF_RECYCLING_WS_REALSENSE_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libs/realsense-srf" CACHE PATH "realsense-srf checkout")
 add_subdirectory(${SRF_RECYCLING_WS_OPENCR_SRF_DIR} opencr_srf_build)
 add_subdirectory(${SRF_RECYCLING_WS_LDS03_SRF_DIR} lds03_srf_build)
 add_subdirectory(${SRF_RECYCLING_WS_REALSENSE_SRF_DIR} realsense_srf_build)  # librealsense2 가 있으면 realsense_srf::device 도
@@ -66,9 +66,9 @@ if(TARGET realsense_srf::device)
   target_compile_definitions(srf_recycling_ws_real PRIVATE SRF_RECYCLING_WS_HAS_REALSENSE=1)
 endif()
 
-# bag 녹화 (--record PATH). srf::bag (srf-libs/srf)은 엔진에만 의존한다.
+# bag 녹화 (--record PATH). srf::bag (libs/srf)은 엔진에만 의존한다.
 set(SRF_BUILD_TOOLS OFF)  # srf::bag 만 (srf 명령은 srf 워크스페이스 빌드가 만든다)
-add_subdirectory(../srf-libs/srf srf_build)
+add_subdirectory(../libs/srf srf_build)
 target_link_libraries(srf_recycling_ws_real PRIVATE srf::bag)
 
 # ROS 2 브리지 (선택). ROS 2 환경(source /opt/ros/<distro>/setup.bash)에서만 켠다.
@@ -115,7 +115,7 @@ endforeach()
 # PC 전용 시뮬레이터. Pi(ARM)에서는 타깃을 만들지 않는다.
 if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
   # 시뮬레이터 코어는 따로 레포 (srf-simulator, 하위 모듈)
-  set(SRF_RECYCLING_WS_SIMULATOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf-simulator" CACHE PATH "srf-simulator checkout")
+  set(SRF_RECYCLING_WS_SIMULATOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-simulator" CACHE PATH "srf-simulator checkout")
   add_subdirectory(${SRF_RECYCLING_WS_SIMULATOR_DIR} simulator_build)
   # 시뮬레이터 버저 소리: Qt Multimedia가 있으면 실제 스피커로 낸다.
   find_package(Qt6 QUIET COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Multimedia)
@@ -305,12 +305,12 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     engine/nodes/mission/skills/grip.cpp
     engine/nodes/mission/mission_policy.cpp
     engine/nodes/vla/vla_pilot.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf-engine/tests/test_main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests/test_main.cpp
   )
   target_include_directories(srf_recycling_ws_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf-engine/tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests
   )
   target_link_libraries(srf_recycling_ws_tests PRIVATE srf::core srf::nav srf::manipulation realsense_srf::realsense_srf)
   target_compile_definitions(srf_recycling_ws_tests PRIVATE SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"

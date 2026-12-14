@@ -7,7 +7,7 @@ Node and topic details: [engine.md](engine.md); mission flow: [mission.md](missi
 
 | Folder | Content |
 |---|---|
-| `engine/` | The robot program. `engine.cpp` assembles the nodes; `run.cpp` plugs in the real devices. `nodes/` = mission · detect · nav · vla · status, `description/` = URDF · SRDF · meshes. Device drivers (OpenCR · LDS-03 · RealSense, with their sensor / control nodes) come from the `../srf-libs/opencr-srf`, `../srf-libs/lds03-srf`, `../srf-libs/realsense-srf` submodules |
+| `engine/` | The robot program. `engine.cpp` assembles the nodes; `run.cpp` plugs in the real devices. `nodes/` = mission · detect · nav · vla · status, `description/` = URDF · SRDF · meshes. Device drivers (OpenCR · LDS-03 · RealSense, with their sensor / control nodes) come from the `../libs/opencr-srf`, `../libs/lds03-srf`, `../libs/realsense-srf` submodules |
 | `simulator/` | `main.cpp` plugs simulator devices into the same `Engine`. `world/` maze · items · bins, `robot/` robot physics, `render/` · `view/` drawing, `hardwares/` fake sensors, `tools/` snapshot · dataset · VLA demos · test scripts |
 | `viz/web/` | Web viz gateway (C++) + browser plugins (`www/plugins/`) |
 | `tools/` | AI servers (`detector.py` detection, `vla_server.py` VLA, `cloude/` AI API gateway), cross-build (`cross/`) |

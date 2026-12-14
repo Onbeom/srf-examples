@@ -61,14 +61,14 @@ Object fields in `labels.jsonl`: `category` · `variant` · `bbox` · `visible` 
 ## On to the labeler · training
 
 ```bash
-./data-maker/labeler/run-labeler.sh     # http://127.0.0.1:7860/ → use "가져오기" (Import) at the top to copy into labeling/ and open
+./data-maker/run-labeler.sh             # http://127.0.0.1:7860/ → use "가져오기" (Import) at the top to copy into labeling/ and open
 ```
 
 The labeler never opens the `engines/` originals directly. **가져오기** (Import) copies a session to `artifacts/data-maker/labeling/<name>` for editing.
-Since the ground truth is already correct, you can also run `export.py --all` straight on the original to use it for training as is:
+Since the ground truth is already correct, you can also run `data-studio export --all` straight on the original to use it for training as is:
 
 ```bash
-data-maker/labeler/.venv/bin/python data-maker/labeler/export.py \
+../libs/data-studio/.venv/bin/data-studio export \
   --session artifacts/data-maker/engines/engine-simulator-detector/sim_v13 \
   --out artifacts/datasets/data-maker/sim_v13 --all          # --all because source=auto
 
