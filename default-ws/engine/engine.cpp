@@ -210,7 +210,10 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
         context_, *lidar_, "lds03",
         std::map<std::string, srf::ParamValue>{{"topic", options_.scan_topic},
                                                {"frame_id", options_.scan_frame},
-                                               {"period", options_.scan_period}});
+                                               {"period", options_.scan_period},
+                                               {"body_filter", !options_.lidar_body_box.empty()},
+                                               {"body_box", options_.lidar_body_box},
+                                               {"mount_x", options_.lidar_mount_x}});
   }
   if (camera_ != nullptr && options_.enable_camera) {
     realsense_node_ = std::make_unique<realsense_srf::RealSenseNode>(

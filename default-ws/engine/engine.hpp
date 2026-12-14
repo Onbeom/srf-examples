@@ -111,6 +111,9 @@ struct EngineOptions {
 
   std::string scan_topic = "scan";
   std::string scan_frame = "base_scan";
+  // TurtleBot3 Waffle Pi: 라이다는 base_link x 0.060 m, 몸통 상자 (x_min, x_max, y_min, y_max) 안의 점은 몸통이 찍힌 것
+  double lidar_mount_x = 0.060;
+  std::vector<double> lidar_body_box{-0.21, 0.075, -0.17, 0.17};
   double scan_period = 0.1;
   std::string imu_topic = "imu";
   std::string imu_frame = "imu_link";

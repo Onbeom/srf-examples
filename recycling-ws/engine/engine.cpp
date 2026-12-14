@@ -54,7 +54,9 @@
 #include "opencr_srf/opencr_device.hpp"
 #include "nodes/status/robot_status.hpp"
 #include "nodes/mission/mission_manager.hpp"
-#include "nodes/detect/depth_processor.hpp"
+#include "nodes/detect/detect_ignore.hpp"
+#include "nodes/detect/gripper_mask.hpp"
+#include "realsense_srf/depth_processor_node.hpp"
 #include "nodes/detect/object_detector.hpp"
 #include "nodes/nav/nav_cell_planner.hpp"
 #include "nodes/vla/vla_pilot.hpp"
@@ -113,7 +115,10 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
         context_, *lidar_, "lds03",
         std::map<std::string, srf::ParamValue>{{"topic", options_.scan_topic},
                                                {"frame_id", options_.scan_frame},
-                                               {"period", options_.scan_period}});
+                                               {"period", options_.scan_period},
+                                               {"body_filter", !options_.lidar_body_box.empty()},
+                                               {"body_box", options_.lidar_body_box},
+                                               {"mount_x", options_.lidar_mount_x}});
   }
   if (camera_ != nullptr && options_.enable_camera) {
     realsense_node_ = std::make_unique<realsense_srf::RealSenseNode>(
@@ -135,17 +140,30 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   const double vfov_color = 2.0 * std::atan(std::tan(options_.camera_color_hfov_deg * M_PI / 360.0) * 9.0 / 16.0) * 360.0 / (2.0 * M_PI);
   const detector::CameraModel processed{options_.camera_color_hfov_deg, options_.camera_color_hfov_deg, vfov_color};
   if (options_.enable_camera) {
-    {  // 손목 RealSense 깊이 가공 — 거르기 · 바닥 맞춤 · 컬러 정렬을 한곳에서 (사용자 2026-12-14)
+    {  // 손목 RealSense 깊이 가공 (realsense-srf DepthProcessorNode, 사용자 2026-12-14) — 로봇 고유값만 여기서 넘긴다:
+       //   바닥 맞춤 · 몸 상자는 거르기 설정 (*_realsense_ignore.json depth: …), 그리퍼 마스크는 그리퍼 벌림에 따라 장마다
       const std::filesystem::path calibration = srf::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR);
-      DepthProcessor::Options dp;
-      dp.color_topic = options_.camera_color_topic;
-      dp.depth_topic = options_.camera_depth_topic;
-      dp.color_frame = options_.camera_color_frame;
-      dp.depth_frame = options_.camera_depth_frame;
-      dp.ignore_path = (calibration / options_.detect_ignore_realsense).string();
-      dp.gripper_mask_path = (calibration / options_.gripper_mask).string();
-      dp.camera = {options_.camera_color_hfov_deg, options_.camera_depth_hfov_deg, options_.camera_depth_vfov_deg};
-      depth_processor_ = std::make_unique<DepthProcessor>(context_, std::move(dp));
+      detector::DepthIgnore cfg;
+      {
+        std::ifstream in(calibration / options_.detect_ignore_realsense);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (const auto json = in ? srf::Json::parse(text.str()) : std::nullopt) cfg = detector::DetectIgnore::from_file(*json).depth;
+      }
+      depth_processor_ = std::make_unique<realsense_srf::DepthProcessorNode>(context_, "depth_processor", std::map<std::string, srf::ParamValue>{
+          {"color_topic", options_.camera_color_topic}, {"depth_topic", options_.camera_depth_topic},
+          {"color_frame", options_.camera_color_frame}, {"depth_frame", options_.camera_depth_frame},
+          {"color_hfov_deg", options_.camera_color_hfov_deg}, {"depth_hfov_deg", options_.camera_depth_hfov_deg},
+          {"depth_vfov_deg", options_.camera_depth_vfov_deg},
+          {"mask", cfg.gripper_mask}, {"floor_fit", cfg.floor_fit}, {"floor_z", -0.010},  // base_link 가 바닥 위 1 cm
+          {"body_filter", cfg.body_x_max > cfg.body_x_min},
+          {"body_box", std::vector<double>{cfg.body_x_min, cfg.body_x_max, cfg.body_y_abs}}});
+      auto mask = std::make_shared<detector::GripperMask>((calibration / options_.gripper_mask).string());
+      if (!mask->empty())
+        depth_processor_->set_mask_provider([mask](const srf::Buffer& tf, double stamp) {  // 그 시각 그리퍼 벌림 → 손목 카메라에 비친 손가락
+          const double grip = tf.lookup_transform("link5", "gripper_left_link", stamp).transform.translation.y - 0.021;
+          return mask->depth_at(grip);
+        });
     }
     ObjectDetector::Options detector;
     detector.detect_url = options_.detect_url;
@@ -154,9 +172,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
     detector.item_drop_rate = options_.detect_item_drop_rate;
     detector.item_flip_rate = options_.detect_item_flip_rate;
     detector.color_topic = options_.camera_color_topic;
-    detector.depth_topic = DepthProcessor::kTopic;
-    detector.camera_frame = DepthProcessor::kFrame;
-    detector.depth_frame = DepthProcessor::kFrame;
+    detector.depth_topic = depth_processor_->output_topic();
+    detector.camera_frame = depth_processor_->output_frame();
+    detector.depth_frame = depth_processor_->output_frame();
     detector.camera.color_hfov_deg = options_.camera_color_hfov_deg;
     const std::filesystem::path calibration = srf::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR);
     detector.gripper_mask_path = (calibration / options_.gripper_mask).string();

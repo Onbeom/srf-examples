@@ -36,18 +36,14 @@ class RobotStatus final : public srf::Node {
     int duration_ms = 0;
   };
 
-  void publish_diagnostics();
   void publish_arm_status();
   bool play_melody(const std::string& name);
   void melody_tick();
 
   opencr_srf::OpenCrDevice& opencr_;
   lds03_srf::LdsDevice* lidar_;
-  srf::Parameter<double> diagnostics_period_;
-  srf::Parameter<double> data_timeout_;
   srf::Parameter<bool> arm_torque_on_start_;
   srf::Timer poll_timer_;
-  double last_diagnostics_ = 0.0;
   double last_arm_status_ = 0.0;
 
   std::mutex melody_mutex_;

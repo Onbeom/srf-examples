@@ -55,13 +55,13 @@ class Lds03Node;
 namespace realsense_srf {
 class RealSenseCamera;
 class RealSenseNode;
+class DepthProcessorNode;
 }  // namespace realsense_srf
 
 namespace srf_recycling_ws {
 
 class RobotStatus;
 class MissionManager;
-class DepthProcessor;
 class ObjectDetector;
 class VlaPilot;
 class NavCellPlanner;
@@ -101,6 +101,9 @@ struct EngineOptions {
 
   std::string scan_topic = "scan";
   std::string scan_frame = "base_scan";
+  // TurtleBot3 Waffle Pi: 라이다는 base_link x 0.060 m, 몸통 상자 (x_min, x_max, y_min, y_max) 안의 점은 몸통이 찍힌 것
+  double lidar_mount_x = 0.060;
+  std::vector<double> lidar_body_box{-0.21, 0.075, -0.17, 0.17};
   double scan_period = 0.1;
   std::string imu_topic = "imu";
   std::string imu_frame = "imu_link";
@@ -163,7 +166,7 @@ class Engine {
   std::unique_ptr<lds03_srf::Lds03Node> lds_node_;
   std::unique_ptr<realsense_srf::RealSenseNode> realsense_node_;
   std::unique_ptr<RobotStatus> status_;
-  std::unique_ptr<DepthProcessor> depth_processor_;  // 손목 RealSense 깊이 가공 (camera/depth/image_rect_raw/process)
+  std::unique_ptr<realsense_srf::DepthProcessorNode> depth_processor_;  // 손목 RealSense 깊이 가공 (realsense-srf, camera/depth/image_rect_raw/process)
   std::unique_ptr<ObjectDetector> object_detector_;  // 카메라 영상 → 검출기 서버 → object_detector/seen
   std::unique_ptr<NavCellPlanner> nav_cell_planner_;  // 셀·게이트 → 웨이포인트 → navigate_through_poses
   std::unique_ptr<VlaPilot> vla_pilot_;  // VLA 집기 (action vla_pick — 정책 pick.vla.enabled 일 때 미션이 부른다)

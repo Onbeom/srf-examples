@@ -15,23 +15,9 @@
 
 namespace srf_recycling_ws {
 
-namespace {
-
-
-void add_value(srf::msgs::DiagnosticStatus& status, const std::string& key, const std::string& value) {
-  status.values.push_back(srf::msgs::KeyValue{key, value});
-}
-
-}  // namespace
-
 RobotStatus::RobotStatus(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar)
     : Node(context, "robot_status"), opencr_(opencr), lidar_(lidar),
-      diagnostics_period_(declare_parameter<double>("diagnostics_period", 1.0,
-                                                    [](double value) { return value > 0.0; })),
-      data_timeout_(declare_parameter<double>("data_timeout", 2.0,
-                                              [](double value) { return value > 0.0; })),
       arm_torque_on_start_(declare_parameter<bool>("arm_torque_on_start", true)) {
-  last_diagnostics_ = now();
   last_arm_status_ = now();
   // 부팅 직후 토크가 꺼져 있으면 팔이 중력으로 떨어진다. 기본은 현재 자세를 잡게 한다.
   if (arm_torque_on_start_.value()) {
@@ -213,10 +199,6 @@ void RobotStatus::melody_tick() {
 
 void RobotStatus::poll() {
   const double current = now();
-  if (current - last_diagnostics_ >= diagnostics_period_.value()) {
-    publish_diagnostics();
-    last_diagnostics_ = current;
-  }
   if (current - last_arm_status_ >= 0.5) {
     publish_arm_status();
     last_arm_status_ = current;
@@ -278,69 +260,5 @@ void RobotStatus::publish_arm_status() {
   publish("arm_status", srf::msgs::String{text}, srf::QOS_DEFAULT);
 }
 
-void RobotStatus::publish_diagnostics() {
-  srf::msgs::DiagnosticArray array;
-  array.header.stamp = now();
-
-  const auto& opencr = opencr_;
-  const double status_age = opencr.status_age();
-  const auto board = opencr.status();
-  srf::msgs::DiagnosticStatus drive;
-  drive.name = "OpenCR";
-  drive.hardware_id = "turtlebot3_waffle_pi";
-  if (!opencr.is_connected()) {
-    drive.level = 2;
-    drive.message = "OpenCR가 연결되지 않았다";
-  } else if (!board || status_age > data_timeout_.value()) {
-    drive.level = 1;
-    drive.message = board ? "OpenCR S 줄이 오래됐다" : "OpenCR S 줄을 아직 못 받았다";
-  } else {
-    drive.level = 0;
-    drive.message = "ok";
-  }
-  add_value(drive, "connected", opencr.is_connected() ? "true" : "false");
-  add_value(drive, "port", opencr.port());
-  add_value(drive, "bad_lines", std::to_string(opencr.bad_lines()));
-  add_value(drive, "errors", std::to_string(opencr.error_count()));
-  add_value(drive, "last_error", opencr.last_error().empty() ? "-" : opencr.last_error());
-  add_value(drive, "status_age", srf::strings::fixed(status_age));
-  if (board) {
-    add_value(drive, "battery", srf::strings::fixed(board->battery_voltage));
-    add_value(drive, "left_temperature", srf::strings::fixed(board->left_temperature));
-    add_value(drive, "right_temperature", srf::strings::fixed(board->right_temperature));
-    add_value(drive, "left_current", srf::strings::fixed(board->left_current));
-    add_value(drive, "right_current", srf::strings::fixed(board->right_current));
-    add_value(drive, "uptime_ms", srf::strings::fixed(board->uptime_ms));
-  }
-  array.status.push_back(std::move(drive));
-
-  srf::msgs::DiagnosticStatus lidar_status;
-  lidar_status.name = "LDS-03";
-  lidar_status.hardware_id = "turtlebot3_waffle_pi";
-  if (lidar_ == nullptr) {
-    lidar_status.level = 1;
-    lidar_status.message = "라이다가 없다";
-  } else {
-    const auto& lidar = *lidar_;
-    const double scan_age = lidar.scan_age();
-    if (!lidar.is_connected()) {
-      lidar_status.level = 2;
-      lidar_status.message = "LDS-03가 연결되지 않았다";
-    } else if (scan_age > data_timeout_.value()) {
-      lidar_status.level = 1;
-      lidar_status.message = "스캔이 오래됐다";
-    } else {
-      lidar_status.level = 0;
-      lidar_status.message = "ok";
-    }
-    add_value(lidar_status, "connected", lidar.is_connected() ? "true" : "false");
-    add_value(lidar_status, "port", lidar.port());
-    add_value(lidar_status, "scans", std::to_string(lidar.scans()));
-    add_value(lidar_status, "bad_packets", std::to_string(lidar.bad_packets()));
-    add_value(lidar_status, "scan_age", srf::strings::fixed(scan_age));
-  }
-  array.status.push_back(std::move(lidar_status));
-  publish("diagnostics", std::move(array));
-}
 
 }  // namespace srf_recycling_ws

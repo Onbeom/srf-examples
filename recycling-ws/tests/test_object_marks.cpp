@@ -242,38 +242,6 @@ SRF_TEST(find_shapes_from_depth_only) {
   CHECK(find_shapes(std::vector<std::uint16_t>(100 * 80, 500), cam, base_from_optical, -0.01).empty());  // 바닥만: 없다
 }
 
-SRF_TEST(fit_floor_removes_tilted_floor) {
-  // 실제 카메라가 모델보다 4° 롤 — 모델 자세로 보면 바닥 한쪽이 2 cm 가까이 떠 덩어리로 잡힌다. 바닥 평면 맞춤 뒤에는 없고, 10 cm 상자는 그대로
-  using namespace srf_recycling_ws::detector;
-  DepthCamera cam;
-  cam.fx = cam.fy = 60.0  /* 넓은 화각 — 4° 롤이면 화면 끝 바닥이 ±2.9 cm */, cam.cx = 50.0, cam.cy = 40.0, cam.width = 100, cam.height = 80;
-  srf::msgs::Transform model;
-  model.translation = {0.0, 0.0, 0.49};
-  model.rotation = {1.0, 0.0, 0.0, 0.0};
-  srf::msgs::Transform truth = model;
-  truth.rotation = srf::tfmath::multiply(srf::tfmath::from_axis_angle({1, 0, 0}, 4.0 * M_PI / 180.0), model.rotation);
-  std::vector<std::uint16_t> mm(100 * 80);
-  for (int y = 0; y < 80; ++y)
-    for (int x = 0; x < 100; ++x) {
-      const auto dir = srf::tfmath::rotate(truth.rotation, srf::msgs::Vector3{(x - 50.0) / 60.0, (y - 40.0) / 60.0, 1.0});
-      const double top = (x >= 30 && x < 50 && y >= 30 && y < 40) ? 0.09 : -0.01;  // 상자 윗면 10 cm
-      mm[static_cast<std::size_t>(y * 100 + x)] = static_cast<std::uint16_t>(std::lround((top - 0.49) / dir.z * 1000.0));
-    }
-  std::vector<std::uint16_t> floor_only(mm);
-  for (int y = 30; y < 40; ++y)
-    for (int x = 30; x < 50; ++x) {
-      const auto dir = srf::tfmath::rotate(truth.rotation, srf::msgs::Vector3{(x - 50.0) / 60.0, (y - 40.0) / 60.0, 1.0});
-      floor_only[static_cast<std::size_t>(y * 100 + x)] = static_cast<std::uint16_t>(std::lround((-0.01 - 0.49) / dir.z * 1000.0));
-    }
-  CHECK(!find_shapes(floor_only, cam, model, -0.01, 1e9, 0.45, 20).empty());  // 고치기 전: 뜬 바닥이 덩어리
-  const auto fixed = fit_floor(mm, cam, model, -0.01);
-  CHECK(fixed.has_value());
-  CHECK(find_shapes(floor_only, cam, *fixed, -0.01, 1e9, 0.45, 20).empty());
-  const auto shapes = find_shapes(mm, cam, *fixed, -0.01, 1e9, 0.45, 20);
-  CHECK_EQ(1u, shapes.size());
-  CHECK(!shapes.empty() && std::abs(shapes[0].height - 0.10) < 0.02);
-}
-
 SRF_TEST(locate_point_uses_lens_parallax) {
   // 깊이 렌즈가 컬러보다 +15 mm 옆: 컬러 화면 가운데 30 cm 점은 깊이 영상에서 fx·0.015/0.3 ≈ 16 px 왼쪽에 비친다
   using namespace srf_recycling_ws::detector;

@@ -5,7 +5,6 @@
 #include <cmath>
 #include <random>
 
-#include "realsense_srf/align_depth.hpp"
 #include "srf/tf/math.hpp"
 #include "srf/util/base64.hpp"
 #include "srf/util/json.hpp"
@@ -438,117 +437,6 @@ std::optional<FoundObject> locate_shape(const Frame& frame, const std::array<dou
   FoundObject fallback;
   fallback.center = ray_point(frame, *p, u, v, depths[depths.size() / 5] + radius);
   return fallback;
-}
-
-std::optional<srf::msgs::Transform> fit_floor(const std::vector<std::uint16_t>& depth_mm, const DepthCamera& camera, const srf::msgs::Transform& base_from_optical,
-                                              double floor_z, const std::array<double, 3>& body) {
-  std::vector<srf::msgs::Vector3> pts;
-  for (int y = 0; y < camera.height; y += 4)
-    for (int x = 0; x < camera.width; x += 4) {
-      const double z = depth_mm[static_cast<std::size_t>(y) * static_cast<std::size_t>(camera.width) + static_cast<std::size_t>(x)] / 1000.0;
-      if (z < 0.15 || z > 2.0) continue;
-      const auto p = srf::tfmath::apply(base_from_optical, srf::msgs::Vector3{(x - camera.cx) * z / camera.fx, (y - camera.cy) * z / camera.fy, z});
-      if (std::abs(p.z - floor_z) > 0.06) continue;
-      if (body[1] > body[0] && p.x > body[0] && p.x < body[1] && std::abs(p.y) < body[2]) continue;
-      pts.push_back(p);
-    }
-  if (pts.size() < 200) return std::nullopt;
-  const auto sub = [](const srf::msgs::Vector3& a, const srf::msgs::Vector3& b) { return srf::msgs::Vector3{a.x - b.x, a.y - b.y, a.z - b.z}; };
-  const auto cross = [](const srf::msgs::Vector3& a, const srf::msgs::Vector3& b) { return srf::msgs::Vector3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; };
-  std::mt19937 rng(7);
-  std::uniform_int_distribution<std::size_t> pick(0, pts.size() - 1);
-  std::size_t best = 0;
-  srf::msgs::Vector3 bn{0, 0, 1}, bp{0, 0, floor_z};
-  for (int it = 0; it < 150; ++it) {
-    const auto& a = pts[pick(rng)];
-    auto n = cross(sub(pts[pick(rng)], a), sub(pts[pick(rng)], a));
-    const double len = std::hypot(n.x, n.y, n.z);
-    if (len < 1e-6) continue;
-    if (n.z < 0) n = {-n.x, -n.y, -n.z};
-    n = {n.x / len, n.y / len, n.z / len};
-    if (n.z < std::cos(5.0 * M_PI / 180.0)) continue;
-    std::size_t count = 0;
-    for (const auto& p : pts) count += std::abs(n.x * (p.x - a.x) + n.y * (p.y - a.y) + n.z * (p.z - a.z)) < 0.008;
-    if (count > best) best = count, bn = n, bp = a;
-  }
-  if (best * 2 < pts.size()) return std::nullopt;
-  // 다듬기: 안쪽 점으로 z = ax + by + c 최소제곱
-  double sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sn = 0, sxz = 0, syz = 0, sz = 0;
-  for (const auto& p : pts) {
-    if (std::abs(bn.x * (p.x - bp.x) + bn.y * (p.y - bp.y) + bn.z * (p.z - bp.z)) >= 0.008) continue;
-    sxx += p.x * p.x, sxy += p.x * p.y, syy += p.y * p.y, sx += p.x, sy += p.y, sn += 1, sxz += p.x * p.z, syz += p.y * p.z, sz += p.z;
-  }
-  const double m[3][3] = {{sxx, sxy, sx}, {sxy, syy, sy}, {sx, sy, sn}}, r[3] = {sxz, syz, sz};
-  const auto det3 = [](const double k[3][3]) {
-    return k[0][0] * (k[1][1] * k[2][2] - k[1][2] * k[2][1]) - k[0][1] * (k[1][0] * k[2][2] - k[1][2] * k[2][0]) + k[0][2] * (k[1][0] * k[2][1] - k[1][1] * k[2][0]);
-  };
-  const double d = det3(m);
-  if (std::abs(d) < 1e-12) return std::nullopt;
-  double sol[3];
-  for (int c = 0; c < 3; ++c) {  // 크라메르
-    double k[3][3];
-    for (int i = 0; i < 3; ++i)
-      for (int j = 0; j < 3; ++j) k[i][j] = j == c ? r[i] : m[i][j];
-    sol[c] = det3(k) / d;
-  }
-  const double nl = std::hypot(sol[0], sol[1], 1.0);
-  const srf::msgs::Vector3 n{-sol[0] / nl, -sol[1] / nl, 1.0 / nl};
-  const auto axis = cross(n, {0, 0, 1});
-  const double s = std::hypot(axis.x, axis.y, axis.z), angle = std::asin(std::min(1.0, s));
-  if (angle > 5.0 * M_PI / 180.0) return std::nullopt;
-  srf::msgs::Transform fix;
-  fix.rotation = s < 1e-9 ? srf::msgs::Quaternion{0, 0, 0, 1} : srf::tfmath::from_axis_angle({axis.x / s, axis.y / s, axis.z / s}, angle);
-  fix.translation = {0, 0, floor_z - srf::tfmath::rotate(fix.rotation, srf::msgs::Vector3{0, 0, sol[2]}).z};  // 평면 위 (0, 0, c) 가 floor_z 로
-  if (std::abs(fix.translation.z) > 0.04) return std::nullopt;
-  return srf::tfmath::compose(fix, base_from_optical);
-}
-
-std::optional<ProcessedDepth> process_depth(const Frame& frame, const std::vector<Polygon>& mask, const std::array<double, 3>& body, bool floor_fit, double max_range_m) {
-  const auto p = pinhole(frame);
-  if (!p) return std::nullopt;
-  auto mm = depth_mm_of(frame, *p);
-  mask_out(mm, *p, mask);  // 그리퍼 (원본 깊이 영상 좌표)
-  for (auto& v : mm)
-    if (v > max_range_m * 1000.0) v = 0;  // 범위 밖
-  const auto base_from_depth = frame.base_from_depth.value_or(frame.base_from_camera);
-  const auto dc = depth_camera_of(*p);
-  ProcessedDepth out;
-  auto fixed_depth = base_from_depth;
-  if (floor_fit)
-    if (const auto fixed = fit_floor(mm, dc, base_from_depth, kFloorZ, body)) {  // 걸러진 깊이로 맞춘다
-      fixed_depth = *fixed;
-      out.fitted = true;
-      const auto& a0 = base_from_depth.rotation;
-      const auto& a1 = fixed->rotation;
-      out.angle_deg = 2.0 * std::acos(std::min(1.0, std::abs(a0.x * a1.x + a0.y * a1.y + a0.z * a1.z + a0.w * a1.w))) * 180.0 / kPi;
-      out.dz_m = fixed->translation.z - base_from_depth.translation.z;
-    }
-  // 고친 만큼 (base 에서) 컬러 카메라도 — 두 렌즈는 함께 달려 있다
-  out.base_from_color = srf::tfmath::compose(srf::tfmath::compose(fixed_depth, srf::tfmath::inverse(base_from_depth)), frame.base_from_camera);
-  if (body[1] > body[0])  // 로봇 몸 영역 (base_link x_min < x < x_max, |y| < y_abs) — 높이와 상관없이 (자기 몸 · 접은 팔)
-    for (int y = 0; y < dc.height; ++y)
-      for (int x = 0; x < dc.width; ++x) {
-        auto& v = mm[static_cast<std::size_t>(y) * static_cast<std::size_t>(dc.width) + static_cast<std::size_t>(x)];
-        if (v == 0) continue;
-        const double z = v / 1000.0;
-        const auto q = srf::tfmath::apply(fixed_depth, srf::msgs::Vector3{(x - dc.cx) * z / dc.fx, (y - dc.cy) * z / dc.fy, z});
-        if (q.x > body[0] && q.x < body[1] && std::abs(q.y) < body[2]) v = 0;
-      }
-  // 컬러에 맞춰 정렬 (검출기와 같은 내부값 규약 — 화각 · 가운데 원점)
-  realsense_srf::CameraIntrinsics dk, ck;
-  dk.width = dc.width, dk.height = dc.height, dk.fx = dc.fx, dk.fy = dc.fy, dk.cx = dc.cx, dk.cy = dc.cy;
-  ck.width = static_cast<int>(p->cw), ck.height = static_cast<int>(p->ch), ck.fx = ck.fy = p->c_fx, ck.cx = p->cw * 0.5, ck.cy = p->ch * 0.5;
-  realsense_srf::CameraExtrinsics e;
-  const auto& cfd = p->color_from_depth;
-  const auto o = srf::tfmath::apply(cfd, srf::msgs::Vector3{0, 0, 0});
-  for (int col = 0; col < 3; ++col) {
-    const auto v = srf::tfmath::apply(cfd, srf::msgs::Vector3{col == 0 ? 1.0 : 0.0, col == 1 ? 1.0 : 0.0, col == 2 ? 1.0 : 0.0});
-    e.r[0 * 3 + col] = v.x - o.x, e.r[1 * 3 + col] = v.y - o.y, e.r[2 * 3 + col] = v.z - o.z;
-  }
-  e.t[0] = o.x, e.t[1] = o.y, e.t[2] = o.z;
-  out.mm = realsense_srf::align_depth_to_color(mm, dk, ck, e);
-  out.width = ck.width, out.height = ck.height;
-  return out;
 }
 
 std::vector<FoundObject> locate_shapes(const Frame& frame, double max_height, int min_pixels, const std::vector<Polygon>& mask, const std::array<double, 3>& body) {

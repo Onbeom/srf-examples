@@ -220,20 +220,6 @@ void register_recycle_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
       }
     });
   }
-  // 바닥 노이즈 필터 (바닥 평면 맞춤) 켜기/끄기 {on: true|false} — RealSense 패널 → depth_processor (사용자 2026-12-14)
-  rpc.add("depth_processor/set_floor_fit", [&context](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
-    srf::Json result = srf::Json::object();
-    try {
-      const auto response = context.services().call<srf::msgs::SetBoolRequest, srf::msgs::SetBoolResponse>(
-          "depth_processor/set_floor_fit", srf::msgs::SetBoolRequest{params["on"].as_bool()});
-      result["success"] = response.success;
-      result["message"] = response.message;
-    } catch (const std::exception& error) {
-      result["success"] = false;
-      result["message"] = error.what();
-    }
-    return result;
-  });
   for (const char* service : {"recycle/stop", "object_detector/watch"}) {  // watch: 검출 보기 켜기/끄기 (object_detector)
   rpc.add(service, [&context, service](const srf::Json&, const srf::viz_web::WebRpc::Notify&) {
     srf::Json result = srf::Json::object();
@@ -280,7 +266,6 @@ int main(int argc, char** argv) {
   registry.add("moveit", "MoveIt", "/plugins/moveit.js");
   registry.add("manipulator", "Manipulator", "/plugins/manipulator.js");
   registry.add("camera", "Camera", "/plugins/camera.js");
-  registry.add("realsense", "RealSense", "/plugins/realsense.js");
   registry.add("recycle", "분리수거", "/plugins/recycle.js");
   registry.add("mission", "미션", "/plugins/mission.js");
   registry.add("object_detector", "Object Detector", "/plugins/object_detector.js");
@@ -303,7 +288,7 @@ int main(int argc, char** argv) {
       {"camera/color/image_raw", srf::net::Kind::Image, srf::QOS_SENSOR_DATA},
       {"camera/depth/image_rect_raw", srf::net::Kind::Image, srf::QOS_SENSOR_DATA},
       {"camera/depth/image_rect_raw/process", srf::net::Kind::Image, srf::QOS_SENSOR_DATA},  // 가공 깊이 (depth_processor — 컬러에 정렬 · 거름 · 바닥 맞춤)
-      {"camera/depth/image_rect_raw/process/pose", srf::net::Kind::String, srf::QOS_DEFAULT},  // 그 장의 고친 카메라 자세 · 바닥 맞춤 결과  // 원본 424x240 30 Hz (사용자 2026-12-09) — 선 위에서는 zlib
+      // …/process/pose (그 장의 고친 카메라 · 단계 상태) 는 realsense-srf 웹 플러그인이 넘긴다 · 원본 424x240 30 Hz (사용자 2026-12-09) — 선 위에서는 zlib
   };
 
   srf::net::PeerNetworkOptions network;

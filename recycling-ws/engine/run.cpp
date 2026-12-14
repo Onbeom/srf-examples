@@ -73,7 +73,6 @@ std::atomic<bool> g_stop{false};
 constexpr double kWheelRadius = 0.033;       // m
 constexpr double kWheelSeparation = 0.287;   // m (실측)
 constexpr double kMaxWheel = 7.8;            // rad/s
-constexpr double kLidarMountX = 0.060;       // m, base_link 기준
 
 
 void request_stop(int) { g_stop.store(true); }
@@ -340,8 +339,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
                                 0.02, 0.5, -1.0, -1.0, kMaxWheel);
   std::unique_ptr<lds03_srf::Lds03Device> lidar;
   if (enable_lidar) {
-    lidar = std::make_unique<lds03_srf::Lds03Device>(std::move(lidar_port), kLidarMountX, true,
-                                                    true);
+    lidar = std::make_unique<lds03_srf::Lds03Device>(std::move(lidar_port), true);  // 몸통 필터는 Lds03Node 파라미터 (engine.cpp)
   }
   realsense_srf::RealSenseCamera* camera = nullptr;
 #ifdef SRF_RECYCLING_WS_HAS_REALSENSE
