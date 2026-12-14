@@ -16,3 +16,19 @@ tools/.ort-cuda12/
 
 # cloude_ai_server.py 키 (tools/cloude/.env.example 참고)
 tools/cloude/.env
+
+# 학습 산출물 · 데이터 · 실행 중 생기는 것 (모델 캐시 · 데이터셋 · 체크포인트 · 로그 · 지도 상태)
+artifacts/ml/
+artifacts/models/
+artifacts/datasets/
+artifacts/data-maker*/
+artifacts/logs/
+artifacts/run/
+artifacts/schedule/
+artifacts/maps/map.json
+artifacts/maps/map.json.tmp
+
+# Python
+.venv/
+__pycache__/
+*.pyc

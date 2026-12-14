@@ -9,23 +9,5 @@ __pycache__/
 *.egg-info/
 dist/
 
-# srf-default-ws: AI sidecar venv, model caches, runtime
-srf-default-ws/tools/vla-venv/
-srf-default-ws/artifacts/models/vla/hf-cache/
-srf-default-ws/artifacts/models/vlm/hf-cache/
-srf-default-ws/artifacts/logs/
-srf-default-ws/artifacts/run/
-
-# srf-recycling-ws: training outputs (model caches, datasets, checkpoints) and runtime
-srf-recycling-ws/artifacts/ml/
-srf-recycling-ws/artifacts/models/
-srf-recycling-ws/artifacts/logs/
-srf-recycling-ws/artifacts/run/
-srf-recycling-ws/artifacts/schedule/
-srf-recycling-ws/artifacts/maps/map.json
-srf-recycling-ws/artifacts/maps/map.json.tmp
-srf-recycling-ws/artifacts/datasets/
-srf-recycling-ws/artifacts/data-maker*/
-
 # IDE
 /.idea/
