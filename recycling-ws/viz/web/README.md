@@ -62,7 +62,9 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | 지도 마커 · 구역 (Map markers · zones) | core `markers` | Edit markers and zones |
 | 스케줄 (Schedule) | core `scheduler` | Action goals at set times |
 | Resources | core `resources` | CPU · RAM · temperature, etc. |
-| **OpenCR** | `opencr.js` | Battery (3S 9.6–12.6 V, rough %) · wheel current and temperature · uptime · link errors · LDS-03 status (`diagnostics`), buzzer Beep |
+| *OpenCR* | `../srf-libs/opencr-srf/viz/web` | Board status (`diagnostics` "OpenCR"): battery (3S 9.6–12.6 V, rough %) · wheel temperature and current · last error · link counters · uptime, buzzer Beep |
+| *LDS-03* | `../srf-libs/lds03-srf/viz/web` | Lidar status (`diagnostics` "LDS-03"): scans · bad packets · scan age, polar plot of the latest `scan` |
+| *RealSense* | `../srf-libs/realsense-srf/viz/web` | Camera status (`diagnostics` "RealSense D435"): color / depth fps and frame age · frame counts · serial · firmware |
 | **MoveIt** | `moveit.js` | HOME · STOW presets, Plan · Execute · Cancel, planner and controller selection, trajectory scrubbing (`moveit/*` RPCs) |
 | **Manipulator** | `manipulator.js` | Joint sliders (joint1–4 · gripper), torque for all or per joint, E-STOP, pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
 | **분리수거** (Recycling) | `recycle.js` | Recycle · stop · stop and return to start, mission policy selection (`recycle/policies`), handling of VLA failures, detection view, status (`recycle/status`), detection and VLA lines |
@@ -71,7 +73,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | **RealSense** | `realsense.js` | Wrist D435 depth processing (`depth_processor`): floor noise filter (floor plane fit) on / off (`depth_processor/set_floor_fit`), corrected angle and height for this frame, corrected camera pose (`camera/depth/image_rect_raw/process/pose`) |
 | **VLA** | `vla.js` | Grasp method (script · VLA server · cloude-ai) · server and model selection (`vla_pilot/model`), last result · requests · stats |
 
-Bold entries are this folder's plugins (`registry.add` in `main.cpp`). `register_core_web_plugins` enables the 8 core plugins above.
+Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 8 core plugins above.
 
 ## What the gateway does (`main.cpp`)
 

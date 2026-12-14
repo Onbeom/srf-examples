@@ -14,6 +14,9 @@
 #include "srf/viz_web/viz_web.hpp"
 #include "srf/viz_web/viz_web_cli.hpp"
 #include "srf/viz_web/viz_web_plugins.hpp"
+#include "lds03_srf_web_plugin.hpp"
+#include "opencr_srf_web_plugin.hpp"
+#include "realsense_srf_web_plugin.hpp"
 
 #ifndef SRF_DEFAULT_WS_VIZ_WEB_ROOT
 #define SRF_DEFAULT_WS_VIZ_WEB_ROOT "viz/web/www"
@@ -203,7 +206,10 @@ int main(int argc, char** argv) {
   srf::viz_web::VizWebPluginRegistry registry;
   srf::viz_web::register_core_web_plugins(registry,
                                             {"slam", "navigation", "teleop", "diagnostics", "markers"});
-  registry.add("opencr", "OpenCR", "/plugins/opencr.js");
+  // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/web (플러그인이 configure() 에서 자기 www 폴더를 더한다)
+  opencr_srf::viz::register_web_plugin(registry);
+  lds03_srf::viz::register_web_plugin(registry);
+  realsense_srf::viz::register_web_plugin(registry);
   registry.add("moveit", "MoveIt", "/plugins/moveit.js");
   registry.add("rl_nav", "RL Nav", "/plugins/rl_nav.js");
   registry.add("manipulator", "Manipulator", "/plugins/manipulator.js");

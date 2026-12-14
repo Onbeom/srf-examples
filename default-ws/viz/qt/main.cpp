@@ -10,11 +10,13 @@
 #include "srf/viz/plugins/registry.hpp"
 #include "srf/viz/viz.hpp"
 #include "srf/viz/viz_cli.hpp"
+#include "lds03_srf_qt_plugin.hpp"
+#include "opencr_srf_qt_plugin.hpp"
+#include "realsense_srf_qt_plugin.hpp"
 
 #include "plugins/moveit_plugin.hpp"
 #include "plugins/ai_plugin.hpp"
 #include "plugins/camera_plugin.hpp"
-#include "plugins/opencr_plugin.hpp"
 #include "plugins/project_panel.hpp"
 #include "plugins/rl_nav_plugin.hpp"
 
@@ -36,7 +38,7 @@ int main(int argc, char** argv) {
   srf::viz::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
-  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,ai";
+  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai";
   defaults.usage_extra = "[--moveit|--no-moveit]";
 
   srf::viz::VizOptions options;
@@ -74,8 +76,11 @@ int main(int argc, char** argv) {
   }
   if (selected("rl_nav")) {
     registry.add("rl_nav", [] { return std::make_unique<srf_default_ws::viz::RlNavPlugin>(); });
-    registry.add("opencr", [] { return std::make_unique<srf_default_ws::viz::OpencrPlugin>(); });
   }
+  // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/qt
+  opencr_srf::viz::register_qt_plugin(registry);
+  lds03_srf::viz::register_qt_plugin(registry);
+  realsense_srf::viz::register_qt_plugin(registry);
   if (selected("ai")) {
     registry.add("ai", [] { return std::make_unique<srf_default_ws::viz::AiPlugin>(); });
   }
