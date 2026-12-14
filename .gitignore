@@ -1,0 +1,7 @@
+build/
+build-*/
+cmake-build-*/
+compile_commands.json
+.DS_Store
+__pycache__/
+.venv/
