@@ -19,7 +19,7 @@ add_executable(srf_recycling_ws_data_maker
 target_include_directories(srf_recycling_ws_data_maker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/maker)
 target_link_libraries(srf_recycling_ws_data_maker
   PRIVATE
-    srf::core
+    srf_engine::srf_engine
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets

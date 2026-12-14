@@ -12,9 +12,9 @@
 #include <vector>
 
 #include "opencr_srf/opencr_device.hpp"
-#include "srf/msgs.hpp"
-#include "srf/simulator/robot.hpp"
-#include "srf/simulator/world.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_simulator/robot.hpp"
+#include "srf_simulator/world.hpp"
 
 namespace srf_default_ws::sim {
 
@@ -22,7 +22,7 @@ class UrdfRobotVisualizer;
 
 // srf_default_ws 실기 모델: TurtleBot3 Waffle Pi 차동 구동 + OpenMANIPULATOR-X 4DOF/gripper.
 // generic 시뮬레이터 로봇(TurtleBot)을 상속하지 않고 SimulatorRobot을 직접 구현한다.
-class WafflePiArm final : public srf::simulator::SimulatorRobot {
+class WafflePiArm final : public srf_simulator::SimulatorRobot {
  public:
   explicit WafflePiArm(bool noisy = false, std::optional<std::uint32_t> seed = std::nullopt,
                        std::string urdf_path = {});
@@ -30,20 +30,20 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
 
   [[nodiscard]] std::string kind() const override { return "waffle_pi_arm"; }
 
-  void set_command(const srf::msgs::Twist& command);
-  [[nodiscard]] srf::msgs::Twist command() const;
+  void set_command(const srf_engine::msgs::Twist& command);
+  [[nodiscard]] srf_engine::msgs::Twist command() const;
   void tick(double time, double dt) override;
-  [[nodiscard]] srf::simulator::RobotState state() const override;
+  [[nodiscard]] srf_simulator::RobotState state() const override;
 
   [[nodiscard]] std::map<std::string, double> joint_positions() const;
   [[nodiscard]] double left_position() const;
   [[nodiscard]] double right_position() const;
   [[nodiscard]] double left_velocity() const;
   [[nodiscard]] double right_velocity() const;
-  [[nodiscard]] srf::msgs::Pose2D scan_pose() const;
+  [[nodiscard]] srf_engine::msgs::Pose2D scan_pose() const;
 
-  void set_scan_callback(std::function<void(const srf::msgs::LaserScan&)> callback);
-  void set_imu_callback(std::function<void(const srf::msgs::Imu&)> callback);
+  void set_scan_callback(std::function<void(const srf_engine::msgs::LaserScan&)> callback);
+  void set_imu_callback(std::function<void(const srf_engine::msgs::Imu&)> callback);
   // 시뮬레이터 카메라가 월드 레이캐스트를 같은 시뮬레이션 스레드에서 하도록
   // pose가 갱신된 뒤 호출한다.
   void set_camera_callback(std::function<void(double)> callback);
@@ -109,7 +109,7 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
 
   mutable std::mutex command_mutex_;
   mutable std::mutex state_mutex_;
-  srf::msgs::Twist command_;
+  srf_engine::msgs::Twist command_;
   bool noisy_ = false;
   std::mt19937 rng_;
   Noise left_slip_{0.012, 0.0, -0.015};
@@ -128,11 +128,11 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
   double last_angular_velocity_ = 0.0;
   double last_imu_linear_velocity_ = 0.0;
 
-  std::function<void(const srf::msgs::LaserScan&)> scan_callback_;
-  std::function<void(const srf::msgs::Imu&)> imu_callback_;
+  std::function<void(const srf_engine::msgs::LaserScan&)> scan_callback_;
+  std::function<void(const srf_engine::msgs::Imu&)> imu_callback_;
   std::function<void(double)> camera_callback_;
   std::vector<float> truth_scan_ranges_;
-  srf::msgs::Pose2D truth_scan_pose_;
+  srf_engine::msgs::Pose2D truth_scan_pose_;
 
   std::unique_ptr<UrdfRobotVisualizer> visualizer_;
   mutable std::mutex arm_mutex_;
@@ -143,7 +143,7 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
   std::array<double, 5> controller_target_{};
 
   // grasp attach: 그리퍼가 닫히면 가까운 graspable 물체를 TCP에 붙인다.
-  srf::simulator::WorldObject* held_ = nullptr;
+  srf_simulator::WorldObject* held_ = nullptr;
   double held_dx_ = 0.0;
   double held_dy_ = 0.0;
   double held_dz_ = 0.0;
@@ -151,7 +151,7 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
 
   // 로봇 상판에 내려놓은 물체들. 각자 로봇 pose 기준 상대 위치를 들고 따라간다.
   struct Payload {
-    srf::simulator::WorldObject* object = nullptr;
+    srf_simulator::WorldObject* object = nullptr;
     double dx = 0.0;
     double dy = 0.0;
     double dz = 0.0;

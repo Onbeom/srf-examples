@@ -3,13 +3,13 @@
 #include <optional>
 
 #include "hardwares/realsense/simulator_realsense.hpp"
-#include "srf/simulator/worlds/maze_world.hpp"
+#include "srf_simulator/worlds/maze_world.hpp"
 #include "robot/waffle_pi_arm.hpp"
 
 #include "test_framework.hpp"
 
 SRF_TEST(sim_realsense_renders_color_and_depth) {
-  srf::simulator::MazeWorld world(3, 42);
+  srf_simulator::MazeWorld world(3, 42);
   auto robot = std::make_unique<srf_default_ws::sim::WafflePiArm>(false, 42, SRF_DEFAULT_WS_URDF_PATH);
   auto* model = static_cast<srf_default_ws::sim::WafflePiArm*>(world.add(std::move(robot)));
   srf_default_ws::sim::SimulatorRealSense camera(*model, false, 42, 64, 48);

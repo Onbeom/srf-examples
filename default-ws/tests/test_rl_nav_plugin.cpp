@@ -1,34 +1,34 @@
 #include <string>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/nav/controller_server.hpp"
-#include "srf/nav/controllers/controller.hpp"
-#include "srf/nav/costmap/costmap_2d_ros.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_nav/controller_server.hpp"
+#include "srf_nav/controllers/controller.hpp"
+#include "srf_nav/costmap/costmap_2d_ros.hpp"
 
 #include "nodes/rl_nav/rl_nav_controller.hpp"
 
 #include "test_framework.hpp"
 
 SRF_TEST(rl_nav_plugin_publishes_status_and_diagnostics) {
-  srf::Context context;
-  srf::Node monitor(context, "rl_monitor");
+  srf_engine::Context context;
+  srf_engine::Node monitor(context, "rl_monitor");
   bool got_status = false;
   bool got_diagnostics = false;
   std::string status;
-  srf::msgs::DiagnosticArray diagnostics;
-  monitor.subscribe<srf::msgs::String>("rl_nav_status",
-                                         [&](const srf::msgs::String& message) {
+  srf_engine::msgs::DiagnosticArray diagnostics;
+  monitor.subscribe<srf_engine::msgs::String>("rl_nav_status",
+                                         [&](const srf_engine::msgs::String& message) {
                                            status = message.data;
                                            got_status = true;
                                          });
-  monitor.subscribe<srf::msgs::DiagnosticArray>(
-      "diagnostics", [&](const srf::msgs::DiagnosticArray& message) {
+  monitor.subscribe<srf_engine::msgs::DiagnosticArray>(
+      "diagnostics", [&](const srf_engine::msgs::DiagnosticArray& message) {
         diagnostics = message;
         got_diagnostics = true;
       });
 
-  srf::nav::Costmap2DROS local(
+  srf_nav::Costmap2DROS local(
       context, "local_costmap",
       {{"global_frame", "odom"},
        {"robot_base_frame", "base_footprint"},
@@ -38,10 +38,10 @@ SRF_TEST(rl_nav_plugin_publishes_status_and_diagnostics) {
        {"height", 2.0},
        {"resolution", 0.05}});
 
-  srf::nav::ControllerRegistry registry = srf::nav::builtin_controllers();
+  srf_nav::ControllerRegistry registry = srf_nav::builtin_controllers();
   registry.add("rl_nav_controller::RlNavController",
                [] { return std::make_unique<srf_default_ws::RlNavController>(); });
-  srf::nav::ControllerServer server(
+  srf_nav::ControllerServer server(
       context, local, "controller_server",
       {{"controller_plugins", std::vector<std::string>{"FollowPath"}},
        {"FollowPath.plugin", std::string("rl_nav_controller::RlNavController")},

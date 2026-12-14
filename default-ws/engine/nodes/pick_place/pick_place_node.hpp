@@ -8,11 +8,11 @@
 #include <string>
 #include <thread>
 
-#include "srf/action.hpp"
-#include "srf/manipulation/msgs.hpp"
-#include "srf/nav/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/action.hpp"
+#include "srf_manipulation/msgs.hpp"
+#include "srf_nav/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_default_ws {
 
@@ -21,9 +21,9 @@ namespace srf_default_ws {
 //
 // service: pick/command (String JSON {"action":"pick"|"place","color":"yellow"}) -> accepted
 // topic:   pick/status (String JSON), sim_graspable (Path), grasp_info (String) 구독
-class PickPlaceNode final : public srf::Node {
+class PickPlaceNode final : public srf_engine::Node {
  public:
-  PickPlaceNode(srf::Context& context, std::string objects_topic,
+  PickPlaceNode(srf_engine::Context& context, std::string objects_topic,
                 std::string info_topic = "grasp_info");
   ~PickPlaceNode() override;
 
@@ -33,16 +33,16 @@ class PickPlaceNode final : public srf::Node {
   void emergency_stop();
 
  private:
-  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
-                                         srf::manipulation::MoveGroupFeedback,
-                                         srf::manipulation::MoveGroupResult>;
-  using NavClient = srf::ActionClient<srf::nav::NavigateToPoseGoal,
-                                        srf::nav::NavigateToPoseFeedback,
-                                        srf::nav::NavigateToPoseResult>;
+  using MoveClient = srf_engine::ActionClient<srf_manipulation::MoveGroupGoal,
+                                         srf_manipulation::MoveGroupFeedback,
+                                         srf_manipulation::MoveGroupResult>;
+  using NavClient = srf_engine::ActionClient<srf_nav::NavigateToPoseGoal,
+                                        srf_nav::NavigateToPoseFeedback,
+                                        srf_nav::NavigateToPoseResult>;
 
-  srf::msgs::String handle_command(const srf::msgs::String& request);
+  srf_engine::msgs::String handle_command(const srf_engine::msgs::String& request);
   void worker_loop();
-  void publish_status(std::uint64_t id, const std::string& stage, srf::Json extra = srf::Json::object());
+  void publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra = srf_engine::Json::object());
   bool switch_arm(std::string& error);
   bool move_to(std::uint64_t id, const std::string& stage, double x, double y,
                double z, double pitch_deg, double grip_m, std::string& error);
@@ -75,7 +75,7 @@ class PickPlaceNode final : public srf::Node {
   std::atomic<std::uint64_t> next_id_{1};
 
   mutable std::mutex object_mutex_;
-  srf::msgs::Path objects_;
+  srf_engine::msgs::Path objects_;
   bool objects_seen_ = false;
   // pick 명령을 받은 순간의 물체 pose를 고정한다. base가 가까워져 D435에서
   // 퍽이 가려져도 이 좌표로 접근/파지를 계속한다.
@@ -104,9 +104,9 @@ class PickPlaceNode final : public srf::Node {
   double pick_x_ = 0.0;
   double pick_y_ = 0.0;
 
-  srf::Subscription<srf::msgs::Path> objects_subscription_;
-  srf::Subscription<srf::msgs::String> info_subscription_;
-  srf::Subscription<srf::msgs::Odometry> odom_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Path> objects_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> info_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Odometry> odom_subscription_;
 };
 
 }  // namespace srf_default_ws

@@ -25,8 +25,8 @@
 #include "realsense_srf/align_depth.hpp"
 #include "hardwares/realsense/d435_depth.hpp"
 #include "render/scene_renderer.hpp"
-#include "srf/nodes/map/map_marker.hpp"
-#include "srf/util/args.hpp"
+#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_engine/util/args.hpp"
 #include "robot/arm_ik.hpp"
 #include "world/recycling_world.hpp"
 
@@ -74,7 +74,7 @@ struct Box2 {
   }
 };
 
-std::string kv_json(const std::vector<srf::msgs::KeyValue>& properties) {
+std::string kv_json(const std::vector<srf_engine::msgs::KeyValue>& properties) {
   std::string out = "{";
   for (std::size_t i = 0; i < properties.size(); ++i) {
     out += (i ? "," : "") + std::string("\"") + esc(properties[i].key) + "\":\"" + esc(properties[i].value) + "\"";
@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
   std::string sensor = "d435";
   bool save_depth = false;
   int min_pixels = 40;  // 이보다 적게 보이면 visible=false
-  const srf::Args args(argc, argv);
+  const srf_engine::Args args(argc, argv);
   const auto print_usage = [&] {
     std::printf(
           "usage: %s [--out DIR] [--count N] [--seed N] [--sensor d435|picam] [--depth]\n"
@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
 
   RecyclingWorld world;
   // 회수통·태그·구역의 정답 상자는 월드 배치(진실)에서 만든다 — 지도 파일의 마커는 쓰지 않는다 (지도에는 마커가 없다)
-  const srf::msgs::MapMarkers markers = world.default_markers();
+  const srf_engine::msgs::MapMarkers markers = world.default_markers();
   render::RobotMesh robot_mesh(SRF_RECYCLING_WS_URDF_PATH);
   robot_mesh.hide_link("end_effector_link");  // 실물 카메라와 같게
 
@@ -274,7 +274,7 @@ int main(int argc, char** argv) {
     // 2) 로봇 자세: 작업 영역 접근 자세(30%) · 수거함 접근 자세(10%) — Nav 가 데려다 놓은 자리, step 샘플의 "near" —
     //    · 작업 영역을 보는 곳(35%) · 수거함 앞(15%) · 미로 안 아무 데(10%). 물품·수거함 위에 서지 않게.
     const auto& L = world.layout();
-    srf::msgs::Pose2D robot;
+    srf_engine::msgs::Pose2D robot;
     bool placed = false;
     // 가까이 (35 %): recycler 가 집으러 다가간 뒤의 시점 — 물품 하나에서 0.16~0.35 m, 그쪽을 보고 팔은 그 물품으로 (아래 arm)
     const bool picam = sensor == "picam";
@@ -600,7 +600,7 @@ int main(int argc, char** argv) {
         if (std::abs(w.z) > 0.03) continue;  // 바닥만
         ++floor_pixels;
         for (std::size_t k = 0; k < markers.zones.size(); ++k) {
-          if (srf::nodes::zone_contains(markers.zones[k], w.x, w.y)) zone_boxes[k].add(x, y);
+          if (srf_engine::nodes::zone_contains(markers.zones[k], w.x, w.y)) zone_boxes[k].add(x, y);
         }
       }
     }

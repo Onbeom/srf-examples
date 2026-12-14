@@ -4,9 +4,9 @@
 #include <mutex>
 #include <string>
 
-#include "srf/msgs.hpp"
-#include "srf/topic.hpp"
-#include "srf/viz/viz_plugin.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/topic.hpp"
+#include "srf_viz/qt/viz_plugin.hpp"
 
 class QDockWidget;
 class QLabel;
@@ -17,10 +17,10 @@ namespace srf_default_ws::viz {
 
 // viz-web AI 패널과 같은 command/plan/action + server/routing 정보를 보여주는 Qt dock.
 // llm/command 서비스로 명령을 보내고, llm/status / pick/status / ai_info를 구독한다.
-class AiPlugin final : public srf::viz::VizPlugin {
+class AiPlugin final : public srf_viz::qt::VizPlugin {
  public:
-  AiPlugin() : srf::viz::VizPlugin({"ai", "AI", "1.0", {}}) {}
-  void initialize(srf::viz::VizHost& host) override;
+  AiPlugin() : srf_viz::qt::VizPlugin({"ai", "AI", "1.0", {}}) {}
+  void initialize(srf_viz::qt::VizHost& host) override;
   void shutdown() override;
 
  private:
@@ -37,7 +37,7 @@ class AiPlugin final : public srf::viz::VizPlugin {
   void send_text(const QString& text);
   void update_ui();
 
-  srf::viz::VizHost* host_ = nullptr;
+  srf_viz::qt::VizHost* host_ = nullptr;
   std::shared_ptr<State> state_;
   QDockWidget* dock_ = nullptr;
   QLabel* command_ = nullptr;
@@ -62,11 +62,11 @@ class AiPlugin final : public srf::viz::VizPlugin {
   QLabel* camera_ = nullptr;
   QTextEdit* input_ = nullptr;
   QTimer* timer_ = nullptr;
-  srf::Subscription<srf::msgs::String> info_subscription_;
-  srf::Subscription<srf::msgs::String> status_subscription_;
-  srf::Subscription<srf::msgs::String> pick_subscription_;
-  srf::Subscription<srf::msgs::String> vlm_subscription_;
-  srf::Subscription<srf::msgs::String> context_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> info_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> status_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> pick_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> vlm_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> context_subscription_;
 };
 
 }  // namespace srf_default_ws::viz

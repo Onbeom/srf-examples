@@ -9,12 +9,12 @@
 
 namespace srf_recycling_ws {
 
-std::vector<srf::msgs::MapMarker> new_markers(const srf::msgs::MapMarkers& before, const srf::msgs::MapMarkers& after, double same_m) {
-  std::vector<srf::msgs::MapMarker> out;
+std::vector<srf_engine::msgs::MapMarker> new_markers(const srf_engine::msgs::MapMarkers& before, const srf_engine::msgs::MapMarkers& after, double same_m) {
+  std::vector<srf_engine::msgs::MapMarker> out;
   for (const auto& m : after.markers) {
     if (m.owner != "object_detector") continue;
     // 이름이 같거나 same_m 안에 전부터 있던 것은 새것이 아니다 — 검출 트랙이 다시 잡히면 같은 물체가 새 이름 (can_1 → pet_5) 으로 왔다 (시뮬 seed 42)
-    const bool had = std::any_of(before.markers.begin(), before.markers.end(), [&](const srf::msgs::MapMarker& b) {
+    const bool had = std::any_of(before.markers.begin(), before.markers.end(), [&](const srf_engine::msgs::MapMarker& b) {
       return b.owner == "object_detector" && (b.name == m.name || std::hypot(b.pose.position.x - m.pose.position.x, b.pose.position.y - m.pose.position.y) < same_m);
     });
     if (!had) out.push_back(m);
@@ -22,7 +22,7 @@ std::vector<srf::msgs::MapMarker> new_markers(const srf::msgs::MapMarkers& befor
   return out;
 }
 
-MissionManager::SkillEnd MissionManager::skill_look_around(Handle& handle, int generation, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_look_around(Handle& handle, int generation, srf_engine::Json& result) {
   publish_status("running", "look_around", "제자리 둘러보기");
   set_phase("둘러보기");
   const auto snapshot = [&] {
@@ -43,9 +43,9 @@ MissionManager::SkillEnd MissionManager::skill_look_around(Handle& handle, int g
   if (d != Drive::Stopped) std::this_thread::sleep_for(std::chrono::duration<double>(pol_.search.first_detect_wait_s));
   set_watch(false);
   const auto after = snapshot();
-  auto list = srf::Json::array();
+  auto list = srf_engine::Json::array();
   for (const auto& m : new_markers(before, after)) {
-    auto j = srf::Json::object();
+    auto j = srf_engine::Json::object();
     j["name"] = m.name;
     for (const auto& kv : m.properties)
       if (kv.key == "category") j["category"] = kv.value;
@@ -53,7 +53,7 @@ MissionManager::SkillEnd MissionManager::skill_look_around(Handle& handle, int g
     j["y"] = std::round(m.pose.position.y * 1000.0) / 1000.0;
     list.push(j);
   }
-  const auto count = [](const srf::msgs::MapMarkers& k) {
+  const auto count = [](const srf_engine::msgs::MapMarkers& k) {
     std::int64_t n = 0;
     for (const auto& m : k.markers) n += m.owner == "object_detector";
     return n;

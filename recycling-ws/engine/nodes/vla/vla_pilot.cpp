@@ -14,12 +14,12 @@
 #include "realsense_srf/align_depth.hpp"
 #include "nodes/detect/perception.hpp"
 #include "nodes/mission/mission_policy.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 #include "nodes/model_config.hpp"
 #include "nodes/server_health.hpp"
-#include "srf/util/env.hpp"
-#include "srf/util/http.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/util/env.hpp"
+#include "srf_engine/util/http.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_recycling_ws {
 
@@ -29,8 +29,8 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kGripMin = -0.010, kGripMax = 0.0175;  // 열림 17.5 mm 가 끝 — 넘기면 끝에 걸려 과부하 (사용자 2026-12-11)
 constexpr double kMaxV = 0.15, kMaxW = 1.0;  // 학습 데이터 (조교 0.08 m/s · 0.5 rad/s) 의 두 배 안
 
-srf::Json image_info(const srf::msgs::Image& image) {
-  srf::Json info = srf::Json::object();
+srf_engine::Json image_info(const srf_engine::msgs::Image& image) {
+  srf_engine::Json info = srf_engine::Json::object();
   info["encoding"] = image.encoding;
   info["width"] = static_cast<std::int64_t>(image.width);
   info["height"] = static_cast<std::int64_t>(image.height);
@@ -39,11 +39,11 @@ srf::Json image_info(const srf::msgs::Image& image) {
 
 }  // namespace
 
-VlaRequest vla_request(const std::string& task, const std::vector<double>& state, const srf::msgs::Image& realsense,
-                       const srf::msgs::Image& depth) {
-  srf::Json info = srf::Json::object();
+VlaRequest vla_request(const std::string& task, const std::vector<double>& state, const srf_engine::msgs::Image& realsense,
+                       const srf_engine::msgs::Image& depth) {
+  srf_engine::Json info = srf_engine::Json::object();
   info["task"] = task;
-  auto s = srf::Json::array();
+  auto s = srf_engine::Json::array();
   for (const double v : state) s.push(v);
   info["state"] = s;
   info["realsense"] = image_info(realsense);
@@ -56,7 +56,7 @@ VlaRequest vla_request(const std::string& task, const std::vector<double>& state
   };
   part("info", "application/json");
   request.body += info.dump() + "\r\n";
-  for (const auto& [name, image] : {std::pair<const char*, const srf::msgs::Image*>{"realsense", &realsense}, {"depth", &depth}}) {
+  for (const auto& [name, image] : {std::pair<const char*, const srf_engine::msgs::Image*>{"realsense", &realsense}, {"depth", &depth}}) {
     part(name, "application/octet-stream");
     request.body.append(reinterpret_cast<const char*>(image->data.data()), image->data.size());
     request.body += "\r\n";
@@ -66,7 +66,7 @@ VlaRequest vla_request(const std::string& task, const std::vector<double>& state
 }
 
 std::optional<std::vector<VlaAction>> parse_vla_reply(const std::string& body, std::string& error) {
-  const auto json = srf::Json::parse(body);
+  const auto json = srf_engine::Json::parse(body);
   if (!json || !json->is_object()) return error = "답이 JSON 이 아니다", std::nullopt;
   if ((*json)["error"].is_string()) return error = (*json)["error"].as_string(), std::nullopt;
   const auto& rows = (*json)["actions"];
@@ -84,7 +84,7 @@ std::optional<std::vector<VlaAction>> parse_vla_reply(const std::string& body, s
   return out;
 }
 
-double vla_front_m(const srf::msgs::LaserScan& scan) {
+double vla_front_m(const srf_engine::msgs::LaserScan& scan) {
   double best = 3.0;
   for (std::size_t i = 0; i < scan.ranges.size(); ++i) {
     const double angle = std::remainder(scan.angle_min + static_cast<double>(i) * scan.angle_increment, 2.0 * kPi);
@@ -94,17 +94,17 @@ double vla_front_m(const srf::msgs::LaserScan& scan) {
   return best;
 }
 
-VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(context, "vla_pilot"), offset_path_(std::move(offset_path)) {
-  const auto keep = [this](std::shared_ptr<const srf::msgs::Image>& slot) {
-    return [this, &slot](const srf::msgs::Image& m) {
-      auto copy = std::make_shared<const srf::msgs::Image>(m);
+VlaPilot::VlaPilot(srf_engine::Context& context, std::string offset_path) : Node(context, "vla_pilot"), offset_path_(std::move(offset_path)) {
+  const auto keep = [this](std::shared_ptr<const srf_engine::msgs::Image>& slot) {
+    return [this, &slot](const srf_engine::msgs::Image& m) {
+      auto copy = std::make_shared<const srf_engine::msgs::Image>(m);
       std::lock_guard<std::mutex> lock(mutex_);
       slot = std::move(copy);
     };
   };
-  color_subscription_ = subscribe<srf::msgs::Image>("camera/color/image_raw", keep(color_), srf::QOS_SENSOR_DATA);
-  depth_subscription_ = subscribe<srf::msgs::Image>("camera/depth/image_rect_raw/process", keep(depth_), srf::QOS_SENSOR_DATA);  // 가공 깊이 (컬러에 정렬 — 학습 depth_aligned 와 같다)
-  joint_subscription_ = subscribe<srf::msgs::JointState>("joint_states", [this](const srf::msgs::JointState& m) {
+  color_subscription_ = subscribe<srf_engine::msgs::Image>("camera/color/image_raw", keep(color_), srf_engine::QOS_SENSOR_DATA);
+  depth_subscription_ = subscribe<srf_engine::msgs::Image>("camera/depth/image_rect_raw/process", keep(depth_), srf_engine::QOS_SENSOR_DATA);  // 가공 깊이 (컬러에 정렬 — 학습 depth_aligned 와 같다)
+  joint_subscription_ = subscribe<srf_engine::msgs::JointState>("joint_states", [this](const srf_engine::msgs::JointState& m) {
     static const std::array<const char*, 5> names{"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"};
     std::array<double, 10> q{};
     for (std::size_t k = 0; k < names.size(); ++k) {
@@ -117,16 +117,16 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
     std::lock_guard<std::mutex> lock(mutex_);
     joints_ = q;
   });
-  odom_subscription_ = subscribe<srf::msgs::Odometry>("odom", [this](const srf::msgs::Odometry& m) {
+  odom_subscription_ = subscribe<srf_engine::msgs::Odometry>("odom", [this](const srf_engine::msgs::Odometry& m) {
     std::lock_guard<std::mutex> lock(mutex_);
     odom_v_ = m.twist.twist.linear.x;
     odom_w_ = m.twist.twist.angular.z;
   });
-  scan_subscription_ = subscribe<srf::msgs::LaserScan>("scan", [this](const srf::msgs::LaserScan& m) {
+  scan_subscription_ = subscribe<srf_engine::msgs::LaserScan>("scan", [this](const srf_engine::msgs::LaserScan& m) {
     const double front = vla_front_m(m);
     std::lock_guard<std::mutex> lock(mutex_);
     front_m_ = front;
-  }, srf::QOS_SENSOR_DATA);
+  }, srf_engine::QOS_SENSOR_DATA);
   requester_ = std::thread([this] {
     std::unique_lock<std::mutex> lock(mutex_);
     for (;;) {
@@ -140,7 +140,7 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
       reply.obs_time = p.obs_time;
       const auto t0 = std::chrono::steady_clock::now();
       const double at_ms = std::chrono::duration<double, std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();
-      const auto response = srf::http::post(p.url, p.request.content_type, p.request.body, 5.0);
+      const auto response = srf_engine::http::post(p.url, p.request.content_type, p.request.body, 5.0);
       reply.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       if (!response.ok && response.body.empty()) reply.error = response.error.empty() ? "http " + std::to_string(response.status) : response.error;
       else reply.actions = parse_vla_reply(response.body, reply.error);
@@ -155,12 +155,12 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
   });
   server_ = std::make_unique<Server>(context, "vla_pick", [this](Handle& handle) { return run(handle); });
   // 모델 바꾸기: {"url": 그 정책의 서버, "name": "<run>/<step>"} → model.json 에 적고 서버에 POST /load/<name> (서버가 뒤에서 미리 올린다)
-  create_service<srf::msgs::String, srf::msgs::String>("vla_pilot/model", [this](const srf::msgs::String& r) {
-    const auto req = srf::Json::parse(r.data).value_or(srf::Json::object());
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>("vla_pilot/model", [this](const srf_engine::msgs::String& r) {
+    const auto req = srf_engine::Json::parse(r.data).value_or(srf_engine::Json::object());
     std::string error;
     if (req["pick_mode"].is_string()) {  // 집기 방식 ({"pick_mode": "script"|"vla"|"claude"|""}) — model.json planner.mode, "" = 정책대로 (사용자 2026-12-11)
       const std::string m = req["pick_mode"].as_string();
-      srf::Json out = srf::Json::object();
+      srf_engine::Json out = srf_engine::Json::object();
       if (m != "" && m != "script" && m != "vla" && m != "claude") {
         out["ok"] = false;
         out["error"] = "pick_mode 는 script · vla · claude · \"\"";
@@ -168,31 +168,31 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
         out["ok"] = set_configured_value("planner", "mode", m, error);
         if (!error.empty()) out["error"] = error;
       }
-      return srf::msgs::String{out.dump()};
+      return srf_engine::msgs::String{out.dump()};
     }
     if (req["planner_url"].is_string()) {  // Claude 쥘 곳 서버 · 모델 ({"planner_url": ".../<provider>/<model>/vla"}) — model.json planner.url, 줍기 (Claude) 가 쓴다 (사용자 2026-12-11)
-      srf::Json out = srf::Json::object();
+      srf_engine::Json out = srf_engine::Json::object();
       out["ok"] = set_configured_value("planner", "url", req["planner_url"].as_string(), error);
       if (!error.empty()) out["error"] = error;
-      return srf::msgs::String{out.dump()};
+      return srf_engine::msgs::String{out.dump()};
     }
     if (req["name"].as_string().empty()) {  // 서버만 고른다 ({"url"}) — 다시 켜도 이 서버 (model.json vla.url), 집기도 이 서버로 (사용자 2026-12-11)
-      srf::Json out = srf::Json::object();
+      srf_engine::Json out = srf_engine::Json::object();
       out["ok"] = set_configured_value("vla", "url", req["url"].as_string(), error);
       if (!error.empty()) out["error"] = error;
-      return srf::msgs::String{out.dump()};
+      return srf_engine::msgs::String{out.dump()};
     }
-    const auto response = srf::http::post_json(server_base(req["url"].as_string()) + "/load/" + req["name"].as_string(), "{}", 10.0);
-    if (response.ok && srf::Json::parse(response.body).value_or(srf::Json::object())["ok"].as_bool()) {
+    const auto response = srf_engine::http::post_json(server_base(req["url"].as_string()) + "/load/" + req["name"].as_string(), "{}", 10.0);
+    if (response.ok && srf_engine::Json::parse(response.body).value_or(srf_engine::Json::object())["ok"].as_bool()) {
       // 다시 켜도 이 모델 · 이 서버 (model.json)
       if (!set_configured_model("vla", req["name"].as_string(), error) || !set_configured_value("vla", "url", req["url"].as_string(), error))
         logger().warn("VlaPilot: model.json: %s", error.c_str());
     }
-    if (!response.body.empty()) return srf::msgs::String{response.body};
-    srf::Json out = srf::Json::object();
+    if (!response.body.empty()) return srf_engine::msgs::String{response.body};
+    srf_engine::Json out = srf_engine::Json::object();
     out["ok"] = false;
     out["error"] = response.error.empty() ? "http " + std::to_string(response.status) : response.error;
-    return srf::msgs::String{out.dump()};
+    return srf_engine::msgs::String{out.dump()};
   });
   progress("idle", "", "", 0, 0, 0.0);
   health_ = std::thread([this] {
@@ -202,7 +202,7 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
       if (progress_["url"].is_string() && !progress_["url"].as_string().empty()) urls.insert(progress_["url"].as_string());
       lock.unlock();
       if (const auto chosen = configured_value("vla", "url"); !chosen.empty()) urls.insert(chosen);  // viz 에서 고른 서버
-      const std::string dir = srf::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR);
+      const std::string dir = srf_engine::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR);
       std::error_code ec;
       std::set<std::string> planner_urls;  // Claude 쥘 곳 서버: 정책 파일들의 pick.planner.url + model.json 에 고른 것
       if (const auto chosen = configured_value("planner", "url"); !chosen.empty()) planner_urls.insert(chosen);
@@ -213,16 +213,16 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
           const auto policy = load_mission_policy(dir, entry.path().stem().string()).policy;
           urls.insert(policy.pick.vla.url);
           planner_urls.insert(policy.pick.planner.url);
-          if (entry.path().stem() == srf::env::get("SRF_MISSION_POLICY", "default")) planner_default = policy.pick.planner.url;
+          if (entry.path().stem() == srf_engine::env::get("SRF_MISSION_POLICY", "default")) planner_default = policy.pick.planner.url;
         } catch (const std::exception&) {
         }
       }
-      srf::Json planners = srf::Json::object();
+      srf_engine::Json planners = srf_engine::Json::object();
       for (const auto& url : planner_urls) {
         auto h = server_health(url);
         planners[h["url"].as_string()] = std::move(h);
       }
-      srf::Json servers = srf::Json::object();
+      srf_engine::Json servers = srf_engine::Json::object();
       const std::string want = configured_model("vla");
       for (const auto& url : urls) {
         auto h = server_health(url);
@@ -231,7 +231,7 @@ VlaPilot::VlaPilot(srf::Context& context, std::string offset_path) : Node(contex
         bool loaded = false;
         for (const auto& m : h["loaded"].as_array()) loaded = loaded || m["name"].as_string() == want;
         if (h["ok"].as_bool() && !want.empty() && !loaded && applied_.insert(base + "|" + want).second) {
-          const auto r = srf::http::post_json(base + "/load/" + want, "{}", 10.0);
+          const auto r = srf_engine::http::post_json(base + "/load/" + want, "{}", 10.0);
           logger().info("VlaPilot: %s 에 %s 를 올린다 (model.json): %s", base.c_str(), want.c_str(), r.ok ? "보냄" : r.error.c_str());
         }
         servers[base] = std::move(h);
@@ -261,7 +261,7 @@ VlaPilot::~VlaPilot() {
 }
 
 bool VlaPilot::ask(const std::string& url, const std::string& task, const std::array<double, 3>& target, std::string& error) {
-  std::shared_ptr<const srf::msgs::Image> color, depth;
+  std::shared_ptr<const srf_engine::msgs::Image> color, depth;
   std::vector<double> state;
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -286,16 +286,16 @@ bool VlaPilot::ask(const std::string& url, const std::string& task, const std::a
 }
 
 void VlaPilot::send(const VlaAction& a) {
-  srf::msgs::Twist twist;
+  srf_engine::msgs::Twist twist;
   twist.linear.x = std::clamp(a[0], -kMaxV, kMaxV);
   twist.angular.z = std::clamp(a[1], -kMaxW, kMaxW);
-  publish<srf::msgs::Twist>("cmd_vel_recycle", twist, srf::QOS_COMMAND);
-  srf::msgs::JointState arm;
+  publish<srf_engine::msgs::Twist>("cmd_vel_recycle", twist, srf_engine::QOS_COMMAND);
+  srf_engine::msgs::JointState arm;
   arm.name = {"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"};
   arm.position.resize(5);
   for (std::size_t i = 0; i < 4; ++i) arm.position[i] = std::clamp(a[2 + i] + joint_offset_[i], kArmLower[i] + 1e-4, kArmUpper[i] - 1e-4);  // 서버 값이 조금 넘어도 한계 안으로
   arm.position[4] = std::clamp(a[6], kGripMin, kGripMax);
-  publish<srf::msgs::JointState>("arm_joint_command_mission", arm);
+  publish<srf_engine::msgs::JointState>("arm_joint_command_mission", arm);
 }
 
 void VlaPilot::progress(const std::string& state, const std::string& task, const std::string& url, int steps, int requests, double mean_ms) {
@@ -312,16 +312,16 @@ void VlaPilot::progress(const std::string& state, const std::string& task, const
 }
 
 void VlaPilot::publish_status() {
-  srf::Json out;
+  srf_engine::Json out;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     out = progress_;
-    out["last"] = srf::Json::parse(last_).value_or(srf::Json());
-    out["servers"] = srf::Json::parse(servers_).value_or(srf::Json::object());
+    out["last"] = srf_engine::Json::parse(last_).value_or(srf_engine::Json());
+    out["servers"] = srf_engine::Json::parse(servers_).value_or(srf_engine::Json::object());
     out["model"] = configured_model("vla");  // 로봇이 쓸 모델 (model.json) — 서버의 name 은 그 서버가 마지막에 올린 것이라 다를 수 있다
     out["chosen"] = configured_value("vla", "url");  // viz 에서 고른 서버 (model.json) — 없으면 "" (정책 파일의 서버)
-    srf::Json planner = srf::Json::object();  // Claude 쥘 곳: 서버마다 /health · 집기가 쓸 주소 (model.json planner.url, 없으면 정책)
-    planner["servers"] = srf::Json::parse(planner_servers_).value_or(srf::Json::object());
+    srf_engine::Json planner = srf_engine::Json::object();  // Claude 쥘 곳: 서버마다 /health · 집기가 쓸 주소 (model.json planner.url, 없으면 정책)
+    planner["servers"] = srf_engine::Json::parse(planner_servers_).value_or(srf_engine::Json::object());
     const auto planner_chosen = configured_value("planner", "url");
     planner["chosen"] = planner_chosen.empty() ? planner_default_ : planner_chosen;
     planner["mode"] = configured_value("planner", "mode");  // 집기 방식 (model.json) — "" 이면 정책대로
@@ -329,19 +329,19 @@ void VlaPilot::publish_status() {
     out["req_at"] = req_at_ms_;
     out["req_ms"] = req_ms_;
     out["res_body"] = res_body_;
-    srf::Json stats = srf::Json::object();
+    srf_engine::Json stats = srf_engine::Json::object();
     stats["requests"] = static_cast<std::int64_t>(requests_);
     stats["responses"] = static_cast<std::int64_t>(responses_);
     stats["mean_ms"] = responses_ ? std::round(response_ms_ / static_cast<double>(responses_)) : 0.0;
     out["stats"] = stats;
   }
-  publish<srf::msgs::String>("vla_pilot/status", srf::msgs::String{out.dump()}, srf::QOS_LATCHED);
+  publish<srf_engine::msgs::String>("vla_pilot/status", srf_engine::msgs::String{out.dump()}, srf_engine::QOS_LATCHED);
 }
 
-void VlaPilot::stop_base() { publish<srf::msgs::Twist>("cmd_vel_recycle", srf::msgs::Twist{}, srf::QOS_COMMAND); }
+void VlaPilot::stop_base() { publish<srf_engine::msgs::Twist>("cmd_vel_recycle", srf_engine::msgs::Twist{}, srf_engine::QOS_COMMAND); }
 
-srf::msgs::String VlaPilot::run(Handle& handle) {
-  const auto goal = srf::Json::parse(handle.goal().data).value_or(srf::Json::object());
+srf_engine::msgs::String VlaPilot::run(Handle& handle) {
+  const auto goal = srf_engine::Json::parse(handle.goal().data).value_or(srf_engine::Json::object());
   const std::string task = goal["task"].as_string("pick up the can");
   const std::string url = goal["url"].as_string("http://pa200.local:8766/act");
   const int execute_steps = std::max<int>(1, static_cast<int>(goal["execute_steps"].as_int(5)));
@@ -356,7 +356,7 @@ srf::msgs::String VlaPilot::run(Handle& handle) {
     reply_.reset();
     pending_.reset();
   }
-  srf::Json result = srf::Json::object();
+  srf_engine::Json result = srf_engine::Json::object();
   int steps = 0, requests = 0, failures = 0;
   double total_ms = 0.0;
   const auto finish = [&](bool ok, const std::string& reason, const std::string& detail = "") {
@@ -375,14 +375,14 @@ srf::msgs::String VlaPilot::run(Handle& handle) {
     progress("idle", task, url, steps, requests, requests > 0 ? total_ms / requests : 0.0);
     logger().info("VlaPilot: \"%s\" 끝 — %s %s (행동 %d 칸, 요청 %d 번, 평균 %.0f ms)", task.c_str(), reason.c_str(), detail.c_str(), steps, requests,
                   requests > 0 ? total_ms / requests : 0.0);
-    return srf::msgs::String{result.dump()};
+    return srf_engine::msgs::String{result.dump()};
   };
   {  // 관절 offset — 파일만 고치면 다음 집기부터 (없으면 0)
     std::array<double, 4> offset{};
     std::ifstream in(offset_path_);
     std::stringstream text;
     text << in.rdbuf();
-    if (const auto json = in ? srf::Json::parse(text.str()) : std::nullopt; json && (*json)["vla_joint_offset_rad"].is_array())
+    if (const auto json = in ? srf_engine::Json::parse(text.str()) : std::nullopt; json && (*json)["vla_joint_offset_rad"].is_array())
       for (std::size_t i = 0; i < 4 && i < (*json)["vla_joint_offset_rad"].as_array().size(); ++i) offset[i] = (*json)["vla_joint_offset_rad"].as_array()[i].as_double();
     std::lock_guard<std::mutex> lock(mutex_);
     joint_offset_ = offset;

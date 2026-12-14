@@ -2,9 +2,9 @@
 
 #include <memory>
 
-#include "srf/action.hpp"
-#include "srf/manipulation/msgs.hpp"
-#include "srf/viz/viz_plugin.hpp"
+#include "srf_engine/action.hpp"
+#include "srf_manipulation/msgs.hpp"
+#include "srf_viz/qt/viz_plugin.hpp"
 
 class QCheckBox;
 class QDockWidget;
@@ -14,7 +14,7 @@ class QPushButton;
 class QSlider;
 class QTimer;
 
-namespace srf::viz {
+namespace srf_viz::qt {
 class SceneView;
 }
 
@@ -22,10 +22,10 @@ namespace srf_default_ws::viz {
 
 // MoveIt 패널 + MoveIt 탭. 명령은 move_action 액션/scrub 서비스로,
 // 상태는 moveit_* 토픽으로 받는다.
-class MoveItPlugin final : public srf::viz::VizPlugin {
+class MoveItPlugin final : public srf_viz::qt::VizPlugin {
  public:
-  MoveItPlugin() : srf::viz::VizPlugin({"moveit", "MoveIt", "1.0", {}}) {}
-  void initialize(srf::viz::VizHost& host) override;
+  MoveItPlugin() : srf_viz::qt::VizPlugin({"moveit", "MoveIt", "1.0", {}}) {}
+  void initialize(srf_viz::qt::VizHost& host) override;
   void shutdown() override;
 
  private:
@@ -43,8 +43,8 @@ class MoveItPlugin final : public srf::viz::VizPlugin {
   void on_pitch_dragged(double degrees);
   void on_drag_finished();
 
-  srf::viz::VizHost* host_ = nullptr;
-  srf::viz::SceneView* view_ = nullptr;
+  srf_viz::qt::VizHost* host_ = nullptr;
+  srf_viz::qt::SceneView* view_ = nullptr;
   QDockWidget* dock_ = nullptr;
   QDoubleSpinBox* x_ = nullptr;
   QDoubleSpinBox* y_ = nullptr;
@@ -62,13 +62,13 @@ class MoveItPlugin final : public srf::viz::VizPlugin {
   QTimer* refresh_timer_ = nullptr;
   QTimer* preview_timer_ = nullptr;
   QTimer* scrub_timer_ = nullptr;
-  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
-                                         srf::manipulation::MoveGroupFeedback,
-                                         srf::manipulation::MoveGroupResult>;
+  using MoveClient = srf_engine::ActionClient<srf_manipulation::MoveGroupGoal,
+                                         srf_manipulation::MoveGroupFeedback,
+                                         srf_manipulation::MoveGroupResult>;
   std::unique_ptr<MoveClient> client_;
-  std::shared_ptr<srf::ClientGoalHandle<srf::manipulation::MoveGroupGoal,
-                                          srf::manipulation::MoveGroupFeedback,
-                                          srf::manipulation::MoveGroupResult>> handle_;
+  std::shared_ptr<srf_engine::ClientGoalHandle<srf_manipulation::MoveGroupGoal,
+                                          srf_manipulation::MoveGroupFeedback,
+                                          srf_manipulation::MoveGroupResult>> handle_;
   int scrub_index_ = 0;
   bool dragging_ = false;
   double last_drag_publish_ = 0.0;

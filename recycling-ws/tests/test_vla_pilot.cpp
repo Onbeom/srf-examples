@@ -21,7 +21,7 @@ SRF_TEST(vla_reply_parse) {
 
 SRF_TEST(vla_request_parts) {
   using namespace srf_recycling_ws;
-  srf::msgs::Image color, depth;
+  srf_engine::msgs::Image color, depth;
   color.encoding = "rgb8", color.width = 2, color.height = 1, color.data = {1, 2, 3, 4, 5, 6};
   depth.encoding = "16UC1", depth.width = 1, depth.height = 1, depth.data = {0x10, 0x27};
   const auto r = vla_request("pick up the can", std::vector<double>(13, 0.5), color, depth);
@@ -36,7 +36,7 @@ SRF_TEST(server_base_url) {
 }
 
 SRF_TEST(vla_front_window) {
-  srf::msgs::LaserScan scan;
+  srf_engine::msgs::LaserScan scan;
   scan.angle_min = -3.14159265358979323846, scan.angle_increment = 2.0 * 3.14159265358979323846 / 360.0;
   scan.ranges.assign(360, 5.0F);
   scan.ranges[180] = 0.4F;  // 앞 (0°)

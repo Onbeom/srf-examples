@@ -23,6 +23,7 @@ libs/                     the libraries and tools these examples use, as git sub
   data-studio/            robot learning data: detection labels (the labeler); imitation-learning episodes next
 recycling-ws/             example: recycling-sorting robot
 default-ws/               example: base TurtleBot3 workspace
+templates/my-robot/       starting point for your own robot — see "Start your own robot project"
 ```
 
 Not a submodule: the [ROS 2 bridge](https://github.com/dooboostore-robotics/ros2-bridge-srf) — the examples don't need it. To build an example with `-D<APP>_WITH_ROS2=ON`, clone it next to srf-examples (`../ros2-bridge-srf`).
@@ -31,22 +32,314 @@ The examples find the libraries at `../libs/<name>`; each library also builds on
 
 ## Getting started
 
-System packages once (C++20 compiler, CMake ≥ 3.25, Qt6 for the simulator window; MuJoCo and the srf libraries come with the repo):
+Copy the blocks in order: they build the recycling robot (engine, simulator, web viewer) and start it in the simulator. Steps 1–4 were run as written on macOS (fresh clone); step 5 and the Ubuntu blocks are not yet verified end to end.
+
+### 1. System packages
+
+CMake 3.25 or newer, a C++20 compiler, git, pkg-config, zlib, libjpeg and Qt 6 (the simulator window). MuJoCo and the srf libraries come with the repo.
+
+**macOS** — the Xcode Command Line Tools (compiler, git, zlib) and [Homebrew](https://brew.sh):
 
 ```bash
-brew install cmake qt jpeg-turbo                                     # macOS
-sudo apt install -y build-essential cmake pkg-config git qt6-base-dev libgl1-mesa-dev libjpeg-dev   # Ubuntu 24.04
+xcode-select --install
+brew install cmake pkgconf qt jpeg-turbo
 ```
 
-Then one line — clone with the libraries, build, test, and start the robot in the simulator with the web viewer:
+**Ubuntu 24.04 / 26.04**:
 
 ```bash
-git clone --recursive https://github.com/dooboostore-robotics/srf-examples.git && cd srf-examples/recycling-ws && ./build.sh && ./run-tests.sh && ./run-simulator-vizweb.sh   # → http://localhost:8080
+sudo apt update && sudo apt install -y build-essential cmake pkg-config git zlib1g-dev libjpeg-dev qt6-base-dev
+sudo apt install -y qt6-multimedia-dev      # optional: the simulator's buzzer sound
 ```
 
-`./build.sh` builds the robot engine, the simulator and the web viewer on a PC (only the robot engine on a Pi). Already cloned without `--recursive`? `git submodule update --init`.
+Tested with Apple Clang 21 (Xcode 27) + CMake 3.28 on macOS, GCC 13 + CMake 3.28 (Ubuntu 24.04) and GCC 15 + CMake 4.2 (Ubuntu 26.04).
 
-Requirements and the full setup (Python environments, models, AI servers, deploying to the robot) are in each example's docs, e.g. [recycling-ws/documents/setup.md](recycling-ws/documents/setup.md).
+### 2. Get the source
+
+```bash
+git clone --recursive https://github.com/dooboostore-robotics/srf-examples.git && cd srf-examples
+```
+
+`--recursive` also fetches the srf libraries under `libs/` (git submodules, over https). Already cloned without it? Run `git submodule update --init`.
+
+### 3. Build
+
+```bash
+cd recycling-ws && ./build.sh
+```
+
+`./build.sh` configures and builds the robot engine, the `srf` command, the simulator and the web viewer (on a Raspberry Pi only the engine). Builds go to `build-mac/` on macOS and `build/` on Linux, plus `../libs/srf/build-mac` / `build` for the viewer. The first build compiles MuJoCo too and takes several minutes.
+
+### 4. Test
+
+```bash
+./run-tests.sh
+```
+
+It runs `srf_core_tests`, `srf_simulator_tests`, `srf_bag_tests` and `srf_recycling_ws_tests`; each prints `all tests passed (N ran)`.
+
+### 5. Run it in the simulator
+
+```bash
+./run-simulator-vizweb.sh
+```
+
+It prints `[run-simulator-vizweb] http://localhost:8080/  (simulator 127.0.0.1:9000)`. The simulator window shows the maze, and <http://localhost:8080/> shows what the robot sees: map, lidar, cameras, its pose. In the web viewer's 분리수거 (Recycling) panel, send `분리수거해` ("sort the recycling") and the robot starts its mission. Ctrl-C stops both. On a machine without a display (SSH, a container), run it as `QT_QPA_PLATFORM=offscreen ./run-simulator-vizweb.sh` and open the web viewer from another machine (port 8080).
+
+More: AI servers, real robot, maps — [recycling-ws/README.md](recycling-ws/README.md); the full setup (Python environments, models, deploying to the robot) — [recycling-ws/documents/setup.md](recycling-ws/documents/setup.md). [default-ws](default-ws/README.md) builds the same way (`cd default-ws && ./build.sh`).
+
+### Troubleshooting
+
+- **`[build] Qt6 Widgets가 필요하다`** (Qt6 Widgets needed) — Qt or pkg-config is missing: install `qt` and `pkgconf` (macOS) / `qt6-base-dev` and `pkg-config` (Ubuntu).
+- **`fatal: not a git repository` or empty `libs/` folders** — the submodules were not fetched: `git submodule update --init`.
+- **`CMake 3.25 or higher is required`** — Ubuntu 22.04's CMake is too old; install a newer one from [Kitware's APT repository](https://apt.kitware.com/) or with `pip install cmake`.
+- **The web viewer page stays empty** — the simulator did not come up; its log is `/tmp/srf_recycling_ws_simulator.log`. Port 9000 or 8080 already taken? Stop the other program or pass `--port`.
+- **`qt.qpa.xcb: could not connect to display`** — no display; use `QT_QPA_PLATFORM=offscreen` as above.
+
+## Start your own robot project
+
+Combine the libraries into a robot of your own: a driver node, a library node and a node you write, in one program that viewers and the `srf` command attach to. The same files are in [templates/my-robot](templates/my-robot) — copy them instead of the two `cat` blocks if you have this repo. Every block was run as written on macOS and on clean Ubuntu 24.04 and 26.04 machines.
+
+### 1. Make the project and add the libraries
+
+Prerequisites — CMake 3.25+, a C++20 compiler, git and zlib (no Qt, libjpeg or pkg-config needed for this one). **macOS**:
+
+```bash
+xcode-select --install
+brew install cmake
+```
+
+**Ubuntu 24.04 / 26.04**:
+
+```bash
+sudo apt update && sudo apt install -y build-essential cmake git zlib1g-dev
+```
+
+Then:
+
+```bash
+mkdir my-robot && cd my-robot && git init
+git submodule add https://github.com/dooboostore-robotics/srf-engine.git libs/srf-engine
+git submodule add https://github.com/dooboostore-robotics/srf.git libs/srf
+git submodule add https://github.com/dooboostore-robotics/srf-nav.git libs/srf-nav
+git submodule add https://github.com/dooboostore-robotics/lds03-srf.git libs/lds03-srf
+git submodule add https://github.com/dooboostore-robotics/srf-viz.git libs/srf-viz
+```
+
+Pick what your robot needs:
+
+| Library | Gives you | CMake target |
+|---|---|---|
+| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, built-in nodes (odometry, EKF, SLAM, maps, control) | `srf::core` |
+| [srf-nav](https://github.com/dooboostore-robotics/srf-nav) | Navigation: Nav2-style planners, controllers, costmaps, navigator, velocity smoother, collision monitor, map server | `srf::nav` |
+| [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) | Arm planning: MoveIt-style move_group, kinematics, arm servo | `srf::manipulation` |
+| [srf-viz](https://github.com/dooboostore-robotics/srf-viz) | Viewers: web (browser), terminal (SSH), Qt (needs Qt6) | `srf::viz_web` · `srf::viz_tui` · `srf::viz` |
+| [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) | MuJoCo simulator, worlds, a TurtleBot, truth view (Qt6) | `srf::simulator` · `srf::simulator_assets` · `srf::simulator_qt` |
+| [srf](https://github.com/dooboostore-robotics/srf) | The `srf` command (topic · service · bag · discover) and in-process recording | `srf::bag` |
+| [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf) · [lds03-srf](https://github.com/dooboostore-robotics/lds03-srf) · [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) | Hardware drivers: ROBOTIS OpenCR board (wheels, arm, IMU), LDS-03 lidar, RealSense D400 camera (libjpeg; librealsense2 for the real camera) | `opencr_srf::opencr_srf` · `lds03_srf::lds03_srf` · `realsense_srf::realsense_srf` |
+
+No submodules? Each library can also come with CMake's FetchContent — replace the `add_subdirectory(libs/…)` lines of the next step with, for example:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(srf_engine GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-engine.git GIT_TAG main GIT_SHALLOW TRUE)
+FetchContent_Declare(srf_nav GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-nav.git GIT_TAG main GIT_SHALLOW TRUE)
+FetchContent_Declare(lds03_srf GIT_REPOSITORY https://github.com/dooboostore-robotics/lds03-srf.git GIT_TAG main GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(srf_engine srf_nav lds03_srf)   # engine first: the others use its srf::core
+```
+
+### 2. The build file
+
+```bash
+cat > CMakeLists.txt <<'CMAKE'
+cmake_minimum_required(VERSION 3.25)
+project(my_robot LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# srf libraries (git submodules under libs/). The engine goes first: every other library
+# then uses this srf::core instead of fetching its own.
+set(SRF_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/srf-engine" CACHE PATH "srf-engine checkout")
+add_subdirectory(libs/srf-engine)
+add_subdirectory(libs/srf)             # the srf command (build/libs/srf/srf) and srf::bag
+add_subdirectory(libs/srf-nav)         # srf::nav
+add_subdirectory(libs/lds03-srf)       # lds03_srf::lds03_srf
+set(SRF_BUILD_VIZ OFF)                 # Qt viewer: turn on if Qt6 is installed
+set(SRF_BUILD_VIZ_TUI OFF)             # terminal viewer: turn on to get it (downloads FTXUI)
+add_subdirectory(libs/srf-viz)         # web viewer → build/libs/srf-viz/web/srf_viz_web
+
+add_executable(my_robot main.cpp)
+target_link_libraries(my_robot PRIVATE srf::nav lds03_srf::lds03_srf)   # srf::core comes with them
+CMAKE
+```
+
+### 3. The program
+
+`StandInLidar` takes the place of the LDS-03 so this runs without hardware — the driver's node takes any `LdsDevice`, the way the simulator plugs in its own. `Base` is your node: a timer, a subscription and two publishers.
+
+```bash
+cat > main.cpp <<'CPP'
+// my_robot: a driver node (with a stand-in device), a library node and a node of your own,
+// listening on port 9000 so viewers and the srf command can attach.
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <csignal>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "lds03_srf/lds03_node.hpp"
+#include "lds03_srf/lds_device.hpp"
+#include "srf/app.hpp"
+#include "srf/nav/velocity_smoother.hpp"
+#include "srf/sensor/sensor_manager.hpp"
+#include "srf/tf/tf_ros.hpp"
+
+namespace {
+
+// Stand-in for the LDS-03 lidar: a round wall 1.5 m away. On the robot, hand the node
+// std::make_unique<lds03_srf::Lds03Device>("") instead (include "lds03_srf/lds03_device.hpp").
+class StandInLidar final : public lds03_srf::LdsDevice {
+ public:
+  void start() override {}
+  void stop() override {}
+  void connect() override {}
+  void disconnect() override {}
+  [[nodiscard]] bool is_connected() const override { return true; }
+  std::optional<srf::msgs::LaserScan> take_scan(double stamp) override {
+    srf::msgs::LaserScan scan;
+    scan.header.stamp = stamp;
+    scan.angle_increment = 2.0 * std::numbers::pi / 360.0;
+    scan.angle_max = 2.0 * std::numbers::pi - scan.angle_increment;
+    scan.range_min = 0.12;
+    scan.range_max = 3.5;
+    scan.ranges.assign(360, 1.5F);
+    ++scans_;
+    return scan;
+  }
+  [[nodiscard]] std::uint64_t scans() const override { return scans_; }
+  [[nodiscard]] std::uint64_t bad_packets() const override { return 0; }
+  [[nodiscard]] double scan_age() const override { return 0.0; }
+  [[nodiscard]] const std::string& port() const override { return port_; }
+
+ private:
+  std::uint64_t scans_ = 0;
+  std::string port_ = "stand-in";
+};
+
+// Your own node: a pretend wheel base. It drives from cmd_vel and publishes where it is
+// (odom topic + odom → base_footprint TF) 20 times a second.
+class Base final : public srf::Node {
+ public:
+  explicit Base(srf::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
+    static_tf_.send_transform({{now(), "base_footprint"}, "base_scan", {{0.0, 0.0, 0.17}, {}}});
+    cmd_vel_ = subscribe<srf::msgs::Twist>("cmd_vel", [this](const srf::msgs::Twist& twist) { command_ = twist; },
+                                           srf::QOS_COMMAND);
+    odom_ = create_publisher<srf::msgs::Odometry>("odom");
+    timer_ = create_timer(0.05, [this] { step(0.05); });
+  }
+
+ private:
+  void step(double dt) {
+    yaw_ += command_.angular.z * dt;
+    x_ += command_.linear.x * std::cos(yaw_) * dt;
+    y_ += command_.linear.x * std::sin(yaw_) * dt;
+    const srf::msgs::Quaternion q{0.0, 0.0, std::sin(yaw_ / 2.0), std::cos(yaw_ / 2.0)};
+    tf_.send_transform({{now(), "odom"}, "base_footprint", {{x_, y_, 0.0}, q}});
+    srf::msgs::Odometry odom;
+    odom.header = {now(), "odom"};
+    odom.child_frame_id = "base_footprint";
+    odom.pose.pose = {{x_, y_, 0.0}, q};
+    odom.twist.twist = command_;
+    odom_.publish(odom);
+  }
+
+  srf::TransformBroadcaster tf_;
+  srf::StaticTransformBroadcaster static_tf_;
+  srf::Subscription<srf::msgs::Twist> cmd_vel_;
+  srf::Publisher<srf::msgs::Odometry> odom_;
+  srf::Timer timer_;
+  srf::msgs::Twist command_;  // callbacks of one node never run at the same time: no lock needed
+  double x_ = 0.0, y_ = 0.0, yaw_ = 0.0;
+};
+
+std::atomic<bool> running{true};
+
+}  // namespace
+
+int main() {
+  std::signal(SIGINT, [](int) { running = false; });
+  std::signal(SIGTERM, [](int) { running = false; });
+
+  StandInLidar lidar;  // declared before the app: the lidar node borrows it
+
+  srf::net::PeerNetworkOptions network;
+  network.name = "my_robot";
+  network.host = "0.0.0.0";  // listen here for viewers and the srf command
+  network.port = 9000;
+
+  srf::App app(
+      [&lidar](srf::Context& context) {
+        std::vector<std::unique_ptr<srf::Node>> nodes;
+        // driver (lds03-srf): publishes `scan`
+        nodes.push_back(std::make_unique<lds03_srf::Lds03Node>(context, lidar));
+        // library node (srf-nav): the viewer's teleop (cmd_vel_teleop) → acceleration limits → cmd_vel
+        nodes.push_back(std::make_unique<srf::nav::VelocitySmoother>(
+            context, "velocity_smoother",
+            std::map<std::string, srf::ParamValue>{{"cmd_vel_in_topic", std::string("cmd_vel_teleop")},
+                                                   {"cmd_vel_out_topic", std::string("cmd_vel")}}));
+        // your node
+        nodes.push_back(std::make_unique<Base>(context));
+        return nodes;
+      },
+      network);
+  if (!app.context().sensors().start()) {  // run the sensor loops (the lidar) once all nodes exist
+    std::fprintf(stderr, "my_robot: a sensor failed to start\n");
+    return 1;
+  }
+
+  std::printf("my_robot: listening on port 9000 — Ctrl-C to stop\n");
+  std::fflush(stdout);
+  while (running) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+}  // destroying app stops the nodes, timers and the network
+CPP
+```
+
+### 4. Build and run
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/my_robot
+```
+
+(If the build makes the machine crawl: with the default Makefile generator `-j` alone starts every job at once — use `-j 4`.) It prints `my_robot: listening on port 9000 — Ctrl-C to stop`. In a second terminal, in the same folder:
+
+```bash
+./build/libs/srf/srf topic list
+```
+
+lists `scan` (`sensor_msgs/LaserScan`), `odom`, `tf`, `tf_static`, `cmd_vel_teleop`, `cmd_vel`, `diagnostics`, `rosout`, `parameter_events`; `./build/libs/srf/srf topic hz scan` shows about 10 Hz (Ctrl-C to stop). Then start the web viewer:
+
+```bash
+./build/libs/srf-viz/web/srf_viz_web --robot 127.0.0.1:9000 --port 8080
+```
+
+Open <http://localhost:8080/>: the lidar ring (a round wall 1.5 m away) around the robot. Drive with W/A/S/D (or the Teleop panel's arrows) — the viewer publishes `cmd_vel_teleop`, the velocity smoother limits it to `cmd_vel`, and `Base` turns and drives; with "follow robot" on the view follows it, so the ring stays around the robot while the `odom` frame falls behind.
+
+### 5. Where to go next
+
+- Real hardware: replace `StandInLidar` with `std::make_unique<lds03_srf::Lds03Device>("")`, add [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf)'s `OpenCrNode` for the wheels — [default-ws](default-ws/README.md) is the smallest complete robot (OpenCR + LDS-03, SLAM, navigation, arm, Qt and web viewers) to copy from.
+- A full application — mission logic, object detection, a camera, its own simulator and web panels: [recycling-ws](recycling-ws/README.md).
+- Each library's README has its own Getting started and API notes.
 
 ## Updating the libraries
 

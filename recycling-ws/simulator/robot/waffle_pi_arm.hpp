@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "opencr_srf/opencr_device.hpp"
-#include "srf/msgs.hpp"
-#include "srf/simulator/robot.hpp"
-#include "srf/simulator/world.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_simulator/robot.hpp"
+#include "srf_simulator/world.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -24,7 +24,7 @@ class ArmCollision;
 
 // srf_recycling_ws 실기 모델: TurtleBot3 Waffle Pi 차동 구동 + OpenMANIPULATOR-X 4DOF/gripper.
 // generic 시뮬레이터 로봇(TurtleBot)을 상속하지 않고 SimulatorRobot을 직접 구현한다.
-class WafflePiArm final : public srf::simulator::SimulatorRobot {
+class WafflePiArm final : public srf_simulator::SimulatorRobot {
  public:
   // srdf_path까지 주면 팔 충돌(자기 몸·카메라 마운트·바닥)을 검사해 닿는 관절은 멈춘다 (실기 서보처럼).
   explicit WafflePiArm(bool noisy = false, std::optional<std::uint32_t> seed = std::nullopt,
@@ -33,21 +33,21 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
 
   [[nodiscard]] std::string kind() const override { return "waffle_pi_arm"; }
 
-  void set_command(const srf::msgs::Twist& command);
-  [[nodiscard]] srf::msgs::Twist command() const;
+  void set_command(const srf_engine::msgs::Twist& command);
+  [[nodiscard]] srf_engine::msgs::Twist command() const;
   void tick(double time, double dt) override;
-  void sync(const srf::simulator::Physics& physics) override;
-  [[nodiscard]] srf::simulator::RobotState state() const override;
+  void sync(const srf_simulator::Physics& physics) override;
+  [[nodiscard]] srf_simulator::RobotState state() const override;
 
   [[nodiscard]] std::map<std::string, double> joint_positions() const;
   [[nodiscard]] double left_position() const;
   [[nodiscard]] double right_position() const;
   [[nodiscard]] double left_velocity() const;
   [[nodiscard]] double right_velocity() const;
-  [[nodiscard]] srf::msgs::Pose2D scan_pose() const;
+  [[nodiscard]] srf_engine::msgs::Pose2D scan_pose() const;
 
-  void set_scan_callback(std::function<void(const srf::msgs::LaserScan&)> callback);
-  void set_imu_callback(std::function<void(const srf::msgs::Imu&)> callback);
+  void set_scan_callback(std::function<void(const srf_engine::msgs::LaserScan&)> callback);
+  void set_imu_callback(std::function<void(const srf_engine::msgs::Imu&)> callback);
   // 시뮬레이터 카메라가 월드 레이캐스트를 같은 시뮬레이션 스레드에서 하도록
   // pose가 갱신된 뒤 호출한다.
   void set_camera_callback(std::function<void(double)> callback);
@@ -115,7 +115,7 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
     [[nodiscard]] double variance() const { return sigma * sigma + bias * bias; }
   };
 
-  void attach_physics(srf::simulator::Physics& physics);  // URDF → MuJoCo 몸 + 모터 (처음 tick 에서 한 번)
+  void attach_physics(srf_simulator::Physics& physics);  // URDF → MuJoCo 몸 + 모터 (처음 tick 에서 한 번)
   void sample_scan(double time);
   void sample_imu(double time, double imu_dt);
   static void step_towards(std::array<double, 5>& position,
@@ -125,7 +125,7 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
 
   mutable std::mutex command_mutex_;
   mutable std::mutex state_mutex_;
-  srf::msgs::Twist command_;
+  srf_engine::msgs::Twist command_;
   bool noisy_ = false;
   std::mt19937 rng_;
   Noise left_slip_{0.012, 0.0, -0.015};
@@ -142,11 +142,11 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
   double last_angular_velocity_ = 0.0;
   double last_imu_linear_velocity_ = 0.0;
 
-  std::function<void(const srf::msgs::LaserScan&)> scan_callback_;
-  std::function<void(const srf::msgs::Imu&)> imu_callback_;
+  std::function<void(const srf_engine::msgs::LaserScan&)> scan_callback_;
+  std::function<void(const srf_engine::msgs::Imu&)> imu_callback_;
   std::function<void(double)> camera_callback_;
   std::vector<float> truth_scan_ranges_;
-  srf::msgs::Pose2D truth_scan_pose_;
+  srf_engine::msgs::Pose2D truth_scan_pose_;
 
   std::unique_ptr<UrdfRobotVisualizer> visualizer_;
   std::unique_ptr<ArmCollision> collision_;
@@ -163,7 +163,7 @@ class WafflePiArm final : public srf::simulator::SimulatorRobot {
   std::array<double, 4> profile_q_{}, profile_v_{};  // joint1~4 프로파일 목표 (모터에 주는 값) · 그 속도 — tick 에서만
   bool profiled_ = false;  // 처음 물리 tick 에 잰 관절로 시작했나
   std::array<double, 5> effort_{};    // 모터가 낸 힘 (N·m, 그리퍼 N)
-  srf::simulator::WorldObject* held_ = nullptr;  // 두 손가락이 다 닿은 물체 (물리 접촉)
+  srf_simulator::WorldObject* held_ = nullptr;  // 두 손가락이 다 닿은 물체 (물리 접촉)
   std::atomic<bool> gripping_{false};            // held_ != nullptr — 다른 스레드 (status) 가 읽는다
   std::string urdf_path_;
   bool attached_ = false;

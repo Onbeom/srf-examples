@@ -42,14 +42,14 @@
 #include "hardwares/realsense/simulator_realsense.hpp"
 #include "nodes/mission/grasp.hpp"  // --pick-only: 미션 MoveIt 집기와 같은 계산 (쥘 높이 · 손목 각 차례)
 #include "nodes/vla/vla_pilot.hpp"  // --vla: 엔진 vla_pilot 과 같은 요청 (vla_request · parse_vla_reply)
-#include "srf/util/http.hpp"
+#include "srf_engine/util/http.hpp"
 #include "robot/arm_collision.hpp"
 #include "robot/waffle_pi_arm.hpp"
-#include "srf/manipulation/arm_chain.hpp"
-#include "srf/urdf.hpp"
-#include "srf/util/args.hpp"
-#include "srf/util/env.hpp"
-#include "srf/util/json.hpp"
+#include "srf_manipulation/arm_chain.hpp"
+#include "srf_engine/urdf.hpp"
+#include "srf_engine/util/args.hpp"
+#include "srf_engine/util/env.hpp"
+#include "srf_engine/util/json.hpp"
 #include "world/recycling_world.hpp"
 
 namespace {
@@ -73,15 +73,15 @@ double wrap(double a) { return std::atan2(std::sin(a), std::cos(a)); }
 
 struct Base {  // 월드 → base_link 2D
   double x, y, c, s;
-  explicit Base(const srf::msgs::Pose2D& p) : x(p.x), y(p.y), c(std::cos(p.theta)), s(std::sin(p.theta)) {}
+  explicit Base(const srf_engine::msgs::Pose2D& p) : x(p.x), y(p.y), c(std::cos(p.theta)), s(std::sin(p.theta)) {}
   [[nodiscard]] std::array<double, 2> local(double wx, double wy) const {
     const double dx = wx - x, dy = wy - y;
     return {c * dx + s * dy, -s * dx + c * dy};
   }
 };
 
-srf::Json numbers(const double* v, std::size_t n) {
-  srf::Json out = srf::Json::array();
+srf_engine::Json numbers(const double* v, std::size_t n) {
+  srf_engine::Json out = srf_engine::Json::array();
   for (std::size_t i = 0; i < n; ++i) out.push(std::round(v[i] * 1e4) / 1e4);  // 0.1 mm · 0.0001 rad
   return out;
 }
@@ -93,7 +93,7 @@ struct Action {
 };
 
 struct Expert {
-  const srf::manipulation::ArmChain& chain;
+  const srf_manipulation::ArmChain& chain;
   const srf_recycling_ws::sim::ArmCollision* collision = nullptr;
 
   // 이 관절 자세가 자기·바닥 충돌 없이 설 수 있나 (닿으면 시뮬레이터 팔이 그 자리에서 멈춘다 — 실제 서보처럼)
@@ -190,7 +190,7 @@ TeacherConfig load_teacher(const std::string& path) {
   }
   std::stringstream text;
   text << file.rdbuf();
-  const auto doc = srf::Json::parse(text.str());
+  const auto doc = srf_engine::Json::parse(text.str());
   if (!doc || !doc->is_object()) {
     std::cerr << "[vla_demos] teacher JSON 실패: " << path << " → 기본값 사용\n";
     return t;
@@ -263,7 +263,7 @@ int main(int argc, char** argv) {
   std::string task_override;  // --task "<문장>": VLA 에 주는 명령을 이것으로 (종류 이름이 필요한지 비교, 사용자 2026-12-14)
   std::string vla_url;   // --vla <서버>/act/<run>/<step>: 조교 대신 VLA 서버 행동으로 닫힌 고리 (집기만, --pick-only --eval 과 같이 — 사용자 2026-12-14)
   double carry_s = 0.0;  // --carry-s: 놓기 전에 쥔 채로 들고 다니는 시간 (미션처럼, 2026-12-14)
-  const srf::Args args(argc, argv, {"--view", "--pick-only", "--eval"});
+  const srf_engine::Args args(argc, argv, {"--view", "--pick-only", "--eval"});
   if (args.help()) {
     std::cout << "usage: srf_recycling_ws_vla_demos --out DIR [--episodes 20] [--seed 1] [--camera 640x360]\n"
                  "       [--dart 0.5 (잡음 넣는 회차 비율)] [--max-steps 350]\n"
@@ -301,7 +301,7 @@ int main(int argc, char** argv) {
 
   const TeacherConfig teacher = load_teacher(teacher_path);
   // 집기 값 (그리퍼 · 쥘 높이 · 손목 · 위 높이 · 속도) 은 실기 미션과 같은 정책 파일 (artifacts/configs/policy/mission/<SRF_MISSION_POLICY>.yaml 의 pick)
-  const auto policy = srf_recycling_ws::load_mission_policy(srf::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR), srf::env::get("SRF_MISSION_POLICY", "default"));
+  const auto policy = srf_recycling_ws::load_mission_policy(srf_engine::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR), srf_engine::env::get("SRF_MISSION_POLICY", "default"));
   for (const auto& w : policy.warnings) std::cerr << "[vla_demos] 정책 " << policy.policy.name << ": " << w << "\n";
   const auto& pick = policy.policy.pick;
 
@@ -328,7 +328,7 @@ int main(int argc, char** argv) {
   std::stringstream urdf_text;
   urdf_text << urdf_file.rdbuf();
   std::string chain_error;
-  const auto chain = srf::manipulation::ArmChain::from_urdf(srf::parse_urdf(urdf_text.str()), "base_link",
+  const auto chain = srf_manipulation::ArmChain::from_urdf(srf_engine::parse_urdf(urdf_text.str()), "base_link",
                                                             "end_effector_link",
                                                             {"joint1", "joint2", "joint3", "joint4"}, chain_error);
   if (!chain) {
@@ -381,12 +381,12 @@ int main(int argc, char** argv) {
       //   (미션 MoveIt 은 충돌을 안 보고, 실기 서보 · 시뮬 물리는 바닥을 누르고 선다)
       const auto contacts = arm_collision.contacts({{"joint1", q[0]}, {"joint2", q[1]}, {"joint3", q[2]}, {"joint4", q[3]}, {"gripper_left_joint", 0.019}, {"gripper_right_joint", 0.019}});
       if (std::any_of(contacts.begin(), contacts.end(), [](const auto& c) { return !((c.a == "floor" || c.b == "floor") && (c.a.rfind("gripper_", 0) == 0 || c.b.rfind("gripper_", 0) == 0)); })) continue;
-      srf::manipulation::PlanOptions options;
+      srf_manipulation::PlanOptions options;
       options.cartesian = false;
       options.max_joint_speed = 0.35 * speed;
       options.max_joint_accel = 1.0 * speed;
       options.sample_time = 0.05;
-      const auto trajectory = srf::manipulation::plan_trajectory(*chain, start, q, options, error);
+      const auto trajectory = srf_manipulation::plan_trajectory(*chain, start, q, options, error);
       if (!trajectory || trajectory->points.empty()) continue;
       Move move{q, {}};
       const auto& points = trajectory->points;
@@ -458,7 +458,7 @@ int main(int argc, char** argv) {
 
   // 행동 하나를 kActionPeriod 동안 실행한다: 바퀴 twist 는 그대로, 팔은 궤적 컨트롤러처럼 목표까지 선형 보간.
   const auto execute = [&](const Action& a) {
-    srf::msgs::Twist twist;
+    srf_engine::msgs::Twist twist;
     twist.linear.x = a.v;
     twist.angular.z = a.w;
     opencr.write(twist);
@@ -474,11 +474,11 @@ int main(int argc, char** argv) {
   };
 
   // 로봇 순간이동: MuJoCo 몸을 옮긴다 (robot->pose 만 바꾸면 물리가 다음 step 에 원래 자리로 덮어쓴다)
-  const auto teleport = [&](const srf::msgs::Pose2D& p) {
+  const auto teleport = [&](const srf_engine::msgs::Pose2D& p) {
     robot->pose = p;
     if (auto* physics = world.physics()) {
       if (const int id = physics->body("base_footprint"); id >= 0) {
-        srf::simulator::Pose3D pose = physics->body_pose(id);
+        srf_simulator::Pose3D pose = physics->body_pose(id);
         pose.x = p.x;
         pose.y = p.y;
         pose.q = {std::cos(p.theta / 2.0), 0.0, 0.0, std::sin(p.theta / 2.0)};
@@ -510,7 +510,7 @@ int main(int argc, char** argv) {
     return true;
   };
 
-  srf::Json episode_meta = srf::Json::object();  // --pick-only: 이 회차 대상 자리 (분포 표)
+  srf_engine::Json episode_meta = srf_engine::Json::object();  // --pick-only: 이 회차 대상 자리 (분포 표)
   // 점에서 가장 가까운 벽 · 상자 · 수거함 바깥면까지 (m) 와 그 종류
   const auto surface = [&](double x, double y) {
     std::pair<double, const char*> best{world.layout().wall_clearance(x, y), "wall"};
@@ -583,9 +583,9 @@ int main(int argc, char** argv) {
     Phase last_phase = phase;
     std::array<double, 3> grasp{};  // 닫기 시작할 때의 물체 위치 (들어 올리면 물체가 손과 같이 움직인다)
     const auto descend_ik = [&](double x, double y, double z, const std::array<double, 4>& seed) { return descend_ik_for(x, y, z, item.lying, seed); };
-    srf::Json summary_extra = srf::Json::object();  // --vla 진단 (episodes.jsonl 의 vla)
+    srf_engine::Json summary_extra = srf_engine::Json::object();  // --vla 진단 (episodes.jsonl 의 vla)
     std::vector<srf_recycling_ws::VlaAction> vla_chunk;  // --vla: 받은 행동 묶음
-    srf::Json vla_chunk_json = srf::Json::array();     // 그 묶음 (기록용)
+    srf_engine::Json vla_chunk_json = srf_engine::Json::array();     // 그 묶음 (기록용)
     std::vector<double> vla_sent_state;                // 마지막 요청에 보낸 상태 9
     int vla_asked_at = -1;                              // 마지막 요청을 보낸 걸음
     std::size_t vla_used = 2;
@@ -663,14 +663,14 @@ int main(int argc, char** argv) {
             phase = Phase::Done;
             continue;
           }
-          srf::msgs::Image c;
+          srf_engine::msgs::Image c;
           c.width = color->width, c.height = color->height, c.encoding = "rgb8", c.step = color->step, c.data = color->data;
           std::vector<std::uint16_t> mm(static_cast<std::size_t>(depth_k.width) * static_cast<std::size_t>(depth_k.height));
           for (int y = 0; y < depth_k.height; ++y)
             std::memcpy(mm.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(depth_k.width), depth->data.data() + static_cast<std::size_t>(y) * depth->step,
                         static_cast<std::size_t>(depth_k.width) * 2);
           const auto aligned = realsense_srf::align_depth_to_color(mm, depth_k, color_k, color_from_depth);
-          srf::msgs::Image d;
+          srf_engine::msgs::Image d;
           d.width = static_cast<std::uint32_t>(color_k.width), d.height = static_cast<std::uint32_t>(color_k.height), d.encoding = "16UC1", d.step = d.width * 2;
           d.data.resize(aligned.size() * 2);
           std::memcpy(d.data.data(), aligned.data(), d.data.size());
@@ -681,7 +681,7 @@ int main(int argc, char** argv) {
           vla_asked_at = k;
           const auto req = srf_recycling_ws::vla_request(task_override.empty() ? instruction : task_override, state, c, d);
           const auto t0 = std::chrono::steady_clock::now();
-          const auto response = srf::http::post(vla_url, req.content_type, req.body, 10.0);
+          const auto response = srf_engine::http::post(vla_url, req.content_type, req.body, 10.0);
           vla_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), ++vla_requests;
           std::string error;
           const auto actions = srf_recycling_ws::parse_vla_reply(response.body, error);
@@ -692,7 +692,7 @@ int main(int argc, char** argv) {
             continue;
           }
           vla_chunk = *actions, vla_used = 0;
-          vla_chunk_json = srf::Json::array();
+          vla_chunk_json = srf_engine::Json::array();
           for (const auto& row : vla_chunk) vla_chunk_json.push(numbers(row.data(), row.size()));
         }
         const auto& act = vla_chunk[vla_used++];
@@ -710,26 +710,26 @@ int main(int argc, char** argv) {
         run.joints = {act[2], act[3], act[4], act[5]};
         run.gripper = act[6];
         {  // 걸음마다 다 남긴다 (원인 분석, 사용자 2026-12-14): 영상 이름 · 보낸 것 · 받은 것 · 실제 상태 · 진실값
-          srf::Json line = srf::Json::object();
+          srf_engine::Json line = srf_engine::Json::object();
           line["step"] = k;
           line["time"] = world.time();
           line["rgb"] = rgb_name;
           line["depth_aligned"] = depth_name;
-          srf::Json& sent = line["vla_sent"];
+          srf_engine::Json& sent = line["vla_sent"];
           sent["task"] = task_override.empty() ? instruction : task_override;
           sent["state"] = numbers(vla_sent_state.data(), vla_sent_state.size());
           sent["asked_at_step"] = vla_asked_at;
-          srf::Json& got = line["vla_got"];
+          srf_engine::Json& got = line["vla_got"];
           got["chunk"] = vla_chunk_json;
           got["index"] = static_cast<std::int64_t>(vla_used - 1);
           got["action"] = numbers(act.data(), act.size());
           got["done"] = act[7];
-          srf::Json& st = line["state"];
+          srf_engine::Json& st = line["state"];
           st["arm"]["position"] = numbers(status.position.data(), 5);
           st["arm"]["velocity"] = numbers(status.velocity.data(), 5);
           st["arm"]["current"] = numbers(status.current.data(), 5);
           st["tcp"] = numbers(std::array<double, 3>{tcp.x, tcp.y, tcp.z}.data(), 3);
-          srf::Json& tr = line["truth"];
+          srf_engine::Json& tr = line["truth"];
           tr["target_xyz"] = numbers(target_truth.data(), 3);
           tr["item"] = numbers(std::array<double, 4>{item.pose.x, item.pose.y, item.z, item.pose.theta}.data(), 4);
           tr["lying"] = item.lying;
@@ -1009,13 +1009,13 @@ int main(int argc, char** argv) {
       // ---- 기록 (state = 로봇이 실기에서도 아는 값, truth = 시뮬만 아는 값 — 학습 입력에 쓰지 않는다) ----
       const double ee[5] = {tcp.x, tcp.y, tcp.z, chain->pitch_down(q4), chain->tool_yaw(q4)};
       const double robot_pose[3] = {robot->pose.x, robot->pose.y, robot->pose.theta};
-      srf::Json line = srf::Json::object();
+      srf_engine::Json line = srf_engine::Json::object();
       line["step"] = k;
       line["time"] = world.time();
       line["phase"] = phase_names[static_cast<int>(phase)];
       line["rgb"] = rgb_name;
       line[pick_only ? "depth_aligned" : "depth"] = depth_name;
-      srf::Json& state = line["state"];
+      srf_engine::Json& state = line["state"];
       state["odom"]["v"] = odom_v;
       state["odom"]["w"] = odom_w;
       state["wheels"]["left"] = wheel_l;
@@ -1025,12 +1025,12 @@ int main(int argc, char** argv) {
       state["arm"]["current"] = numbers(status.current.data(), 5);
       state["ee"] = numbers(ee, 5);
       state["scan_front_min"] = front;
-      srf::Json& truth = line["truth"];
+      srf_engine::Json& truth = line["truth"];
       truth["target_xyz"] = numbers(target_truth.data(), 3);
       truth["holding"] = robot->holding();
       truth["blocked"] = robot->arm_blocked_by();
       truth["robot"] = numbers(robot_pose, 3);
-      srf::Json& action = line["action"];
+      srf_engine::Json& action = line["action"];
       action["v"] = a.v;
       action["w"] = a.w;
       action["joints"] = numbers(a.joints.data(), 4);
@@ -1106,10 +1106,10 @@ int main(int argc, char** argv) {
       for (int t = 0; t < static_cast<int>(1.5 / kActionPeriod); ++t) execute(open);
       if (robot->holding() || item.z > 0.03) success = false, reason = "stuck_on_release";
     }
-    opencr.write(srf::msgs::Twist{});
+    opencr.write(srf_engine::msgs::Twist{});
     ++written;
     successes += success ? 1 : 0;
-    srf::Json summary = srf::Json::object();
+    srf_engine::Json summary = srf_engine::Json::object();
     summary["episode"] = name;
     summary["instruction"] = instruction;
     summary["category"] = srf_recycling_ws::sim::category_name(item.category);
@@ -1151,7 +1151,7 @@ int main(int argc, char** argv) {
     if (target == nullptr) continue;
 
     // 로봇이 설 수 있는 자리: 벽·기둥에서 몸 반지름 이상, 박스·수거함·물품 위가 아니다
-    const auto free_spot = [&](const srf::msgs::Pose2D& p) {
+    const auto free_spot = [&](const srf_engine::msgs::Pose2D& p) {
       if (!spot_ok(p.x, p.y, 0.22)) return false;
       for (const auto& bin : world.layout().bins)
         if (std::hypot(bin.x - p.x, bin.y - p.y) < 0.35) return false;
@@ -1160,7 +1160,7 @@ int main(int argc, char** argv) {
       return true;
     };
     // 지시문은 종류만 말한다 ("pick up the can") → 같은 종류가 여럿이면 가장 가까운 것이 대상이어야 화면만 보고 고를 수 있다
-    const auto target_is_nearest = [&](const srf::msgs::Pose2D& p) {
+    const auto target_is_nearest = [&](const srf_engine::msgs::Pose2D& p) {
       const double d = std::hypot(target->pose.x - p.x, target->pose.y - p.y);
       for (const auto* item : world.items())
         if (item != target && item->category == target->category && std::hypot(item->pose.x - p.x, item->pose.y - p.y) < d + 0.1)
@@ -1201,13 +1201,13 @@ int main(int argc, char** argv) {
                                      WafflePiArm::kBodyRadius + target->diameter / 2 + 0.01;
         if (in_body) continue;
         const double c = std::cos(heading), s = std::sin(heading);
-        const srf::msgs::Pose2D p{target->pose.x - (c * tx - s * ty), target->pose.y - (s * tx + c * ty), wrap(heading)};
+        const srf_engine::msgs::Pose2D p{target->pose.x - (c * tx - s * ty), target->pose.y - (s * tx + c * ty), wrap(heading)};
         if (!free_spot(p) || !target_is_nearest(p) || !mission_reaches(at(tx, ty))) continue;
         placed = true;
         teleport(p);
         const auto gap = item_gap(*target, target->pose.x, target->pose.y);
         const auto r3 = [](double v) { return std::round(v * 1000) / 1000; };
-        episode_meta = srf::Json::object();
+        episode_meta = srf_engine::Json::object();
         episode_meta["r"] = r3(r);
         episode_meta["bearing_deg"] = std::round(b * 180 / kPi);
         episode_meta["lying"] = target->lying;  // 시작 때 (summary 의 lying 은 끝날 때 — 조교가 넘어뜨리면 바뀐다)
@@ -1226,7 +1226,7 @@ int main(int argc, char** argv) {
     // ---- 로봇: 대상에서 0.45~0.85 m, 방향 ±35° 틀어진 곳 (탐색 · lock on 이 넘겨주는 자리 흉내) ----
     for (int attempt = 0; attempt < 100 && !placed && !pick_only; ++attempt) {
       const double az = u(rng) * 2 * kPi, d = 0.45 + u(rng) * 0.4;
-      srf::msgs::Pose2D p{target->pose.x - d * std::cos(az), target->pose.y - d * std::sin(az),
+      srf_engine::msgs::Pose2D p{target->pose.x - d * std::cos(az), target->pose.y - d * std::sin(az),
                           wrap(az + (u(rng) - 0.5) * 2 * 0.6)};
       placed = free_spot(p) && target_is_nearest(p) && path_ok(p.x, p.y, target->pose.x, target->pose.y, 0.14);
       if (placed) teleport(p);

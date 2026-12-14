@@ -8,7 +8,7 @@
 #include <random>
 #include <utility>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_default_ws::sim {
 
@@ -17,13 +17,13 @@ namespace srf_default_ws::sim {
 SimulatorOpenCr::SimulatorOpenCr(WafflePiArm& robot, bool noisy, std::uint32_t seed)
     : robot_(robot), noisy_(noisy), rng_(seed) {
   buzzer_ = std::make_unique<SimulatorBuzzer>();
-  robot_.set_imu_callback([this](const srf::msgs::Imu& imu) {
+  robot_.set_imu_callback([this](const srf_engine::msgs::Imu& imu) {
     std::lock_guard<std::mutex> lock(imu_mutex_);
     imu_ = imu;
   });
 }
 
-void SimulatorOpenCr::write(const srf::msgs::Twist& command) { robot_.set_command(command); }
+void SimulatorOpenCr::write(const srf_engine::msgs::Twist& command) { robot_.set_command(command); }
 
 void SimulatorOpenCr::write_arm(const std::array<double, 5>& position) {
   robot_.set_controller_arm_target(position);
@@ -39,7 +39,7 @@ void SimulatorOpenCr::buzzer(int frequency_hz, int duration_ms) {
 }
 void SimulatorOpenCr::reboot_arm(const std::array<bool, 5>&) {}
 
-std::optional<srf::msgs::Imu> SimulatorOpenCr::consume_imu() {
+std::optional<srf_engine::msgs::Imu> SimulatorOpenCr::consume_imu() {
   std::lock_guard<std::mutex> lock(imu_mutex_);
   auto imu = std::move(imu_);
   imu_.reset();
@@ -55,7 +55,7 @@ std::optional<srf::msgs::Imu> SimulatorOpenCr::consume_imu() {
   const double true_angular = imu->angular_velocity.z;
   const double measured_angular = gyro_.apply(true_angular, rng_) + bias_walk_;
   yaw_error_ += (measured_angular - true_angular) * dt;
-  imu->orientation = srf::tfmath::from_yaw(srf::tfmath::yaw_of(imu->orientation) + yaw_error_);
+  imu->orientation = srf_engine::tfmath::from_yaw(srf_engine::tfmath::yaw_of(imu->orientation) + yaw_error_);
   imu->angular_velocity.z = measured_angular;
   imu->linear_acceleration.x = accel_.apply(imu->linear_acceleration.x, rng_);
   imu->linear_acceleration.y = accel_.apply(imu->linear_acceleration.y, rng_);

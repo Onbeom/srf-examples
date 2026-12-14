@@ -6,17 +6,17 @@
 #include <functional>
 #include <stdexcept>
 
-#include "srf/util/yaml.hpp"
+#include "srf_engine/util/yaml.hpp"
 
 namespace srf_recycling_ws {
 
 namespace {
 
-const srf::Json kNull;
+const srf_engine::Json kNull;
 
 // "a.b.c" 로 찾는다. 없으면 null
-const srf::Json& at_path(const srf::Json& j, const std::string& path, bool schema) {
-  const srf::Json* cur = &j;
+const srf_engine::Json& at_path(const srf_engine::Json& j, const std::string& path, bool schema) {
+  const srf_engine::Json* cur = &j;
   std::size_t from = 0;
   for (;;) {
     const auto dot = path.find('.', from);
@@ -29,37 +29,37 @@ const srf::Json& at_path(const srf::Json& j, const std::string& path, bool schem
   }
 }
 
-srf::Json to_json(double v) { return v; }
-srf::Json to_json(int v) { return v; }
-srf::Json to_json(bool v) { return v; }
-srf::Json to_json(const std::string& v) { return v; }
+srf_engine::Json to_json(double v) { return v; }
+srf_engine::Json to_json(int v) { return v; }
+srf_engine::Json to_json(bool v) { return v; }
+srf_engine::Json to_json(const std::string& v) { return v; }
 template <class C>
-srf::Json to_json(const C& list) {
-  auto a = srf::Json::array();
+srf_engine::Json to_json(const C& list) {
+  auto a = srf_engine::Json::array();
   for (const auto& v : list) a.push(to_json(v));
   return a;
 }
 
-bool numbers(const srf::Json& j, std::size_t n_or_0) {
+bool numbers(const srf_engine::Json& j, std::size_t n_or_0) {
   if (!j.is_array() || (n_or_0 != 0 && j.as_array().size() != n_or_0)) return false;
-  return std::all_of(j.as_array().begin(), j.as_array().end(), [](const srf::Json& v) { return v.is_number(); });
+  return std::all_of(j.as_array().begin(), j.as_array().end(), [](const srf_engine::Json& v) { return v.is_number(); });
 }
 
 // 형이 맞으면 넣고 "" , 아니면 무엇이 틀렸는지
-std::string assign(double& out, const srf::Json& j) { return j.is_number() ? (out = j.as_double(), "") : "숫자여야 한다"; }
-std::string assign(int& out, const srf::Json& j) {
+std::string assign(double& out, const srf_engine::Json& j) { return j.is_number() ? (out = j.as_double(), "") : "숫자여야 한다"; }
+std::string assign(int& out, const srf_engine::Json& j) {
   if (!j.is_number() || j.as_double() != std::floor(j.as_double())) return "정수여야 한다";
   return out = static_cast<int>(j.as_int()), "";
 }
-std::string assign(bool& out, const srf::Json& j) { return j.is_bool() ? (out = j.as_bool(), "") : "true/false 여야 한다"; }
-std::string assign(std::string& out, const srf::Json& j) { return j.is_string() ? (out = j.as_string(), "") : "문자열이어야 한다"; }
-std::string assign(std::vector<double>& out, const srf::Json& j) {
+std::string assign(bool& out, const srf_engine::Json& j) { return j.is_bool() ? (out = j.as_bool(), "") : "true/false 여야 한다"; }
+std::string assign(std::string& out, const srf_engine::Json& j) { return j.is_string() ? (out = j.as_string(), "") : "문자열이어야 한다"; }
+std::string assign(std::vector<double>& out, const srf_engine::Json& j) {
   if (!numbers(j, 0)) return "숫자 목록이어야 한다";
   out.clear();
   for (const auto& v : j.as_array()) out.push_back(v.as_double());
   return "";
 }
-std::string assign(Table& out, const srf::Json& j) {
+std::string assign(Table& out, const srf_engine::Json& j) {
   if (!j.is_array()) return "목록의 목록이어야 한다";
   Table t;
   for (const auto& row : j.as_array()) {
@@ -71,7 +71,7 @@ std::string assign(Table& out, const srf::Json& j) {
 }
 
 // 숫자 (목록이면 원소마다) 가 schema 의 minimum · maximum 안인가
-std::string in_range(const srf::Json& value, const srf::Json& rule) {
+std::string in_range(const srf_engine::Json& value, const srf_engine::Json& rule) {
   if (value.is_array()) {
     for (const auto& v : value.as_array())
       if (auto e = in_range(v, rule); !e.empty()) return e;
@@ -85,7 +85,7 @@ std::string in_range(const srf::Json& value, const srf::Json& rule) {
 }
 
 // 값 파일의 잎 (객체가 아닌 값) 경로를 모은다
-void leaves(const srf::Json& j, const std::string& prefix, std::vector<std::string>& out) {
+void leaves(const srf_engine::Json& j, const std::string& prefix, std::vector<std::string>& out) {
   for (const auto& [k, v] : j.as_object()) {
     const std::string path = prefix.empty() ? k : prefix + "." + k;
     if (v.is_object()) leaves(v, path, out);
@@ -99,21 +99,21 @@ bool safe_name(const std::string& name) {
 }
 
 // name 을 extends 를 따라 읽어 합친다 (부모 → 자식). stack 은 돌고 도는 extends 를 막는다
-srf::Json load_chain(const std::string& dir, const std::string& name, std::vector<std::string>& stack, std::vector<std::string>& chain) {
+srf_engine::Json load_chain(const std::string& dir, const std::string& name, std::vector<std::string>& stack, std::vector<std::string>& chain) {
   if (!safe_name(name)) throw std::runtime_error("정책 이름 \"" + name + "\" — 영문 · 숫자 · - _ . 만");
   if (std::find(stack.begin(), stack.end(), name) != stack.end()) throw std::runtime_error("extends 가 돌고 돈다: " + name);
   if (stack.size() >= 8) throw std::runtime_error("extends 가 8 단보다 깊다");
-  const srf::Json file = srf::yaml::load((std::filesystem::path(dir) / (name + ".yaml")).string());
+  const srf_engine::Json file = srf_engine::yaml::load((std::filesystem::path(dir) / (name + ".yaml")).string());
   if (!file.is_object()) throw std::runtime_error(name + ".yaml 이 맵이 아니다");
   stack.push_back(name);
-  srf::Json merged = srf::Json::object();
+  srf_engine::Json merged = srf_engine::Json::object();
   const auto& ext = file["extends"];
   std::vector<std::string> parents;
   if (ext.is_string()) parents.push_back(ext.as_string());
   else if (ext.is_array()) for (const auto& p : ext.as_array()) parents.push_back(p.as_string());
   else if (!ext.is_null()) throw std::runtime_error(name + ".yaml extends 는 이름 또는 이름 목록");
   for (const auto& p : parents) merged = merge_policy(merged, load_chain(dir, p, stack, chain));
-  srf::Json own = srf::Json::object();
+  srf_engine::Json own = srf_engine::Json::object();
   for (const auto& [k, v] : file.as_object())
     if (k != "extends") own[k] = v;
   stack.pop_back();
@@ -123,9 +123,9 @@ srf::Json load_chain(const std::string& dir, const std::string& name, std::vecto
 
 }  // namespace
 
-srf::Json merge_policy(const srf::Json& base, const srf::Json& over) {
+srf_engine::Json merge_policy(const srf_engine::Json& base, const srf_engine::Json& over) {
   if (!base.is_object() || !over.is_object()) return over;
-  srf::Json out = base;
+  srf_engine::Json out = base;
   for (const auto& [k, v] : over.as_object()) out[k] = out.contains(k) ? merge_policy(out[k], v) : v;
   return out;
 }
@@ -133,8 +133,8 @@ srf::Json merge_policy(const srf::Json& base, const srf::Json& over) {
 PolicyLoad load_mission_policy(const std::string& dir, const std::string& name) {
   PolicyLoad r;
   std::vector<std::string> stack;
-  const srf::Json values = load_chain(dir, name, stack, r.chain);
-  const srf::Json schema = srf::yaml::load((std::filesystem::path(dir) / "schema.yaml").string());
+  const srf_engine::Json values = load_chain(dir, name, stack, r.chain);
+  const srf_engine::Json schema = srf_engine::yaml::load((std::filesystem::path(dir) / "schema.yaml").string());
   r.policy.name = values["name"].as_string(name);
   const MissionPolicy defaults;
   std::vector<std::string> known{"name"};
@@ -167,7 +167,7 @@ PolicyLoad load_mission_policy(const std::string& dir, const std::string& name) 
 }
 
 std::pair<MissionPolicy, std::vector<std::string>> policy_from_schema(const std::string& dir) {
-  const srf::Json schema = srf::yaml::load((std::filesystem::path(dir) / "schema.yaml").string());
+  const srf_engine::Json schema = srf_engine::yaml::load((std::filesystem::path(dir) / "schema.yaml").string());
   MissionPolicy p;
   std::vector<std::string> problems;
   visit_policy(p, [&](const char* path, auto& field) {

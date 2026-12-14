@@ -4,8 +4,8 @@
 
 namespace {
 
-srf::msgs::MapZone box(const char* name, const char* kind, double x0, double y0, double x1, double y1) {
-  srf::msgs::MapZone z;
+srf_engine::msgs::MapZone box(const char* name, const char* kind, double x0, double y0, double x1, double y1) {
+  srf_engine::msgs::MapZone z;
   z.name = name;
   z.kind = kind;
   z.shape = "box";
@@ -15,10 +15,10 @@ srf::msgs::MapZone box(const char* name, const char* kind, double x0, double y0,
 }
 
 // 셀 셋이 한 줄: A(0~1) | B(1~2) | C(2~3), 높이 0~1. 게이트 A|B 는 x=1, B|C 는 x=2 (y 0.4~0.6)
-srf::msgs::MapMarkers row_of_three() {
-  srf::msgs::MapMarkers m;
+srf_engine::msgs::MapMarkers row_of_three() {
+  srf_engine::msgs::MapMarkers m;
   // g_bc 는 선 게이트 (path 두 점) — 일부러 C 쪽에서 B 쪽으로 그었다 (방향은 상관없다)
-  srf::msgs::MapZone line;
+  srf_engine::msgs::MapZone line;
   line.name = "g_bc";
   line.kind = "gate";
   line.shape = "path";

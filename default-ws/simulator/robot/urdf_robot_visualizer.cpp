@@ -4,21 +4,21 @@
 #include <functional>
 #include <utility>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_default_ws::sim {
 
-namespace msgs = srf::msgs;
-namespace tfmath = srf::tfmath;
+namespace msgs = srf_engine::msgs;
+namespace tfmath = srf_engine::tfmath;
 
 namespace {
 
-msgs::Transform joint_origin(const srf::UrdfJoint& joint) {
+msgs::Transform joint_origin(const srf_engine::UrdfJoint& joint) {
   return msgs::Transform{{joint.xyz[0], joint.xyz[1], joint.xyz[2]},
                          tfmath::from_rpy(joint.rpy[0], joint.rpy[1], joint.rpy[2])};
 }
 
-msgs::Transform joint_motion(const srf::UrdfJoint& joint, double position) {
+msgs::Transform joint_motion(const srf_engine::UrdfJoint& joint, double position) {
   msgs::Transform motion;
   if (joint.type == "revolute" || joint.type == "continuous") {
     const double length = std::hypot(joint.axis[0], joint.axis[1], joint.axis[2]);
@@ -33,7 +33,7 @@ msgs::Transform joint_motion(const srf::UrdfJoint& joint, double position) {
   return motion;
 }
 
-std::array<double, 3> material_color(const srf::UrdfRobot& robot, const std::string& name) {
+std::array<double, 3> material_color(const srf_engine::UrdfRobot& robot, const std::string& name) {
   const auto found = robot.materials.find(name);
   if (found == robot.materials.end()) {
     return {0.62, 0.64, 0.70};
@@ -44,14 +44,14 @@ std::array<double, 3> material_color(const srf::UrdfRobot& robot, const std::str
 }  // namespace
 
 UrdfRobotVisualizer::UrdfRobotVisualizer(std::string urdf_text)
-    : robot_(srf::parse_urdf(urdf_text)) {}
+    : robot_(srf_engine::parse_urdf(urdf_text)) {}
 
-std::vector<srf::simulator::RobotVisual> UrdfRobotVisualizer::visuals(
+std::vector<srf_simulator::RobotVisual> UrdfRobotVisualizer::visuals(
     const msgs::Pose2D& base, const std::map<std::string, double>& joints) const {
-  using srf::simulator::RobotVisual;
-  using srf::simulator::RobotVisualType;
+  using srf_simulator::RobotVisual;
+  using srf_simulator::RobotVisualType;
 
-  std::map<std::string, std::vector<const srf::UrdfJoint*>> children;
+  std::map<std::string, std::vector<const srf_engine::UrdfJoint*>> children;
   for (const auto& joint : robot_.joints) {
     children[joint.parent].push_back(&joint);
   }
@@ -87,8 +87,8 @@ std::vector<srf::simulator::RobotVisual> UrdfRobotVisualizer::visuals(
       continue;
     }
     for (const auto& visual : link.visuals) {
-      if (visual.geometry.type == srf::UrdfGeometryType::None ||
-          visual.geometry.type == srf::UrdfGeometryType::Mesh) {
+      if (visual.geometry.type == srf_engine::UrdfGeometryType::None ||
+          visual.geometry.type == srf_engine::UrdfGeometryType::Mesh) {
         continue;
       }
       const msgs::Transform transform = tfmath::compose(
@@ -98,15 +98,15 @@ std::vector<srf::simulator::RobotVisual> UrdfRobotVisualizer::visuals(
       RobotVisual part;
       part.transform = transform;
       part.color = material_color(robot_, visual.material);
-      if (visual.geometry.type == srf::UrdfGeometryType::Box) {
+      if (visual.geometry.type == srf_engine::UrdfGeometryType::Box) {
         part.type = RobotVisualType::Box;
         part.size = visual.geometry.size;
-      } else if (visual.geometry.type == srf::UrdfGeometryType::Cylinder) {
+      } else if (visual.geometry.type == srf_engine::UrdfGeometryType::Cylinder) {
         part.type = RobotVisualType::Cylinder;
         part.radius = visual.geometry.radius;
         part.length = visual.geometry.length;
         part.sides = 24;
-      } else if (visual.geometry.type == srf::UrdfGeometryType::Sphere) {
+      } else if (visual.geometry.type == srf_engine::UrdfGeometryType::Sphere) {
         part.type = RobotVisualType::Cylinder;
         part.radius = visual.geometry.radius;
         part.length = visual.geometry.radius * 2.0;

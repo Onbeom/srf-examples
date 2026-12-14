@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "gripper_mask.hpp"
-#include "srf/msgs.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_recycling_ws::detector {
 
@@ -19,7 +19,7 @@ struct Detection {
   std::array<double, 4> bbox{};  // x0 y0 x1 y1
   // object_detector 가 채운다 (깊이가 있으면): 지금 base_link 위치 · 긴 축 · 실제 크기
   int track = 0;
-  std::optional<srf::msgs::Vector3> base;
+  std::optional<srf_engine::msgs::Vector3> base;
   double axis_yaw = 0.0;    // 물품: 바닥 위 긴 축 방향 (base_link, rad) — 깊이 덩어리에서
   double elongation = 1.0;  // 긴 축/짧은 축 (서 있는 원기둥 ~1, 누운 캔 ~2 이상)
   // 검출기가 낸 화면 속 긴 축 방향 (도, 화면 x 축에서 아래로 +) 과 그 확신 (0~1) — 누운 물품. 없으면 nullopt
@@ -27,7 +27,7 @@ struct Detection {
   double image_angle_confidence = 0.0;
   std::array<double, 2> size{};
   std::vector<std::array<double, 2>> polygon;  // 윤곽 (yolo-seg) 0~1000 — object_detector 가 raw 의 px 를 영상 크기로 바꿔 채운다
-  srf::Json raw;      // 검출기 서버가 낸 물체 그대로 (polygon · score · 앞으로 늘 필드) — seen 에 다 싣는다 (사용자 2026-12-10: "모든 건 다 들어가야지")
+  srf_engine::Json raw;      // 검출기 서버가 낸 물체 그대로 (polygon · score · 앞으로 늘 필드) — seen 에 다 싣는다 (사용자 2026-12-10: "모든 건 다 들어가야지")
   bool detected = false;  // 마지막 영상에서 검출됨 (아니면 움직인 만큼 예측한 상자)
   [[nodiscard]] double width() const { return bbox[2] - bbox[0]; }
   [[nodiscard]] double height() const { return bbox[3] - bbox[1]; }
@@ -49,7 +49,7 @@ struct Seen {
   std::vector<Detection> objects;
   std::vector<Tag> tags;
   // 검출기가 요청에 실린 것을 그대로 돌려준 것: 영상을 찍은 때의 odom ← base_link (없으면 nullopt)
-  std::optional<srf::msgs::Transform> odom_from_base;
+  std::optional<srf_engine::msgs::Transform> odom_from_base;
   double stamp = 0.0;  // 같은 영상의 시각
 };
 
@@ -61,8 +61,8 @@ struct DetectRequest {
 };
 // 영상은 바이트 그대로 (base64 로 부풀리지 않는다): 부분 "info" (JSON: encoding·width·height·meta) + "image" (원본 바이트)
 // hfov_deg·tag_size (검은 테두리 한 변, m) 를 주면 검출기가 태그 자세도 푼다
-DetectRequest detect_request(const srf::msgs::Image& image, const std::optional<srf::msgs::Transform>& odom_from_base = std::nullopt,
-                             double hfov_deg = 0.0, double tag_size = 0.0, const srf::Json* meta = nullptr);
+DetectRequest detect_request(const srf_engine::msgs::Image& image, const std::optional<srf_engine::msgs::Transform>& odom_from_base = std::nullopt,
+                             double hfov_deg = 0.0, double tag_size = 0.0, const srf_engine::Json* meta = nullptr);
 // /detect 답 → Seen. 형식이 틀리면 nullopt + error
 std::optional<Seen> parse_detect_reply(const std::string& body, std::string& error);
 
@@ -77,7 +77,7 @@ struct DepthCamera {
   int width = 0, height = 0;
 };
 struct FoundObject {
-  srf::msgs::Vector3 center;  // base_link (m): x 앞 · z 중심 높이
+  srf_engine::msgs::Vector3 center;  // base_link (m): x 앞 · z 중심 높이
   int pixels = 0;             // 덩어리 크기 (깊이 화소)
   std::array<int, 4> box{};   // 덩어리 상자 (깊이 화소)
   // 바닥 위 발자국(보이는 점들의 xy)의 긴 축: 방향(base_link yaw, rad, -90~90°)과 길쭉함(긴 축/짧은 축 표준편차 비)
@@ -85,21 +85,21 @@ struct FoundObject {
   double elongation = 1.0;
   std::array<double, 2> footprint{};  // 발자국 짧은 축 · 긴 축 길이 (m, 고른 직사각형으로 보고 √(12·분산))
   double height = 0.0;                // 바닥 위 윗면 높이 (m)
-  std::vector<srf::msgs::Vector3> points;  // 덩어리의 점들 (base_link, 솎은 것) — 여러 장을 지도에 모아 형태를 다시 잴 때 (find_shapes 만 채운다)
+  std::vector<srf_engine::msgs::Vector3> points;  // 덩어리의 점들 (base_link, 솎은 것) — 여러 장을 지도에 모아 형태를 다시 잴 때 (find_shapes 만 채운다)
 };
 struct FindStats {  // 진단용: 왜 못 찾았나
   int window_pixels = 0, valid = 0, solid = 0, blobs = 0, best_inside = 0, best_size = 0;
   double min_z = 1e9, max_z = -1e9;  // 창 안 점들의 base_link 높이 범위
 };
 std::optional<FoundObject> find_object(const std::vector<std::uint16_t>& depth_mm, const DepthCamera& camera,
-                                       const srf::msgs::Transform& base_from_optical, const std::array<int, 4>& box,
+                                       const srf_engine::msgs::Transform& base_from_optical, const std::array<int, 4>& box,
                                        double floor_z, double radius, FindStats* stats = nullptr,
                                        double top_z = 1e9,  // 이보다 높은 점은 뺀다 (그리퍼 끝 — 손목 카메라에 비친 자기 그리퍼)
                                        double max_height = 0.25);  // 바닥 위 이 높이까지가 덩어리 (물품 25 cm · 회수통 0.30 · 박스 0.45)
 
 
 // 깊이만으로: 전체 영상에서 바닥 위로 솟은 덩어리를 전부 (검출기 없이). min_pixels 보다 작은 덩어리는 잡음. 자리는 보이는 면 (반지름 0)
-std::vector<FoundObject> find_shapes(const std::vector<std::uint16_t>& depth_mm, const DepthCamera& camera, const srf::msgs::Transform& base_from_optical,
+std::vector<FoundObject> find_shapes(const std::vector<std::uint16_t>& depth_mm, const DepthCamera& camera, const srf_engine::msgs::Transform& base_from_optical,
                                      double floor_z, double top_z = 1e9, double max_height = 0.45, int min_pixels = 40,
                                      const std::array<double, 3>& body = {0, 0, 0});  // body = {x_min, x_max, |y|} base_link — 그 안의 점은 뺀다 (x_max <= x_min 이면 끔)
 
@@ -113,20 +113,20 @@ struct CameraModel {
 
 // 컬러 영상 + 같은 순간의 깊이 영상 (16UC1). base_from_camera: 카메라 광학 좌표 → base_link
 struct Frame {
-  srf::msgs::Image color;
-  srf::msgs::Image depth;
-  srf::msgs::Transform base_from_camera;
+  srf_engine::msgs::Image color;
+  srf_engine::msgs::Image depth;
+  srf_engine::msgs::Transform base_from_camera;
   CameraModel model;
   // depth 센서 (왼쪽 IR) 자세: RGB 와 15 mm 떨어져 있다. 없으면 base_from_camera (같은 자리로 본다)
-  std::optional<srf::msgs::Transform> base_from_depth;
+  std::optional<srf_engine::msgs::Transform> base_from_depth;
   double gripper_z = 1e9;  // 그 영상 시각의 그리퍼 끝 높이 (base_link) — 깊이 덩어리에서 이보다 높은 점(그리퍼 자신)은 뺀다
   // 찍은 때 TF 묶음 (보낼 때 찍어 두고 검출 요청 meta 로도 보낸다, 사용자 2026-12-10) — 답이 늦게 와도 마커 · 노란 + 는 이것으로
-  std::optional<srf::msgs::Transform> map_from_base;
-  std::optional<srf::msgs::Vector3> tcp;  // base_link ← end_effector_link
+  std::optional<srf_engine::msgs::Transform> map_from_base;
+  std::optional<srf_engine::msgs::Vector3> tcp;  // base_link ← end_effector_link
 };
 
 // 바닥의 물체: bbox(0~1000) → 깊이 덩어리 중심 (base_link). 못 잡으면 bbox 안 가까운 면(20 백분위) + 반지름
-std::optional<srf::msgs::Vector3> locate_object(const Frame& frame, const std::array<double, 4>& bbox, double radius);
+std::optional<srf_engine::msgs::Vector3> locate_object(const Frame& frame, const std::array<double, 4>& bbox, double radius);
 // 같지만 깊이 덩어리를 잡았으면 긴 축 방향·길쭉함까지 (못 잡으면 중심만, elongation 1)
 // max_height: 덩어리로 보는 바닥 위 높이 한계 (큰 물체는 키운다). radius 0 이면 보이는 면 (앞면) 의 자리
 // stats: 깊이 창 진단 (덩어리를 못 잡았을 때 창에 바닥이 보였나 — object_detector 가 빈 자리 증거로)
@@ -136,18 +136,18 @@ std::optional<FoundObject> locate_shape(const Frame& frame, const std::array<dou
 std::vector<FoundObject> locate_shapes(const Frame& frame, double max_height = 0.45, int min_pixels = 40, const std::vector<Polygon>& mask = {},
                                        const std::array<double, 3>& body = {0, 0, 0});
 // bbox 안 한 점(0~1000)의 3D: 그 둘레 깊이의 percentile (0~1). 회수통처럼 큰 것의 앞면·윗면에 쓴다.
-std::optional<srf::msgs::Vector3> locate_point(const Frame& frame, const std::array<double, 4>& bbox, double percentile);
+std::optional<srf_engine::msgs::Vector3> locate_point(const Frame& frame, const std::array<double, 4>& bbox, double percentile);
 // base_link 의 점 → 컬러 영상 좌표 (0~1000). 카메라 뒤면 nullopt (화면 밖이어도 값은 준다: 0~1000 밖)
-std::optional<std::array<double, 2>> project(const Frame& frame, const srf::msgs::Vector3& base_point);
+std::optional<std::array<double, 2>> project(const Frame& frame, const srf_engine::msgs::Vector3& base_point);
 // base_link 의 점 → 깊이 영상 좌표 (0~1000, 깊이 카메라 내부 파라미터 · 깊이 광학 프레임). 카메라 뒤면 nullopt (영상 밖이어도 값은 준다)
-std::optional<std::array<double, 2>> project_depth(const Frame& frame, const srf::msgs::Vector3& base_point);
+std::optional<std::array<double, 2>> project_depth(const Frame& frame, const srf_engine::msgs::Vector3& base_point);
 // base_link 의 center 둘레 radius 안에 든 깊이 점 수 (그리퍼 마스크 안 = 손가락 자신은 뺀다) — 손끝 사이에 쥔 것이 있나
-int points_near(const Frame& frame, const std::vector<Polygon>& mask, const srf::msgs::Vector3& center, double radius);
+int points_near(const Frame& frame, const std::vector<Polygon>& mask, const srf_engine::msgs::Vector3& center, double radius);
 // base_link 점들 (형태 마커에 모은 점) 마다: 지금 깊이 영상이 그 점 뒤까지 비어 보이면 (그 자리 깊이가 점보다 margin_m 넘게 멀다) true —
 //   물체가 움직여 떠난 칸을 지우는 데 쓴다. 영상 밖 · 깊이 없음 (0) · 앞이 가려진 점은 false (모른다)
-std::vector<bool> seen_through(const Frame& frame, const std::vector<srf::msgs::Vector3>& base_points, double margin_m);
+std::vector<bool> seen_through(const Frame& frame, const std::vector<srf_engine::msgs::Vector3>& base_points, double margin_m);
 // 영상 점(0~1000) 의 시선이 base_link 높이 height 평면과 만나는 점 — 바운딩 박스 아래 끝 = 물체가 바닥에 닿는 가장 가까운 점
-std::optional<srf::msgs::Vector3> floor_point(const Frame& frame, double u, double v, double height = 0.0);
+std::optional<srf_engine::msgs::Vector3> floor_point(const Frame& frame, double u, double v, double height = 0.0);
 // bbox 의 가로·세로 실제 길이 (m): 거리 z 에서 화소 → m
 std::array<double, 2> metric_size(const Frame& frame, const std::array<double, 4>& bbox, double distance);
 

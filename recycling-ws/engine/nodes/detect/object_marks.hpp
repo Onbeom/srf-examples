@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/util/json.hpp"
 
 // 검출한 물품·박스의 트랙 = 지도 마커 (object_detector 가 map_marker 에 바로 올린다 — 휘발성, owner=object_detector).
 //   물체는 바닥에 서 있다 → 지도 좌표 트랙 (칼만 없음). 화면 예측은 TF 로 (object_detector).
@@ -25,9 +25,9 @@ struct Mark {
   int id = 0;
   std::string category;  // can | pet | paper | obstacle
   std::string label;
-  srf::msgs::Vector3 at;  // 지도 (map) — 물체 가운데
+  srf_engine::msgs::Vector3 at;  // 지도 (map) — 물체 가운데
   double yaw = 0.0;       // 지도에서 긴 축 (박스는 본 방향)
-  srf::msgs::Vector3 scale;
+  srf_engine::msgs::Vector3 scale;
   std::string pose;       // 물품: standing | lying ("" = 모른다) — 누운 것은 yaw 가 긴 축 (사용자 2026-12-11: 마커에 방향까지)
   double length = 0.0;    // 누운 것의 긴 축 길이 (m, 0 = 모른다)
   int seen = 1;    // 검출로 본 수
@@ -50,9 +50,9 @@ struct Mark {
 
 struct Sighting {
   std::string category, label;
-  srf::msgs::Vector3 at;
+  srf_engine::msgs::Vector3 at;
   double yaw = 0.0;
-  srf::msgs::Vector3 scale;  // 0 이면 모른다 (Pi: 깊이가 없다) — 있던 크기를 둔다
+  srf_engine::msgs::Vector3 scale;  // 0 이면 모른다 (Pi: 깊이가 없다) — 있던 크기를 둔다
   int object = -1;           // seen JSON objects 안 번호 (object_detector 가 트랙 id 를 붙인다)
   bool solid = false;        // 박스: depth 덩어리가 박스만 하다 (물품을 박스로 부른 것이 아니다)
   std::string pose;          // standing | lying | "" (모른다)
@@ -80,20 +80,20 @@ enum class View {
 };
 
 // 트랙 목록 JSON: [{"id","name","category","label","at":[x,y,z] (map),"state","confidence","seen","misses","last_seen" (영상 시각)}] — 2단계 "감지" 스킬 결과
-srf::Json tracks_json(const std::vector<Mark>& marks);
+srf_engine::Json tracks_json(const std::vector<Mark>& marks);
 
 // 지도 (map) 점이 바닥 위인가: 지도 안이고 그 칸이나 바로 옆 칸이 빈 칸 (0~49). 지도 밖 · 모르는 칸 · 벽 속은 아니다 (깊이 헛것 · 벽 너머)
-bool on_floor(const srf::msgs::OccupancyGrid& map, double x, double y);
+bool on_floor(const srf_engine::msgs::OccupancyGrid& map, double x, double y);
 
 // 지도 (map) 점 둘레 margin_m 안에 막힌 (50 이상) · 모르는 (-1) 칸이 있나 — 벽의 보이는 면 (빈 칸 쪽 경계) 도 벽으로 본다. 지도 밖도 막힌 것
-bool near_blocked(const srf::msgs::OccupancyGrid& map, double x, double y, double margin_m);
+bool near_blocked(const srf_engine::msgs::OccupancyGrid& map, double x, double y, double margin_m);
 
 // 마커 이름: item_<종류>_<번호> · box_<번호> · 기억 마커는 memory_<name>
 std::string mark_name(const Mark& mark);
 // map_marker 에 올릴 모양 (자동 트랙 · 기억 마커 같은 길 — kind=dynamic, owner=object_detector, 휘발성)
-srf::msgs::MapMarker map_marker(const Mark& mark);
+srf_engine::msgs::MapMarker map_marker(const Mark& mark);
 // 기억 마커: 이름으로 넣거나 고친다 (marks 안 번호를 낸다) · 지운다 (지웠으면 true) — 명령 · 스킬은 아직 없다 (2단계 "기억" 스킬)
-std::size_t remember_mark(std::vector<Mark>& marks, int& next_id, const std::string& name, const std::string& category, const srf::msgs::Vector3& at, double yaw = 0.0);
+std::size_t remember_mark(std::vector<Mark>& marks, int& next_id, const std::string& name, const std::string& category, const srf_engine::msgs::Vector3& at, double yaw = 0.0);
 bool forget_mark(std::vector<Mark>& marks, const std::string& name);
 
 struct MarkChanges {

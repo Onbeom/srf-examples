@@ -5,31 +5,31 @@
 #include <utility>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/net/topic_codec.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/net/topic_codec.hpp"
 
 #include "test_framework.hpp"
 
 SRF_TEST(image_message_roundtrip) {
-  srf::msgs::Image image;
-  image.header = srf::msgs::Header{12.5, "camera_color_optical_frame"};
+  srf_engine::msgs::Image image;
+  image.header = srf_engine::msgs::Header{12.5, "camera_color_optical_frame"};
   image.width = 4;
   image.height = 2;
   image.encoding = "jpeg";
   image.step = 0;
   image.data = {0xFF, 0xD8, 0x01, 0x02, 0x03, 0xFF, 0xD9};
 
-  const auto* codec = srf::net::find_topic_type(typeid(srf::msgs::Image));
+  const auto* codec = srf_engine::net::find_topic_type(typeid(srf_engine::msgs::Image));
   CHECK(codec != nullptr);
-  CHECK_EQ(static_cast<int>(srf::net::Kind::Image), static_cast<int>(codec->kind));
+  CHECK_EQ(static_cast<int>(srf_engine::net::Kind::Image), static_cast<int>(codec->kind));
 
-  srf::net::RpcWriter writer;
+  srf_engine::net::RpcWriter writer;
   codec->encode(writer, &image);
   CHECK(!writer.data.empty());
   const auto decoded = codec->decode(writer.data.data(), writer.data.size());
   CHECK(decoded != nullptr);
   if (decoded) {
-    const auto& result = *static_cast<const srf::msgs::Image*>(decoded.get());
+    const auto& result = *static_cast<const srf_engine::msgs::Image*>(decoded.get());
     CHECK_EQ(image.width, result.width);
     CHECK_EQ(image.height, result.height);
     CHECK_EQ(image.encoding, result.encoding);

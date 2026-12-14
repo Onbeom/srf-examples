@@ -9,14 +9,14 @@
 #include <utility>
 #include <vector>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 #include "robot/urdf_robot_visualizer.hpp"
 
 namespace srf_default_ws::sim {
 
-namespace msgs = srf::msgs;
-namespace tfmath = srf::tfmath;
+namespace msgs = srf_engine::msgs;
+namespace tfmath = srf_engine::tfmath;
 
 namespace {
 
@@ -360,12 +360,12 @@ double WafflePiArm::right_velocity() const {
 }
 
 void WafflePiArm::set_scan_callback(
-    std::function<void(const srf::msgs::LaserScan&)> callback) {
+    std::function<void(const srf_engine::msgs::LaserScan&)> callback) {
   scan_callback_ = std::move(callback);
 }
 
 void WafflePiArm::set_imu_callback(
-    std::function<void(const srf::msgs::Imu&)> callback) {
+    std::function<void(const srf_engine::msgs::Imu&)> callback) {
   imu_callback_ = std::move(callback);
 }
 
@@ -494,8 +494,8 @@ void WafflePiArm::step_towards(std::array<double, 5>& position,
   }
 }
 
-srf::simulator::RobotState WafflePiArm::state() const {
-  srf::simulator::RobotState result;
+srf_simulator::RobotState WafflePiArm::state() const {
+  srf_simulator::RobotState result;
   result.command = command();
   result.joints = joint_positions();
   {

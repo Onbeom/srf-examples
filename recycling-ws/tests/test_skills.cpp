@@ -22,7 +22,7 @@ SRF_TEST(skills_resource_reject_and_states) {
   CHECK(!j["resources"].contains("카메라"));
   CHECK_EQ(std::string("clear"), b.holder("바퀴"));
   // 끝 → 자원이 풀려 트래킹이 돈다
-  srf::Json r = srf::Json::object();
+  srf_engine::Json r = srf_engine::Json::object();
   r["ok"] = true;
   CHECK_NEAR(3.2, b.finish("clear", "완료", r, 4.2), 1e-9);
   CHECK(!b.running("clear"));
@@ -48,12 +48,12 @@ SRF_TEST(skills_continuous_stop) {
   CHECK(!find_skill("clear")->continuous);
   CHECK(b.start("drive_track", 0.0).empty());
   CHECK(b.start("track", 0.0).empty());
-  b.result("track", srf::Json("cup"));
+  b.result("track", srf_engine::Json("cup"));
   CHECK(b.camera_busy("drive_track"));  // 주행 트래킹을 멈춰도 트래킹이 카메라를 쓴다
-  b.finish("drive_track", "중지", srf::Json::object(), 1.0);
+  b.finish("drive_track", "중지", srf_engine::Json::object(), 1.0);
   CHECK(!b.running("drive_track"));
   CHECK(b.running("track"));
-  b.finish("track", "중지", srf::Json::object(), 2.0);
+  b.finish("track", "중지", srf_engine::Json::object(), 2.0);
   CHECK(!b.camera_busy("drive_track"));
   CHECK(!b.start("nope", 0.0).empty());  // 모르는 스킬
   // 기억: 자원이 없어 팔 · 바퀴를 쓰는 스킬과 같이 돈다
@@ -101,26 +101,26 @@ SRF_TEST(skills_arm_poses_file) {
 
 SRF_TEST(skills_goto_goal_and_conflicts) {
   using namespace srf_recycling_ws;
-  srf::msgs::MapMarkers markers;
-  srf::msgs::MapMarker home;
+  srf_engine::msgs::MapMarkers markers;
+  srf_engine::msgs::MapMarker home;
   home.name = "robot_home";
   home.pose.position = {1.0, 2.0, 0.0};
   home.pose.orientation = {0.0, 0.0, std::sin(0.25), std::cos(0.25)};  // yaw 0.5
   markers.markers.push_back(home);
-  const srf::msgs::Pose2D from{0.0, 0.0, 0.0};
+  const srf_engine::msgs::Pose2D from{0.0, 0.0, 0.0};
   std::string error;
-  auto g = goto_goal(*srf::Json::parse(R"({"skill":"goto","marker":"robot_home"})"), markers, from, error);
+  auto g = goto_goal(*srf_engine::Json::parse(R"({"skill":"goto","marker":"robot_home"})"), markers, from, error);
   CHECK(g.has_value());
   CHECK_NEAR(1.0, g->x, 1e-9);
   CHECK_NEAR(0.5, g->theta, 1e-9);
-  g = goto_goal(*srf::Json::parse(R"({"x":0,"y":2})"), markers, from, error);  // 방향 없으면 가는 쪽 (+y = 90°)
+  g = goto_goal(*srf_engine::Json::parse(R"({"x":0,"y":2})"), markers, from, error);  // 방향 없으면 가는 쪽 (+y = 90°)
   CHECK(g.has_value());
   CHECK_NEAR(1.5707963, g->theta, 1e-6);
-  g = goto_goal(*srf::Json::parse(R"({"x":0,"y":2,"yaw":-1})"), markers, from, error);
+  g = goto_goal(*srf_engine::Json::parse(R"({"x":0,"y":2,"yaw":-1})"), markers, from, error);
   CHECK_NEAR(-1.0, g->theta, 1e-9);
-  CHECK(!goto_goal(*srf::Json::parse(R"({"marker":"nope"})"), markers, from, error));
+  CHECK(!goto_goal(*srf_engine::Json::parse(R"({"marker":"nope"})"), markers, from, error));
   CHECK_EQ(std::string("마커 없음: nope"), error);
-  CHECK(!goto_goal(*srf::Json::parse(R"({"x":1})"), markers, from, error));
+  CHECK(!goto_goal(*srf_engine::Json::parse(R"({"x":1})"), markers, from, error));
   // 이동은 바퀴 · 팔 (drive 가 막은 것을 팔로 치운다) — 트래킹 · 둘러보기와 같이 못 돈다, 감지와는 돈다
   SkillBoard b;
   CHECK(b.start("goto", 0.0).empty());
@@ -131,8 +131,8 @@ SRF_TEST(skills_goto_goal_and_conflicts) {
 
 SRF_TEST(skills_look_around_new_markers) {
   using namespace srf_recycling_ws;
-  srf::msgs::MapMarkers before, after;
-  srf::msgs::MapMarker a, b, c, d;
+  srf_engine::msgs::MapMarkers before, after;
+  srf_engine::msgs::MapMarker a, b, c, d;
   a.name = "can_1", a.owner = "object_detector";
   b.name = "pet_2", b.owner = "object_detector", b.pose.position = {1.0, 0.0, 0.0};
   c.name = "search_1";  // 사람이 찍은 것은 안 센다

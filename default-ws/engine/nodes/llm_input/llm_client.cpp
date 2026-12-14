@@ -3,8 +3,8 @@
 #include <string>
 #include <utility>
 
-#include "srf/util/http.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/util/http.hpp"
+#include "srf_engine/util/json.hpp"
 
 #include "llm_plan.hpp"
 
@@ -19,21 +19,21 @@ OllamaReply OllamaClient::chat(const std::string& system, const std::string& use
                                const std::string& format_schema,
                                const std::string& image_b64) const {
   OllamaReply reply;
-  const auto schema = srf::Json::parse(format_schema);
+  const auto schema = srf_engine::Json::parse(format_schema);
   if (!schema) {
     reply.error = "format 스키마가 JSON 이 아니다";
     return reply;
   }
-  srf::Json system_message = srf::Json::object();
+  srf_engine::Json system_message = srf_engine::Json::object();
   system_message["role"] = "system";
   system_message["content"] = system;
-  srf::Json user_message = srf::Json::object();
+  srf_engine::Json user_message = srf_engine::Json::object();
   user_message["role"] = "user";
   user_message["content"] = user;
   if (!image_b64.empty()) {
     user_message["images"].push(image_b64);
   }
-  srf::Json request = srf::Json::object();
+  srf_engine::Json request = srf_engine::Json::object();
   request["model"] = model_;
   request["stream"] = false;
   request["format"] = *schema;
@@ -47,7 +47,7 @@ OllamaReply OllamaClient::chat(const std::string& system, const std::string& use
     url.pop_back();
   }
   url += "/api/chat";
-  const srf::http::Response http = srf::http::post_json(url, body, timeout_s_);
+  const srf_engine::http::Response http = srf_engine::http::post_json(url, body, timeout_s_);
   reply.http_status = http.status;
   if (!http.ok) {
     reply.error = http.error;

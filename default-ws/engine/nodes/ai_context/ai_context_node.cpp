@@ -12,32 +12,32 @@
 #include <utility>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/qos.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/tf/math.hpp"
 
-#include "srf/util/http.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/util/http.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_default_ws {
 
 namespace {
 
 // 소수 digits 자리로 반올림한 Json 숫자 (사람·LLM 이 읽기 쉽게, NaN 은 null)
-srf::Json rounded(double value, int digits = 3) {
-  if (!std::isfinite(value)) return srf::Json();
+srf_engine::Json rounded(double value, int digits = 3) {
+  if (!std::isfinite(value)) return srf_engine::Json();
   const double scale = std::pow(10.0, digits);
-  return srf::Json(std::round(value * scale) / scale);
+  return srf_engine::Json(std::round(value * scale) / scale);
 }
 
 template <class Container>
-srf::Json rounded_list(const Container& values, int digits) {
-  srf::Json out = srf::Json::array();
+srf_engine::Json rounded_list(const Container& values, int digits) {
+  srf_engine::Json out = srf_engine::Json::array();
   for (const double value : values) out.push(rounded(value, digits));
   return out;
 }
 
-double yaw_of(const srf::msgs::Quaternion& q) {
+double yaw_of(const srf_engine::msgs::Quaternion& q) {
   return std::atan2(2.0 * (q.w * q.z + q.x * q.y),
                     1.0 - 2.0 * (q.y * q.y + q.z * q.z));
 }
@@ -127,15 +127,15 @@ std::vector<int> int_list(const std::string& text) {
   return values;
 }
 
-std::string health_detail(const srf::http::Response& response) {
+std::string health_detail(const srf_engine::http::Response& response) {
   if (!response.ok) {
     return response.error.empty() ? "연결 실패" : response.error;
   }
   // sidecar /health → {"model": ...}
-  return srf::Json::parse(response.body).value_or(srf::Json())["model"].as_string("ok");
+  return srf_engine::Json::parse(response.body).value_or(srf_engine::Json())["model"].as_string("ok");
 }
 
-double value_of(const srf::msgs::DiagnosticStatus& status, const std::string& key,
+double value_of(const srf_engine::msgs::DiagnosticStatus& status, const std::string& key,
                 double fallback = 0.0) {
   for (const auto& value : status.values) {
     if (value.key == key) {
@@ -151,7 +151,7 @@ double value_of(const srf::msgs::DiagnosticStatus& status, const std::string& ke
 
 }  // namespace
 
-AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
+AiContextNode::AiContextNode(srf_engine::Context& context, std::string scan_topic,
                              std::string color_topic, std::string depth_topic,
                              RobotGeometry geometry, AiServerConfig servers)
     : Node(context, "robot_context"),
@@ -160,9 +160,9 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
       depth_topic_(std::move(depth_topic)),
       geometry_(geometry),
       servers_(std::move(servers)) {
-  tf_listener_ = std::make_unique<srf::TransformListener>(tf_buffer_, *this);
-  odom_subscription_ = subscribe<srf::msgs::Odometry>(
-      "odom", [this](const srf::msgs::Odometry& message) {
+  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  odom_subscription_ = subscribe<srf_engine::msgs::Odometry>(
+      "odom", [this](const srf_engine::msgs::Odometry& message) {
         std::lock_guard<std::mutex> lock(state_mutex_);
         odom_x_ = message.pose.pose.position.x;
         odom_y_ = message.pose.pose.position.y;
@@ -171,9 +171,9 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
         odom_angular_ = message.twist.twist.angular.z;
         odom_stamp_ = now();
         odom_seen_ = true;
-      }, srf::QOS_SENSOR_DATA);
-  scan_subscription_ = subscribe<srf::msgs::LaserScan>(
-      scan_topic_, [this](const srf::msgs::LaserScan& message) {
+      }, srf_engine::QOS_SENSOR_DATA);
+  scan_subscription_ = subscribe<srf_engine::msgs::LaserScan>(
+      scan_topic_, [this](const srf_engine::msgs::LaserScan& message) {
         double front = std::numeric_limits<double>::infinity();
         double left = front;
         double right = front;
@@ -199,9 +199,9 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
         scan_rear_ = std::isfinite(rear) ? rear : 0.0;
         scan_stamp_ = now();
         scan_seen_ = true;
-      }, srf::QOS_SENSOR_DATA);
-  joint_subscription_ = subscribe<srf::msgs::JointState>(
-      "joint_states", [this](const srf::msgs::JointState& message) {
+      }, srf_engine::QOS_SENSOR_DATA);
+  joint_subscription_ = subscribe<srf_engine::msgs::JointState>(
+      "joint_states", [this](const srf_engine::msgs::JointState& message) {
         std::vector<double> arm(4, 0.0);
         double gripper = 0.0;
         double wheel_left = 0.0, wheel_right = 0.0;
@@ -243,9 +243,9 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
           wheel_seen_ = true;
         }
         joints_stamp_ = now();
-      }, srf::QOS_DEFAULT);
-  arm_status_subscription_ = subscribe<srf::msgs::String>(
-      "arm_status", [this](const srf::msgs::String& message) {
+      }, srf_engine::QOS_DEFAULT);
+  arm_status_subscription_ = subscribe<srf_engine::msgs::String>(
+      "arm_status", [this](const srf_engine::msgs::String& message) {
         const auto fields = split(message.data, ';');
         std::vector<double> temperatures = number_list(field_value(fields, "temp="));
         std::vector<double> currents = number_list(field_value(fields, "cur="));
@@ -257,9 +257,9 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
         arm_error_ = std::move(errors);
         arm_status_stamp_ = now();
         arm_status_seen_ = true;
-      }, srf::QOS_DEFAULT);
-  diagnostics_subscription_ = subscribe<srf::msgs::DiagnosticArray>(
-      "diagnostics", [this](const srf::msgs::DiagnosticArray& message) {
+      }, srf_engine::QOS_DEFAULT);
+  diagnostics_subscription_ = subscribe<srf_engine::msgs::DiagnosticArray>(
+      "diagnostics", [this](const srf_engine::msgs::DiagnosticArray& message) {
         std::lock_guard<std::mutex> lock(state_mutex_);
         for (const auto& status : message.status) {
           if (status.name.find("OpenCR") != std::string::npos) {
@@ -272,17 +272,17 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
             wheel_right_current_ = value_of(status, "right_current", 0.0);
           }
         }
-      }, srf::QOS_DEFAULT);
-  color_subscription_ = subscribe<srf::msgs::Image>(
-      color_topic_, [this](const srf::msgs::Image& message) {
+      }, srf_engine::QOS_DEFAULT);
+  color_subscription_ = subscribe<srf_engine::msgs::Image>(
+      color_topic_, [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(state_mutex_);
         color_width_ = message.width;
         color_height_ = message.height;
         color_stamp_ = message.header.stamp > 0.0 ? message.header.stamp : now();
         color_seen_ = true;
-      }, srf::QOS_SENSOR_DATA);
-  depth_subscription_ = subscribe<srf::msgs::Image>(
-      depth_topic_, [this](const srf::msgs::Image& message) {
+      }, srf_engine::QOS_SENSOR_DATA);
+  depth_subscription_ = subscribe<srf_engine::msgs::Image>(
+      depth_topic_, [this](const srf_engine::msgs::Image& message) {
         std::vector<double> values;
         if (message.encoding == "16UC1" && message.width > 0 && message.height > 0) {
           const std::uint32_t step = message.step > 0 ? message.step : message.width * 2;
@@ -311,7 +311,7 @@ AiContextNode::AiContextNode(srf::Context& context, std::string scan_topic,
           depth_min_ = values.front();
           depth_median_ = values[values.size() / 2];
         }
-      }, srf::QOS_SENSOR_DATA);
+      }, srf_engine::QOS_SENSOR_DATA);
   timer_ = create_timer(0.2, [this] { update(); });
   logger().info("AiContextNode: ready scan=%s color=%s depth=%s",
                 scan_topic_.c_str(), color_topic_.c_str(), depth_topic_.c_str());
@@ -342,7 +342,7 @@ void AiContextNode::probe_servers() {
   AiServerHealth llm;
   llm.enabled = servers_.llm_enabled && !servers_.llm_url.empty();
   if (llm.enabled) {
-    const srf::http::Response response = srf::http::get(tags_url(servers_.llm_url), 0.8);
+    const srf_engine::http::Response response = srf_engine::http::get(tags_url(servers_.llm_url), 0.8);
     // 모델 선택은 llm_server.py가 소유한다. Pi가 모델을 모르면 연결만 확인한다.
     const bool check_model = !servers_.llm_model.empty();
     const bool model_found = response.ok &&
@@ -360,7 +360,7 @@ void AiContextNode::probe_servers() {
   AiServerHealth vlm;
   vlm.enabled = servers_.vlm_enabled && !servers_.vlm_url.empty();
   if (vlm.enabled) {
-    const srf::http::Response response = srf::http::get(health_url(servers_.vlm_url), 0.8);
+    const srf_engine::http::Response response = srf_engine::http::get(health_url(servers_.vlm_url), 0.8);
     vlm.ok = response.ok;
     vlm.detail = health_detail(response);
   } else {
@@ -371,7 +371,7 @@ void AiContextNode::probe_servers() {
   AiServerHealth vla;
   vla.enabled = servers_.vla_enabled && !servers_.vla_url.empty();
   if (vla.enabled) {
-    const srf::http::Response response = srf::http::get(health_url(servers_.vla_url), 0.8);
+    const srf_engine::http::Response response = srf_engine::http::get(health_url(servers_.vla_url), 0.8);
     vla.ok = response.ok;
     vla.detail = health_detail(response);
   } else {
@@ -387,7 +387,7 @@ void AiContextNode::probe_servers() {
 
 void AiContextNode::update() {
   const double current = now();
-  srf::Json out = srf::Json::object();
+  srf_engine::Json out = srf_engine::Json::object();
   out["stamp"] = rounded(current, 3);
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -444,34 +444,34 @@ void AiContextNode::update() {
     } catch (const std::exception&) {
     }
 
-    srf::Json& pose = out["pose"];
+    srf_engine::Json& pose = out["pose"];
     pose["frame"] = frame;
     pose["x"] = rounded(pose_x);
     pose["y"] = rounded(pose_y);
     pose["yaw"] = rounded(pose_yaw);
     out["velocity"]["linear"] = rounded(odom_linear_);
     out["velocity"]["angular"] = rounded(odom_angular_);
-    srf::Json& robot = out["robot"];
+    srf_engine::Json& robot = out["robot"];
     robot["footprint"] = rounded_list(std::array<double, 2>{geometry_.footprint[0], geometry_.footprint[1]}, 3);
     robot["height"] = rounded(geometry_.footprint[2]);
     robot["arm_base"] = rounded_list(geometry_.arm_base, 3);
     robot["arm_reach"] = rounded(geometry_.arm_reach);
     robot["from_urdf"] = geometry_.from_urdf;
-    srf::Json& tf = out["tf"];
+    srf_engine::Json& tf = out["tf"];
     tf["map_base"] = map_ok;
     tf["odom_base"] = odom_ok;
     tf["camera_link"] = camera_tf;
     tf["tcp_link"] = tcp_tf;
     tf["camera"] = rounded_list(std::array<double, 3>{camera_x, camera_y, camera_z}, 3);
     tf["tcp"] = rounded_list(std::array<double, 3>{tcp_x, tcp_y, tcp_z}, 3);
-    srf::Json& lidar = out["lidar"];
+    srf_engine::Json& lidar = out["lidar"];
     lidar["ok"] = scan_seen_;
     lidar["age"] = rounded(scan_stamp_ > 0.0 ? current - scan_stamp_ : 999.0, 2);
     lidar["front"] = rounded(scan_front_);
     lidar["left"] = rounded(scan_left_);
     lidar["right"] = rounded(scan_right_);
     lidar["rear"] = rounded(scan_rear_);
-    srf::Json& camera = out["camera"];
+    srf_engine::Json& camera = out["camera"];
     camera["color_ok"] = color_seen_;
     camera["color"] = std::to_string(color_width_) + "x" + std::to_string(color_height_);
     camera["color_age"] = rounded(color_stamp_ > 0.0 ? current - color_stamp_ : 999.0, 2);
@@ -484,7 +484,7 @@ void AiContextNode::update() {
     for (const double value : arm_temperature_) {
       if (std::isfinite(value)) arm_max_temperature = std::max(arm_max_temperature, value);
     }
-    srf::Json& arm = out["arm"];
+    srf_engine::Json& arm = out["arm"];
     arm["ok"] = joints_seen_;
     arm["joints"] = rounded_list(arm_joints_, 3);
     arm["gripper"] = rounded(gripper_);
@@ -493,9 +493,9 @@ void AiContextNode::update() {
     arm["max_temperature"] = rounded(arm_max_temperature, 1);
     arm["temperature"] = rounded_list(arm_temperature_, 1);
     arm["current"] = rounded_list(arm_current_, 2);
-    arm["error"] = srf::Json::array();
+    arm["error"] = srf_engine::Json::array();
     for (const auto code : arm_error_) arm["error"].push(static_cast<std::int64_t>(code));
-    srf::Json& wheels = out["wheels"];
+    srf_engine::Json& wheels = out["wheels"];
     wheels["ok"] = wheel_seen_;
     wheels["left_pos"] = rounded(wheel_left_pos_);
     wheels["right_pos"] = rounded(wheel_right_pos_);
@@ -511,7 +511,7 @@ void AiContextNode::update() {
     {
       std::lock_guard<std::mutex> health_lock(health_mutex_);
       const auto health_json = [&](const AiServerHealth& health) {
-        srf::Json entry = srf::Json::object();
+        srf_engine::Json entry = srf_engine::Json::object();
         entry["enabled"] = health.enabled;
         entry["ok"] = health.ok;
         entry["age"] = rounded(health.checked_at > 0.0 ? current - health.checked_at : 999.0, 1);
@@ -523,7 +523,7 @@ void AiContextNode::update() {
       out["servers"]["vla"] = health_json(vla_health_);
     }
   }
-  publish<srf::msgs::String>("robot_context", srf::msgs::String{out.dump()}, srf::QOS_DEFAULT);
+  publish<srf_engine::msgs::String>("robot_context", srf_engine::msgs::String{out.dump()}, srf_engine::QOS_DEFAULT);
 }
 
 }  // namespace srf_default_ws

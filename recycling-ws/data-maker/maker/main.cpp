@@ -20,10 +20,10 @@
 
 #include "data_maker.hpp"
 #include "main_window.hpp"
-#include "srf/app.hpp"
-#include "srf/context.hpp"
-#include "srf/net/net_peer.hpp"
-#include "srf/util/args.hpp"
+#include "srf_engine/app.hpp"
+#include "srf_engine/context.hpp"
+#include "srf_engine/net/net_peer.hpp"
+#include "srf_engine/util/args.hpp"
 
 namespace {
 
@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
   bool auto_start = false;
   bool exit_when_done = false;
   try {
-    const srf::Args args(argc, argv, {"--no-pi", "--auto-start", "--exit-when-done", "--help"});
+    const srf_engine::Args args(argc, argv, {"--no-pi", "--auto-start", "--exit-when-done", "--help"});
     if (args.help()) {
       print_usage(args.program().c_str());
       return 0;
@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
   QApplication::setApplicationName("srf_recycling_ws_data_maker");
 
   try {
-    srf::net::PeerNetworkOptions network;
+    srf_engine::net::PeerNetworkOptions network;
     network.name = "data_maker";
     network.rpc_timeout_sec = 3.0;
     network.fragment_threshold = 32 * 1024;
@@ -138,12 +138,12 @@ int main(int argc, char** argv) {
       network.add_server(server_host(options.robot), server_port(options.robot));
     }
 
-    srf::Context::Options context_options;
+    srf_engine::Context::Options context_options;
     context_options.name = "data_maker";
     context_options.executor_threads = 3;
     context_options.network = std::move(network);
 
-    srf::App app(nullptr, std::move(context_options));
+    srf_engine::App app(nullptr, std::move(context_options));
     srf_recycling_ws::datamaker::DataMaker maker(app.context(), options);
     srf_recycling_ws::datamaker::MainWindow window(maker, options);
     window.show();

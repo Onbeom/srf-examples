@@ -18,11 +18,11 @@
 
 #include <utility>
 
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/qos.hpp"
-#include "srf/service.hpp"
-#include "srf/viz/viz_model.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/service.hpp"
+#include "srf_viz/qt/viz_model.hpp"
 
 namespace srf_default_ws::viz {
 
@@ -129,7 +129,7 @@ QString plan_text(const QJsonObject& plan) {
 
 }  // namespace
 
-void AiPlugin::initialize(srf::viz::VizHost& host) {
+void AiPlugin::initialize(srf_viz::qt::VizHost& host) {
   host_ = &host;
   state_ = std::make_shared<State>();
   dock_ = new QDockWidget("AI", &host.window());
@@ -257,13 +257,13 @@ void AiPlugin::initialize(srf::viz::VizHost& host) {
   dock_->setWidget(panel);
   host.add_dock(dock_, Qt::RightDockWidgetArea);
 
-  info_subscription_ = host.model().node().subscribe<srf::msgs::String>(
-      "ai_info", [state = state_](const srf::msgs::String& message) {
+  info_subscription_ = host.model().node().subscribe<srf_engine::msgs::String>(
+      "ai_info", [state = state_](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(state->mutex);
         state->info = message.data;
-      }, srf::QOS_LATCHED);
-  status_subscription_ = host.model().node().subscribe<srf::msgs::String>(
-      "llm/status", [state = state_](const srf::msgs::String& message) {
+      }, srf_engine::QOS_LATCHED);
+  status_subscription_ = host.model().node().subscribe<srf_engine::msgs::String>(
+      "llm/status", [state = state_](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(state->mutex);
         state->llm_status = message.data;
         // done 이벤트에는 plan/source/via가 없으므로 plan 이벤트를 따로 보관한다.
@@ -274,18 +274,18 @@ void AiPlugin::initialize(srf::viz::VizHost& host) {
           state->llm_plan = message.data;
         }
       });
-  pick_subscription_ = host.model().node().subscribe<srf::msgs::String>(
-      "pick/status", [state = state_](const srf::msgs::String& message) {
+  pick_subscription_ = host.model().node().subscribe<srf_engine::msgs::String>(
+      "pick/status", [state = state_](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(state->mutex);
         state->pick_status = message.data;
       });
-  vlm_subscription_ = host.model().node().subscribe<srf::msgs::String>(
-      "vlm/status", [state = state_](const srf::msgs::String& message) {
+  vlm_subscription_ = host.model().node().subscribe<srf_engine::msgs::String>(
+      "vlm/status", [state = state_](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(state->mutex);
         state->vlm_status = message.data;
       });
-  context_subscription_ = host.model().node().subscribe<srf::msgs::String>(
-      "robot_context", [state = state_](const srf::msgs::String& message) {
+  context_subscription_ = host.model().node().subscribe<srf_engine::msgs::String>(
+      "robot_context", [state = state_](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(state->mutex);
         state->context = message.data;
       });
@@ -315,9 +315,9 @@ void AiPlugin::send_text(const QString& text) {
   request["text"] = trimmed;
   const QByteArray payload = QJsonDocument(request).toJson(QJsonDocument::Compact);
   try {
-    (void)host_->model().node().context().services().call<srf::msgs::String,
-                                                         srf::msgs::String>(
-        "llm/command", srf::msgs::String{payload.toStdString()});
+    (void)host_->model().node().context().services().call<srf_engine::msgs::String,
+                                                         srf_engine::msgs::String>(
+        "llm/command", srf_engine::msgs::String{payload.toStdString()});
     command_->setText("요청 전송…");
     command_->setStyleSheet("color:#ffb36b;");
   } catch (const std::exception& error) {

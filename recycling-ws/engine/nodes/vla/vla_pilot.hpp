@@ -11,12 +11,12 @@
 #include <thread>
 #include <vector>
 
-#include "srf/action.hpp"
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/tf/tf.hpp"
-#include "srf/tf/tf_ros.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/action.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/tf/tf.hpp"
+#include "srf_engine/tf/tf_ros.hpp"
+#include "srf_engine/util/json.hpp"
 
 // VLA 집기 노드 (SmolVLA, tools/vla_server.py — pa200 GPU):
 //   action vla_pick (goal·feedback·result = String JSON). mission_manager 가 집기에서 부른다 (정책 pick.vla.enabled)
@@ -39,25 +39,25 @@ using VlaAction = std::array<double, 8>;  // v, w, j1, j2, j3, j4, grip, done
 struct VlaRequest {
   std::string content_type, body;
 };
-VlaRequest vla_request(const std::string& task, const std::vector<double>& state, const srf::msgs::Image& realsense,
-                       const srf::msgs::Image& depth);
+VlaRequest vla_request(const std::string& task, const std::vector<double>& state, const srf_engine::msgs::Image& realsense,
+                       const srf_engine::msgs::Image& depth);
 // 서버 답 {"actions": [[8 개], …]} → 행동 묶음. 틀리면 nullopt 와 error
 std::optional<std::vector<VlaAction>> parse_vla_reply(const std::string& body, std::string& error);
 // 앞 ±20° 라이다 최소 거리 (3 m 까지 — 학습 데이터와 같게). 점이 없으면 3
-double vla_front_m(const srf::msgs::LaserScan& scan);
+double vla_front_m(const srf_engine::msgs::LaserScan& scan);
 
-class VlaPilot final : public srf::Node {
+class VlaPilot final : public srf_engine::Node {
  public:
   // offset_path: artifacts/configs/offset/<real|sim>_vla_gripper_offset.json — vla_joint_offset_rad (집기마다 다시 읽는다)
-  explicit VlaPilot(srf::Context& context, std::string offset_path = "");
+  explicit VlaPilot(srf_engine::Context& context, std::string offset_path = "");
   ~VlaPilot() override;
 
   VlaPilot(const VlaPilot&) = delete;
   VlaPilot& operator=(const VlaPilot&) = delete;
 
  private:
-  using Server = srf::ActionServer<srf::msgs::String, srf::msgs::String, srf::msgs::String>;
-  using Handle = srf::ServerGoalHandle<srf::msgs::String, srf::msgs::String>;
+  using Server = srf_engine::ActionServer<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>;
+  using Handle = srf_engine::ServerGoalHandle<srf_engine::msgs::String, srf_engine::msgs::String>;
   struct Reply {
     double obs_time = 0.0;  // 관측을 찍은 로봇 시간
     std::optional<std::vector<VlaAction>> actions;
@@ -65,14 +65,14 @@ class VlaPilot final : public srf::Node {
     double ms = 0.0;
   };
 
-  srf::msgs::String run(Handle& handle);
+  srf_engine::msgs::String run(Handle& handle);
   bool ask(const std::string& url, const std::string& task, const std::array<double, 3>& target, std::string& error);  // 지금 관측으로 요청을 넣는다 (requester_ 가 보낸다)
   void send(const VlaAction& a);
   void stop_base();
   // 진행을 적고 status 를 낸다 (health_ 스레드는 servers_ 만 고치고 publish_status())
   void progress(const std::string& state, const std::string& task, const std::string& url, int steps, int requests, double mean_ms);
   void publish_status();
-  srf::Json progress_ = srf::Json::object();  // state · task · url · steps · requests · mean_ms (mutex_)
+  srf_engine::Json progress_ = srf_engine::Json::object();  // state · task · url · steps · requests · mean_ms (mutex_)
   std::string last_ = "null";                 // 마지막 결과 JSON (mutex_)
   std::set<std::string> applied_;             // model.json 모델을 올리라고 보낸 "서버|모델" (health 스레드만)
   std::string servers_ = "{}";                // 정책 파일의 VLA 서버마다 /health (mutex_)
@@ -80,12 +80,12 @@ class VlaPilot final : public srf::Node {
   std::string planner_default_;               // 지금 정책의 pick.planner.url (model.json 에 고른 것이 없을 때 집기가 쓰는 것)
   std::thread health_;                        // 3 s 마다 서버 /health — 브라우저가 아니라 로봇이 닿는지
 
-  srf::Subscription<srf::msgs::Image> color_subscription_, depth_subscription_;
-  srf::Subscription<srf::msgs::JointState> joint_subscription_;
-  srf::Subscription<srf::msgs::Odometry> odom_subscription_;
-  srf::Subscription<srf::msgs::LaserScan> scan_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_, depth_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::JointState> joint_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Odometry> odom_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::LaserScan> scan_subscription_;
   std::mutex mutex_;
-  std::shared_ptr<const srf::msgs::Image> color_, depth_;
+  std::shared_ptr<const srf_engine::msgs::Image> color_, depth_;
   std::optional<std::array<double, 10>> joints_;  // 위치 5 · 전류 5 (joint1~4, gripper_left_joint)
   std::string offset_path_;
   std::array<double, 4> joint_offset_{};  // 실기 팔 = VLA 팔 + 이것 (joint1~4, rad) — 학습 (시뮬) 팔과 실기 팔 영점 차이를 다시 학습하지 않고 메운다

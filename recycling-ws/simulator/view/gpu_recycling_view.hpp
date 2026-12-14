@@ -19,11 +19,11 @@
 class QOpenGLShaderProgram;
 class QTimer;
 
-namespace srf {
+namespace srf_engine {
 class Node;
 }
 
-namespace srf::simulator {
+namespace srf_simulator {
 class SnapshotStore;
 }
 
@@ -34,7 +34,7 @@ namespace srf_recycling_ws::sim {
 //   SRF_RECYCLING_WS_VIEW=cpu  로 강제할 수 있다 (헤드리스·스크린샷은 항상 CPU).
 class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions {
  public:
-  GpuRecyclingView(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+  GpuRecyclingView(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                    std::string teleop_topic, QWidget* parent = nullptr);
   ~GpuRecyclingView() override;
 
@@ -73,8 +73,8 @@ class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions 
   [[nodiscard]] QMatrix4x4 view_projection(const render::Camera& camera, int width, int height) const;
 
   SharedScene& scene_;
-  srf::simulator::SnapshotStore& snapshots_;
-  srf::Node& node_;
+  srf_simulator::SnapshotStore& snapshots_;
+  srf_engine::Node& node_;
   std::string teleop_topic_;
 
   std::vector<render::Instance> instances_;
@@ -129,8 +129,8 @@ class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions 
 };
 
 // GPU가 가능하면 GpuRecyclingView, 아니면 CPU RecyclingView를 만든다.
-[[nodiscard]] QWidget* make_scene_view(SharedScene& scene, srf::simulator::SnapshotStore& snapshots,
-                                       srf::Node& node, std::string teleop_topic, QWidget* parent);
+[[nodiscard]] QWidget* make_scene_view(SharedScene& scene, srf_simulator::SnapshotStore& snapshots,
+                                       srf_engine::Node& node, std::string teleop_topic, QWidget* parent);
 [[nodiscard]] bool gpu_renderer_available();
 
 }  // namespace srf_recycling_ws::sim

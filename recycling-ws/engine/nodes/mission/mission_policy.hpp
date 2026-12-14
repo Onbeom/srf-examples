@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf/util/json.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_recycling_ws {
 
@@ -405,6 +405,6 @@ PolicyLoad load_mission_policy(const std::string& dir, const std::string& name);
 // schema.yaml 의 default 로 채운 정책 (+ schema 에 없는 필드 · 기본값이 코드와 다른 필드)
 std::pair<MissionPolicy, std::vector<std::string>> policy_from_schema(const std::string& dir);
 // 깊이 덮어쓰기: 객체는 키마다, 나머지 (목록 포함) 는 통째로
-srf::Json merge_policy(const srf::Json& base, const srf::Json& over);
+srf_engine::Json merge_policy(const srf_engine::Json& base, const srf_engine::Json& over);
 
 }  // namespace srf_recycling_ws

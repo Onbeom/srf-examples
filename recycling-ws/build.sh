@@ -7,7 +7,7 @@
 #   ./build.sh robot           # srf_recycling_ws_real
 #   ./build.sh data-engine     # srf_recycling_ws_data_engine (Pi 데이터 수집용 최소 엔진)
 #   ./build.sh simulator       # srf_recycling_ws_simulator + snapshot + dataset + vla_demos + data_maker (PC 전용, Qt)
-#   ./build.sh tests           # srf_core_tests + srf_simulator_tests + srf_bag_tests + srf_recycling_ws_tests (+ srf CLI)
+#   ./build.sh tests           # srf_engine_tests + srf_simulator_tests + srf_bag_tests + srf_recycling_ws_tests (+ srf CLI)
 #   ./build.sh viz-web         # srf_recycling_ws_viz_web (PC 전용, 로봇 9000에 접속)
 #   ./build.sh data-maker      # srf_recycling_ws_data_maker (PC 전용, Qt 데이터 수집기)
 #   ./build.sh tools           # srf 명령 (srf bag / srf topic) → $SRF_BUILD_DIR/srf
@@ -118,7 +118,7 @@ build_tests() {
   else
     configure_srf -DSRF_BUILD_TESTS=ON
   fi
-  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_core_tests srf_simulator_tests srf_bag_tests srf_cli
+  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_engine_tests srf_simulator_tests srf_bag_tests srf_cli
   echo "[build] srf_recycling_ws: tests"
   configure_ws
   cmake --build "$SRF_RECYCLING_WS_BUILD_DIR" -j"$jobs" --target srf_recycling_ws_tests

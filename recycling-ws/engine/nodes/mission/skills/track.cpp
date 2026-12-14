@@ -9,7 +9,7 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -19,20 +19,20 @@ constexpr double kJumpStep = 0.02;    // 낸 관절이 틱에 이보다 많이 �
 constexpr double kCrossPx = 250.0;    // 시험 숫자: + 에서 이 안 (화면 1000 기준)
 }  // namespace
 
-std::array<double, 3> servo_error(const std::array<double, 4>& q, const srf::msgs::Transform& link5_camera, const srf::msgs::Point& obj,
+std::array<double, 3> servo_error(const std::array<double, 4>& q, const srf_engine::msgs::Transform& link5_camera, const srf_engine::msgs::Point& obj,
                                   const std::array<double, 2>& ray, double footprint_z) {
   const auto& c0 = link5_camera.translation;
-  const auto c = arm_camera_tcp(q, srf::msgs::Point{c0.x, c0.y, c0.z}, footprint_z)[0];
+  const auto c = arm_camera_tcp(q, srf_engine::msgs::Point{c0.x, c0.y, c0.z}, footprint_z)[0];
   // base_link → link5 회전은 Rz(joint1) · Ry(joint2+3+4) (arm_camera_tcp 와 같은 기하) — 거꾸로 돌려 광학 좌표로
   const double yaw = q[0], p = q[1] + q[2] + q[3];
   const double vx = obj.x - c.x, vy = obj.y - c.y, vz = obj.z - c.z;
   const double x1 = vx * std::cos(yaw) + vy * std::sin(yaw), y1 = -vx * std::sin(yaw) + vy * std::cos(yaw);
-  const srf::msgs::Vector3 v2{x1 * std::cos(p) - vz * std::sin(p), y1, x1 * std::sin(p) + vz * std::cos(p)};
-  const auto o = srf::tfmath::rotate(srf::tfmath::conjugate(link5_camera.rotation), v2);
+  const srf_engine::msgs::Vector3 v2{x1 * std::cos(p) - vz * std::sin(p), y1, x1 * std::sin(p) + vz * std::cos(p)};
+  const auto o = srf_engine::tfmath::rotate(srf_engine::tfmath::conjugate(link5_camera.rotation), v2);
   return {std::atan2(o.x, o.z) - std::atan(ray[0]), std::atan2(o.y, o.z) - std::atan(ray[1]), std::sqrt(vx * vx + vy * vy + vz * vz)};
 }
 
-std::array<double, 4> visual_servo_step(const std::array<double, 4>& q, const srf::msgs::Transform& link5_camera, const srf::msgs::Point& obj,
+std::array<double, 4> visual_servo_step(const std::array<double, 4>& q, const srf_engine::msgs::Transform& link5_camera, const srf_engine::msgs::Point& obj,
                                         const std::array<double, 2>& ray, double standoff, double pitch_rad, double footprint_z, double gain, double max_step) {
   // 남은 오차 r = [3·가로 각, 3·세로 각, 0.2·tanh((거리 − standoff) / 0.1) (가까이선 2/m, 멀면 0.2 로 눕는다), 0.2·(손목 숙임 − pitch), 바닥 벌점] → 감쇠 최소제곱 한 걸음 (Δq = −(JᵀJ + λI)⁻¹ Jᵀ r) 의 gain 만큼.
   //   + 에 두기가 먼저 (각에 무게 3): 팔이 닿지 않는 먼 물체 (0.8 m) 는 거리를 덜 맞추고 내려다보며 화면에 둔다 — 실기 2026-12-10 aim_joints 는 거리를 맞추려 카메라를 수평 (-1°) 으로 들어 물체가 화면 밖이었다.
@@ -40,7 +40,7 @@ std::array<double, 4> visual_servo_step(const std::array<double, 4>& q, const sr
   const auto& c0 = link5_camera.translation;
   const auto residual = [&](const std::array<double, 4>& x) {
     const auto e = servo_error(x, link5_camera, obj, ray, footprint_z);
-    const auto [cam, tcp] = arm_camera_tcp(x, srf::msgs::Point{c0.x, c0.y, c0.z}, footprint_z);
+    const auto [cam, tcp] = arm_camera_tcp(x, srf_engine::msgs::Point{c0.x, c0.y, c0.z}, footprint_z);
     return std::array<double, 6>{3.0 * e[0], 3.0 * e[1], 0.2 * std::tanh((e[2] - standoff) / 0.1), 0.2 * (x[1] + x[2] + x[3] - pitch_rad),
                                  10.0 * std::max(0.0, footprint_z + 0.05 - cam.z), 10.0 * std::max(0.0, footprint_z + 0.03 - tcp.z)};
   };
@@ -106,7 +106,7 @@ bool MissionManager::track_begin(Tracker& tr, std::string& error) {
   try {
     const auto tip = tf_buffer_.lookup_transform("link5", "end_effector_link").transform.translation;
     const auto& c = tr.link5_camera.translation;
-    const auto o = srf::tfmath::rotate(srf::tfmath::conjugate(tr.link5_camera.rotation), srf::msgs::Vector3{tip.x - c.x, tip.y - c.y, tip.z - c.z});
+    const auto o = srf_engine::tfmath::rotate(srf_engine::tfmath::conjugate(tr.link5_camera.rotation), srf_engine::msgs::Vector3{tip.x - c.x, tip.y - c.y, tip.z - c.z});
     const double tanh = std::tan(camera_.color_hfov_deg * kPi / 360.0);
     const double aspect = color_.width > 0 ? static_cast<double>(color_.height) / color_.width : 9.0 / 16.0;
     tr.cross = {500.0 + 500.0 * o.x / o.z / tanh + aim_offset_px_[0], 500.0 + 500.0 * o.y / o.z / (tanh * aspect) + aim_offset_px_[1]};
@@ -123,9 +123,9 @@ bool MissionManager::track_begin(Tracker& tr, std::string& error) {
   if (!tr.wanted.empty() && tr.wanted.find_first_not_of("0123456789") == std::string::npos) tr.want_id = std::stoll(tr.wanted);
   if (tr.hint) {  // 처음 볼 자리 (map) — 보기 전에는 여기를 겨눈다
     try {
-      const auto odom_from_map = srf::tfmath::compose(tf_buffer_.lookup_transform("odom", "base_link").transform,
-                                                      srf::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform));
-      tr.odom = srf::tfmath::apply(odom_from_map, *tr.hint);
+      const auto odom_from_map = srf_engine::tfmath::compose(tf_buffer_.lookup_transform("odom", "base_link").transform,
+                                                      srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform));
+      tr.odom = srf_engine::tfmath::apply(odom_from_map, *tr.hint);
       tr.has = true;
     } catch (const std::exception&) {
     }
@@ -135,17 +135,17 @@ bool MissionManager::track_begin(Tracker& tr, std::string& error) {
 }
 
 void MissionManager::track_end(Tracker& tr) {
-  if (tr.track_id >= 0) publish<srf::msgs::String>("object_detector/lock", srf::msgs::String{""});
+  if (tr.track_id >= 0) publish<srf_engine::msgs::String>("object_detector/lock", srf_engine::msgs::String{""});
 }
 
 double MissionManager::track_lost_s(const Tracker& tr) const {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - (tr.confirmed ? tr.seen_at : tr.started)).count();
 }
 
-std::optional<srf::msgs::Point> MissionManager::track_where(const Tracker& tr) {
+std::optional<srf_engine::msgs::Point> MissionManager::track_where(const Tracker& tr) {
   if (!tr.has) return std::nullopt;
   try {
-    return srf::tfmath::apply(srf::tfmath::inverse(tf_buffer_.lookup_transform("odom", "base_link").transform), tr.odom);
+    return srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("odom", "base_link").transform), tr.odom);
   } catch (const std::exception&) {
     return std::nullopt;
   }
@@ -185,7 +185,7 @@ void MissionManager::track_see(Tracker& tr) {
   }
   if (actual) tr.actual = actual, tr.actual_at = now;
   if (frame) {
-    srf::msgs::Transform odom_from_base;  // 찍은 때 — 검출 3D (base_link) 는 그때 몸 기준이다
+    srf_engine::msgs::Transform odom_from_base;  // 찍은 때 — 검출 3D (base_link) 는 그때 몸 기준이다
     bool tf_ok = true;
     try {
       try {
@@ -197,9 +197,9 @@ void MissionManager::track_see(Tracker& tr) {
       tf_ok = false;
     }
     const auto item = [&](const SeenObject& o) { return o.has_base && o.category != "obstacle" && o.category != "bin"; };
-    const auto map_of = [&](const SeenObject& o) -> std::optional<srf::msgs::Point> {
+    const auto map_of = [&](const SeenObject& o) -> std::optional<srf_engine::msgs::Point> {
       try {  // 마커 · hint 는 map 이다
-        return srf::tfmath::apply(tf_buffer_.lookup_transform("map", "base_link").transform, o.base);
+        return srf_engine::tfmath::apply(tf_buffer_.lookup_transform("map", "base_link").transform, o.base);
       } catch (const std::exception&) {
         return std::nullopt;
       }
@@ -207,8 +207,8 @@ void MissionManager::track_see(Tracker& tr) {
     const SeenObject* best = nullptr;
     double best_d = 1e9;
     if (tf_ok) {
-      const auto base_then = tr.has ? std::optional(srf::tfmath::apply(srf::tfmath::inverse(odom_from_base), tr.odom)) : std::nullopt;
-      std::optional<srf::msgs::Point> marker;  // 대상이 마커 이름이면 그 자리 (map)
+      const auto base_then = tr.has ? std::optional(srf_engine::tfmath::apply(srf_engine::tfmath::inverse(odom_from_base), tr.odom)) : std::nullopt;
+      std::optional<srf_engine::msgs::Point> marker;  // 대상이 마커 이름이면 그 자리 (map)
       std::string marker_kind;
       if (!tr.wanted.empty() && tr.want_id < 0) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -244,8 +244,8 @@ void MissionManager::track_see(Tracker& tr) {
       }
     }
     if (best) {
-      const auto at = srf::tfmath::apply(odom_from_base, best->base);
-      srf::msgs::Transform odom_now = odom_from_base;
+      const auto at = srf_engine::tfmath::apply(odom_from_base, best->base);
+      srf_engine::msgs::Transform odom_now = odom_from_base;
       try {
         odom_now = tf_buffer_.lookup_transform("odom", "base_link").transform;
       } catch (const std::exception&) {
@@ -253,7 +253,7 @@ void MissionManager::track_see(Tracker& tr) {
       // 서 있다: 물체가 기억한 자리 2 cm 안 · 몸이 영상 찍은 뒤 1 cm · 0.02 rad 안 (bias 를 고쳐도 된다)
       tr.still = tr.confirmed && std::hypot(at.x - tr.odom.x, at.y - tr.odom.y) < 0.02 &&
                  std::hypot(odom_now.translation.x - odom_from_base.translation.x, odom_now.translation.y - odom_from_base.translation.y) < 0.01 &&
-                 std::abs(std::remainder(srf::tfmath::yaw_of(odom_now.rotation) - srf::tfmath::yaw_of(odom_from_base.rotation), 2.0 * kPi)) < 0.02;
+                 std::abs(std::remainder(srf_engine::tfmath::yaw_of(odom_now.rotation) - srf_engine::tfmath::yaw_of(odom_from_base.rotation), 2.0 * kPi)) < 0.02;
       if (!tr.confirmed || (best->track_id >= 0 && best->track_id == tr.track_id && std::hypot(at.x - tr.odom.x, at.y - tr.odom.y) > tp.match_m)) {
         tr.odom = at;  // 처음 · 같은 트랙이 멀리 옮겨졌다 — 바로 그 자리
       } else {
@@ -263,14 +263,14 @@ void MissionManager::track_see(Tracker& tr) {
       if (!tr.confirmed)
         logger().info("MissionManager: [트래킹] %s (트랙 %lld) 를 잡았다 — 화면 (%.0f, %.0f) · + 에서 %.0f px · 3D (%.3f, %.3f, %.3f)", best->category.c_str(),
                       static_cast<long long>(best->track_id), best->cx, best->cy, std::hypot(best->cx - tr.cross[0], best->cy - tr.cross[1]), best->base.x, best->base.y, best->base.z);
-      if (best->track_id >= 0 && best->track_id != tr.track_id) publish<srf::msgs::String>("object_detector/lock", srf::msgs::String{std::to_string(best->track_id)});  // viz LOCK
+      if (best->track_id >= 0 && best->track_id != tr.track_id) publish<srf_engine::msgs::String>("object_detector/lock", srf_engine::msgs::String{std::to_string(best->track_id)});  // viz LOCK
       if (best->track_id >= 0) tr.track_id = best->track_id;
       tr.has = tr.confirmed = true;
       tr.category_seen = best->category;
       tr.seen_at = now;
       tr.fresh = *best;
       tr.last_px = {best->cx, best->cy};
-      tr.fresh_yaw = srf::tfmath::yaw_of(odom_from_base.rotation);
+      tr.fresh_yaw = srf_engine::tfmath::yaw_of(odom_from_base.rotation);
       if (tr.lost_now) logger().info("MissionManager: [트래킹] %s 를 다시 봤다", best->category.c_str());
       tr.lost_now = false;
       ++tr.hits;
@@ -306,10 +306,10 @@ bool MissionManager::track_tick(Tracker& tr) {
     if (++tr.ticks % 20 == 0)  // 1 s 마다: joint1 이 물체를 얼마나 따라가나 (실기 분석용)
       logger().info("MissionManager: [joint1] 낸 %.1f° · 목표 %.1f° · 물체 %s (몸 앞 %.2f, %.2f) · 못 본 지 %.1f s", next * 180.0 / kPi, want * 180.0 / kPi,
                     where ? "있음" : "없음", where ? where->x : 0.0, where ? where->y : 0.0, track_lost_s(tr));
-    srf::msgs::JointState command;
+    srf_engine::msgs::JointState command;
     command.name = {"joint1", "joint2", "joint3", "joint4"};
     command.position = {tr.q[0], tr.q[1], tr.q[2], tr.q[3]};
-    publish<srf::msgs::JointState>("arm_servo/joint_target", command, srf::QOS_COMMAND);
+    publish<srf_engine::msgs::JointState>("arm_servo/joint_target", command, srf_engine::QOS_COMMAND);
     return tr.has;
   }
   const auto& tp = pol_.track;
@@ -343,22 +343,22 @@ bool MissionManager::track_tick(Tracker& tr) {
       break;
     }
   for (std::size_t k = 0; k < 4; ++k) tr.step[k] = tr.q[k] - prev[k];
-  srf::msgs::JointState command;
+  srf_engine::msgs::JointState command;
   command.name = {"joint1", "joint2", "joint3", "joint4"};  // 그리퍼는 arm_servo 가 마지막 명령값을 지킨다
   command.position = {tr.q[0], tr.q[1], tr.q[2], tr.q[3]};
-  publish<srf::msgs::JointState>("arm_servo/joint_target", command, srf::QOS_COMMAND);  // arm_servo → joint_state_mux (40)
+  publish<srf_engine::msgs::JointState>("arm_servo/joint_target", command, srf_engine::QOS_COMMAND);  // arm_servo → joint_state_mux (40)
   return tr.has;
 }
 
-srf::Json MissionManager::track_stats(const Tracker& tr) {
+srf_engine::Json MissionManager::track_stats(const Tracker& tr) {
   const auto r3 = [](double v) { return std::round(v * 1000.0) / 1000.0; };
-  srf::Json r = srf::Json::object();
+  srf_engine::Json r = srf_engine::Json::object();
   r["target"] = tr.wanted;
   r["track"] = tr.track_id;
   r["category"] = tr.category_seen;
   r["seeing"] = tr.confirmed && track_lost_s(tr) < 0.5;
   if (const auto at = track_where(tr)) {
-    auto b = srf::Json::array();
+    auto b = srf_engine::Json::array();
     for (const double v : {at->x, at->y, at->z}) b.push(r3(v));
     r["base"] = b;
   }
@@ -373,7 +373,7 @@ srf::Json MissionManager::track_stats(const Tracker& tr) {
   return r;
 }
 
-MissionManager::SkillEnd MissionManager::skill_track(Handle& handle, int generation, const std::string& target, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_track(Handle& handle, int generation, const std::string& target, srf_engine::Json& result) {
   publish_status("running", "track", target.empty() ? "매니퓰레이터 오브젝트 tracking" : "매니퓰레이터 오브젝트 tracking: " + target);
   set_phase("트래킹");
   set_watch(true);  // 검출기를 켠다 — 안 켜면 영상 검출이 오지 않는다

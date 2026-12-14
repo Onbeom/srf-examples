@@ -6,26 +6,26 @@
 #include <string>
 #include <vector>
 
-#include "srf/context.hpp"
+#include "srf_engine/context.hpp"
 
-namespace srf::control {
+namespace srf_engine::control {
 class ControlManager;
 class ControllerManager;
 }
-namespace srf::sensor {
+namespace srf_engine::sensor {
 class SensorManager;
 }
-namespace srf::nodes {
+namespace srf_engine::nodes {
 class Cartographer;
 class Ekf;
 class MapMarker;
 class RobotStatePublisher;
 class TwistMux;
 }
-namespace srf::manipulation {
+namespace srf_manipulation {
 class MoveGroup;
 }
-namespace srf::nav {
+namespace srf_nav {
 class BehaviorServer;
 class BtNavigator;
 class CollisionMonitor;
@@ -134,7 +134,7 @@ struct EngineOptions {
 // Control/Sensor/nav2/MoveIt/로봇 상태를 조립한다.
 class Engine {
  public:
-  Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar,
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar,
          EngineOptions options, realsense_srf::RealSenseCamera* camera = nullptr);
   ~Engine();
 
@@ -157,7 +157,7 @@ class Engine {
  private:
   void publish_ai_info();
 
-  srf::Context& context_;
+  srf_engine::Context& context_;
   opencr_srf::OpenCrDevice& opencr_;
   lds03_srf::LdsDevice* lidar_;
   realsense_srf::RealSenseCamera* camera_;
@@ -175,26 +175,26 @@ class Engine {
   std::unique_ptr<NavBehaviorNode> nav_behavior_;
   std::unique_ptr<GraspDetectorNode> grasp_detector_;
   std::unique_ptr<AiContextNode> ai_context_;
-  std::unique_ptr<srf::control::ControllerManager> controller_manager_;
-  std::unique_ptr<srf::nodes::Ekf> ekf_;
-  std::unique_ptr<srf::manipulation::MoveGroup> move_group_;
+  std::unique_ptr<srf_engine::control::ControllerManager> controller_manager_;
+  std::unique_ptr<srf_engine::nodes::Ekf> ekf_;
+  std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
 
-  std::unique_ptr<srf::nodes::Cartographer> cartographer_;
-  std::unique_ptr<srf::nav::MapServer> map_server_;
-  std::unique_ptr<srf::nav::MapSaver> map_saver_;
-  std::unique_ptr<srf::nodes::MapMarker> map_marker_;
-  std::unique_ptr<srf::nav::MapCatalog> map_catalog_;
-  std::unique_ptr<srf::nodes::RobotStatePublisher> robot_state_;
+  std::unique_ptr<srf_engine::nodes::Cartographer> cartographer_;
+  std::unique_ptr<srf_nav::MapServer> map_server_;
+  std::unique_ptr<srf_nav::MapSaver> map_saver_;
+  std::unique_ptr<srf_engine::nodes::MapMarker> map_marker_;
+  std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
+  std::unique_ptr<srf_engine::nodes::RobotStatePublisher> robot_state_;
 
-  std::unique_ptr<srf::nav::Costmap2DROS> global_costmap_;
-  std::unique_ptr<srf::nav::Costmap2DROS> local_costmap_;
-  std::unique_ptr<srf::nav::PlannerServer> planner_;
-  std::unique_ptr<srf::nav::ControllerServer> controller_;
-  std::unique_ptr<srf::nav::BehaviorServer> behavior_;
-  std::unique_ptr<srf::nav::BtNavigator> bt_navigator_;
-  std::unique_ptr<srf::nodes::TwistMux> mux_;
-  std::unique_ptr<srf::nav::VelocitySmoother> smoother_;
-  std::unique_ptr<srf::nav::CollisionMonitor> collision_;
+  std::unique_ptr<srf_nav::Costmap2DROS> global_costmap_;
+  std::unique_ptr<srf_nav::Costmap2DROS> local_costmap_;
+  std::unique_ptr<srf_nav::PlannerServer> planner_;
+  std::unique_ptr<srf_nav::ControllerServer> controller_;
+  std::unique_ptr<srf_nav::BehaviorServer> behavior_;
+  std::unique_ptr<srf_nav::BtNavigator> bt_navigator_;
+  std::unique_ptr<srf_engine::nodes::TwistMux> mux_;
+  std::unique_ptr<srf_nav::VelocitySmoother> smoother_;
+  std::unique_ptr<srf_nav::CollisionMonitor> collision_;
 
   bool started_ = false;
   std::chrono::steady_clock::time_point last_status_{};

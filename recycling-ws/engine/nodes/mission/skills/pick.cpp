@@ -11,17 +11,17 @@
 
 #include "nodes/mission/mission_manager.hpp"
 #include "nodes/model_config.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {
 
 // VLA 로 집기 (vla_pilot 의 vla_pick 액션 → SmolVLA 서버): 스크립트 집기와 같은 입력 — 대상 가운데 (base_link, 지금 깊이) · 종류.
 //   쥐었으면 (0.5 s 마다 두 번 잇달아) VLA 를 멈추고 조금 들어 올린다. 들고 가는 자세 · 쥠 확인은 부른 쪽 (skill_pick_depth) 이 스크립트와 같이 한다
-bool MissionManager::vla_pick(Handle& handle, int generation, const std::string& name, const std::string& category, const srf::msgs::Point& at, std::string& error) {
+bool MissionManager::vla_pick(Handle& handle, int generation, const std::string& name, const std::string& category, const srf_engine::msgs::Point& at, std::string& error) {
   // 학습 시범의 시작 자세 (manipulator.json vla_start = teacher.json ready_pose [0, −1.0, 0.3, 0.7]) · 그리퍼 연 채로 — 주행 자세 (cruise, 팔 접음) 에서
   //   넘겼더니 처음 보는 자세라 첫 묶음에 바로 done 을 냈다 (사용자 2026-12-14)
   const auto start = find_pose(poses_, "vla_start") ? pose("vla_start") : pose("cruise");
-  srf::manipulation::MoveGroupGoal ready;
+  srf_manipulation::MoveGroupGoal ready;
   ready.joint_goal = {start[0], start[1], start[2], start[3]};
   ready.grip = pol_.pick.grip_open;
   ready.speed = pol_.pick.arm_fast;
@@ -29,11 +29,11 @@ bool MissionManager::vla_pick(Handle& handle, int generation, const std::string&
   if (!arm(handle, generation, ready, error)) return false;
   static const std::map<std::string, std::string> kWord{{"can", "can"}, {"pet", "plastic bottle"}, {"paper", "paper box"}};  // vla_demos category_word 중 하나
   const auto word = kWord.find(category);
-  srf::Json goal = srf::Json::object();
+  srf_engine::Json goal = srf_engine::Json::object();
   goal["task"] = "pick up the " + (word != kWord.end() ? word->second : category.empty() ? std::string("object") : category);
   const std::string chosen = configured_value("vla", "url");  // viz VLA 패널에서 고른 서버 (model.json vla.url), 없으면 정책 파일의 서버
   goal["url"] = chosen.empty() ? pol_.pick.vla.url : chosen;
-  srf::Json target = srf::Json::array();
+  srf_engine::Json target = srf_engine::Json::array();
   for (const double v : {at.x, at.y, at.z}) target.push(v);
   goal["target"] = target;  // pick 모델 state 의 target xyz (base_link)
   goal["execute_steps"] = pol_.pick.vla.execute_steps;
@@ -41,17 +41,17 @@ bool MissionManager::vla_pick(Handle& handle, int generation, const std::string&
   goal["timeout_s"] = pol_.pick.vla.timeout_s;
   logger().info("MissionManager: [VLA] %s (%s) 대상 (base_link, 지금 깊이) %.3f, %.3f, %.3f · 모델 %s", name.c_str(), category.c_str(), at.x, at.y, at.z, configured_model("vla").c_str());
   publish_status("running", "pick_depth", name + " VLA 로 집는다");
-  std::shared_ptr<srf::ClientGoalHandle<srf::msgs::String, srf::msgs::String, srf::msgs::String>> h;
+  std::shared_ptr<srf_engine::ClientGoalHandle<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>> h;
   try {
-    h = vla_->send_goal(srf::msgs::String{goal.dump()});
+    h = vla_->send_goal(srf_engine::msgs::String{goal.dump()});
   } catch (const std::exception& e) {
     error = std::string("VLA (vla_pick) 없음: ") + e.what();
     return false;
   }
-  srf::ActionResult result{srf::GoalStatus::Accepted, {}};
+  srf_engine::ActionResult result{srf_engine::GoalStatus::Accepted, {}};
   int held_n = 0;
   auto next_check = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-  while ((result = h->result(0.05)).status == srf::GoalStatus::Accepted) {
+  while ((result = h->result(0.05)).status == srf_engine::GoalStatus::Accepted) {
     if (!alive(handle, generation)) {
       (void)h->cancel();
       error = "중지";
@@ -78,8 +78,8 @@ bool MissionManager::vla_pick(Handle& handle, int generation, const std::string&
     return true;
   }
   head_held_ = true;  // vla_pilot 이 arm_joint_command_mission 으로 팔을 쥐었다 — 다음 MoveIt 전에 mux 를 놓게
-  const auto* text = std::any_cast<srf::msgs::String>(&result.result);
-  const auto r = text ? srf::Json::parse(text->data) : std::nullopt;
+  const auto* text = std::any_cast<srf_engine::msgs::String>(&result.result);
+  const auto r = text ? srf_engine::Json::parse(text->data) : std::nullopt;
   if (!r || !(*r)["ok"].as_bool()) {
     error = "VLA: " + (r ? (*r)["reason"].as_string("?") + " " + (*r)["detail"].as_string() : std::string("결과 없음"));
     return false;
@@ -90,7 +90,7 @@ bool MissionManager::vla_pick(Handle& handle, int generation, const std::string&
   return false;
 }
 
-MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int generation, const srf::Json& args, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "pick_depth", "3D lockon 마커 pick (depth)");
   shape_watch(true);  // 이 장의 덩어리 (지금 깊이) 가 나와야 한다
   sim_sleep(0.5);  // 깊이 몇 장으로 마커가 다시 재지게 (로봇 시간)
@@ -98,10 +98,10 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
   if (!m) return {"failed", "lock on 한 형태 마커가 없다 (먼저 '3D 마커 중 가까운 곳으로 접근')"};
   const std::string name = m->name;
   set_phase("줍기", name);
-  srf::msgs::Point p;
+  srf_engine::msgs::Point p;
   double floor_z = 0.0;
   try {
-    p = srf::tfmath::apply(srf::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
+    p = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
     floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
   } catch (const std::exception& e) {
     return {"failed", std::string("TF: ") + e.what()};
@@ -167,7 +167,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
         error.clear();
         // 다시 하기 전에 지금 깊이로 다시 잰다 — 앞 시도에서 손이 물체를 쳐 옮겼는데 처음 잰 자리를 그대로 줘 8 cm 옆을 짚었다 (사용자 2026-12-14)
         {  // 형태 보기 자세로 물체 쪽을 본다 (놓기는 팔을 주행 자세로 접어 카메라에 물체가 안 든다)
-          srf::manipulation::MoveGroupGoal look;
+          srf_manipulation::MoveGroupGoal look;
           look.joint_goal = {std::clamp(std::atan2(p.y, p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
           look.grip = k.grip_open;
           look.speed = pol_.search.look_speed;
@@ -177,7 +177,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
           sim_sleep(0.5);
         }
         if (const auto live = live_shape(handle, generation, m->pose.position)) {
-          const srf::msgs::Point before = p;
+          const srf_engine::msgs::Point before = p;
           p = {live->center.x, live->center.y, live->center.z}, top = live->height, standing = live->height > live->footprint[1] && live->height > pol_.pick.standing_top_m;
           if (category == "pet")
             if (const auto pc = pet_center(p)) p.x = pc->x, p.y = pc->y;
@@ -204,7 +204,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
     }
   }
   if (!held_by_vla) {
-    const srf::msgs::Point above{p.x, p.y, z + k.pre_grasp_m};
+    const srf_engine::msgs::Point above{p.x, p.y, z + k.pre_grasp_m};
     if (!arm_to(handle, generation, above, k.grip_open, k.arm_fast, error, prefer) || !arm_to(handle, generation, {p.x, p.y, z}, -1.0, k.arm_sweep, error, prefer)) return fail(error);
     std::optional<std::array<double, 5>> q;
     {
@@ -212,7 +212,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
       q = joints_;
     }
     if (!q) return fail("팔 관절 (joint_states) 을 모른다");
-    srf::manipulation::MoveGroupGoal close;
+    srf_manipulation::MoveGroupGoal close;
     close.joint_goal = {(*q)[0], (*q)[1], (*q)[2], (*q)[3]};
     close.grip = k.grip_closed;
     close.speed = k.arm_fast;
@@ -222,7 +222,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
     // 쥔 채로는 느리게 (arm_sweep 의 반) · 들고 가는 자세에서도 그리퍼는 닫힘 (목표 없음 -1 이면 풀렸다)
     if (!arm_to(handle, generation, above, -1.0, k.arm_sweep * 0.5, error, prefer)) return fail(error);
   }
-  srf::manipulation::MoveGroupGoal carry;
+  srf_manipulation::MoveGroupGoal carry;
   carry.joint_goal = {pose("carry")[0], pose("carry")[1], pose("carry")[2], pose("carry")[3]};
   carry.grip = k.grip_closed;
   carry.speed = k.arm_sweep * 0.5;

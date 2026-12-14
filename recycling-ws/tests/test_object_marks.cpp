@@ -3,7 +3,7 @@
 #include "nodes/detect/gripper_mask.hpp"
 #include "nodes/detect/object_marks.hpp"
 #include "nodes/detect/perception.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 #include "test_framework.hpp"
 
 SRF_TEST(object_marks_average_and_forget) {
@@ -143,7 +143,7 @@ SRF_TEST(object_marks_memory_marks) {
 
 SRF_TEST(object_marks_on_floor) {
   using namespace srf_recycling_ws::detector;
-  srf::msgs::OccupancyGrid map;  // 4 x 3 칸 (0.1 m), 가운데 줄만 빈 칸 · 오른쪽 끝은 벽
+  srf_engine::msgs::OccupancyGrid map;  // 4 x 3 칸 (0.1 m), 가운데 줄만 빈 칸 · 오른쪽 끝은 벽
   map.info.resolution = 0.1;
   map.info.width = 4;
   map.info.height = 3;
@@ -153,7 +153,7 @@ SRF_TEST(object_marks_on_floor) {
   CHECK(!on_floor(map, 0.15, 0.05));  // 모르는 칸 (-1)
   CHECK(!on_floor(map, 0.15, -0.5));  // 지도 밖
   CHECK(!on_floor(map, 0.9, 0.15));   // 지도 밖 (오른쪽)
-  CHECK(on_floor(srf::msgs::OccupancyGrid{}, 5.0, 5.0));  // 지도가 없으면 거르지 않는다
+  CHECK(on_floor(srf_engine::msgs::OccupancyGrid{}, 5.0, 5.0));  // 지도가 없으면 거르지 않는다
 }
 
 SRF_TEST(gripper_mask_covers_fingers_not_gap) {
@@ -179,7 +179,7 @@ SRF_TEST(gripper_mask_covers_fingers_not_gap) {
 
 SRF_TEST(detect_ignore_per_class) {
   using srf_recycling_ws::detector::DetectIgnore;
-  const auto json = srf::Json::parse(R"({"gripper_mask_cover": 0.5, "default": {"min_box_area": 6000},
+  const auto json = srf_engine::Json::parse(R"({"gripper_mask_cover": 0.5, "default": {"min_box_area": 6000},
     "classes": {"pet": {"min_box_area": 8000}, "pet/monster_ball_soda_220ml": {"enabled": true}, "obstacle/gripper": {"enabled": false}, "bin/can": {"min_box_area": 0}}})");
   CHECK(json.has_value());
   const auto d = DetectIgnore::parse(*json);
@@ -190,10 +190,10 @@ SRF_TEST(detect_ignore_per_class) {
   CHECK(!d.drop("pet", "monster_ball_soda_220ml", 7000));         // 클래스: 빠진 넓이는 default 6000
   CHECK(d.drop("obstacle", "gripper", 1e6));                       // enabled: false — 받지 않는다
   CHECK(!d.drop("bin", "can", 10));
-  CHECK_NEAR(0.6, DetectIgnore::parse(*srf::Json::parse("{}")).mask_cover, 1e-9);  // 빈 파일: 마스크 덮임 0.6, 거르지 않는다
-  CHECK(!DetectIgnore::parse(*srf::Json::parse("{}")).drop("pet", "x", 1));
+  CHECK_NEAR(0.6, DetectIgnore::parse(*srf_engine::Json::parse("{}")).mask_cover, 1e-9);  // 빈 파일: 마스크 덮임 0.6, 거르지 않는다
+  CHECK(!DetectIgnore::parse(*srf_engine::Json::parse("{}")).drop("pet", "x", 1));
   // 파일 하나 = rgb + depth
-  const auto f = DetectIgnore::from_file(*srf::Json::parse(R"({"rgb": {"default": {"min_box_area": 7}}, "depth": {"max_footprint_m": 0.3, "min_pixels": 9, "min_footprint_m": 0.04, "min_seen": 3, "merge_overlap": false, "require_yolo": true, "max_marker_height_m": 0.26, "floor_fit": true}})"));
+  const auto f = DetectIgnore::from_file(*srf_engine::Json::parse(R"({"rgb": {"default": {"min_box_area": 7}}, "depth": {"max_footprint_m": 0.3, "min_pixels": 9, "min_footprint_m": 0.04, "min_seen": 3, "merge_overlap": false, "require_yolo": true, "max_marker_height_m": 0.26, "floor_fit": true}})"));
   CHECK(f.drop("pet", "x", 1));
   CHECK_NEAR(0.3, f.depth.max_footprint, 1e-9);
   CHECK_EQ(9, f.depth.min_pixels);
@@ -204,14 +204,14 @@ SRF_TEST(detect_ignore_per_class) {
   CHECK(f.depth.require_yolo);
   CHECK(std::abs(f.depth.max_marker_height - 0.26) < 1e-9);
   CHECK(f.depth.floor_fit);
-  CHECK(!DetectIgnore::from_file(*srf::Json::parse("{}")).depth.require_yolo);  // 기본은 안 본다
-  CHECK(DetectIgnore::from_file(*srf::Json::parse("{}")).depth.merge_overlap);  // 기본은 합친다
-  CHECK(DetectIgnore::from_file(*srf::Json::parse("{}")).depth.gripper_mask);  // 빠진 값은 기본
+  CHECK(!DetectIgnore::from_file(*srf_engine::Json::parse("{}")).depth.require_yolo);  // 기본은 안 본다
+  CHECK(DetectIgnore::from_file(*srf_engine::Json::parse("{}")).depth.merge_overlap);  // 기본은 합친다
+  CHECK(DetectIgnore::from_file(*srf_engine::Json::parse("{}")).depth.gripper_mask);  // 빠진 값은 기본
 }
 
 SRF_TEST(detect_ignore_max_box_area) {
   using srf_recycling_ws::detector::DetectIgnore;
-  const auto json = srf::Json::parse(R"({"default": {"min_box_area": 6000, "max_box_area": 0},
+  const auto json = srf_engine::Json::parse(R"({"default": {"min_box_area": 6000, "max_box_area": 0},
     "classes": {"pet": {"max_box_area": 300000}, "pet/monster_ball_soda_220ml": {"max_box_area": 500000}, "can/coca_cola_250ml": {"max_box_area": 300000}}})");
   CHECK(json.has_value());
   const auto d = DetectIgnore::parse(*json);
@@ -221,7 +221,7 @@ SRF_TEST(detect_ignore_max_box_area) {
   CHECK(!d.drop("pet", "monster_ball_soda_220ml", 400000));         // 클래스 500000 이 종류 300000 보다 먼저
   CHECK(d.drop("pet", "monster_ball_soda_220ml_bare", 400000));     // 종류 전체 300000
   CHECK(d.drop("pet", "monster_ball_soda_220ml_bare", 5000));       // min 은 그대로
-  CHECK(!DetectIgnore::parse(*srf::Json::parse("{}")).drop("pet", "x", 1e6));  // 키 없음 = 끔
+  CHECK(!DetectIgnore::parse(*srf_engine::Json::parse("{}")).drop("pet", "x", 1e6));  // 키 없음 = 끔
 }
 
 // find_shapes: 깊이만으로 바닥 위 덩어리를 3D 상자로 — 위에서 내려다보는 카메라 (바닥 0.50 m), 가운데 20×10 화소 상자 (윗면 0.40 m = 높이 10 cm)
@@ -232,7 +232,7 @@ SRF_TEST(find_shapes_from_depth_only) {
   std::vector<std::uint16_t> mm(100 * 80, 500);
   for (int y = 30; y < 40; ++y)
     for (int x = 30; x < 50; ++x) mm[static_cast<std::size_t>(y * 100 + x)] = 400;
-  srf::msgs::Transform base_from_optical;
+  srf_engine::msgs::Transform base_from_optical;
   base_from_optical.translation = {0.0, 0.0, 0.49};
   base_from_optical.rotation = {1.0, 0.0, 0.0, 0.0};  // 광학 z (앞) → base -z (아래)
   const auto shapes = find_shapes(mm, cam, base_from_optical, -0.01);
@@ -257,7 +257,7 @@ SRF_TEST(locate_point_uses_lens_parallax) {
       f.depth.data[static_cast<std::size_t>(v) * 1280 + static_cast<std::size_t>(u) * 2] = static_cast<std::uint8_t>(mm & 0xff);
       f.depth.data[static_cast<std::size_t>(v) * 1280 + static_cast<std::size_t>(u) * 2 + 1] = static_cast<std::uint8_t>(mm >> 8);
     }
-  srf::msgs::Transform depth_pose;
+  srf_engine::msgs::Transform depth_pose;
   depth_pose.translation.x = 0.015;
   f.base_from_depth = depth_pose;
   const auto p = locate_point(f, {490, 480, 510, 520}, 0.0);  // 컬러 가운데 작은 상자, 가장 가까운 면

@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "render/scene_renderer.hpp"
-#include "srf/simulator/world.hpp"
+#include "srf_simulator/world.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -77,8 +77,8 @@ struct RecyclingLayout {
   double pillar_size = 0.04;
   Rect robot_cell{0.10, 0.10, 0.75, 0.90};  // 출발 구역 (연두색 바닥)
   Rect work_area{0.12, 0.12, 2.05, 1.88};   // 분리수거 물품이 흩뿌려지는 미로 안쪽 (출발 구역·벽 주변은 place_items 가 뺀다)
-  srf::msgs::Pose2D robot_start{0.55, 0.55, 0.0};
-  srf::msgs::Pose2D work_approach{1.10, 0.55, 0.0};  // 물품 찾으러 가는 첫 자리. 출발 자리(robot_home 0.55,0.55)와 0.35 m 넘게 떨어져야 "근처 마커"가 둘로 헷갈리지 않는다
+  srf_engine::msgs::Pose2D robot_start{0.55, 0.55, 0.0};
+  srf_engine::msgs::Pose2D work_approach{1.10, 0.55, 0.0};  // 물품 찾으러 가는 첫 자리. 출발 자리(robot_home 0.55,0.55)와 0.35 m 넘게 떨어져야 "근처 마커"가 둘로 헷갈리지 않는다
   std::vector<WallSeg> walls{
       {0.075, 0.05, 0.82, 0.05}, {0.82, 0.05, 1.575, 0.05}, {1.575, 0.05, 2.325, 0.05},      // 남 S1~S3
       {0.075, 1.95, 0.82, 1.95}, {0.82, 1.95, 1.575, 1.95}, {1.575, 1.95, 2.325, 1.95},      // 북 N1~N3
@@ -127,7 +127,7 @@ struct SceneConfig {
 };
 
 // 그려지는 월드 물체 (물품).
-class VisualObject : public srf::simulator::WorldObject {
+class VisualObject : public srf_simulator::WorldObject {
  public:
   virtual void add_render(std::vector<render::Instance>& out, double time) const = 0;
 };
@@ -168,10 +168,10 @@ class RecyclableItem final : public VisualObject {
 
   [[nodiscard]] std::string kind() const override { return "recyclable"; }
   void tick(double time, double dt) override;
-  void sync(const srf::simulator::Physics& physics) override;  // 몸 자세 → pose(중심)·z(아래 끝)·lying
-  void add_body(srf::simulator::Physics& physics) const;      // 부품 볼록 껍질 + 실제 무게 (빈 통 + 든 액체)
+  void sync(const srf_simulator::Physics& physics) override;  // 몸 자세 → pose(중심)·z(아래 끝)·lying
+  void add_body(srf_simulator::Physics& physics) const;      // 부품 볼록 껍질 + 실제 무게 (빈 통 + 든 액체)
   // 지금 필드(pose·lying·lay_roll) 대로 놓을 몸 자세 (몸 원점 = 물품 가운데: 아래면 중심에서 축으로 length/2)
-  [[nodiscard]] srf::simulator::Pose3D rest_pose() const;
+  [[nodiscard]] srf_simulator::Pose3D rest_pose() const;
   bool synced = false;    // 물리 자세를 받았다 (world_pose 가 물리 자세를 쓴다)
   double center_z = 0.0;  // 몸 원점 높이
   void add_render(std::vector<render::Instance>& out, double time) const override;
@@ -200,7 +200,7 @@ class RecyclableItem final : public VisualObject {
 // 물품 모양을 만든다 (종류에 맞는 여러 변형 중 하나). items.cpp
 void build_item(RecyclableItem& item, std::mt19937& rng);
 
-class RecyclingWorld final : public srf::simulator::World {
+class RecyclingWorld final : public srf_simulator::World {
  public:
   explicit RecyclingWorld(RecyclingLayout layout = {});
 
@@ -252,9 +252,9 @@ class RecyclingWorld final : public srf::simulator::World {
   void add_render_instances(std::vector<render::Instance>& out, bool opaque = false) const;
 
   // 시뮬레이터 진실 지도 (벽·설비를 resolution 칸으로) — SLAM 대신 연습용. 실물은 SLAM으로 만든다.
-  [[nodiscard]] srf::msgs::OccupancyGrid truth_map(double resolution = 0.05) const;
+  [[nodiscard]] srf_engine::msgs::OccupancyGrid truth_map(double resolution = 0.05) const;
   // 미션 배치에서 만든 마커·구역 (작업 영역·수거함·태그·접근 자세·감속 구역) — 학습 데이터 라벨에 쓴다 (지도 마커는 artifacts/maps)
-  [[nodiscard]] srf::msgs::MapMarkers default_markers() const;
+  [[nodiscard]] srf_engine::msgs::MapMarkers default_markers() const;
 
   // 수거함마다 든 물품 수 (--bin-capacity 넘으면 full)
   struct BinStatus {

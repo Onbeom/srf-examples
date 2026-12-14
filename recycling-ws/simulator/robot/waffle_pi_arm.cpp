@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 #include "robot/arm_collision.hpp"
 #include "world/recycling_world.hpp"
@@ -21,8 +21,8 @@
 
 namespace srf_recycling_ws::sim {
 
-namespace msgs = srf::msgs;
-namespace tfmath = srf::tfmath;
+namespace msgs = srf_engine::msgs;
+namespace tfmath = srf_engine::tfmath;
 
 namespace {
 
@@ -78,13 +78,13 @@ WafflePiArm::~WafflePiArm() {
   if (robot_spec_ != nullptr) mj_deleteSpec(robot_spec_);
 }
 
-// URDF 를 MuJoCo 몸으로 (srf::simulator::Physics 의 spec 에 붙인다).
+// URDF 를 MuJoCo 몸으로 (srf_simulator::Physics 의 spec 에 붙인다).
 //   충돌 형상·질량·관절·한계는 URDF 그대로. URDF 에 없는 실물 값만 여기서 넣는다:
 //   - 바퀴: 속도 모터 (Dynamixel XM430-W210, 정지 토크 3.0 Nm), 고무 마찰
 //   - 볼 캐스터 2개: 구, 마찰 거의 없음 (URDF 는 작은 상자)
 //   - 팔 관절: 위치 모터 (XM430-W350, 4.1 Nm), 그리퍼 손가락 2개: 위치 모터 + 힘 한도 — 물체에 닿으면 그 폭에서 멈춘다
 //   - base_link 무게 중심: URDF 는 바퀴 축(0,0,0) 으로 적혀 있어 앞으로 넘어진다 → 몸체 상자 가운데 (-0.064, 0, 0.047)
-void WafflePiArm::attach_physics(srf::simulator::Physics& physics) {
+void WafflePiArm::attach_physics(srf_simulator::Physics& physics) {
   attached_ = true;
   std::ifstream stream(urdf_path_);
   std::ostringstream buffer;
@@ -119,9 +119,9 @@ void WafflePiArm::attach_physics(srf::simulator::Physics& physics) {
   }
   for (mjsElement* e = mjs_firstElement(robot_spec_, mjOBJ_GEOM); e != nullptr; e = mjs_nextElement(robot_spec_, e)) {
     mjsGeom* g = mjs_asGeom(e);
-    g->contype = srf::simulator::kRobotContype;
-    g->conaffinity = srf::simulator::kRobotConaffinity;
-    g->group = srf::simulator::kRobotGroup;
+    g->contype = srf_simulator::kRobotContype;
+    g->conaffinity = srf_simulator::kRobotConaffinity;
+    g->group = srf_simulator::kRobotGroup;
     g->condim = 3;
     g->friction[0] = 0.6;
   }
@@ -151,9 +151,9 @@ void WafflePiArm::attach_physics(srf::simulator::Physics& physics) {
     pad->type = mjGEOM_BOX;
     pad->size[0] = 0.015, pad->size[1] = 0.004, pad->size[2] = 0.012;  // 길이 30 · 두께 8 · 높이 24 mm
     pad->pos[0] = 0.050, pad->pos[1] = inward * 0.004, pad->pos[2] = 0.0;  // 안쪽 면이 y = 0 (왼쪽은 +y 쪽으로 두께, 오른쪽은 −y)
-    pad->contype = srf::simulator::kRobotContype;
-    pad->conaffinity = srf::simulator::kRobotConaffinity;
-    pad->group = srf::simulator::kRobotGroup;
+    pad->contype = srf_simulator::kRobotContype;
+    pad->conaffinity = srf_simulator::kRobotConaffinity;
+    pad->group = srf_simulator::kRobotGroup;
     pad->condim = 4;  // 비틀림 마찰까지 — 쥔 물체가 손가락 사이에서 돌지 않게
     pad->friction[0] = 1.0;
     pad->friction[1] = 0.01;
@@ -242,7 +242,7 @@ void WafflePiArm::tick(double time, double dt) {
   if (dt <= 0.0) {
     return;
   }
-  srf::simulator::Physics* physics = world != nullptr ? world->physics() : nullptr;
+  srf_simulator::Physics* physics = world != nullptr ? world->physics() : nullptr;
   if (physics != nullptr && !attached_) attach_physics(*physics);
   msgs::Twist command;
   {
@@ -363,8 +363,8 @@ void WafflePiArm::tick(double time, double dt) {
 }
 
 // 물리 한 step 뒤: 몸 자세 · 바퀴 엔코더 · 관절 · 모터 힘 · 무엇을 쥐었나 (손가락 둘 다 닿은 물체)
-void WafflePiArm::sync(const srf::simulator::Physics& physics) {
-  srf::simulator::WorldObject::sync(physics);
+void WafflePiArm::sync(const srf_simulator::Physics& physics) {
+  srf_simulator::WorldObject::sync(physics);
   const mjModel* m = physics.model();
   const mjData* d = physics.data();
   if (m == nullptr) return;
@@ -508,12 +508,12 @@ double WafflePiArm::right_velocity() const {
 }
 
 void WafflePiArm::set_scan_callback(
-    std::function<void(const srf::msgs::LaserScan&)> callback) {
+    std::function<void(const srf_engine::msgs::LaserScan&)> callback) {
   scan_callback_ = std::move(callback);
 }
 
 void WafflePiArm::set_imu_callback(
-    std::function<void(const srf::msgs::Imu&)> callback) {
+    std::function<void(const srf_engine::msgs::Imu&)> callback) {
   imu_callback_ = std::move(callback);
 }
 
@@ -749,8 +749,8 @@ void WafflePiArm::step_towards(std::array<double, 5>& position,
   }
 }
 
-srf::simulator::RobotState WafflePiArm::state() const {
-  srf::simulator::RobotState result;
+srf_simulator::RobotState WafflePiArm::state() const {
+  srf_simulator::RobotState result;
   result.command = command();
   result.joints = joint_positions();
   {

@@ -7,7 +7,7 @@
 #include <random>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -15,7 +15,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 }
 
-MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int generation, const srf::Json& args, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "reorder_depth", "3D lockon 마커 재정렬 (depth)");
   shape_watch(true);  // 이 장의 덩어리 (지금 깊이) 가 나와야 한다
   const std::string wanted = args["target"].as_string();
@@ -23,10 +23,10 @@ MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int
   const auto& k = pol_.pick;
   std::mt19937 rng(std::random_device{}());
   std::uniform_real_distribution<double> u(0.0, 1.0);
-  auto tries = srf::Json::array();
+  auto tries = srf_engine::Json::array();
   // 물체 쪽을 내려다보고 지금 깊이로 잰다 → 몸 기준 가운데 · 높이 · 반지름 · 쥘 자리 (IK) 가 나오나
   struct Seen {
-    srf::msgs::Point p;
+    srf_engine::msgs::Point p;
     double top = 0.0, radius = 0.03, floor_z = 0.0;
     bool standing = false, ik = false;
   };
@@ -35,12 +35,12 @@ MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int
     if (!m) return std::nullopt;
     Seen s;
     try {
-      s.p = srf::tfmath::apply(srf::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
+      s.p = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
       s.floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
     } catch (const std::exception&) {
       return std::nullopt;
     }
-    srf::manipulation::MoveGroupGoal look;
+    srf_manipulation::MoveGroupGoal look;
     look.joint_goal = {std::clamp(std::atan2(s.p.y, s.p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
     look.grip = k.grip_closed;  // 끌 때 손끝이 가늘게
     look.speed = pol_.search.look_speed;
@@ -78,15 +78,15 @@ MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int
     }
     // 끄는 방향: 물체 → 로봇 (u) 이 기본 (벽에서 떼어 낸다). 옆 (v) 으로 가로지르기도 섞는다
     const double n = std::max(1e-3, std::hypot(s->p.x, s->p.y));
-    const srf::msgs::Point to_robot{-s->p.x / n, -s->p.y / n, 0.0}, side{-to_robot.y, to_robot.x, 0.0};
+    const srf_engine::msgs::Point to_robot{-s->p.x / n, -s->p.y / n, 0.0}, side{-to_robot.y, to_robot.x, 0.0};
     const double pick = u(rng);
     const double sgn = u(rng) < 0.5 ? 1.0 : -1.0;
-    const srf::msgs::Point dir = pick < 0.5 ? to_robot : srf::msgs::Point{side.x * sgn, side.y * sgn, 0.0};  // 반은 로봇 쪽, 반은 옆
+    const srf_engine::msgs::Point dir = pick < 0.5 ? to_robot : srf_engine::msgs::Point{side.x * sgn, side.y * sgn, 0.0};  // 반은 로봇 쪽, 반은 옆
     const double behind = s->radius + 0.03, length = 0.06 + 0.04 * u(rng), jitter = (u(rng) - 0.5) * 0.04;
-    const srf::msgs::Point perp{-dir.y, dir.x, 0.0};
+    const srf_engine::msgs::Point perp{-dir.y, dir.x, 0.0};
     const double z = s->floor_z + std::clamp(s->top * 0.5, 0.015, 0.04);  // 물체 옆구리 (바닥에 안 긁히게 1.5 cm 위부터)
-    const srf::msgs::Point from{s->p.x - dir.x * behind + perp.x * jitter, s->p.y - dir.y * behind + perp.y * jitter, z};
-    const srf::msgs::Point to{from.x + dir.x * (behind + length), from.y + dir.y * (behind + length), z};
+    const srf_engine::msgs::Point from{s->p.x - dir.x * behind + perp.x * jitter, s->p.y - dir.y * behind + perp.y * jitter, z};
+    const srf_engine::msgs::Point to{from.x + dir.x * (behind + length), from.y + dir.y * (behind + length), z};
     char text[200];
     std::snprintf(text, sizeof(text), "%d: 몸 앞 (%.1f, %.1f) cm %s → %s 으로 %.0f cm 끈다 (손끝 바닥 위 %.1f cm)", i + 1, s->p.x * 100, s->p.y * 100, s->standing ? "섰다" : "누웠다",
                   pick < 0.5 ? "로봇 쪽" : sgn > 0 ? "왼쪽" : "오른쪽", (behind + length) * 100, (z - s->floor_z) * 100);

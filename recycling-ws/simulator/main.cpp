@@ -26,19 +26,19 @@
 #include <thread>
 #include <utility>
 
-#include "srf/util/args.hpp"
-#include "srf/util/env.hpp"
-#include "srf/util/json.hpp"
-#include "srf/context.hpp"
-#include "srf/msgs.hpp"
-#include "srf/nav/map_srv.hpp"
-#include "srf/node.hpp"
-#include "srf/qos.hpp"
-#include "srf/tf/math.hpp"
-#include "srf/simulator/runner.hpp"
-#include "srf/simulator/simulator.hpp"
-#include "srf/simulator/snapshot.hpp"
-#include "srf/time/time.hpp"
+#include "srf_engine/util/args.hpp"
+#include "srf_engine/util/env.hpp"
+#include "srf_engine/util/json.hpp"
+#include "srf_engine/context.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_nav/map_srv.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_simulator/runner.hpp"
+#include "srf_simulator/simulator.hpp"
+#include "srf_simulator/snapshot.hpp"
+#include "srf_engine/time/time.hpp"
 
 #include "panels/arm_panel.hpp"
 #include "panels/camera_panel.hpp"
@@ -74,7 +74,7 @@ struct QuitFilter : QObject {
 struct TruthCache {
   std::mutex mutex;
   std::string json;
-  srf::msgs::Path items;
+  srf_engine::msgs::Path items;
   double next_time = 0.0;
   double next_log = 0.0;  // 다음 [truth] 로그 시각 (SIM_DEBUG_GRASP)
   std::map<long long, std::string> states;  // 물품 id → 마지막 상태 ([sim] 로그는 바뀔 때만)
@@ -103,7 +103,7 @@ struct DeckFreeSpot {
 // D435는 상판보다 낮아서 상판 공간을 차지하지 않는다. 로봇은 상판을 볼 수 없으므로
 // 카메라 대신 로봇 모델+payload로 계산한다.
 std::optional<std::pair<double, double>> find_deck_free(
-    const srf::simulator::World& world,
+    const srf_simulator::World& world,
     const srf_recycling_ws::sim::WafflePiArm& robot) {
   constexpr double kPuckRadius = 0.02;
   constexpr double kMargin = 0.015;
@@ -154,7 +154,7 @@ std::optional<std::pair<double, double>> find_deck_free(
 }  // namespace
 
 int main(int argc, char** argv) {
-  const srf::Args args(argc, argv);
+  const srf_engine::Args args(argc, argv);
   if (args.help()) {
     std::cout << "usage: srf_recycling_ws_simulator [--port 9000] [--duration SEC] [--seed N]\n"
                  "         [--scene normal|multi|ambiguous|absent] [--target can|pet|paper] [--items N]\n"
@@ -241,25 +241,25 @@ int main(int argc, char** argv) {
   std::signal(SIGINT, request_stop);
   std::signal(SIGTERM, request_stop);
 
-  srf::Context::Options context_options;
+  srf_engine::Context::Options context_options;
   context_options.name = "srf_recycling_ws_sim";
   context_options.executor_threads = 10;
-  context_options.time_source = std::make_shared<srf::SimulatedTimeSource>();
+  context_options.time_source = std::make_shared<srf_engine::SimulatedTimeSource>();
   if (port > 0) {
     context_options.network.name = "srf_recycling_ws_sim";
     context_options.network.host = "0.0.0.0";
     context_options.network.port = static_cast<std::uint16_t>(port);
     context_options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
   }
-  std::unique_ptr<srf::Context> context_holder;
+  std::unique_ptr<srf_engine::Context> context_holder;
   try {
-    context_holder = std::make_unique<srf::Context>(context_options);
+    context_holder = std::make_unique<srf_engine::Context>(context_options);
   } catch (const std::exception& error) {
     std::cerr << "[srf_recycling_ws_sim] 시작 실패: " << error.what() << "\n";
     return 1;
   }
-  srf::Context& context = *context_holder;
-  srf::Node ui_node(context, "sim_ui");
+  srf_engine::Context& context = *context_holder;
+  srf_engine::Node ui_node(context, "sim_ui");
 
   if (!screenshot.empty()) {
     // 창을 이미지로 저장할 때는 GPU 프레임버퍼 대신 CPU 렌더러를 쓴다 (문서·데이터와 같은 그림).
@@ -276,7 +276,7 @@ int main(int argc, char** argv) {
   // MoveIt이 기본 제어자다. 패널에서 슬라이더를 움직이면 수동으로 전환된다.
   robot_model->set_manual_arm(false);
 
-  srf::simulator::Simulator simulator(context, *world, *robot_model);
+  srf_simulator::Simulator simulator(context, *world, *robot_model);
 
   srf_recycling_ws::sim::SimulatorOpenCr opencr(*robot_model, noisy, seed);
   srf_recycling_ws::sim::SimulatorLds lds(*robot_model, noisy, seed);
@@ -309,13 +309,13 @@ int main(int argc, char** argv) {
   options.enable_status = true;
   // 시뮬 카메라 화각: 엔진 기본값 (실기 D435 공장 보정값 color 70.36° · depth 89.90° × 58.63°) 그대로 — 렌더도 같은 값 (d435_depth.hpp)
   // 검출기 서버 (tools/detect_server.py): 실기 엔진과 같은 환경 변수
-  options.detect_url = srf::env::get("SRF_RECYCLING_WS_DETECT_URL", options.detect_url);
+  options.detect_url = srf_engine::env::get("SRF_RECYCLING_WS_DETECT_URL", options.detect_url);
   // 실기 검출에 맞춘다 (2026-12-08 실기 lock on 54번 vs 시뮬 87번): 실기는 WiFi 왕복 550 ms, lock on 중 대상을 본 장 43% (시뮬 61%),
   //   본 것 중 다른 물품 종류로 부른 장 14% (시뮬 6%) → 시뮬 검출 답을 0.55 s 늦추고 물품 30% 를 버리고 8% 를 다른 물품으로 바꾼다 (--no-noise 면 끔)
   if (noisy) {
-    options.detect_min_latency = std::stod(srf::env::get("SRF_SIM_DETECT_LATENCY", "0.55"));
-    options.detect_item_drop_rate = std::stod(srf::env::get("SRF_SIM_DETECT_DROP", "0.30"));
-    options.detect_item_flip_rate = std::stod(srf::env::get("SRF_SIM_DETECT_FLIP", "0.08"));
+    options.detect_min_latency = std::stod(srf_engine::env::get("SRF_SIM_DETECT_LATENCY", "0.55"));
+    options.detect_item_drop_rate = std::stod(srf_engine::env::get("SRF_SIM_DETECT_DROP", "0.30"));
+    options.detect_item_flip_rate = std::stod(srf_engine::env::get("SRF_SIM_DETECT_FLIP", "0.08"));
   }
   options.enable_robot_state_publisher = true;
   options.enable_camera = true;
@@ -336,7 +336,7 @@ int main(int argc, char** argv) {
   // (서비스 핸들러가 world.objects()를 직접 읽으면 시뮬레이션 스레드와 경쟁한다.)
   DeckFreeSpot deck_free;
   simulator.runner().add_listener(
-      [&deck_free, robot_model](srf::simulator::World& current) {
+      [&deck_free, robot_model](srf_simulator::World& current) {
         const auto spot = find_deck_free(current, *robot_model);
         if (spot) {
           deck_free.x.store(spot->first);
@@ -348,26 +348,26 @@ int main(int argc, char** argv) {
       });
   // 재활용 월드: 진실값(0.5초마다)과 재배치 서비스.
   TruthCache truth;
-  simulator.runner().add_listener([&truth, &context](srf::simulator::World& current) {
+  simulator.runner().add_listener([&truth, &context](srf_simulator::World& current) {
     auto& recycling = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current);
     if (current.time() < truth.next_time) {
       return;
     }
     truth.next_time = current.time() + 0.5;
-    srf::msgs::Path items;
-    items.header = srf::msgs::Header{context.now(), "map"};  // 월드 좌표 = map 좌표 (odom 은 로봇 시작 위치가 원점이라 다르다 — "odom" 으로 내면 viz 가 map→odom 만큼 밀어서 그린다)
+    srf_engine::msgs::Path items;
+    items.header = srf_engine::msgs::Header{context.now(), "map"};  // 월드 좌표 = map 좌표 (odom 은 로봇 시작 위치가 원점이라 다르다 — "odom" 으로 내면 viz 가 map→odom 만큼 밀어서 그린다)
     for (const auto* item : recycling.items()) {
-      srf::msgs::PoseStamped pose;
+      srf_engine::msgs::PoseStamped pose;
       pose.header = items.header;
       pose.pose.position = {item->pose.x, item->pose.y, item->z + item->height / 2.0};
-      pose.pose.orientation = srf::tfmath::from_yaw(item->pose.theta);
+      pose.pose.orientation = srf_engine::tfmath::from_yaw(item->pose.theta);
       items.poses.push_back(pose);
     }
     std::string json = recycling.truth_json(current.time());
     // [sim] 물품 상태가 바뀔 때마다 (바닥 → 그리퍼 → 통/바닥/차체 위) 벽시계 시각과 함께 — 미션 로그와 나란히 본다
-    if (const auto parsed = srf::Json::parse(json)) {
-      const srf::Json& t = *parsed;
-      for (const srf::Json& i : t["items"].as_array()) {
+    if (const auto parsed = srf_engine::Json::parse(json)) {
+      const srf_engine::Json& t = *parsed;
+      for (const srf_engine::Json& i : t["items"].as_array()) {
         const long long id = static_cast<long long>(i["id"].as_int());
         const std::string state = i["state"].as_string() + (i["bin"].is_string() ? "(" + i["bin"].as_string() + ")" : std::string()) +
                                   (i["dropped"].as_bool(false) ? " 떨어짐" : "");
@@ -383,14 +383,14 @@ int main(int argc, char** argv) {
     // 진단 (SIM_DEBUG_GRASP): 1 s 마다 진실값을 로그에 — recycler 로그 (로봇이 믿은 것) 와 시간 순서로 섞여 실제와 비교할 수 있다 (월드 = map 좌표)
     if (std::getenv("SIM_DEBUG_GRASP") != nullptr && current.time() >= truth.next_log) {
       truth.next_log = current.time() + 1.0;
-      if (const auto parsed = srf::Json::parse(json)) {
-        const srf::Json& t = *parsed;
+      if (const auto parsed = srf_engine::Json::parse(json)) {
+        const srf_engine::Json& t = *parsed;
         std::string line;
         char buffer[160];
         std::snprintf(buffer, sizeof buffer, "[truth] t=%.1f 로봇 (%.2f,%.2f) %.0f° |", current.time(), t["robot"]["x"].as_double(), t["robot"]["y"].as_double(),
                       t["robot"]["yaw"].as_double() * 57.2958);
         line = buffer;
-        for (const srf::Json& i : t["items"].as_array()) {
+        for (const srf_engine::Json& i : t["items"].as_array()) {
           // 끝에 [누움 방향°] / [섬] — 정렬 (축 각도) 이 맞았나 recycler 로그와 비교한다
           std::snprintf(buffer, sizeof buffer, " %s#%lld %s (%.2f,%.2f,%.2f) [%s%.0f]", i["category"].as_string().c_str(), static_cast<long long>(i["id"].as_int()),
                         (i["state"].as_string() + (i["bin"].is_string() ? "(" + i["bin"].as_string() + ")" : std::string())).c_str(), i["x"].as_double(),
@@ -404,14 +404,14 @@ int main(int argc, char** argv) {
     truth.json = std::move(json);
     truth.items = std::move(items);
   });
-  ui_node.create_service<srf::msgs::String, srf::msgs::String>(
-      "recycling/reset", [&simulator, &truth, &ui_node, &context](const srf::msgs::String& request) {
+  ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "recycling/reset", [&simulator, &truth, &ui_node, &context](const srf_engine::msgs::String& request) {
         // {"seed":7,"scene":"multi","target":"can","items":5} — 빠진 값은 지금 값을 쓴다.
-        const srf::Json request_json = srf::Json::parse(request.data).value_or(srf::Json::object());
-        simulator.runner().post([request_json, &truth](srf::simulator::World& current) {
+        const srf_engine::Json request_json = srf_engine::Json::parse(request.data).value_or(srf_engine::Json::object());
+        simulator.runner().post([request_json, &truth](srf_simulator::World& current) {
           auto& recycling = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current);
           auto config = recycling.scene();
-          const srf::Json& r = request_json;
+          const srf_engine::Json& r = request_json;
           if (r["seed"].is_number()) config.seed = static_cast<std::uint32_t>(r["seed"].as_int());
           if (r["scene"].is_string()) config.scene = srf_recycling_ws::sim::parse_scene(r["scene"].as_string()).value_or(config.scene);
           if (r["target"].is_string()) config.target = srf_recycling_ws::sim::parse_category(r["target"].as_string());
@@ -425,7 +425,7 @@ int main(int argc, char** argv) {
             auto& physics = *recycling.physics();
             const int id = physics.body("base_footprint");
             if (id >= 0) {
-              srf::simulator::Pose3D pose = physics.body_pose(id);
+              srf_simulator::Pose3D pose = physics.body_pose(id);
               pose.x = start.x;
               pose.y = start.y;
               pose.q = {std::cos(start.theta / 2.0), 0.0, 0.0, std::sin(start.theta / 2.0)};
@@ -435,27 +435,27 @@ int main(int argc, char** argv) {
           truth.next_time = 0.0;  // 다음 스텝에 진실값을 다시 만든다
         });
         if (request_json["robot_home"].as_bool(false)) {  // 옮긴 자리를 위치 추정에 알린다 (실기에서 사람이 출발 칸에 놓고 initialpose 를 주는 것과 같다)
-          srf::msgs::PoseWithCovarianceStamped pose;
-          pose.header = srf::msgs::Header{context.now(), "map"};
+          srf_engine::msgs::PoseWithCovarianceStamped pose;
+          pose.header = srf_engine::msgs::Header{context.now(), "map"};
           const auto start = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(simulator.world()).layout().robot_start;
-          pose.pose.pose.position = srf::msgs::Point{start.x, start.y, 0.0};
-          pose.pose.pose.orientation = srf::tfmath::from_yaw(start.theta);
-          ui_node.publish<srf::msgs::PoseWithCovarianceStamped>("initialpose", pose);
+          pose.pose.pose.position = srf_engine::msgs::Point{start.x, start.y, 0.0};
+          pose.pose.pose.orientation = srf_engine::tfmath::from_yaw(start.theta);
+          ui_node.publish<srf_engine::msgs::PoseWithCovarianceStamped>("initialpose", pose);
         }
-        return srf::msgs::String{R"({"ok":true})"};
+        return srf_engine::msgs::String{R"({"ok":true})"};
       });
-  ui_node.create_service<srf::msgs::String, srf::msgs::String>(
-      "sim/deck_free", [&deck_free](const srf::msgs::String&) {
+  ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "sim/deck_free", [&deck_free](const srf_engine::msgs::String&) {
         if (!deck_free.valid.load()) {
-          return srf::msgs::String{
+          return srf_engine::msgs::String{
               R"({"ok":false,"error":"상판에 빈 자리가 없다"})"};
         }
-        srf::Json spot = srf::Json::object();
+        srf_engine::Json spot = srf_engine::Json::object();
         spot["ok"] = true;
         spot["x"] = deck_free.x.load();
         spot["y"] = deck_free.y.load();
         spot["yaw"] = 0;
-        return srf::msgs::String{spot.dump()};
+        return srf_engine::msgs::String{spot.dump()};
       });
   auto* arm_panel = new srf_recycling_ws::sim::ArmPanel(*robot_model);
   auto* camera_panel = new srf_recycling_ws::sim::CameraPanel(camera);
@@ -464,8 +464,8 @@ int main(int argc, char** argv) {
   // 사람이 장면을 손으로 고친다 (시뮬레이터 진실 화면에서 Ctrl+드래그 · GUI 스레드가 부르고 시뮬레이션 스레드에서 처리한다).
   // {"action":"move|lift|rotate|tip|remove|add","kind":"item|obstacle","id":3|"index":0,"x":..,"y":..,"z":..,"hold":true,"yaw":..,"category":"can"}
   shared_scene.edit = [&simulator, &truth](const std::string& text) {
-    const srf::Json r = srf::Json::parse(text).value_or(srf::Json::object());
-    simulator.runner().post([r, &truth](srf::simulator::World& current) {
+    const srf_engine::Json r = srf_engine::Json::parse(text).value_or(srf_engine::Json::object());
+    simulator.runner().post([r, &truth](srf_simulator::World& current) {
       auto& world = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current);
       const std::string action = r["action"].as_string(), kind = r["kind"].as_string("item");
       const double x = r["x"].as_double(), y = r["y"].as_double();
@@ -490,11 +490,11 @@ int main(int argc, char** argv) {
     });
   };
   // 같은 장면 편집을 서비스로도 (시험 스크립트가 로봇 앞에 물체를 정확히 놓는다): String JSON 위와 같은 형식
-  ui_node.create_service<srf::msgs::String, srf::msgs::String>("sim/edit", [&shared_scene](const srf::msgs::String& request) {
+  ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>("sim/edit", [&shared_scene](const srf_engine::msgs::String& request) {
     shared_scene.edit(request.data);
-    return srf::msgs::String{R"({"ok":true})"};
+    return srf_engine::msgs::String{R"({"ok":true})"};
   });
-  simulator.runner().add_listener([&shared_scene, &camera, robot_model](srf::simulator::World& current) {
+  simulator.runner().add_listener([&shared_scene, &camera, robot_model](srf_simulator::World& current) {
     // 장면 복사는 실시간 60Hz로 제한한다. 배속을 올려도 화면 스레드/뮤텍스가 과부하되지 않는다.
     const double wall =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -560,11 +560,11 @@ int main(int argc, char** argv) {
   std::thread initial_pose([&ui_node, &context, start = world->layout().robot_start, slam] {
     if (slam) return;
     std::this_thread::sleep_for(std::chrono::seconds(3));
-    srf::msgs::PoseWithCovarianceStamped pose;
-    pose.header = srf::msgs::Header{context.now(), "map"};
-    pose.pose.pose.position = srf::msgs::Point{start.x, start.y, 0.0};
-    pose.pose.pose.orientation = srf::tfmath::from_yaw(start.theta);
-    ui_node.publish<srf::msgs::PoseWithCovarianceStamped>("initialpose", pose);
+    srf_engine::msgs::PoseWithCovarianceStamped pose;
+    pose.header = srf_engine::msgs::Header{context.now(), "map"};
+    pose.pose.pose.position = srf_engine::msgs::Point{start.x, start.y, 0.0};
+    pose.pose.pose.orientation = srf_engine::tfmath::from_yaw(start.theta);
+    ui_node.publish<srf_engine::msgs::PoseWithCovarianceStamped>("initialpose", pose);
     std::printf("[srf_recycling_ws_sim] initialpose = 출발 자리 (%.2f, %.2f, %.0f°)\n", start.x, start.y, start.theta * 180.0 / 3.141592653589793);
   });
   initial_pose.detach();
@@ -624,7 +624,7 @@ int main(int argc, char** argv) {
     }
     if (now - last_objects >= std::chrono::milliseconds(250)) {
       last_objects = now;
-      srf::msgs::Path path;
+      srf_engine::msgs::Path path;
       std::string truth_json;
       {
         std::lock_guard<std::mutex> lock(truth.mutex);
@@ -632,9 +632,9 @@ int main(int argc, char** argv) {
         truth_json = truth.json;
       }
       if (!truth_json.empty()) {
-        ui_node.publish<srf::msgs::String>("recycling/truth", srf::msgs::String{std::move(truth_json)});
+        ui_node.publish<srf_engine::msgs::String>("recycling/truth", srf_engine::msgs::String{std::move(truth_json)});
       }
-      ui_node.publish<srf::msgs::Path>("sim_graspable", std::move(path));
+      ui_node.publish<srf_engine::msgs::Path>("sim_graspable", std::move(path));
     }
     if (now - last_sim_status >= std::chrono::seconds(2)) {
       last_sim_status = now;

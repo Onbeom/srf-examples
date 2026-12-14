@@ -4,10 +4,10 @@
 #include <mutex>
 #include <string>
 
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/tf/tf.hpp"
-#include "srf/tf/tf_ros.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/tf/tf.hpp"
+#include "srf_engine/tf/tf_ros.hpp"
 
 namespace srf_default_ws {
 
@@ -17,9 +17,9 @@ namespace srf_default_ws {
 //
 // topic: camera/color/image_raw (jpeg), camera/depth/image_rect_raw (16UC1)
 // out:   sim_graspable (Path, odom), grasp_info (String JSON)
-class GraspDetectorNode final : public srf::Node {
+class GraspDetectorNode final : public srf_engine::Node {
  public:
-  GraspDetectorNode(srf::Context& context, std::string color_topic,
+  GraspDetectorNode(srf_engine::Context& context, std::string color_topic,
                     std::string depth_topic, std::string objects_topic,
                     std::string info_topic);
   ~GraspDetectorNode() override;
@@ -36,20 +36,20 @@ class GraspDetectorNode final : public srf::Node {
   std::string info_topic_;
 
   mutable std::mutex image_mutex_;
-  srf::msgs::Image color_;
-  srf::msgs::Image depth_;
+  srf_engine::msgs::Image color_;
+  srf_engine::msgs::Image depth_;
   bool color_seen_ = false;
   bool depth_seen_ = false;
 
-  srf::Buffer tf_buffer_;
-  std::unique_ptr<srf::TransformListener> tf_listener_;
+  srf_engine::Buffer tf_buffer_;
+  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
 
   double last_log_ = 0.0;
   bool warned_tf_ = false;
 
-  srf::Subscription<srf::msgs::Image> color_subscription_;
-  srf::Subscription<srf::msgs::Image> depth_subscription_;
-  srf::Timer timer_;
+  srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Image> depth_subscription_;
+  srf_engine::Timer timer_;
 };
 
 }  // namespace srf_default_ws

@@ -26,9 +26,17 @@ The robot stack, simulator stand-ins and web Viz skeleton were taken from `defau
 
 ## Quick start
 
+New machine? Install the system packages and clone with the submodules first: [srf-examples › Getting started](../README.md#getting-started) (macOS and Ubuntu, step by step). Then, in this folder:
+
 ```bash
 ./build.sh                       # mac: build-mac/, Linux: build/  (targets: all robot simulator tests viz-web data-maker tools)
 ./run-tests.sh                   # unit tests for srf + this workspace
+./run-simulator-vizweb.sh        # simulator + web Viz → http://localhost:8080/ (Ctrl-C stops both)
+```
+
+With the detection server (needs the Python environment and models from [documents/setup.md](documents/setup.md)):
+
+```bash
 ./run-simulator-vizweb-ai.sh     # detection server (:8768) + simulator + web Viz → http://localhost:8080/  → in the '분리수거' (Recycling) panel, "분리수거해" (sort the recycling)
 ./stop-simulator-vizweb-ai.sh
 ```

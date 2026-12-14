@@ -38,14 +38,14 @@
 #include <string>
 #include <vector>
 
-#include "srf/msgs.hpp"
+#include "srf_engine/msgs.hpp"
 
 class QTimer;
 
-namespace srf {
+namespace srf_engine {
 class Context;
 class Node;
-}  // namespace srf
+}  // namespace srf_engine
 
 namespace srf_recycling_ws::datamaker {
 
@@ -85,7 +85,7 @@ class DataMaker final : public QObject {
   Q_OBJECT
 
  public:
-  DataMaker(srf::Context& context, Options options, QObject* parent = nullptr);
+  DataMaker(srf_engine::Context& context, Options options, QObject* parent = nullptr);
   ~DataMaker() override;
 
   DataMaker(const DataMaker&) = delete;
@@ -237,15 +237,15 @@ class DataMaker final : public QObject {
                                                           const std::array<double, 4>& to, double ratio);
   [[nodiscard]] static QString now_text();
 
-  srf::Context& context_;
+  srf_engine::Context& context_;
   Options options_;
-  std::unique_ptr<srf::Node> node_;
+  std::unique_ptr<srf_engine::Node> node_;
   QTimer* timer_ = nullptr;
 
   mutable std::mutex mutex_;
-  srf::msgs::Image color_;
-  srf::msgs::Image depth_;
-  srf::msgs::Image pi_;
+  srf_engine::msgs::Image color_;
+  srf_engine::msgs::Image depth_;
+  srf_engine::msgs::Image pi_;
   struct StreamStat {
     unsigned long count = 0;
     unsigned long window_count = 0;
@@ -260,7 +260,7 @@ class DataMaker final : public QObject {
   bool have_color_ = false;
   bool have_depth_ = false;
   bool have_pi_ = false;
-  srf::msgs::Odometry odom_;
+  srf_engine::msgs::Odometry odom_;
   Clock::time_point odom_at_{};
   bool have_odom_ = false;
   std::map<std::string, double> joints_;

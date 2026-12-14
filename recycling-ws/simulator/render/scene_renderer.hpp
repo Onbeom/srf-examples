@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/urdf.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/urdf.hpp"
 
 namespace srf_recycling_ws::sim::render {
 
@@ -176,7 +176,7 @@ void render(const Camera& camera, const std::vector<Instance>& instances, const 
             const RenderOptions& options = {});
 
 // URDF FK: base_footprint(뿌리)를 base(2D 자세)에 두고 모든 링크의 월드 자세 (렌더·충돌이 같이 쓴다).
-[[nodiscard]] std::map<std::string, Pose> forward_kinematics(const srf::UrdfRobot& robot, const srf::msgs::Pose2D& base,
+[[nodiscard]] std::map<std::string, Pose> forward_kinematics(const srf_engine::UrdfRobot& robot, const srf_engine::msgs::Pose2D& base,
                                                              const std::map<std::string, double>& joints);
 // URDF 안의 메시 경로(package://, file://, 상대경로) → 파일 경로.
 [[nodiscard]] std::string resolve_mesh_path(const std::string& urdf_dir, const std::string& filename);
@@ -187,10 +187,10 @@ class RobotMesh {
   explicit RobotMesh(const std::string& urdf_path);
 
   // base_footprint를 base(2D 자세)에 두고 joints로 FK를 풀어 시각 메시를 out에 더한다.
-  void add_instances(const srf::msgs::Pose2D& base, const std::map<std::string, double>& joints,
+  void add_instances(const srf_engine::msgs::Pose2D& base, const std::map<std::string, double>& joints,
                      std::vector<Instance>& out) const;
   // 링크의 월드 자세 (예: camera_color_optical_frame).
-  [[nodiscard]] Pose link_pose(const std::string& link, const srf::msgs::Pose2D& base,
+  [[nodiscard]] Pose link_pose(const std::string& link, const srf_engine::msgs::Pose2D& base,
                                const std::map<std::string, double>& joints) const;
   [[nodiscard]] std::size_t triangle_count() const;
   // 실물에 없는 표시용 링크(예: end_effector_link의 빨간 상자)는 카메라 영상에서 뺀다.
@@ -204,7 +204,7 @@ class RobotMesh {
     Material material;
   };
 
-  srf::UrdfRobot robot_;
+  srf_engine::UrdfRobot robot_;
   std::string urdf_dir_;
   std::vector<Visual> visuals_;
   std::vector<std::string> hidden_;

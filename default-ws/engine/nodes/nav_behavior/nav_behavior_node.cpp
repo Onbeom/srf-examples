@@ -11,26 +11,26 @@
 #include <thread>
 #include <utility>
 
-#include "srf/msgs.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/tf/math.hpp"
 
-#include "srf/util/json.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_default_ws {
 
 namespace {
 
-using Fields = std::initializer_list<std::pair<const char*, srf::Json>>;
+using Fields = std::initializer_list<std::pair<const char*, srf_engine::Json>>;
 
-srf::Json xy(double x, double y) {
-  srf::Json out = srf::Json::array();
+srf_engine::Json xy(double x, double y) {
+  srf_engine::Json out = srf_engine::Json::array();
   out.push(x);
   out.push(y);
   return out;
 }
 
-srf::Json fields(Fields items) {
-  srf::Json out = srf::Json::object();
+srf_engine::Json fields(Fields items) {
+  srf_engine::Json out = srf_engine::Json::object();
   for (const auto& [key, value] : items) out[key] = value;
   return out;
 }
@@ -40,36 +40,36 @@ double wrap_angle(double angle) { return std::atan2(std::sin(angle), std::cos(an
 
 }  // namespace
 
-NavBehaviorNode::NavBehaviorNode(srf::Context& context, std::string costmap_topic,
+NavBehaviorNode::NavBehaviorNode(srf_engine::Context& context, std::string costmap_topic,
                                  std::string scan_topic)
     : Node(context, "nav_behavior"),
       costmap_topic_(std::move(costmap_topic)),
       scan_topic_(std::move(scan_topic)),
       nav_(std::make_unique<NavClient>(context,
-                                       srf::nav::NAVIGATE_TO_POSE_ACTION)) {
-  tf_listener_ = std::make_unique<srf::TransformListener>(tf_buffer_, *this);
-  grid_subscription_ = subscribe<srf::msgs::OccupancyGrid>(
-      costmap_topic_, [this](const srf::msgs::OccupancyGrid& message) {
+                                       srf_nav::NAVIGATE_TO_POSE_ACTION)) {
+  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  grid_subscription_ = subscribe<srf_engine::msgs::OccupancyGrid>(
+      costmap_topic_, [this](const srf_engine::msgs::OccupancyGrid& message) {
         std::lock_guard<std::mutex> lock(grid_mutex_);
         grid_ = message;
         grid_seen_ = true;
-      }, srf::QOS_LATCHED);
-  scan_subscription_ = subscribe<srf::msgs::LaserScan>(
-      scan_topic_, [this](const srf::msgs::LaserScan& message) {
+      }, srf_engine::QOS_LATCHED);
+  scan_subscription_ = subscribe<srf_engine::msgs::LaserScan>(
+      scan_topic_, [this](const srf_engine::msgs::LaserScan& message) {
         std::lock_guard<std::mutex> lock(scan_mutex_);
         scan_ = message;
         scan_seen_ = true;
-      }, srf::QOS_SENSOR_DATA);
-  create_service<srf::msgs::String, srf::msgs::String>(
-      "nav/hide", [this](const srf::msgs::String& request) {
+      }, srf_engine::QOS_SENSOR_DATA);
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "nav/hide", [this](const srf_engine::msgs::String& request) {
         return handle_hide(request);
       });
-  create_service<srf::msgs::String, srf::msgs::String>(
-      "nav/approach", [this](const srf::msgs::String& request) {
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "nav/approach", [this](const srf_engine::msgs::String& request) {
         return handle_approach(request);
       });
-  create_service<srf::msgs::TriggerRequest, srf::msgs::TriggerResponse>(
-      "nav/stop", [this](const srf::msgs::TriggerRequest& request) {
+  create_service<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(
+      "nav/stop", [this](const srf_engine::msgs::TriggerRequest& request) {
         return handle_stop(request);
       });
   worker_ = std::thread([this] { worker_loop(); });
@@ -93,9 +93,9 @@ NavBehaviorNode::~NavBehaviorNode() {
 
 void NavBehaviorNode::emergency_stop() {
   cancel_.store(true);
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+      srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   std::lock_guard<std::mutex> lock(nav_mutex_);
   if (nav_ && !nav_goal_id_.empty()) {
     nav_->cancel(nav_goal_id_);
@@ -103,11 +103,11 @@ void NavBehaviorNode::emergency_stop() {
   }
 }
 
-srf::msgs::String NavBehaviorNode::handle_hide(const srf::msgs::String&) {
+srf_engine::msgs::String NavBehaviorNode::handle_hide(const srf_engine::msgs::String&) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (pending_) {
-      return srf::msgs::String{
+      return srf_engine::msgs::String{
           R"({"accepted":false,"error":"nav behavior busy"})"};
     }
     cancel_.store(false);
@@ -116,15 +116,15 @@ srf::msgs::String NavBehaviorNode::handle_hide(const srf::msgs::String&) {
     pending_action_ = "hide";
     condition_.notify_one();
   }
-  return srf::msgs::String{"{\"accepted\":true,\"action\":\"hide\",\"request_id\":" +
+  return srf_engine::msgs::String{"{\"accepted\":true,\"action\":\"hide\",\"request_id\":" +
                              std::to_string(pending_id_) + "}"};
 }
 
-srf::msgs::String NavBehaviorNode::handle_approach(const srf::msgs::String&) {
+srf_engine::msgs::String NavBehaviorNode::handle_approach(const srf_engine::msgs::String&) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (pending_) {
-      return srf::msgs::String{
+      return srf_engine::msgs::String{
           R"({"accepted":false,"error":"nav behavior busy"})"};
     }
     cancel_.store(false);
@@ -133,15 +133,15 @@ srf::msgs::String NavBehaviorNode::handle_approach(const srf::msgs::String&) {
     pending_action_ = "approach";
     condition_.notify_one();
   }
-  return srf::msgs::String{
+  return srf_engine::msgs::String{
       "{\"accepted\":true,\"action\":\"approach\",\"request_id\":" +
       std::to_string(pending_id_) + "}"};
 }
 
-srf::msgs::TriggerResponse NavBehaviorNode::handle_stop(
-    const srf::msgs::TriggerRequest&) {
+srf_engine::msgs::TriggerResponse NavBehaviorNode::handle_stop(
+    const srf_engine::msgs::TriggerRequest&) {
   emergency_stop();
-  return srf::msgs::TriggerResponse{true, "nav stop"};
+  return srf_engine::msgs::TriggerResponse{true, "nav stop"};
 }
 
 void NavBehaviorNode::worker_loop() {
@@ -172,7 +172,7 @@ void NavBehaviorNode::worker_loop() {
 
 bool NavBehaviorNode::hide_goal(double& goal_x, double& goal_y,
                                 std::string& error) const {
-  srf::msgs::OccupancyGrid grid;
+  srf_engine::msgs::OccupancyGrid grid;
   {
     std::lock_guard<std::mutex> lock(grid_mutex_);
     if (!grid_seen_ || grid_.data.empty() || grid_.info.width == 0 ||
@@ -183,7 +183,7 @@ bool NavBehaviorNode::hide_goal(double& goal_x, double& goal_y,
     grid = grid_;
   }
   const std::string frame = grid.header.frame_id.empty() ? "map" : grid.header.frame_id;
-  srf::msgs::TransformStamped robot;
+  srf_engine::msgs::TransformStamped robot;
   try {
     robot = tf_buffer_.lookup_transform(frame, "base_link", std::nullopt, 0.5);
   } catch (const std::exception& exception) {
@@ -242,7 +242,7 @@ bool NavBehaviorNode::hide_goal(double& goal_x, double& goal_y,
 }
 
 bool NavBehaviorNode::line_of_sight_blocked(
-    const srf::msgs::OccupancyGrid& grid, double x0, double y0, double x1,
+    const srf_engine::msgs::OccupancyGrid& grid, double x0, double y0, double x1,
     double y1) const {
   const double resolution = grid.info.resolution;
   const double origin_x = grid.info.origin.position.x;
@@ -281,15 +281,15 @@ bool NavBehaviorNode::run_hide(std::string& error) {
       frame = grid_.header.frame_id;
     }
   }
-  srf::nav::NavigateToPoseGoal goal;
-  goal.pose.header = srf::msgs::Header{now(), frame};
+  srf_nav::NavigateToPoseGoal goal;
+  goal.pose.header = srf_engine::msgs::Header{now(), frame};
   goal.pose.pose.position = {goal_x, goal_y, 0.0};
-  goal.pose.pose.orientation = srf::tfmath::from_yaw(0.0);
+  goal.pose.pose.orientation = srf_engine::tfmath::from_yaw(0.0);
   const std::uint64_t id = active_id_.load();
   publish_status(id, "navigating", fields({{"goal", xy(goal_x, goal_y)}}));
   try {
     const auto handle = nav_->send_goal(
-        goal, [this](const srf::nav::NavigateToPoseFeedback& feedback) {
+        goal, [this](const srf_nav::NavigateToPoseFeedback& feedback) {
           publish_status(active_id_.load(), "navigating", fields({{"remaining", feedback.distance_remaining}}));
         });
     {
@@ -303,13 +303,13 @@ bool NavBehaviorNode::run_hide(std::string& error) {
         nav_goal_id_.clear();
       }
     }
-    if (result.status == srf::GoalStatus::Succeeded) {
+    if (result.status == srf_engine::GoalStatus::Succeeded) {
       return true;
     }
     if (result.result.has_value()) {
       try {
         const auto* nav_result =
-            std::any_cast<srf::nav::NavigateToPoseResult>(&result.result);
+            std::any_cast<srf_nav::NavigateToPoseResult>(&result.result);
         if (nav_result != nullptr && !nav_result->error_msg.empty()) {
           error = nav_result->error_msg;
         }
@@ -337,7 +337,7 @@ bool NavBehaviorNode::run_approach(std::string& error) {
   const std::uint64_t id = active_id_.load();
   publish_status(id, "approaching");
   while (!cancel_.load()) {
-    srf::msgs::LaserScan scan;
+    srf_engine::msgs::LaserScan scan;
     {
       std::lock_guard<std::mutex> lock(scan_mutex_);
       if (!scan_seen_ || scan_.ranges.empty()) {
@@ -360,27 +360,27 @@ bool NavBehaviorNode::run_approach(std::string& error) {
       }
     }
     if (!std::isfinite(front)) {
-      publish<srf::msgs::Twist>(
+      publish<srf_engine::msgs::Twist>(
           "cmd_vel_nav",
-          srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+          srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
       error = "전방 0.35rad 안에 벽/물체가 없다";
       return false;
     }
     if (front <= kStopDistance) {
       break;
     }
-    publish<srf::msgs::Twist>(
+    publish<srf_engine::msgs::Twist>(
         "cmd_vel_nav",
-        srf::msgs::Twist{{0.12, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+        srf_engine::msgs::Twist{{0.12, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     publish_status(id, "approaching", fields({{"front", front}}));
     const auto current = std::chrono::steady_clock::now();
     if (front < last_distance - 0.01) {
       last_distance = front;
       last_progress = current;
     } else if (current - last_progress > std::chrono::seconds(3)) {
-      publish<srf::msgs::Twist>(
+      publish<srf_engine::msgs::Twist>(
           "cmd_vel_nav",
-          srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+          srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
       if (front <= kCloseEnough) {
         // 충돌 모니터/차체 때문에 더 못 가지만 벽에는 충분히 붙었다.
         return true;
@@ -389,17 +389,17 @@ bool NavBehaviorNode::run_approach(std::string& error) {
       return false;
     }
     if (current - started > std::chrono::seconds(20)) {
-      publish<srf::msgs::Twist>(
+      publish<srf_engine::msgs::Twist>(
           "cmd_vel_nav",
-          srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+          srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
       error = "approach timeout";
       return false;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+      srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   if (cancel_.load()) {
     error = "cancelled";
     return false;
@@ -407,11 +407,11 @@ bool NavBehaviorNode::run_approach(std::string& error) {
   return true;
 }
 
-void NavBehaviorNode::publish_status(std::uint64_t id, const std::string& stage, srf::Json extra) {
-  srf::Json out = extra.is_object() ? std::move(extra) : srf::Json::object();
+void NavBehaviorNode::publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra) {
+  srf_engine::Json out = extra.is_object() ? std::move(extra) : srf_engine::Json::object();
   out["request_id"] = static_cast<std::int64_t>(id);
   out["stage"] = stage;
-  publish<srf::msgs::String>("nav/status", srf::msgs::String{out.dump()});
+  publish<srf_engine::msgs::String>("nav/status", srf_engine::msgs::String{out.dump()});
 }
 
 }  // namespace srf_default_ws

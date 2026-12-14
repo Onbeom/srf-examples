@@ -27,14 +27,14 @@ class SimulatorOpenCr final : public opencr_srf::OpenCrDevice {
   void disconnect() override { connected_.store(false); }
   [[nodiscard]] bool is_connected() const override { return connected_.load(); }
 
-  void write(const srf::msgs::Twist& command) override;
+  void write(const srf_engine::msgs::Twist& command) override;
   void write_arm(const std::array<double, 5>& position) override;
   void set_arm_torque(bool enabled) override;
   void buzzer(int frequency_hz, int duration_ms) override;
   void reboot_arm(const std::array<bool, 5>& joints) override;
   void tick() override {}
 
-  [[nodiscard]] std::optional<srf::msgs::Imu> consume_imu() override;
+  [[nodiscard]] std::optional<srf_engine::msgs::Imu> consume_imu() override;
   [[nodiscard]] opencr_srf::ArmStatus arm_status() const override;
   [[nodiscard]] double left_position() const override;
   [[nodiscard]] double right_position() const override;
@@ -75,7 +75,7 @@ class SimulatorOpenCr final : public opencr_srf::OpenCrDevice {
   std::unique_ptr<SimulatorBuzzer> buzzer_;
   std::chrono::steady_clock::time_point started_{std::chrono::steady_clock::now()};
   mutable std::mutex imu_mutex_;
-  std::optional<srf::msgs::Imu> imu_;
+  std::optional<srf_engine::msgs::Imu> imu_;
 };
 
 }  // namespace srf_recycling_ws::sim

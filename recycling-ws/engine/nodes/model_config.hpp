@@ -9,8 +9,8 @@
 #include <sstream>
 #include <string>
 
-#include "srf/util/env.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/util/env.hpp"
+#include "srf_engine/util/json.hpp"
 
 #ifndef SRF_RECYCLING_WS_CONFIG_DIR
 #define SRF_RECYCLING_WS_CONFIG_DIR "artifacts/configs"
@@ -19,7 +19,7 @@
 namespace srf_recycling_ws {
 
 inline std::filesystem::path model_config_path() {
-  return std::filesystem::path(srf::env::get("SRF_RECYCLING_WS_CONFIG_DIR", SRF_RECYCLING_WS_CONFIG_DIR)) / "ml" / "model.json";
+  return std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CONFIG_DIR", SRF_RECYCLING_WS_CONFIG_DIR)) / "ml" / "model.json";
 }
 
 inline std::mutex& model_config_mutex() {
@@ -27,18 +27,18 @@ inline std::mutex& model_config_mutex() {
   return m;
 }
 
-inline srf::Json read_model_config_unlocked() {
+inline srf_engine::Json read_model_config_unlocked() {
   std::ifstream in(model_config_path());
   std::stringstream text;
   text << in.rdbuf();
-  auto j = srf::Json::parse(text.str()).value_or(srf::Json::object());
-  return j.is_object() ? j : srf::Json::object();
+  auto j = srf_engine::Json::parse(text.str()).value_or(srf_engine::Json::object());
+  return j.is_object() ? j : srf_engine::Json::object();
 }
 
 // key ("detector" · "vla") 의 field ("model" · "url") — 없으면 ""
 inline std::string configured_value(const std::string& key, const std::string& field) {
   std::lock_guard<std::mutex> lock(model_config_mutex());
-  const srf::Json j = read_model_config_unlocked();
+  const srf_engine::Json j = read_model_config_unlocked();
   return j[key][field].as_string();
 }
 inline std::string configured_model(const std::string& key) { return configured_value(key, "model"); }
@@ -46,8 +46,8 @@ inline std::string configured_model(const std::string& key) { return configured_
 // key 의 field 를 바꿔 쓴다 (다른 값은 그대로). 임시 파일에 쓰고 바꿔 끼워 반쯤 쓴 파일이 남지 않게
 inline bool set_configured_value(const std::string& key, const std::string& field, const std::string& value, std::string& error) {
   std::lock_guard<std::mutex> lock(model_config_mutex());
-  srf::Json j = read_model_config_unlocked();
-  if (!j[key].is_object()) j[key] = srf::Json::object();
+  srf_engine::Json j = read_model_config_unlocked();
+  if (!j[key].is_object()) j[key] = srf_engine::Json::object();
   j[key][field] = value;
   const auto path = model_config_path();
   const auto tmp = path.string() + ".tmp";

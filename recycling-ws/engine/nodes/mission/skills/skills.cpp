@@ -5,7 +5,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "srf/util/env.hpp"
+#include "srf_engine/util/env.hpp"
 
 #ifndef SRF_RECYCLING_WS_CONFIG_DIR
 #define SRF_RECYCLING_WS_CONFIG_DIR "artifacts/configs"
@@ -87,11 +87,11 @@ std::string SkillBoard::check(const std::string& name) const {
 std::string SkillBoard::start(const std::string& name, double now) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (auto why = check_locked(name); !why.empty()) return why;
-  states_[name] = SkillState{"사용중", now, "", srf::Json::object()};
+  states_[name] = SkillState{"사용중", now, "", srf_engine::Json::object()};
   return {};
 }
 
-double SkillBoard::finish(const std::string& name, const std::string& state, srf::Json result, double now) {
+double SkillBoard::finish(const std::string& name, const std::string& state, srf_engine::Json result, double now) {
   std::lock_guard<std::mutex> lock(mutex_);
   auto& s = states_[name];
   const double took = now - s.since;
@@ -106,14 +106,14 @@ void SkillBoard::detail(const std::string& name, const std::string& text) {
   if (running_locked(name)) states_[name].detail = text;
 }
 
-void SkillBoard::result(const std::string& name, srf::Json result) {
+void SkillBoard::result(const std::string& name, srf_engine::Json result) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (running_locked(name)) states_[name].result = std::move(result);
 }
 
 void SkillBoard::reject(const std::string& name, const std::string& reason, double now) {
   std::lock_guard<std::mutex> lock(mutex_);
-  rejected_ = srf::Json::object();
+  rejected_ = srf_engine::Json::object();
   rejected_["skill"] = name;
   rejected_["reason"] = reason;
   rejected_["at"] = now;
@@ -138,21 +138,21 @@ bool SkillBoard::camera_busy(const std::string& except) const {
   return false;
 }
 
-srf::Json SkillBoard::json(double now) const {
+srf_engine::Json SkillBoard::json(double now) const {
   std::lock_guard<std::mutex> lock(mutex_);
-  srf::Json out = srf::Json::object();
+  srf_engine::Json out = srf_engine::Json::object();
   out["now"] = now;
-  auto skills = srf::Json::array();
-  auto resources = srf::Json::object();
+  auto skills = srf_engine::Json::array();
+  auto resources = srf_engine::Json::object();
   for (const auto& s : skill_table()) {
     const auto it = states_.find(s.name);
     const SkillState state = it == states_.end() ? SkillState{} : it->second;
-    srf::Json j = srf::Json::object();
+    srf_engine::Json j = srf_engine::Json::object();
     j["name"] = s.name;
     j["title"] = s.title;
     j["state"] = state.state;
     j["since"] = state.since;
-    auto uses = srf::Json::array();
+    auto uses = srf_engine::Json::array();
     for (const auto& r : s.uses) uses.push(r);
     j["uses"] = uses;
     j["detail"] = state.detail;
@@ -171,12 +171,12 @@ srf::Json SkillBoard::json(double now) const {
 }
 
 std::string arm_poses_path() {
-  return (std::filesystem::path(srf::env::get("SRF_RECYCLING_WS_CONFIG_DIR", SRF_RECYCLING_WS_CONFIG_DIR)) / "poses" / "manipulator.json").string();
+  return (std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CONFIG_DIR", SRF_RECYCLING_WS_CONFIG_DIR)) / "poses" / "manipulator.json").string();
 }
 
 std::vector<ArmPose> parse_arm_poses(const std::string& text, std::string& error) {
   std::vector<ArmPose> out;
-  const auto json = srf::Json::parse(text);
+  const auto json = srf_engine::Json::parse(text);
   if (!json || !(*json)["poses"].is_object()) return error = "poses 객체가 없다", out;
   for (const auto& [name, p] : (*json)["poses"].as_object()) {
     const auto& q = p["joints"];
@@ -209,7 +209,7 @@ std::vector<ArmPose> load_arm_poses(std::string& error) { return load_from_poses
 
 std::vector<ArmAction> parse_arm_actions(const std::string& text, std::string& error) {
   std::vector<ArmAction> out;
-  const auto json = srf::Json::parse(text);
+  const auto json = srf_engine::Json::parse(text);
   if (!json || !(*json)["actions"].is_object()) return out;  // 행동이 없어도 된다
   for (const auto& [name, a] : (*json)["actions"].as_object()) {
     if (!a["steps"].is_array() || a["steps"].as_array().empty()) {

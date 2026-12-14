@@ -783,7 +783,7 @@ RobotMesh::RobotMesh(const std::string& urdf_path) {
   }
   std::stringstream text;
   text << file.rdbuf();
-  robot_ = srf::parse_urdf(text.str());
+  robot_ = srf_engine::parse_urdf(text.str());
   urdf_dir_ = std::filesystem::path(urdf_path).parent_path().string();
   std::map<std::string, std::shared_ptr<const Mesh>> cache;
   for (const auto& link : robot_.links) {
@@ -791,7 +791,7 @@ RobotMesh::RobotMesh(const std::string& urdf_path) {
       std::shared_ptr<const Mesh> mesh;
       const auto& g = visual.geometry;
       switch (g.type) {
-        case srf::UrdfGeometryType::Mesh: {
+        case srf_engine::UrdfGeometryType::Mesh: {
           const std::string key = g.filename + "@" + std::to_string(g.scale[0]);
           auto& cached = cache[key];
           if (!cached) {
@@ -800,10 +800,10 @@ RobotMesh::RobotMesh(const std::string& urdf_path) {
           mesh = cached;
           break;
         }
-        case srf::UrdfGeometryType::Box: mesh = make_box(g.size[0], g.size[1], g.size[2]); break;
-        case srf::UrdfGeometryType::Cylinder: mesh = make_cylinder(g.radius, g.length); break;
-        case srf::UrdfGeometryType::Sphere: mesh = make_lumpy_sphere(g.radius, 0.0, 0); break;
-        case srf::UrdfGeometryType::None: continue;
+        case srf_engine::UrdfGeometryType::Box: mesh = make_box(g.size[0], g.size[1], g.size[2]); break;
+        case srf_engine::UrdfGeometryType::Cylinder: mesh = make_cylinder(g.radius, g.length); break;
+        case srf_engine::UrdfGeometryType::Sphere: mesh = make_lumpy_sphere(g.radius, 0.0, 0); break;
+        case srf_engine::UrdfGeometryType::None: continue;
       }
       Material material;
       material.color = {0.6F, 0.6F, 0.6F};
@@ -845,7 +845,7 @@ std::string resolve_mesh_path(const std::string& urdf_dir, const std::string& fi
   return (package_root.parent_path() / package / relative).string();
 }
 
-std::map<std::string, Pose> forward_kinematics(const srf::UrdfRobot& robot, const srf::msgs::Pose2D& base,
+std::map<std::string, Pose> forward_kinematics(const srf_engine::UrdfRobot& robot, const srf_engine::msgs::Pose2D& base,
                                                const std::map<std::string, double>& joints) {
   std::map<std::string, Pose> poses;
   poses[robot.root] = Pose::translation(base.x, base.y, 0.0) * Pose::yaw(base.theta);
@@ -871,7 +871,7 @@ std::map<std::string, Pose> forward_kinematics(const srf::UrdfRobot& robot, cons
   return poses;
 }
 
-void RobotMesh::add_instances(const srf::msgs::Pose2D& base, const std::map<std::string, double>& joints,
+void RobotMesh::add_instances(const srf_engine::msgs::Pose2D& base, const std::map<std::string, double>& joints,
                               std::vector<Instance>& out) const {
   const auto poses = forward_kinematics(robot_, base, joints);
   for (const auto& visual : visuals_) {
@@ -885,7 +885,7 @@ void RobotMesh::add_instances(const srf::msgs::Pose2D& base, const std::map<std:
   }
 }
 
-Pose RobotMesh::link_pose(const std::string& link, const srf::msgs::Pose2D& base,
+Pose RobotMesh::link_pose(const std::string& link, const srf_engine::msgs::Pose2D& base,
                           const std::map<std::string, double>& joints) const {
   const auto poses = forward_kinematics(robot_, base, joints);
   const auto found = poses.find(link);

@@ -6,15 +6,15 @@
 #include <string>
 #include <utility>
 
-#include "srf/action.hpp"
-#include "srf/app.hpp"
-#include "srf/tf/math.hpp"
-#include "srf/msgs.hpp"
-#include "srf/manipulation/msgs.hpp"
-#include "srf/viz_web/viz_web.hpp"
-#include "srf/viz_web/viz_web_cli.hpp"
-#include "srf/viz_web/viz_web_plugins.hpp"
-#include "srf/manipulation/codecs.hpp"
+#include "srf_engine/action.hpp"
+#include "srf_engine/app.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_manipulation/msgs.hpp"
+#include "srf_viz/web/viz_web.hpp"
+#include "srf_viz/web/viz_web_cli.hpp"
+#include "srf_viz/web/viz_web_plugins.hpp"
+#include "srf_manipulation/codecs.hpp"
 #include "srf_nav_web_plugins.hpp"
 #include "lds03_srf_web_plugin.hpp"
 #include "opencr_srf_web_plugin.hpp"
@@ -26,16 +26,16 @@
 
 namespace {
 
-using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
-                                       srf::manipulation::MoveGroupFeedback,
-                                       srf::manipulation::MoveGroupResult>;
-using MoveHandle = srf::ClientGoalHandle<srf::manipulation::MoveGroupGoal,
-                                           srf::manipulation::MoveGroupFeedback,
-                                           srf::manipulation::MoveGroupResult>;
+using MoveClient = srf_engine::ActionClient<srf_manipulation::MoveGroupGoal,
+                                       srf_manipulation::MoveGroupFeedback,
+                                       srf_manipulation::MoveGroupResult>;
+using MoveHandle = srf_engine::ClientGoalHandle<srf_manipulation::MoveGroupGoal,
+                                           srf_manipulation::MoveGroupFeedback,
+                                           srf_manipulation::MoveGroupResult>;
 
 struct MoveState {
-  explicit MoveState(srf::Context& context)
-      : client(std::make_shared<MoveClient>(context, srf::manipulation::MOVE_ACTION)) {}
+  explicit MoveState(srf_engine::Context& context)
+      : client(std::make_shared<MoveClient>(context, srf_manipulation::MOVE_ACTION)) {}
   std::shared_ptr<MoveClient> client;
   std::shared_ptr<MoveHandle> handle;
   bool active = false;
@@ -43,26 +43,26 @@ struct MoveState {
   std::mutex mutex;
 };
 
-void register_move_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
+void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   auto state = std::make_shared<MoveState>(context);
   rpc.add("moveit/send_goal",
-          [state, &context](const srf::Json& params,
-                            const srf::viz_web::WebRpc::Notify& notify) {
+          [state, &context](const srf_engine::Json& params,
+                            const srf_viz::web::WebRpc::Notify& notify) {
             std::lock_guard<std::mutex> lock(state->mutex);
             // result 이벤트가 늦게 와도 다음 요청에서 상태를 정리한다.
             if (state->active &&
-                (!state->handle || state->handle->status() != srf::GoalStatus::Accepted ||
+                (!state->handle || state->handle->status() != srf_engine::GoalStatus::Accepted ||
                  std::chrono::steady_clock::now() - state->active_since >
                      std::chrono::seconds(60))) {
               state->active = false;
             }
             if (state->active) {
-              srf::Json result = srf::Json::object();
+              srf_engine::Json result = srf_engine::Json::object();
               result["accepted"] = false;
               result["error"] = "busy";
               return result;
             }
-            srf::manipulation::MoveGroupGoal goal;
+            srf_manipulation::MoveGroupGoal goal;
             goal.preset = params["preset"].as_string();
             goal.plan_only = params["plan_only"].as_bool(false);
             goal.cartesian = params["cartesian"].as_bool(true);
@@ -76,33 +76,33 @@ void register_move_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
               const double pitch = params["pitch"].as_double() * 3.14159265358979323846 / 180.0;
               // joint1 축은 base_link 기준 x=-0.08. (URDF base_fixed + joint1 origin)
               const double yaw = std::atan2(y, x + 0.08);
-              goal.target_pose.header = srf::msgs::Header{context.now(), "base_link"};
+              goal.target_pose.header = srf_engine::msgs::Header{context.now(), "base_link"};
               goal.target_pose.pose.position = {x, y, z};
-              goal.target_pose.pose.orientation = srf::tfmath::from_rpy(0.0, pitch, yaw);
+              goal.target_pose.pose.orientation = srf_engine::tfmath::from_rpy(0.0, pitch, yaw);
             }
             state->handle = state->client->send_goal(
-                goal, [notify](const srf::manipulation::MoveGroupFeedback& feedback) {
-                  srf::Json event = srf::Json::object();
+                goal, [notify](const srf_manipulation::MoveGroupFeedback& feedback) {
+                  srf_engine::Json event = srf_engine::Json::object();
                   event["progress"] = feedback.progress;
                   event["state"] = feedback.state;
                   notify("moveit/feedback", event);
                 });
-            srf::Json result = srf::Json::object();
+            srf_engine::Json result = srf_engine::Json::object();
             result["goal_id"] = state->handle->goal_id();
-            result["accepted"] = state->handle->status() != srf::GoalStatus::Rejected;
-            state->active = state->handle->status() == srf::GoalStatus::Accepted;
+            result["accepted"] = state->handle->status() != srf_engine::GoalStatus::Rejected;
+            state->active = state->handle->status() == srf_engine::GoalStatus::Accepted;
             state->active_since = std::chrono::steady_clock::now();
             return result;
           });
 
   rpc.add("moveit/cancel",
-          [state](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
+          [state](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
             std::lock_guard<std::mutex> lock(state->mutex);
             std::string goal_id = params["goal_id"].as_string();
             if (goal_id.empty() && state->handle) {
               goal_id = state->handle->goal_id();
             }
-            srf::Json result = srf::Json::object();
+            srf_engine::Json result = srf_engine::Json::object();
             result["ok"] = !goal_id.empty() && state->client->cancel(goal_id);
             if (result["ok"].as_bool()) {
               state->active = false;
@@ -111,74 +111,74 @@ void register_move_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
           });
 
   rpc.add("moveit/scrub",
-          [&context](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
-            const auto response = context.services().call<srf::msgs::String, srf::msgs::Bool>(
+          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+            const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::Bool>(
                 "move_group/scrub",
-                srf::msgs::String{std::to_string(params["index"].as_int())});
-            srf::Json result = srf::Json::object();
+                srf_engine::msgs::String{std::to_string(params["index"].as_int())});
+            srf_engine::Json result = srf_engine::Json::object();
             result["ok"] = response.data;
             return result;
           });
 }
 
-void register_arm_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
+void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   rpc.add("arm/set_torque",
-          [&context](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
-            const auto response = context.services().call<srf::msgs::SetBoolRequest,
-                                                          srf::msgs::SetBoolResponse>(
-                "arm/set_torque", srf::msgs::SetBoolRequest{params["on"].as_bool()});
-            srf::Json result = srf::Json::object();
+          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+            const auto response = context.services().call<srf_engine::msgs::SetBoolRequest,
+                                                          srf_engine::msgs::SetBoolResponse>(
+                "arm/set_torque", srf_engine::msgs::SetBoolRequest{params["on"].as_bool()});
+            srf_engine::Json result = srf_engine::Json::object();
             result["success"] = response.success;
             result["message"] = response.message;
             return result;
           });
 
   rpc.add("arm/stop",
-          [&context](const srf::Json&, const srf::viz_web::WebRpc::Notify&) {
-            const auto response = context.services().call<srf::msgs::TriggerRequest,
-                                                          srf::msgs::TriggerResponse>(
-                "arm/stop", srf::msgs::TriggerRequest{});
-            srf::Json result = srf::Json::object();
+          [&context](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+            const auto response = context.services().call<srf_engine::msgs::TriggerRequest,
+                                                          srf_engine::msgs::TriggerResponse>(
+                "arm/stop", srf_engine::msgs::TriggerRequest{});
+            srf_engine::Json result = srf_engine::Json::object();
             result["success"] = response.success;
             result["message"] = response.message;
             return result;
           });
 
   rpc.add("arm/reset",
-          [&context](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
-            const auto response = context.services().call<srf::msgs::ArmResetRequest,
-                                                          srf::msgs::ArmResetResponse>(
+          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+            const auto response = context.services().call<srf_engine::msgs::ArmResetRequest,
+                                                          srf_engine::msgs::ArmResetResponse>(
                 "arm/reset",
-                srf::msgs::ArmResetRequest{params["target"].as_string("all")});
-            srf::Json result = srf::Json::object();
+                srf_engine::msgs::ArmResetRequest{params["target"].as_string("all")});
+            srf_engine::Json result = srf_engine::Json::object();
             result["success"] = response.success;
             result["message"] = response.message;
             return result;
           });
 
   rpc.add("buzzer",
-          [&context](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
-            srf::msgs::BuzzerRequest request;
+          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+            srf_engine::msgs::BuzzerRequest request;
             request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
             request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
-            const auto response = context.services().call<srf::msgs::BuzzerRequest,
-                                                          srf::msgs::BuzzerResponse>(
+            const auto response = context.services().call<srf_engine::msgs::BuzzerRequest,
+                                                          srf_engine::msgs::BuzzerResponse>(
                 "buzzer", request);
-            srf::Json result = srf::Json::object();
+            srf_engine::Json result = srf_engine::Json::object();
             result["success"] = response.success;
             result["message"] = response.message;
             return result;
           });
 }
 
-void register_llm_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
+void register_llm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   rpc.add("llm/command",
-          [&context](const srf::Json& params, const srf::viz_web::WebRpc::Notify&) {
-            srf::Json result = srf::Json::object();
+          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+            srf_engine::Json result = srf_engine::Json::object();
             try {
-              const auto response = context.services().call<srf::msgs::String,
-                                                            srf::msgs::String>(
-                  "llm/command", srf::msgs::String{params["text"].as_string()});
+              const auto response = context.services().call<srf_engine::msgs::String,
+                                                            srf_engine::msgs::String>(
+                  "llm/command", srf_engine::msgs::String{params["text"].as_string()});
               result["raw"] = response.data;
             } catch (const std::exception& error) {
               result["accepted"] = false;
@@ -191,12 +191,12 @@ void register_llm_rpc(srf::viz_web::WebRpc& rpc, srf::Context& context) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  srf::viz_web::VizWebOptions options;
+  srf_viz::web::VizWebOptions options;
   options.overlay_root = SRF_DEFAULT_WS_VIZ_WEB_ROOT;
 
   bool help = false;
   std::string error;
-  if (!srf::viz_web::parse_viz_web_options(argc, argv, options, help, error)) {
+  if (!srf_viz::web::parse_viz_web_options(argc, argv, options, help, error)) {
     std::fprintf(stderr, "[viz-web] %s\n", error.c_str());
     return 1;
   }
@@ -205,10 +205,10 @@ int main(int argc, char** argv) {
   }
 
   // 코어 플러그인 + srf_default_ws 프로젝트 플러그인.
-  srf::viz_web::VizWebPluginRegistry registry;
+  srf_viz::web::VizWebPluginRegistry registry;
   // 주행·지도 패널 (slam · navigation) 은 srf-nav 의 viz/web 이 준다
-  srf::nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  srf::viz_web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers"});
+  srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
+  srf_viz::web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers"});
   // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/web (플러그인이 configure() 에서 자기 www 폴더를 더한다)
   opencr_srf::viz::register_web_plugin(registry);
   lds03_srf::viz::register_web_plugin(registry);
@@ -221,37 +221,37 @@ int main(int argc, char** argv) {
 
   // 프로젝트 플러그인이 쓰는 토픽. 코어 웹 게이트웨이는 기본 토픽만 안다.
   options.forward_topics = {
-      {"arm_status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"map_name", srf::net::Kind::String, srf::QOS_LATCHED},
-      {"moveit_status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"moveit_state", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"moveit_target_pose", srf::net::Kind::Pose, srf::QOS_DEFAULT},
-      {"moveit_arm", srf::net::Kind::Path, srf::QOS_DEFAULT},
-      {"moveit_path", srf::net::Kind::Path, srf::QOS_DEFAULT},
-      {"rl_nav_status", srf::net::Kind::String, srf::QOS_LATCHED},
-      {"rl_nav_model_list", srf::net::Kind::String, srf::QOS_LATCHED},
-      {"llm/status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"vlm/status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"vla/status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"pick/status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"nav/status", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"sim_graspable", srf::net::Kind::Path, srf::QOS_DEFAULT},
-      {"grasp_info", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"ai_info", srf::net::Kind::String, srf::QOS_LATCHED},
-      {"robot_context", srf::net::Kind::String, srf::QOS_DEFAULT},
-      {"camera/color/image_raw", srf::net::Kind::Image, srf::QOS_SENSOR_DATA},
-      {"camera/depth/image_rect_raw", srf::net::Kind::Image, srf::QOS_SENSOR_DATA},
+      {"arm_status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"map_name", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},
+      {"moveit_status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"moveit_state", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"moveit_target_pose", srf_engine::net::Kind::Pose, srf_engine::QOS_DEFAULT},
+      {"moveit_arm", srf_engine::net::Kind::Path, srf_engine::QOS_DEFAULT},
+      {"moveit_path", srf_engine::net::Kind::Path, srf_engine::QOS_DEFAULT},
+      {"rl_nav_status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},
+      {"rl_nav_model_list", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},
+      {"llm/status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"vlm/status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"vla/status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"pick/status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"nav/status", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"sim_graspable", srf_engine::net::Kind::Path, srf_engine::QOS_DEFAULT},
+      {"grasp_info", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"ai_info", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},
+      {"robot_context", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},
+      {"camera/color/image_raw", srf_engine::net::Kind::Image, srf_engine::QOS_SENSOR_DATA},
+      {"camera/depth/image_rect_raw", srf_engine::net::Kind::Image, srf_engine::QOS_SENSOR_DATA},
   };
 
-  srf::net::PeerNetworkOptions network;
+  srf_engine::net::PeerNetworkOptions network;
   network.name = "srf_default_ws_viz_web";
   if (!options.robot_host.empty()) {
     network.add_server(options.robot_host, options.robot_port);
   }
   network.token = options.token;
-  srf::App app(nullptr, network);
-  srf::manipulation::register_codecs();  // moveit/* RPC 가 move_action goal 을 로봇으로 보낸다
-  srf::viz_web::VizWeb web(std::move(options), std::move(registry), app.context());
+  srf_engine::App app(nullptr, network);
+  srf_manipulation::register_codecs();  // moveit/* RPC 가 move_action goal 을 로봇으로 보낸다
+  srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   register_move_rpc(web.rpc(), app.context());
   register_arm_rpc(web.rpc(), app.context());
   register_llm_rpc(web.rpc(), app.context());

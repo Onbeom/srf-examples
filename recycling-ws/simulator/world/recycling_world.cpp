@@ -208,7 +208,7 @@ std::optional<Scene> parse_scene(const std::string& text) {
 namespace {
 
 // 3D 물리 자세 ↔ 렌더 자세
-Pose pose_of(const srf::simulator::Pose3D& p) {
+Pose pose_of(const srf_simulator::Pose3D& p) {
   mjtNum m[9];
   mju_quat2Mat(m, p.q.data());
   Pose out = Pose::translation(p.x, p.y, p.z);
@@ -218,12 +218,12 @@ Pose pose_of(const srf::simulator::Pose3D& p) {
   return out;
 }
 
-srf::simulator::Pose3D pose3d_of(const Pose& p) {
+srf_simulator::Pose3D pose3d_of(const Pose& p) {
   mjtNum m[9];
   for (int r = 0; r < 3; ++r) {
     for (int c = 0; c < 3; ++c) m[3 * r + c] = p.r[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)];
   }
-  srf::simulator::Pose3D out;
+  srf_simulator::Pose3D out;
   out.x = p.t.x;
   out.y = p.t.y;
   out.z = p.t.z;
@@ -233,14 +233,14 @@ srf::simulator::Pose3D pose3d_of(const Pose& p) {
 
 }  // namespace
 
-srf::simulator::Pose3D RecyclableItem::rest_pose() const {
+srf_simulator::Pose3D RecyclableItem::rest_pose() const {
   const Pose base = Pose::translation(pose.x, pose.y, 0.0) * Pose::yaw(pose.theta);
   if (!lying) return pose3d_of(base * up(z + length / 2));
   const double thickness = lay_thin > 0.0 ? (std::abs(std::sin(lay_roll)) < 0.5 ? lay_thin : lay_wide) : diameter;
   return pose3d_of(base * up(z + thickness / 2) * Pose::axis_angle({0, 1, 0}, kPi / 2) * Pose::axis_angle({0, 0, 1}, lay_roll));
 }
 
-void RecyclableItem::add_body(srf::simulator::Physics& physics) const {
+void RecyclableItem::add_body(srf_simulator::Physics& physics) const {
   mjSpec* spec = physics.spec();
   mjsBody* b = mjs_addBody(physics.world_body(), nullptr);
   mjs_setString(b->name, body.c_str());
@@ -308,9 +308,9 @@ void RecyclableItem::add_body(srf::simulator::Physics& physics) const {
     g->type = mjGEOM_MESH;
     mjs_setString(g->meshname, mesh_name.c_str());
     // 연성: 속심 (ct 8 · ca 9) 은 환경 · 다른 물품과만, 로봇과는 껍질이 닿는다
-    g->contype = soft_k.k > 0 ? 8 : srf::simulator::kEnvironmentContype;
-    g->conaffinity = soft_k.k > 0 ? 1 | 8 : srf::simulator::kEnvironmentConaffinity;
-    g->group = srf::simulator::kEnvironmentGroup;
+    g->contype = soft_k.k > 0 ? 8 : srf_simulator::kEnvironmentContype;
+    g->conaffinity = soft_k.k > 0 ? 1 | 8 : srf_simulator::kEnvironmentConaffinity;
+    g->group = srf_simulator::kEnvironmentGroup;
     // 미끄럼 마찰 0.4: 카펫 위 물건 정지 마찰 0.36~0.45 (사무실 가구 · 바퀴 없음, NZSEE 측정) — MuJoCo 는 두 geom 중 큰 값을 쓴다 (fricmix 기본 max)
     g->friction[0] = 0.4;
     g->solref[0] = 0.005;  // 단단한 통 (기본 0.02 는 물러서 손가락이 조이면 파고들었다가 튕겨 낸다)
@@ -332,7 +332,7 @@ void RecyclableItem::add_body(srf::simulator::Physics& physics) const {
       mjs_setString(ig->meshname, inner_name.c_str());
       ig->contype = 16;
       ig->conaffinity = 2;
-      ig->group = srf::simulator::kEnvironmentGroup;
+      ig->group = srf_simulator::kEnvironmentGroup;
       ig->friction[0] = 0.4;
       ig->solref[0] = 0.005;
       ig->mass = 0.0;
@@ -381,7 +381,7 @@ void RecyclableItem::add_body(srf::simulator::Physics& physics) const {
     flex->internal = 0;
     flex->friction[0] = 0.4;
     flex->solref[0] = 0.005;
-    flex->group = srf::simulator::kEnvironmentGroup;
+    flex->group = srf_simulator::kEnvironmentGroup;
     mjs_setDouble(flex->vert, skin.vert.data(), static_cast<int>(skin.vert.size()));
     mjs_setInt(flex->elem, skin.elem.data(), static_cast<int>(skin.elem.size()));
     for (std::size_t i = 0; i < skin.vert.size() / 3; ++i) mjs_appendString(flex->vertbody, body.c_str());
@@ -389,7 +389,7 @@ void RecyclableItem::add_body(srf::simulator::Physics& physics) const {
   physics.changed();
 }
 
-void RecyclableItem::sync(const srf::simulator::Physics& physics) {
+void RecyclableItem::sync(const srf_simulator::Physics& physics) {
   const int id = physics.body(body);
   if (id < 0) return;
   const auto p = physics.body_pose(id);
@@ -567,7 +567,7 @@ RecyclingWorld::RecyclingWorld(RecyclingLayout layout) : layout_(std::move(layou
     const double hx = bin.inner_x / 2, hy = bin.inner_y / 2, wt = bin.wall;
     render::Material outside = render::solid({bin.color[0], bin.color[1], bin.color[2]}, 0.15F, 30);  // 흰 3D 프린트 상자
     // 앞(서쪽, 로봇이 보는 쪽)은 열려 있다: 양옆 + 뒤(동쪽) 세 벽
-    const std::array<srf::simulator::Wall, 3> walls{{
+    const std::array<srf_simulator::Wall, 3> walls{{
         {bin.x, bin.y - hy - wt / 2, hx + wt, wt / 2, bin.height},
         {bin.x, bin.y + hy + wt / 2, hx + wt, wt / 2, bin.height},
         {bin.x + hx + wt / 2, bin.y, wt / 2, hy, bin.height},
@@ -576,7 +576,7 @@ RecyclingWorld::RecyclingWorld(RecyclingLayout layout) : layout_(std::move(layou
       add_wall(wall);
       add_box(wall.center_x, wall.center_y, wall.height / 2, wall.half_x * 2, wall.half_y * 2, wall.height, outside);
     }
-    srf::simulator::Wall lip{bin.x - hx - wt / 2, bin.y, wt / 2, hy, bin.lip};  // 입구(앞) 낮은 턱
+    srf_simulator::Wall lip{bin.x - hx - wt / 2, bin.y, wt / 2, hy, bin.lip};  // 입구(앞) 낮은 턱
     lip.lidar_visible = false;  // 라이다(12.2 cm)보다 낮다: 입구는 열려 있어 라이다가 안쪽 뒷벽까지 봐야 한다
     add_wall(lip);
     add_box(lip.center_x, lip.center_y, lip.height / 2, lip.half_x * 2, lip.half_y * 2, lip.height, outside);
@@ -715,9 +715,9 @@ void RecyclingWorld::rebuild_obstacle_walls() {
     g->size[2] = kObstacleHeight / 2;
     g->mass = 0.15;
     g->friction[0] = 0.5;
-    g->contype = srf::simulator::kEnvironmentContype;
-    g->conaffinity = srf::simulator::kEnvironmentConaffinity;
-    g->group = srf::simulator::kEnvironmentGroup;
+    g->contype = srf_simulator::kEnvironmentContype;
+    g->conaffinity = srf_simulator::kEnvironmentConaffinity;
+    g->group = srf_simulator::kEnvironmentGroup;
   }
   physics.changed();
   std::string error;
@@ -726,7 +726,7 @@ void RecyclingWorld::rebuild_obstacle_walls() {
     return;
   }
   for (const auto& o : obstacles_) {
-    srf::simulator::Pose3D p;
+    srf_simulator::Pose3D p;
     p.x = o.x;
     p.y = o.y;
     p.z = kObstacleHeight / 2;
@@ -791,8 +791,8 @@ void RecyclingWorld::after_step() {
     const int g1 = d->contact[c].geom[0], g2 = d->contact[c].geom[1];
     if (g1 < 0 || g2 < 0) continue;  // 물품 껍질 (flex) 접촉: 박스 · 벽 감점과 상관없다
     for (const auto& [robot_geom, other_geom] : {std::pair{g1, g2}, std::pair{g2, g1}}) {
-      if (m->geom_group[robot_geom] != srf::simulator::kRobotGroup || other_geom == floor) continue;
-      if (m->geom_group[other_geom] == srf::simulator::kRobotGroup) continue;
+      if (m->geom_group[robot_geom] != srf_simulator::kRobotGroup || other_geom == floor) continue;
+      if (m->geom_group[other_geom] == srf_simulator::kRobotGroup) continue;
       const char* link = mj_id2name(m, mjOBJ_BODY, m->geom_bodyid[robot_geom]);
       if (link != nullptr && kArmTip.count(link)) continue;
       const int other_body = m->geom_bodyid[other_geom];
@@ -983,7 +983,7 @@ void RecyclingWorld::place_items(const std::vector<Category>& list, std::mt19937
     item->sides = 24;
     const auto& main_color = item->parts[item->parts.size() > 1 ? 1 : 0].material.color;
     item->color = {main_color[0], main_color[1], main_color[2]};
-    srf::msgs::Pose2D pose;
+    srf_engine::msgs::Pose2D pose;
     bool ok = false;
     for (int attempt = 0; attempt < 400 && !ok; ++attempt) {
       pose.x = area.min_x + item->radius + 0.02 + unit(rng) * (area.max_x - area.min_x - 2 * (item->radius + 0.02));
@@ -1118,9 +1118,9 @@ std::string RecyclingWorld::truth_json(double time) const {
   return out.str();
 }
 
-srf::msgs::OccupancyGrid RecyclingWorld::truth_map(double resolution) const {
-  srf::msgs::OccupancyGrid grid;
-  grid.header = srf::msgs::Header{0.0, "map"};
+srf_engine::msgs::OccupancyGrid RecyclingWorld::truth_map(double resolution) const {
+  srf_engine::msgs::OccupancyGrid grid;
+  grid.header = srf_engine::msgs::Header{0.0, "map"};
   const double margin = 0.5;
   grid.info.resolution = resolution;
   grid.info.width = static_cast<std::uint32_t>(std::ceil((layout_.hall_x + 2 * margin) / resolution));
@@ -1149,12 +1149,12 @@ srf::msgs::OccupancyGrid RecyclingWorld::truth_map(double resolution) const {
   return grid;
 }
 
-srf::msgs::MapMarkers RecyclingWorld::default_markers() const {
-  using srf::msgs::MapMarker;
-  using srf::msgs::MapZone;
-  srf::msgs::MapMarkers m;
+srf_engine::msgs::MapMarkers RecyclingWorld::default_markers() const {
+  using srf_engine::msgs::MapMarker;
+  using srf_engine::msgs::MapZone;
+  srf_engine::msgs::MapMarkers m;
   const auto marker = [&](const std::string& name, const std::string& kind, double x, double y, double z, double yaw,
-                          srf::msgs::Vector3 scale, std::vector<srf::msgs::KeyValue> properties) {
+                          srf_engine::msgs::Vector3 scale, std::vector<srf_engine::msgs::KeyValue> properties) {
     MapMarker item;
     item.name = name;
     item.kind = kind;
@@ -1165,7 +1165,7 @@ srf::msgs::MapMarkers RecyclingWorld::default_markers() const {
     m.markers.push_back(item);
   };
   const auto rect = [&](const std::string& name, const std::string& kind, const Rect& r,
-                        std::vector<srf::msgs::KeyValue> properties) {
+                        std::vector<srf_engine::msgs::KeyValue> properties) {
     MapZone zone;
     zone.name = name;
     zone.kind = kind;

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_default_ws::sim {
 
@@ -104,7 +104,7 @@ void SimulatorRealSense::render(double time) {
 
   // 로봇 자신의 팔/그리퍼도 카메라에 보여야 한다. World의 퍽/벽만 그리면
   // D435에는 팔이 사라진다.
-  const srf::simulator::RobotState robot_state = robot_.state();
+  const srf_simulator::RobotState robot_state = robot_.state();
 
   const int width = static_cast<int>(width_);
   const int height = static_cast<int>(height_);
@@ -128,17 +128,17 @@ void SimulatorRealSense::render(double time) {
   // 카메라가 자기 몸체(베이스/상판/마운트) 안에 있으면 그 면이 화면을 가득
   // 채운다. 카메라 원점을 품는 visual은 렌더 목록에서 뺀다. 팔/그리퍼는
   // 카메라 밖에 있으므로 그대로 남는다.
-  std::vector<const srf::simulator::RobotVisual*> camera_visuals;
+  std::vector<const srf_simulator::RobotVisual*> camera_visuals;
   camera_visuals.reserve(robot_state.visuals.size());
   for (const auto& visual : robot_state.visuals) {
     const double vx = visual.transform.translation.x;
     const double vy = visual.transform.translation.y;
     bool inside = false;
-    if (visual.type == srf::simulator::RobotVisualType::Cylinder) {
+    if (visual.type == srf_simulator::RobotVisualType::Cylinder) {
       inside = visual.radius > 0.0 &&
                std::hypot(camera_x - vx, camera_y - vy) < visual.radius;
     } else {
-      const double yaw = srf::tfmath::yaw_of(visual.transform.rotation);
+      const double yaw = srf_engine::tfmath::yaw_of(visual.transform.rotation);
       const double c = std::cos(yaw);
       const double s = std::sin(yaw);
       const double local_x = c * (camera_x - vx) + s * (camera_y - vy);
@@ -165,14 +165,14 @@ void SimulatorRealSense::render(double time) {
       const double dy = std::sin(angle);
 
       double best = std::numeric_limits<double>::infinity();
-      const srf::simulator::WorldObject* hit_object = nullptr;
-      const srf::simulator::RobotVisual* hit_visual = nullptr;
+      const srf_simulator::WorldObject* hit_object = nullptr;
+      const srf_simulator::RobotVisual* hit_visual = nullptr;
       bool hit_wall = false;
       bool hit_floor = false;
       double hit_height = 0.0;
 
       for (const auto& wall : world->walls()) {
-        const double t = srf::simulator::ray_hit_box(wall, camera_x, camera_y, dx, dy);
+        const double t = srf_simulator::ray_hit_box(wall, camera_x, camera_y, dx, dy);
         if (!std::isfinite(t) || t >= best) {
           continue;
         }
@@ -189,7 +189,7 @@ void SimulatorRealSense::render(double time) {
         if (object->radius <= 0.0 || object->height <= 0.0) {
           continue;
         }
-        const double t = srf::simulator::ray_hit_circle(
+        const double t = srf_simulator::ray_hit_circle(
             object->pose.x, object->pose.y, object->radius, camera_x, camera_y, dx, dy);
         if (!std::isfinite(t) || t >= best) {
           continue;
@@ -214,16 +214,16 @@ void SimulatorRealSense::render(double time) {
         double t = 0.0;
         double half_z = 0.0;
         bool hit = false;
-        if (visual.type == srf::simulator::RobotVisualType::Cylinder) {
+        if (visual.type == srf_simulator::RobotVisualType::Cylinder) {
           if (visual.radius <= 0.0 || visual.length <= 0.0) {
             continue;
           }
-          t = srf::simulator::ray_hit_circle(vx, vy, visual.radius, camera_x,
+          t = srf_simulator::ray_hit_circle(vx, vy, visual.radius, camera_x,
                                                camera_y, dx, dy);
           hit = std::isfinite(t) && t > 0.0;
           half_z = visual.length * 0.5;
         } else {
-          const double yaw = srf::tfmath::yaw_of(visual.transform.rotation);
+          const double yaw = srf_engine::tfmath::yaw_of(visual.transform.rotation);
           hit = ray_box_2d(vx, vy, yaw, visual.size[0], visual.size[1], camera_x,
                            camera_y, dx, dy, t);
           half_z = visual.size[2] * 0.5;

@@ -24,32 +24,32 @@
 #include <utility>
 #include <vector>
 
-#include "srf/util/args.hpp"
-#include "srf/util/env.hpp"
+#include "srf_engine/util/args.hpp"
+#include "srf_engine/util/env.hpp"
 #include "srf/bag/recorder.hpp"
-#include "srf/context.hpp"
+#include "srf_engine/context.hpp"
 #ifdef SRF_RECYCLING_WS_WITH_ROS2
-#include "srf/bridges/ros2/ros2_bridge.hpp"
+#include "ros2_bridge_srf/ros2_bridge.hpp"
 #endif
-#include "srf/msgs.hpp"
-#include "srf/manipulation/move_group.hpp"
-#include "srf/qos.hpp"
-#include "srf/nodes/cartographer.hpp"
-#include "srf/nav/collision_monitor.hpp"
-#include "srf/nodes/ekf.hpp"
-#include "srf/nav/map_catalog.hpp"
-#include "srf/nav/map_saver.hpp"
-#include "srf/nav/map_server.hpp"
-#include "srf/nav/behavior_server.hpp"
-#include "srf/nav/bt_navigator.hpp"
-#include "srf/nav/controller_server.hpp"
-#include "srf/nav/costmap/costmap_2d_ros.hpp"
-#include "srf/nav/planner_server.hpp"
-#include "srf/nodes/robot_state_publisher.hpp"
-#include "srf/nodes/twist_mux.hpp"
-#include "srf/nav/velocity_smoother.hpp"
-#include "srf/control/controller_manager.hpp"
-#include "srf/time/time.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_manipulation/move_group.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/nodes/cartographer.hpp"
+#include "srf_nav/collision_monitor.hpp"
+#include "srf_engine/nodes/ekf.hpp"
+#include "srf_nav/map_catalog.hpp"
+#include "srf_nav/map_saver.hpp"
+#include "srf_nav/map_server.hpp"
+#include "srf_nav/behavior_server.hpp"
+#include "srf_nav/bt_navigator.hpp"
+#include "srf_nav/controller_server.hpp"
+#include "srf_nav/costmap/costmap_2d_ros.hpp"
+#include "srf_nav/planner_server.hpp"
+#include "srf_engine/nodes/robot_state_publisher.hpp"
+#include "srf_engine/nodes/twist_mux.hpp"
+#include "srf_nav/velocity_smoother.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/time/time.hpp"
 
 #include "engine.hpp"
 #include "run.hpp"
@@ -137,12 +137,12 @@ void usage() {
 namespace srf_recycling_ws {
 
 int run_engine(int argc, char** argv, const std::string& default_profile) {
-  const srf::Args args(argc, argv);
+  const srf_engine::Args args(argc, argv);
   if (args.help()) {
     usage();
     return 0;
   }
-  std::string profile = args.get("--profile", srf::env::get("SRF_RECYCLING_WS_PROFILE", default_profile));
+  std::string profile = args.get("--profile", srf_engine::env::get("SRF_RECYCLING_WS_PROFILE", default_profile));
   if (profile.empty()) profile = default_profile;
   if (profile != "full" && profile != "data-maker") {
     std::cerr << "[srf_recycling_ws] 모르는 profile: " << profile << " (full|data-maker)\n";
@@ -161,11 +161,11 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     }
     return names;
   };
-  const auto disabled = parse_names(args.get("--disable", srf::env::get("SRF_RECYCLING_WS_DISABLE", "")));
-  const auto enabled = parse_names(args.get("--enable", srf::env::get("SRF_RECYCLING_WS_ENABLE", "")));
+  const auto disabled = parse_names(args.get("--disable", srf_engine::env::get("SRF_RECYCLING_WS_DISABLE", "")));
+  const auto enabled = parse_names(args.get("--enable", srf_engine::env::get("SRF_RECYCLING_WS_ENABLE", "")));
   std::printf("[srf_recycling_ws] profile=%s disable=%s enable=%s\n", profile.c_str(),
-              args.get("--disable", srf::env::get("SRF_RECYCLING_WS_DISABLE", "")).c_str(),
-              args.get("--enable", srf::env::get("SRF_RECYCLING_WS_ENABLE", "")).c_str());
+              args.get("--disable", srf_engine::env::get("SRF_RECYCLING_WS_DISABLE", "")).c_str(),
+              args.get("--enable", srf_engine::env::get("SRF_RECYCLING_WS_ENABLE", "")).c_str());
   // 인자 > 환경 변수 > 기본값
   std::string opencr_port;
   std::string lidar_port;
@@ -198,14 +198,14 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   int camera_depth_decimation = 1;  // depth 640x360 그대로 (color 와 같은 크기 — 그래도 렌즈 자리가 달라 정렬은 따로 한다)
   int executor_threads = 10;
   try {
-    opencr_port = args.get("--opencr", srf::env::get("OPENCR_PORT", "/dev/opencr"));
-    lidar_port = args.get("--lidar", srf::env::get("LIDAR_PORT", ""));
+    opencr_port = args.get("--opencr", srf_engine::env::get("OPENCR_PORT", "/dev/opencr"));
+    lidar_port = args.get("--lidar", srf_engine::env::get("LIDAR_PORT", ""));
     urdf_path = args.get("--urdf", SRF_RECYCLING_WS_URDF_PATH);
-    maps_dir = args.get("--maps", srf::env::get("SRF_RECYCLING_WS_MAPS_DIR", SRF_RECYCLING_WS_MAPS_DIR));
+    maps_dir = args.get("--maps", srf_engine::env::get("SRF_RECYCLING_WS_MAPS_DIR", SRF_RECYCLING_WS_MAPS_DIR));
     startup_map = args.get("--map", std::string());  // 없으면 마지막 지도 (maps/map.json)
-    server_port = args.get("--port", srf::env::get("SRF_RECYCLING_WS_SERVER_PORT", 9000));
+    server_port = args.get("--port", srf_engine::env::get("SRF_RECYCLING_WS_SERVER_PORT", 9000));
     enable_lidar = !args.flag("--no-lidar");
-    enable_camera = srf::env::flag("SRF_RECYCLING_WS_CAMERA", true) && !args.flag("--no-camera");
+    enable_camera = srf_engine::env::flag("SRF_RECYCLING_WS_CAMERA", true) && !args.flag("--no-camera");
     slam = args.flag("--slam");
     if (data_maker) {
       // 데이터 수집: 라이다·지도·SLAM 없이 주행·매니플레이터·카메라만.
@@ -220,18 +220,18 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     set_local("lidar", enable_lidar);
     set_local("camera", enable_camera);
     set_local("slam", slam);
-    enable_ros2 = srf::env::flag("SRF_RECYCLING_WS_ROS2", false) || args.flag("--ros2");
+    enable_ros2 = srf_engine::env::flag("SRF_RECYCLING_WS_ROS2", false) || args.flag("--ros2");
     record_path = args.get("--record", "");
-    token = args.get("--token", srf::env::get("SRF_RECYCLING_WS_TOKEN", ""));
-    announce = srf::env::flag("SRF_RECYCLING_WS_ANNOUNCE", true) && !args.flag("--no-announce");
-    ros2_namespace = args.get("--ros2-namespace", srf::env::get("SRF_RECYCLING_WS_ROS2_NAMESPACE", ""));
-    scan_topic = args.get("--scan-topic", srf::env::get("SRF_RECYCLING_WS_SCAN_TOPIC", "scan"));
-    imu_topic = args.get("--imu-topic", srf::env::get("SRF_RECYCLING_WS_IMU_TOPIC", "imu"));
-    camera_serial = args.get("--camera-serial", srf::env::get("SRF_RECYCLING_WS_CAMERA_SERIAL", ""));
+    token = args.get("--token", srf_engine::env::get("SRF_RECYCLING_WS_TOKEN", ""));
+    announce = srf_engine::env::flag("SRF_RECYCLING_WS_ANNOUNCE", true) && !args.flag("--no-announce");
+    ros2_namespace = args.get("--ros2-namespace", srf_engine::env::get("SRF_RECYCLING_WS_ROS2_NAMESPACE", ""));
+    scan_topic = args.get("--scan-topic", srf_engine::env::get("SRF_RECYCLING_WS_SCAN_TOPIC", "scan"));
+    imu_topic = args.get("--imu-topic", srf_engine::env::get("SRF_RECYCLING_WS_IMU_TOPIC", "imu"));
+    camera_serial = args.get("--camera-serial", srf_engine::env::get("SRF_RECYCLING_WS_CAMERA_SERIAL", ""));
     scan_rate = args.get("--scan-rate", scan_rate);
     imu_rate = args.get("--imu-rate", imu_rate);
-    camera_rate = args.get("--camera-rate", srf::env::get("SRF_RECYCLING_WS_CAMERA_RATE", camera_rate));
-    camera_depth_rate = args.get("--camera-depth-rate", srf::env::get("SRF_RECYCLING_WS_CAMERA_DEPTH_RATE", camera_depth_rate));
+    camera_rate = args.get("--camera-rate", srf_engine::env::get("SRF_RECYCLING_WS_CAMERA_RATE", camera_rate));
+    camera_depth_rate = args.get("--camera-depth-rate", srf_engine::env::get("SRF_RECYCLING_WS_CAMERA_DEPTH_RATE", camera_depth_rate));
     camera_width = args.get("--camera-width", camera_width);
     camera_height = args.get("--camera-height", camera_height);
     camera_color_width = args.get("--camera-color-width", camera_color_width);
@@ -240,7 +240,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     camera_quality = args.get("--camera-quality", camera_quality);
     camera_color_decimation = args.get("--camera-color-decimation", camera_color_decimation);
     camera_depth_decimation = args.get("--camera-depth-decimation", camera_depth_decimation);
-    executor_threads = args.get("--executor-threads", srf::env::get("SRF_RECYCLING_WS_EXECUTOR_THREADS", executor_threads));
+    executor_threads = args.get("--executor-threads", srf_engine::env::get("SRF_RECYCLING_WS_EXECUTOR_THREADS", executor_threads));
   } catch (const std::invalid_argument& error) {
     std::cerr << "[srf_recycling_ws] " << error.what() << "\n";
     usage();
@@ -269,10 +269,10 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   std::signal(SIGINT, request_stop);
   std::signal(SIGTERM, request_stop);
 
-  srf::Context::Options options;
+  srf_engine::Context::Options options;
   options.name = "srf_recycling_ws";
   options.executor_threads = static_cast<std::size_t>(executor_threads);
-  options.time_source = std::make_shared<srf::SystemTimeSource>();
+  options.time_source = std::make_shared<srf_engine::SystemTimeSource>();
   if (server_port > 0) {
     options.network.name = "srf_recycling_ws";
     options.network.host = "0.0.0.0";
@@ -285,7 +285,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     options.network.fragment_threshold = 32 * 1024;
     options.network.socket_send_buffer = 128 * 1024;
   }
-  srf::Context context(options);
+  srf_engine::Context context(options);
 
   // bag 녹화: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽도 담는다.
   std::unique_ptr<srf::bag::Recorder> recorder;
@@ -298,9 +298,9 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
 
   // ROS 2 브리지: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽(map, tf_static)도 넘긴다.
 #ifdef SRF_RECYCLING_WS_WITH_ROS2
-  std::unique_ptr<srf::ros2::Ros2Bridge> ros2_bridge;
+  std::unique_ptr<ros2_bridge_srf::Ros2Bridge> ros2_bridge;
   if (enable_ros2) {
-    srf::ros2::Ros2BridgeOptions bridge_options;
+    ros2_bridge_srf::Ros2BridgeOptions bridge_options;
     bridge_options.ros_namespace = ros2_namespace;
     for (auto& route : bridge_options.topics) {
       if (route.topic == "cmd_vel") {
@@ -309,7 +309,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
         route.topic = "cmd_vel_teleop";
       }
     }
-    ros2_bridge = std::make_unique<srf::ros2::Ros2Bridge>(std::move(bridge_options));
+    ros2_bridge = std::make_unique<ros2_bridge_srf::Ros2Bridge>(std::move(bridge_options));
     ros2_bridge->start(context);
     std::printf("[srf_recycling_ws] ROS 2 bridge: on (namespace '%s')\n", ros2_namespace.c_str());
   }
@@ -370,7 +370,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   engine_options.maps_dir = maps_dir;
   // 영속: 스케줄 (artifacts/schedule/), 마지막 지도·위치 (maps/map.json) — 다시 켜면 그 지도·그 자리에서 이어서
   engine_options.schedule_dir =
-      srf::env::get("SRF_RECYCLING_WS_SCHEDULE_DIR", (std::filesystem::path(maps_dir) / ".." / "schedule").lexically_normal().string());
+      srf_engine::env::get("SRF_RECYCLING_WS_SCHEDULE_DIR", (std::filesystem::path(maps_dir) / ".." / "schedule").lexically_normal().string());
   engine_options.map_state_file = (std::filesystem::path(maps_dir) / "map.json").lexically_normal().string();
   engine_options.map_restore = "map_and_pose";
   engine_options.startup_map = startup_map;
@@ -389,7 +389,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   engine_options.camera_period = 1.0 / camera_rate;
   engine_options.camera_depth_period = 1.0 / camera_depth_rate;
   // 검출기 서버는 Pi 밖(PC)에서 돌릴 수 있다.
-  engine_options.detect_url = srf::env::get("SRF_RECYCLING_WS_DETECT_URL", engine_options.detect_url);
+  engine_options.detect_url = srf_engine::env::get("SRF_RECYCLING_WS_DETECT_URL", engine_options.detect_url);
   if (data_maker) {
     // data-maker/engines/engine-pi: 엔진 라이브러리의 노드 조합만 바꾼다.
     engine_options.enable_moveit = false;

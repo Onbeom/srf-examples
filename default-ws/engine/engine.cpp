@@ -15,28 +15,28 @@
 #include <utility>
 #include <vector>
 
-#include "srf/control/control_manager.hpp"
-#include "srf/control/controller_manager.hpp"
-#include "srf/nodes/cartographer.hpp"
-#include "srf/nav/collision_monitor.hpp"
-#include "srf/nodes/ekf.hpp"
-#include "srf/nav/map_catalog.hpp"
-#include "srf/nav/map_saver.hpp"
-#include "srf/nodes/map/map_marker.hpp"
-#include "srf/nav/map_server.hpp"
-#include "srf/manipulation/move_group.hpp"
-#include "srf/nav/behavior_server.hpp"
-#include "srf/nav/bt_navigator.hpp"
-#include "srf/nav/controller_server.hpp"
-#include "srf/nav/costmap/costmap_2d_ros.hpp"
-#include "srf/nav/planner_server.hpp"
-#include "srf/nodes/robot_state_publisher.hpp"
-#include "srf/nodes/twist_mux.hpp"
-#include "srf/nav/velocity_smoother.hpp"
-#include "srf/msgs.hpp"
-#include "srf/qos.hpp"
-#include "srf/sensor/sensor_manager.hpp"
-#include "srf/urdf.hpp"
+#include "srf_engine/control/control_manager.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/nodes/cartographer.hpp"
+#include "srf_nav/collision_monitor.hpp"
+#include "srf_engine/nodes/ekf.hpp"
+#include "srf_nav/map_catalog.hpp"
+#include "srf_nav/map_saver.hpp"
+#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_nav/map_server.hpp"
+#include "srf_manipulation/move_group.hpp"
+#include "srf_nav/behavior_server.hpp"
+#include "srf_nav/bt_navigator.hpp"
+#include "srf_nav/controller_server.hpp"
+#include "srf_nav/costmap/costmap_2d_ros.hpp"
+#include "srf_nav/planner_server.hpp"
+#include "srf_engine/nodes/robot_state_publisher.hpp"
+#include "srf_engine/nodes/twist_mux.hpp"
+#include "srf_nav/velocity_smoother.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/urdf.hpp"
 
 #include "opencr_srf/opencr_control.hpp"
 #include "opencr_srf/opencr_node.hpp"
@@ -87,14 +87,14 @@ std::vector<bool> ekf_config(std::initializer_list<int> enabled) {
 // 실시간 카메라/TCP 위치는 AiContextNode가 TF로 따로 채운다.
 RobotGeometry measure_robot_geometry(const std::string& text) {
   RobotGeometry geometry;
-  srf::UrdfRobot robot;
+  srf_engine::UrdfRobot robot;
   try {
-    robot = srf::parse_urdf(text);
+    robot = srf_engine::parse_urdf(text);
   } catch (const std::exception&) {
     return geometry;
   }
 
-  std::map<std::string, const srf::UrdfJoint*> parent_joint;
+  std::map<std::string, const srf_engine::UrdfJoint*> parent_joint;
   for (const auto& joint : robot.joints) {
     parent_joint[joint.child] = &joint;
   }
@@ -122,7 +122,7 @@ RobotGeometry measure_robot_geometry(const std::string& text) {
   // 몸체(footprint/height)는 base_link 충돌 박스와 base_scan까지의 고정 체인에서 구한다.
   if (const auto* base = robot.find_link("base_link")) {
     for (const auto& collision : base->collisions) {
-      if (collision.geometry.type != srf::UrdfGeometryType::Box) {
+      if (collision.geometry.type != srf_engine::UrdfGeometryType::Box) {
         continue;
       }
       geometry.footprint[0] = collision.geometry.size[0];
@@ -137,7 +137,7 @@ RobotGeometry measure_robot_geometry(const std::string& text) {
       continue;
     }
     for (const auto& collision : link->collisions) {
-      if (collision.geometry.type != srf::UrdfGeometryType::Box) {
+      if (collision.geometry.type != srf_engine::UrdfGeometryType::Box) {
         continue;
       }
       const double top = link_offset(link->name)[2] + collision.xyz[2] +
@@ -157,7 +157,7 @@ RobotGeometry measure_robot_geometry(const std::string& text) {
   double reach = 0.0;
   std::string current = "link1";
   for (int depth = 0; depth < 16; ++depth) {
-    const srf::UrdfJoint* next = nullptr;
+    const srf_engine::UrdfJoint* next = nullptr;
     for (const auto& joint : robot.joints) {
       if (joint.parent == current && joint.movable()) {
         next = &joint;
@@ -172,7 +172,7 @@ RobotGeometry measure_robot_geometry(const std::string& text) {
   }
   if (const auto* tip = robot.find_link("gripper_left_link")) {
     for (const auto& collision : tip->collisions) {
-      if (collision.geometry.type == srf::UrdfGeometryType::Box) {
+      if (collision.geometry.type == srf_engine::UrdfGeometryType::Box) {
         reach += collision.xyz[0] + collision.geometry.size[0] * 0.5;
         break;
       }
@@ -187,7 +187,7 @@ RobotGeometry measure_robot_geometry(const std::string& text) {
 
 }  // namespace
 
-Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar,
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar,
                EngineOptions options, realsense_srf::RealSenseCamera* camera)
     : context_(context), opencr_(opencr), lidar_(lidar), camera_(camera),
       options_(std::move(options)), urdf_(read_text(options_.urdf_path)) {
@@ -198,7 +198,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   // 하드웨어 드라이버 노드: 만들면 장치를 켜고 자기 Sensor · Control 을 context 의 매니저에 붙인다 (실기 · 시뮬 대역 같은 노드)
   opencr_node_ = std::make_unique<opencr_srf::OpenCrNode>(
       context_, opencr_, "opencr",
-      std::map<std::string, srf::ParamValue>{{"wheel_radius", options_.wheel_radius},
+      std::map<std::string, srf_engine::ParamValue>{{"wheel_radius", options_.wheel_radius},
                                              {"wheel_separation", options_.wheel_separation},
                                              {"control_read_period", options_.control_read_period},
                                              {"control_write_period", options_.control_write_period},
@@ -208,7 +208,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   if (lidar_ != nullptr) {
     lds_node_ = std::make_unique<lds03_srf::Lds03Node>(
         context_, *lidar_, "lds03",
-        std::map<std::string, srf::ParamValue>{{"topic", options_.scan_topic},
+        std::map<std::string, srf_engine::ParamValue>{{"topic", options_.scan_topic},
                                                {"frame_id", options_.scan_frame},
                                                {"period", options_.scan_period},
                                                {"body_filter", !options_.lidar_body_box.empty()},
@@ -218,7 +218,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   if (camera_ != nullptr && options_.enable_camera) {
     realsense_node_ = std::make_unique<realsense_srf::RealSenseNode>(
         context_, *camera_, "realsense",
-        std::map<std::string, srf::ParamValue>{{"color_topic", options_.camera_color_topic},
+        std::map<std::string, srf_engine::ParamValue>{{"color_topic", options_.camera_color_topic},
                                                {"depth_topic", options_.camera_depth_topic},
                                                {"color_frame", options_.camera_color_frame},
                                                {"depth_frame", options_.camera_depth_frame},
@@ -278,7 +278,7 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
     controller_plugins.push_back("joint_trajectory_controller");
     controller_plugins.push_back("arm_command_controller");
   }
-  std::map<std::string, srf::ParamValue> controller_params{
+  std::map<std::string, srf_engine::ParamValue> controller_params{
       {"update_rate", 100.0},
       {"controller_plugins", controller_plugins},
       {"joint_state_broadcaster.type",
@@ -315,27 +315,27 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
     controller_params.erase("arm_command_controller.command_topic");
     controller_params.erase("arm_command_controller.auto_activate");
   }
-  controller_manager_ = std::make_unique<srf::control::ControllerManager>(
+  controller_manager_ = std::make_unique<srf_engine::control::ControllerManager>(
       context_, "controller_manager", controller_params, opencr_node_->control());
 
-  ekf_ = std::make_unique<srf::nodes::Ekf>(
+  ekf_ = std::make_unique<srf_engine::nodes::Ekf>(
       context_, "ekf_filter_node",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"odom0", std::string("odom")},
           {"odom0_config", ekf_config({5, 6, 11})},
           {"frequency", 50.0},
           {"publish_tf", true}});
 
   if (options_.enable_robot_state_publisher) {
-    robot_state_ = std::make_unique<srf::nodes::RobotStatePublisher>(
+    robot_state_ = std::make_unique<srf_engine::nodes::RobotStatePublisher>(
         context_, "robot_state_publisher",
-        std::map<std::string, srf::ParamValue>{{"robot_description", urdf_}});
+        std::map<std::string, srf_engine::ParamValue>{{"robot_description", urdf_}});
   }
 
   if (options_.enable_moveit) {
-    move_group_ = std::make_unique<srf::manipulation::MoveGroup>(
+    move_group_ = std::make_unique<srf_manipulation::MoveGroup>(
         context_, "move_group",
-        std::map<std::string, srf::ParamValue>{
+        std::map<std::string, srf_engine::ParamValue>{
             {"base_link", std::string("base_link")},
             {"tip_link", std::string("end_effector_link")},
             {"joint_names", std::vector<std::string>{"joint1", "joint2", "joint3", "joint4"}},
@@ -354,9 +354,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
   }
 
   if (options_.enable_map) {
-    cartographer_ = std::make_unique<srf::nodes::Cartographer>(
+    cartographer_ = std::make_unique<srf_engine::nodes::Cartographer>(
         context_, "cartographer_node",
-        std::map<std::string, srf::ParamValue>{
+        std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
             {"match_every", std::int64_t{1}},
             {"num_matching_points", std::int64_t{20}},
@@ -365,26 +365,26 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
             {"map_publish_period_sec", 2.0},
             {"tf_publish_period_sec", 0.02},
             {"tf_smoothing", 0.35}});
-    map_server_ = std::make_unique<srf::nav::MapServer>(
+    map_server_ = std::make_unique<srf_nav::MapServer>(
         context_, "map_server",
-        std::map<std::string, srf::ParamValue>{{"maps_directory", options_.maps_dir}});
-    map_saver_ = std::make_unique<srf::nav::MapSaver>(
+        std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
+    map_saver_ = std::make_unique<srf_nav::MapSaver>(
         context_, "map_saver",
-        std::map<std::string, srf::ParamValue>{{"maps_directory", options_.maps_dir}});
+        std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
-    map_marker_ = std::make_unique<srf::nodes::MapMarker>(context_, "map_marker");
-    map_catalog_ = std::make_unique<srf::nav::MapCatalog>(
+    map_marker_ = std::make_unique<srf_engine::nodes::MapMarker>(context_, "map_marker");
+    map_catalog_ = std::make_unique<srf_nav::MapCatalog>(
         context_, "map_catalog",
-        std::map<std::string, srf::ParamValue>{
+        std::map<std::string, srf_engine::ParamValue>{
             {"maps_directory", options_.maps_dir},
             {"map_server", std::string("map_server")},
             {"map_saver", std::string("map_saver")},
             {"list_period", 1.0}});
   }
 
-  global_costmap_ = std::make_unique<srf::nav::Costmap2DROS>(
+  global_costmap_ = std::make_unique<srf_nav::Costmap2DROS>(
       context_, "global_costmap",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"global_frame", std::string("map")},
           {"robot_base_frame", std::string("base_footprint")},
           // keepout_filter·speed_filter: 지도 마커의 keepout·speed 구역 (Nav2 costmap filter 대응)
@@ -393,9 +393,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"robot_radius", 0.22},
           {"inflation_radius", 0.55},
           {"cost_scaling_factor", 3.0}});
-  local_costmap_ = std::make_unique<srf::nav::Costmap2DROS>(
+  local_costmap_ = std::make_unique<srf_nav::Costmap2DROS>(
       context_, "local_costmap",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"global_frame", std::string("odom")},
           {"robot_base_frame", std::string("base_footprint")},
           {"plugins", std::vector<std::string>{"obstacle_layer", "keepout_filter", "inflation_layer"}},
@@ -412,9 +412,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"inflation_radius", 0.35},
           {"cost_scaling_factor", 3.0}});
 
-  planner_ = std::make_unique<srf::nav::PlannerServer>(
+  planner_ = std::make_unique<srf_nav::PlannerServer>(
       context_, *global_costmap_, "planner_server",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"planner_plugins", std::vector<std::string>{"GridBased", "Theta", "Smac2D",
                                                        "SmacHybrid"}},
           {"GridBased.plugin", std::string("nav2_navfn_planner::NavfnPlanner")},
@@ -423,8 +423,8 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"SmacHybrid.plugin", std::string("nav2_smac_planner::SmacPlannerHybrid")},
           {"SmacHybrid.minimum_turning_radius", 0.2}});
 
-  srf::nav::ControllerRegistry controller_registry =
-      srf::nav::builtin_controllers();
+  srf_nav::ControllerRegistry controller_registry =
+      srf_nav::builtin_controllers();
   std::string follow_plugin =
       "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController";
 #ifdef SRF_DEFAULT_WS_ENABLE_RL_NAV
@@ -434,9 +434,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
     follow_plugin = "rl_nav_controller::RlNavController";
   }
 #endif
-  controller_ = std::make_unique<srf::nav::ControllerServer>(
+  controller_ = std::make_unique<srf_nav::ControllerServer>(
       context_, *local_costmap_, "controller_server",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"controller_plugins", std::vector<std::string>{"FollowPath"}},
           {"FollowPath.plugin", follow_plugin},
           {"FollowPath.desired_linear_vel", 0.20},
@@ -450,16 +450,16 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"max_linear_accel", 0.0},
           {"max_angular_accel", 0.0}},
       controller_registry);
-  behavior_ = std::make_unique<srf::nav::BehaviorServer>(
-      context_, "behavior_server", std::map<std::string, srf::ParamValue>{{"cmd_vel_topic", std::string("cmd_vel_nav")}});
-  bt_navigator_ = std::make_unique<srf::nav::BtNavigator>(
+  behavior_ = std::make_unique<srf_nav::BehaviorServer>(
+      context_, "behavior_server", std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_topic", std::string("cmd_vel_nav")}});
+  bt_navigator_ = std::make_unique<srf_nav::BtNavigator>(
       context_, "bt_navigator",
-      std::map<std::string, srf::ParamValue>{{"replanning_period", 1.0},
+      std::map<std::string, srf_engine::ParamValue>{{"replanning_period", 1.0},
                                                {"number_of_recoveries", std::int64_t{3}},
                                                {"recovery_backup", true}});
-  mux_ = std::make_unique<srf::nodes::TwistMux>(
+  mux_ = std::make_unique<srf_engine::nodes::TwistMux>(
       context_, "twist_mux",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_out", std::string("cmd_vel_mux")},
           {"topics", std::vector<std::string>{"navigation", "teleop"}},
           {"navigation.topic", std::string("cmd_vel_nav")},
@@ -468,9 +468,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"teleop.topic", std::string("cmd_vel_teleop")},
           {"teleop.priority", std::int64_t{100}},
           {"teleop.timeout", 0.5}});
-  smoother_ = std::make_unique<srf::nav::VelocitySmoother>(
+  smoother_ = std::make_unique<srf_nav::VelocitySmoother>(
       context_, "velocity_smoother",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_mux")},
           {"cmd_vel_out_topic", std::string("cmd_vel_smoothed")},
           {"max_linear_accel", 0.5},
@@ -479,9 +479,9 @@ Engine::Engine(srf::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_sr
           {"max_angular_speed", 1.82},
           {"frequency", 100.0},
           {"input_timeout", 0.5}});
-  collision_ = std::make_unique<srf::nav::CollisionMonitor>(
+  collision_ = std::make_unique<srf_nav::CollisionMonitor>(
       context_, "collision_monitor",
-      std::map<std::string, srf::ParamValue>{
+      std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_smoothed")},
           {"cmd_vel_out_topic", std::string("cmd_vel")},
           {"PolygonSlow.slowdown_ratio", 0.6},
@@ -545,8 +545,8 @@ void Engine::publish_ai_info() {
       << ",\"source\":\"camera/color+depth\"},"
       << "\"services\":{\"command\":\"llm/command\",\"pick\":\"pick/command\","
       << "\"nav\":\"nav/hide|nav/approach\",\"vlm\":\"vlm/query\",\"vla\":\"vla/command\"}}";
-  context_.topics().publish<srf::msgs::String>(
-      "ai_info", srf::msgs::String{out.str()}, srf::QOS_LATCHED);
+  context_.topics().publish<srf_engine::msgs::String>(
+      "ai_info", srf_engine::msgs::String{out.str()}, srf_engine::QOS_LATCHED);
 }
 
 bool Engine::is_connected() const {

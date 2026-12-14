@@ -8,10 +8,10 @@
 #include <thread>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/tf/tf.hpp"
-#include "srf/tf/tf_ros.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/tf/tf.hpp"
+#include "srf_engine/tf/tf_ros.hpp"
 
 namespace srf_default_ws {
 
@@ -47,9 +47,9 @@ struct AiServerHealth {
 // TF는 robot_state_publisher가 소유한다. 이 노드는 그 canonical 토픽들을
 // 읽어 하나의 JSON으로 조합만 하며 OpenCR/LDS/카메라를 직접 제어하지 않는다.
 // topic: robot_context (String JSON, 5Hz)
-class AiContextNode final : public srf::Node {
+class AiContextNode final : public srf_engine::Node {
  public:
-  AiContextNode(srf::Context& context, std::string scan_topic,
+  AiContextNode(srf_engine::Context& context, std::string scan_topic,
                 std::string color_topic, std::string depth_topic,
                 RobotGeometry geometry = {}, AiServerConfig servers = {});
   ~AiContextNode() override;
@@ -126,17 +126,17 @@ class AiContextNode final : public srf::Node {
   double battery_voltage_ = 0.0;
   double battery_percent_ = 0.0;
 
-  srf::Buffer tf_buffer_;
-  std::unique_ptr<srf::TransformListener> tf_listener_;
+  srf_engine::Buffer tf_buffer_;
+  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
 
-  srf::Subscription<srf::msgs::Odometry> odom_subscription_;
-  srf::Subscription<srf::msgs::LaserScan> scan_subscription_;
-  srf::Subscription<srf::msgs::JointState> joint_subscription_;
-  srf::Subscription<srf::msgs::String> arm_status_subscription_;
-  srf::Subscription<srf::msgs::DiagnosticArray> diagnostics_subscription_;
-  srf::Subscription<srf::msgs::Image> color_subscription_;
-  srf::Subscription<srf::msgs::Image> depth_subscription_;
-  srf::Timer timer_;
+  srf_engine::Subscription<srf_engine::msgs::Odometry> odom_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::LaserScan> scan_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::JointState> joint_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> arm_status_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::DiagnosticArray> diagnostics_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Image> depth_subscription_;
+  srf_engine::Timer timer_;
 };
 
 }  // namespace srf_default_ws

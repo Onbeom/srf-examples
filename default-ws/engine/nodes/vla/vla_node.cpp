@@ -12,13 +12,13 @@
 #include <utility>
 #include <vector>
 
-#include "srf/control/controller_manager.hpp"
-#include "srf/msgs.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/msgs.hpp"
 
-#include "srf/util/base64.hpp"
-#include "srf/util/http.hpp"
-#include "srf/util/json.hpp"
-#include "srf/util/strings.hpp"
+#include "srf_engine/util/base64.hpp"
+#include "srf_engine/util/http.hpp"
+#include "srf_engine/util/json.hpp"
+#include "srf_engine/util/strings.hpp"
 
 namespace srf_default_ws {
 
@@ -40,10 +40,10 @@ constexpr std::array<JointLimit, 5> kJointLimits{{
     {-0.010, 0.019},
 }};
 
-using Fields = std::initializer_list<std::pair<const char*, srf::Json>>;
+using Fields = std::initializer_list<std::pair<const char*, srf_engine::Json>>;
 
-srf::Json fields(Fields items) {
-  srf::Json out = srf::Json::object();
+srf_engine::Json fields(Fields items) {
+  srf_engine::Json out = srf_engine::Json::object();
   for (const auto& [key, value] : items) out[key] = value;
   return out;
 }
@@ -52,7 +52,7 @@ srf::Json fields(Fields items) {
 
 }  // namespace
 
-VlaNode::VlaNode(srf::Context& context, std::string url, std::string camera_topic,
+VlaNode::VlaNode(srf_engine::Context& context, std::string url, std::string camera_topic,
                  double period_s, double timeout_s, std::size_t replan_steps)
     : Node(context, "vla"),
       url_(std::move(url)),
@@ -60,14 +60,14 @@ VlaNode::VlaNode(srf::Context& context, std::string url, std::string camera_topi
       period_s_(period_s > 0.0 ? period_s : 0.25),
       timeout_s_(timeout_s > 0.0 ? timeout_s : 180.0),
       replan_steps_(replan_steps) {
-  camera_subscription_ = subscribe<srf::msgs::Image>(
-      camera_topic_, [this](const srf::msgs::Image& message) {
+  camera_subscription_ = subscribe<srf_engine::msgs::Image>(
+      camera_topic_, [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(image_mutex_);
         image_ = message;
         image_seen_ = true;
       });
-  joint_subscription_ = subscribe<srf::msgs::JointState>(
-      "joint_states", [this](const srf::msgs::JointState& message) {
+  joint_subscription_ = subscribe<srf_engine::msgs::JointState>(
+      "joint_states", [this](const srf_engine::msgs::JointState& message) {
         std::array<double, 5> values{};
         std::array<bool, 5> seen{};
         for (std::size_t index = 0; index < message.name.size() &&
@@ -89,25 +89,25 @@ VlaNode::VlaNode(srf::Context& context, std::string url, std::string camera_topi
         joints_ = values;
         joints_seen_ = true;
       });
-  context_subscription_ = subscribe<srf::msgs::String>(
-      "robot_context", [this](const srf::msgs::String& message) {
+  context_subscription_ = subscribe<srf_engine::msgs::String>(
+      "robot_context", [this](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(context_mutex_);
         robot_context_ = message.data;
       });
-  odom_subscription_ = subscribe<srf::msgs::Odometry>(
-      "odom", [this](const srf::msgs::Odometry& message) {
+  odom_subscription_ = subscribe<srf_engine::msgs::Odometry>(
+      "odom", [this](const srf_engine::msgs::Odometry& message) {
         std::lock_guard<std::mutex> lock(odom_mutex_);
         linear_ = message.twist.twist.linear.x;
         yaw_rate_ = message.twist.twist.angular.z;
         odom_seen_ = true;
       });
   timer_ = create_timer(period_s_, [this] { tick(); });
-  create_service<srf::msgs::String, srf::msgs::String>(
-      "vla/command", [this](const srf::msgs::String& request) {
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "vla/command", [this](const srf_engine::msgs::String& request) {
         return handle_command(request);
       });
-  create_service<srf::msgs::TriggerRequest, srf::msgs::TriggerResponse>(
-      "vla/stop", [this](const srf::msgs::TriggerRequest& request) {
+  create_service<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(
+      "vla/stop", [this](const srf_engine::msgs::TriggerRequest& request) {
         return handle_stop(request);
       });
   worker_ = std::thread([this] { worker_loop(); });
@@ -130,14 +130,14 @@ VlaNode::~VlaNode() {
   shutdown();
 }
 
-srf::msgs::String VlaNode::handle_command(const srf::msgs::String& request) {
-  std::string target = srf::Json::parse(request.data).value_or(srf::Json())["target"].as_string();
+srf_engine::msgs::String VlaNode::handle_command(const srf_engine::msgs::String& request) {
+  std::string target = srf_engine::Json::parse(request.data).value_or(srf_engine::Json())["target"].as_string();
   if (target.empty()) {
     target = request.data.empty() ? "red block" : request.data;
   }
   std::lock_guard<std::mutex> lock(mutex_);
   if (pending_ || plan_active_) {
-    return srf::msgs::String{
+    return srf_engine::msgs::String{
         R"({"accepted":false,"error":"VLA busy","stage":"busy"})"};
   }
   pending_ = true;
@@ -146,14 +146,14 @@ srf::msgs::String VlaNode::handle_command(const srf::msgs::String& request) {
   cancel_ = false;
   const std::uint64_t id = pending_id_;
   condition_.notify_one();
-  return srf::msgs::String{"{\"accepted\":true,\"request_id\":" +
+  return srf_engine::msgs::String{"{\"accepted\":true,\"request_id\":" +
                              std::to_string(id) + "}"};
 }
 
-srf::msgs::TriggerResponse VlaNode::handle_stop(
-    const srf::msgs::TriggerRequest&) {
+srf_engine::msgs::TriggerResponse VlaNode::handle_stop(
+    const srf_engine::msgs::TriggerRequest&) {
   emergency_stop();
-  return srf::msgs::TriggerResponse{true, "VLA stop"};
+  return srf_engine::msgs::TriggerResponse{true, "VLA stop"};
 }
 
 void VlaNode::emergency_stop() {
@@ -310,10 +310,10 @@ void VlaNode::tick() {
 void VlaNode::apply_action(const Action& action) {
   const double linear = std::clamp(action.value[0], -0.26, 0.26);
   const double angular = std::clamp(action.value[1], -1.82, 1.82);
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}});
-  srf::msgs::JointState command;
+      srf_engine::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}});
+  srf_engine::msgs::JointState command;
   command.header.stamp = now();
   command.name.assign(kJointNames.begin(), kJointNames.end());
   command.position.reserve(5);
@@ -322,26 +322,26 @@ void VlaNode::apply_action(const Action& action) {
         std::clamp(action.value[2 + index], kJointLimits[index].lower,
               kJointLimits[index].upper));
   }
-  publish<srf::msgs::JointState>("arm_joint_command", std::move(command));
+  publish<srf_engine::msgs::JointState>("arm_joint_command", std::move(command));
 }
 
 void VlaNode::stop_motion() {
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+      srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
 }
 
-void VlaNode::publish_status(std::uint64_t id, const std::string& stage, srf::Json extra) {
-  srf::Json out = extra.is_object() ? std::move(extra) : srf::Json::object();
+void VlaNode::publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra) {
+  srf_engine::Json out = extra.is_object() ? std::move(extra) : srf_engine::Json::object();
   out["request_id"] = static_cast<std::int64_t>(id);
   out["stage"] = stage;
-  publish<srf::msgs::String>("vla/status", srf::msgs::String{out.dump()});
+  publish<srf_engine::msgs::String>("vla/status", srf_engine::msgs::String{out.dump()});
 }
 
 bool VlaNode::request_plan(std::uint64_t, const std::string& target,
                            std::vector<Action>& actions, std::string& instruction,
                            std::string& error) {
-  srf::msgs::Image image;
+  srf_engine::msgs::Image image;
   {
     std::lock_guard<std::mutex> lock(image_mutex_);
     if (!image_seen_) {
@@ -371,7 +371,7 @@ bool VlaNode::request_plan(std::uint64_t, const std::string& target,
     yaw_rate = yaw_rate_;
   }
 
-  const std::string lowered = srf::strings::lower(target);
+  const std::string lowered = srf_engine::strings::lower(target);
   if (lowered.find("red") != std::string::npos || target.find("빨") != std::string::npos) {
     instruction = "Pick up the red cube and place it on the green square.";
   } else if (lowered.find("blue") != std::string::npos ||
@@ -382,7 +382,7 @@ bool VlaNode::request_plan(std::uint64_t, const std::string& target,
                                  : target;
   }
 
-  srf::Json state = srf::Json::array();
+  srf_engine::Json state = srf_engine::Json::array();
   state.push(linear);
   state.push(yaw_rate);
   for (double value : joints) state.push(value);
@@ -391,8 +391,8 @@ bool VlaNode::request_plan(std::uint64_t, const std::string& target,
     std::lock_guard<std::mutex> lock(context_mutex_);
     robot_context = robot_context_;
   }
-  srf::Json request_body = srf::Json::object();
-  request_body["image_b64"] = srf::base64::encode(image.data);
+  srf_engine::Json request_body = srf_engine::Json::object();
+  request_body["image_b64"] = srf_engine::base64::encode(image.data);
   request_body["encoding"] = image.encoding;
   request_body["width"] = static_cast<std::int64_t>(image.width);
   request_body["height"] = static_cast<std::int64_t>(image.height);
@@ -401,12 +401,12 @@ bool VlaNode::request_plan(std::uint64_t, const std::string& target,
   request_body["context"] = robot_context;
   const std::string body = request_body.dump();
 
-  const srf::http::Response response = srf::http::post_json(url_, body, timeout_s_);
+  const srf_engine::http::Response response = srf_engine::http::post_json(url_, body, timeout_s_);
   if (!response.ok) {
     error = response.error;
     return false;
   }
-  const srf::Json reply = srf::Json::parse(response.body).value_or(srf::Json());
+  const srf_engine::Json reply = srf_engine::Json::parse(response.body).value_or(srf_engine::Json());
   const auto& flat = reply["actions_flat"].as_array();
   if (flat.empty() || flat.size() % 7U != 0U) {
     error = "sidecar 응답에 actions_flat이 없다: " + response.body.substr(0, 160);
@@ -428,7 +428,7 @@ bool VlaNode::request_plan(std::uint64_t, const std::string& target,
 }
 
 bool VlaNode::switch_arm(bool manual, std::string& error) {
-  srf::control::SwitchControllerRequest request;
+  srf_engine::control::SwitchControllerRequest request;
   if (manual) {
     request.start_controllers = {"arm_command_controller"};
     request.stop_controllers = {"joint_trajectory_controller"};
@@ -439,8 +439,8 @@ bool VlaNode::switch_arm(bool manual, std::string& error) {
   request.strictness = 0;
   try {
     const auto response = context().services().call<
-        srf::control::SwitchControllerRequest,
-        srf::control::SwitchControllerResponse>(
+        srf_engine::control::SwitchControllerRequest,
+        srf_engine::control::SwitchControllerResponse>(
         "controller_manager/switch_controller", request);
     if (!response.ok) {
       error = response.message;

@@ -248,7 +248,7 @@ std::set<std::pair<std::string, std::string>> ArmCollision::parse_disabled_pairs
 }
 
 ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf_path) {
-  robot_ = srf::parse_urdf(read_file(urdf_path, "URDF"));
+  robot_ = srf_engine::parse_urdf(read_file(urdf_path, "URDF"));
   const auto disabled = parse_disabled_pairs(read_file(srdf_path, "SRDF"));
   const std::string urdf_dir = std::filesystem::path(urdf_path).parent_path().string();
 
@@ -258,10 +258,10 @@ ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf
       const auto& g = collision.geometry;
       std::shared_ptr<const render::Mesh> mesh;
       switch (g.type) {
-        case srf::UrdfGeometryType::Box: mesh = render::make_box(g.size[0], g.size[1], g.size[2]); break;
-        case srf::UrdfGeometryType::Cylinder: mesh = render::make_cylinder(g.radius, g.length, 24); break;
-        case srf::UrdfGeometryType::Sphere: mesh = render::make_lumpy_sphere(g.radius, 0.0, 0, 8, 12); break;
-        case srf::UrdfGeometryType::Mesh: {
+        case srf_engine::UrdfGeometryType::Box: mesh = render::make_box(g.size[0], g.size[1], g.size[2]); break;
+        case srf_engine::UrdfGeometryType::Cylinder: mesh = render::make_cylinder(g.radius, g.length, 24); break;
+        case srf_engine::UrdfGeometryType::Sphere: mesh = render::make_lumpy_sphere(g.radius, 0.0, 0, 8, 12); break;
+        case srf_engine::UrdfGeometryType::Mesh: {
           const std::string key = g.filename + "@" + std::to_string(g.scale[0]);
           if (auto found = cache.find(key); found != cache.end()) {
             bodies_.push_back({link.name, Pose::rpy(collision.xyz, collision.rpy), found->second});
@@ -270,7 +270,7 @@ ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf
           mesh = render::load_stl(render::resolve_mesh_path(urdf_dir, g.filename), g.scale);
           break;
         }
-        case srf::UrdfGeometryType::None: continue;
+        case srf_engine::UrdfGeometryType::None: continue;
       }
       if (!mesh || mesh->positions.empty()) {
         continue;
@@ -281,7 +281,7 @@ ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf
         tris.push_back({Vec3{t[0].x, t[0].y, t[0].z}, Vec3{t[1].x, t[1].y, t[1].z}, Vec3{t[2].x, t[2].y, t[2].z}});
       }
       auto bvh = std::make_shared<const Bvh>(std::move(tris));
-      if (g.type == srf::UrdfGeometryType::Mesh) {
+      if (g.type == srf_engine::UrdfGeometryType::Mesh) {
         cache[g.filename + "@" + std::to_string(g.scale[0])] = bvh;
       }
       bodies_.push_back({link.name, Pose::rpy(collision.xyz, collision.rpy), bvh});
@@ -315,7 +315,7 @@ ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf
 ArmCollision::~ArmCollision() = default;
 
 std::vector<ArmCollision::Contact> ArmCollision::contacts(const std::map<std::string, double>& joints) const {
-  const auto poses = render::forward_kinematics(robot_, srf::msgs::Pose2D{}, joints);
+  const auto poses = render::forward_kinematics(robot_, srf_engine::msgs::Pose2D{}, joints);
   std::vector<Pose> world(bodies_.size());
   for (std::size_t i = 0; i < bodies_.size(); ++i) {
     world[i] = poses.at(bodies_[i].link) * bodies_[i].offset;

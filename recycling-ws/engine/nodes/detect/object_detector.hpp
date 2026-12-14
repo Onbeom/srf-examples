@@ -15,10 +15,10 @@
 #include "gripper_mask.hpp"
 #include "object_marks.hpp"
 #include "perception.hpp"
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/tf/tf.hpp"
-#include "srf/tf/tf_ros.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/tf/tf.hpp"
+#include "srf_engine/tf/tf_ros.hpp"
 
 // 물체 검출 노드: 손목 RealSense 영상을 검출기 서버 (tools/detect_server.py, pa200) 에 보내고 결과를 낸다.
 //   service object_detector/watch (Trigger): 검출 보기 켜기/끄기 토글 (viz 분리수거 탭)
@@ -45,7 +45,7 @@
 //   lock on: set_lock(트랙 id) — 그 트랙 물체에 "locked" (미션 트래킹이 쥔 것 — viz LOCK)
 namespace srf_recycling_ws {
 
-class ObjectDetector final : public srf::Node {
+class ObjectDetector final : public srf_engine::Node {
  public:
   struct Options {
     std::string detect_url = "http://127.0.0.1:8768/detect";  // 끝에 /<모델> (예: …/detect/sim_v3) — 없으면 viz 에서 고를 때까지 검출 안 됨
@@ -66,14 +66,14 @@ class ObjectDetector final : public srf::Node {
     detector::TrackRules track;  // 트랙 (지도 마커) 확정 · 삭제 규칙 (object_marks.hpp)
   };
 
-  ObjectDetector(srf::Context& context, Options options);
+  ObjectDetector(srf_engine::Context& context, Options options);
   ~ObjectDetector() override;
 
   ObjectDetector(const ObjectDetector&) = delete;
   ObjectDetector& operator=(const ObjectDetector&) = delete;
 
   void set_lock(std::optional<std::string> category);
-  srf::Json tracks();  // 지금 트랙 (지도 마커) 전부 — detector::tracks_json
+  srf_engine::Json tracks();  // 지금 트랙 (지도 마커) 전부 — detector::tracks_json
 
  private:
   void set_watch(bool on);
@@ -88,11 +88,11 @@ class ObjectDetector final : public srf::Node {
   using Sighting = detector::Sighting;
   // 트랙 (지도 마커) 갱신: objects (seen JSON) 에 "track" {id, state, confidence} 를 붙이고 map_marker 에 보낼 것을 낸다 (보내기는 seen 을 낸 뒤)
   struct MarkUpdate {
-    srf::msgs::MapMarkers upsert;
+    srf_engine::msgs::MapMarkers upsert;
     std::vector<std::string> removed;
     std::string tracks;  // object_detector/tracks 로 낼 것 ("" = 이번엔 안 낸다)
   };
-  MarkUpdate update_marks(const detector::Frame& frame, std::vector<Sighting> sightings, const std::vector<detector::Polygon>& ignore, std::vector<srf::Json>& objects);
+  MarkUpdate update_marks(const detector::Frame& frame, std::vector<Sighting> sightings, const std::vector<detector::Polygon>& ignore, std::vector<srf_engine::Json>& objects);
   struct Rate {
     int frames = 0;           // 지난 창에서 낸 장 수
     double round_ms = 0.0;    // 검출기 왕복 합 (ms)
@@ -106,22 +106,22 @@ class ObjectDetector final : public srf::Node {
     double claimed = 0.0;    // 이미 보낸 (누가 맡은) 영상 시각 — 같은 영상을 두 번 보내지 않는다
     double published = 0.0;  // 낸 영상 시각 — 늦게 온 옛 답은 버린다
   };
-  // 6: 요청마다 새 TCP 연결 (srf::http, Connection: close) 이라 pa200 까지 WiFi 왕복 ~120 ms 에 한 장 ~0.5 s — 3 개로는 RealSense 5.6 장/s 였다 (2026-12-08 실기)
+  // 6: 요청마다 새 TCP 연결 (srf_engine::http, Connection: close) 이라 pa200 까지 WiFi 왕복 ~120 ms 에 한 장 ~0.5 s — 3 개로는 RealSense 5.6 장/s 였다 (2026-12-08 실기)
   //   → 12: keep-alive 를 넣어도 장마다 WiFi 업로드 (40 KB) 가 0.3~0.5 s (연결 하나당 느리다, 2026-12-08 curl 로 확인) — 겹친 수만큼 장/s 가 는다 (3:5.6 → 6:10.9 → 6+keep-alive:13.8)
   static constexpr int kInFlight = 12;
 
   Options options_;
-  srf::Buffer tf_buffer_;
-  std::unique_ptr<srf::TransformListener> tf_listener_;
-  srf::Subscription<srf::msgs::Image> color_subscription_;
-  srf::Subscription<srf::msgs::Image> depth_subscription_;
+  srf_engine::Buffer tf_buffer_;
+  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
+  srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Image> depth_subscription_;
   std::mutex mutex_;
   std::string detect_url() {
     std::lock_guard<std::mutex> lock(mutex_);
     return options_.detect_url;  // object_detector/model 이 바꾼다
   }
-  srf::msgs::Image color_;
-  std::deque<srf::msgs::Image> depths_;  // 최근 depth 몇 장 — color 와 시각이 가장 가까운 것을 짝짓는다 (회전 중 최신 depth 를 짝지어 빈 바닥으로 봤다)
+  srf_engine::msgs::Image color_;
+  std::deque<srf_engine::msgs::Image> depths_;  // 최근 depth 몇 장 — color 와 시각이 가장 가까운 것을 짝짓는다 (회전 중 최신 depth 를 짝지어 빈 바닥으로 봤다)
   bool color_seen_ = false, depth_seen_ = false;
   std::optional<std::string> lock_;
   detector::GripperMask gripper_mask_;
@@ -139,20 +139,20 @@ class ObjectDetector final : public srf::Node {
   std::string default_base_;           // 실행 옵션 (SRF_RECYCLING_WS_DETECT_URL) 의 서버
   Rate rate_rs_;  // mutex_ 로 지킨다
   std::mutex watch_mutex_;
-  srf::Subscription<srf::msgs::MapMarkers> markers_subscription_;
-  srf::Subscription<srf::msgs::OccupancyGrid> map_subscription_;
-  srf::Subscription<srf::msgs::String> lock_subscription_;  // object_detector/lock (String: 트랙 id, 빈 문자열 = 끔) — 미션 트래킹이 쥔 것
-  std::optional<srf::msgs::OccupancyGrid> map_;  // 지도 밖 · 벽 속 검출은 버린다 (mutex_)
-  srf::msgs::MapMarkers markers_;  // 회수통 구역 (mutex_)
+  srf_engine::Subscription<srf_engine::msgs::MapMarkers> markers_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::OccupancyGrid> map_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> lock_subscription_;  // object_detector/lock (String: 트랙 id, 빈 문자열 = 끔) — 미션 트래킹이 쥔 것
+  std::optional<srf_engine::msgs::OccupancyGrid> map_;  // 지도 밖 · 벽 속 검출은 버린다 (mutex_)
+  srf_engine::msgs::MapMarkers markers_;  // 회수통 구역 (mutex_)
   std::mutex marks_mutex_;
   std::mutex shape_class_mutex_;
   std::map<std::string, std::string> shape_class_;
   // YOLO 종류 표 (사용자 2026-12-14): 형태 마커에만 적는다 — 이 장의 형태 마커 가운데 (map) · 마커마다 종류별 표 (shape_class_mutex_)
-  std::map<std::string, std::pair<srf::msgs::Pose, srf::msgs::Vector3>> shape_at_;  // 자리 · 긴 축 · (긴, 짧은, 높이)
+  std::map<std::string, std::pair<srf_engine::msgs::Pose, srf_engine::msgs::Vector3>> shape_at_;  // 자리 · 긴 축 · (긴, 짧은, 높이)
   std::map<std::string, std::map<std::string, int>> shape_votes_;
   std::string shape_lock_;
-  srf::msgs::Pose shape_lock_at_;     // lock on 마커의 마지막 자리 · 긴 축 (map) — 지워지면 그 상자와 겹치는 (또는 15 cm 안) 새 마커가 이어받는다 (shape_class_mutex_)
-  srf::msgs::Vector3 shape_lock_size_;  // 그때 상자 크기 (긴 · 짧은 · 높이)            // lock on 한 형태 마커 이름 (미션이 다가가는 대상) — 진한 색 · locked 표시, 합쳐지면 넘겨받는다 (shape_class_mutex_)
+  srf_engine::msgs::Pose shape_lock_at_;     // lock on 마커의 마지막 자리 · 긴 축 (map) — 지워지면 그 상자와 겹치는 (또는 15 cm 안) 새 마커가 이어받는다 (shape_class_mutex_)
+  srf_engine::msgs::Vector3 shape_lock_size_;  // 그때 상자 크기 (긴 · 짧은 · 높이)            // lock on 한 형태 마커 이름 (미션이 다가가는 대상) — 진한 색 · locked 표시, 합쳐지면 넘겨받는다 (shape_class_mutex_)
   std::set<std::string> shape_reset_;  // 새로 잴 형태 마커 (미션이 건드려 움직였다) — 다음 장에서 모은 점을 비운다 (shape_class_mutex_)  // 형태 마커 이름 → 종류 (미션이 눈으로 확인해 적는다 — shape_class_mutex_)
   std::vector<detector::Mark> marks_;  // map_marker 에 올린 것과 같다 (검출 스레드들이 함께 고친다)
   int next_mark_id_ = 0;

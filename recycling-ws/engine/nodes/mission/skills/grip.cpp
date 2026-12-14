@@ -7,12 +7,12 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf/nodes/map/map_marker.hpp"
+#include "srf_engine/nodes/map/map_marker.hpp"
 
 namespace srf_recycling_ws {
 
-srf::msgs::String MissionManager::grip_check(Handle& handle) {
-  srf::Json result = srf::Json::object();
+srf_engine::msgs::String MissionManager::grip_check(Handle& handle) {
+  srf_engine::Json result = srf_engine::Json::object();
   result["command"] = "grip_check";
   if (const auto why = skills_.start("grip_check", now()); !why.empty()) {
     skills_.reject("grip_check", why, now());
@@ -20,7 +20,7 @@ srf::msgs::String MissionManager::grip_check(Handle& handle) {
     result["ok"] = false;
     result["state"] = "rejected";
     result["error"] = "거부: " + why;
-    return srf::msgs::String{result.dump()};
+    return srf_engine::msgs::String{result.dump()};
   }
   logger().info("MissionManager: [스킬] 잡기 확인 시작");
   grip_check_stop_ = false;
@@ -37,9 +37,9 @@ srf::msgs::String MissionManager::grip_check(Handle& handle) {
         if (joints_) grip = (*joints_)[4];
       }
       const std::string state = !held ? "모름" : *held ? "잡음" : "빈손";
-      srf::Json out = srf::Json::object();
+      srf_engine::Json out = srf_engine::Json::object();
       out["state"] = state;
-      out["holding"] = held ? srf::Json(*held) : srf::Json();
+      out["holding"] = held ? srf_engine::Json(*held) : srf_engine::Json();
       if (!std::isnan(grip)) out["grip_mm"] = std::round(grip * 10000.0) / 10.0;
       out["category"] = category;
       skills_.detail("grip_check", state + (held && *held && !category.empty() ? " (" + category + ")" : "") + " · " + why);
@@ -53,10 +53,10 @@ srf::msgs::String MissionManager::grip_check(Handle& handle) {
   const double took = skills_.finish("grip_check", "중지", result, now());
   logger().info("MissionManager: [스킬] 잡기 확인 → 중지 (%.1f s)", took);
   publish_skills();
-  return srf::msgs::String{result.dump()};
+  return srf_engine::msgs::String{result.dump()};
 }
 
-MissionManager::SkillEnd MissionManager::skill_place(Handle& handle, int generation, const srf::Json& args, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   std::string category = args["category"].as_string();
   if (category.empty()) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -93,7 +93,7 @@ MissionManager::SkillEnd MissionManager::skill_place(Handle& handle, int generat
       if (const auto it = std::find_if(z.properties.begin(), z.properties.end(), [](const auto& kv) { return kv.key == "category"; }); it == z.properties.end() || it->value != category) continue;
       for (const auto& m : markers_.markers) {
         const auto& q = m.pose.position;
-        if (m.name.rfind("shape_", 0) != 0 || before.count(m.name) || srf::nodes::zone_contains(z, q.x, q.y)) continue;
+        if (m.name.rfind("shape_", 0) != 0 || before.count(m.name) || srf_engine::nodes::zone_contains(z, q.x, q.y)) continue;
         if (std::hypot(q.x - z.pose.position.x, q.y - z.pose.position.y) > std::max(z.size.x, z.size.y) / 2 + 0.35) continue;
         logger().warn("MissionManager: [넣기] %s 회수통 밖 (%.2f, %.2f) 에 새 형태 마커 %s — 통 밖에 떨어졌다", z.name.c_str(), q.x, q.y, m.name.c_str());
         result["fell_outside"] = m.name;

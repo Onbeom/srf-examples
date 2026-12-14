@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "srf/util/json.hpp"
+#include "srf_engine/util/json.hpp"
 
 // 스킬 틀 (사용자 2026-12-10): 모든 기능은 스킬 — 이름 · 상태 (대기 → 사용중 → 완료 | 실패 | 중지) · 진행 글 · 결과 JSON · 쓰는 자원.
 //   같은 자원 (팔 · 바퀴 · 그리퍼) 을 쓰는 스킬은 같이 못 돈다 — 나중 요청을 거부한다. 카메라는 읽기만이라 같이 쓴다.
@@ -26,7 +26,7 @@ struct SkillState {
   std::string state = "대기";  // 대기 · 사용중 · 완료 · 실패 · 중지
   double since = 0.0;         // 이 상태가 된 때 (로봇 시간)
   std::string detail;
-  srf::Json result = srf::Json::object();
+  srf_engine::Json result = srf_engine::Json::object();
 };
 
 // 스킬 상태판 (스레드 안전)
@@ -34,21 +34,21 @@ class SkillBoard {
  public:
   std::string check(const std::string& name) const;          // 거부 이유 ("" = 돌 수 있다)
   std::string start(const std::string& name, double now);    // check 를 지나면 사용중으로 — 거부 이유 ("" = 시작)
-  double finish(const std::string& name, const std::string& state, srf::Json result, double now);  // 돈 시간 (s)
+  double finish(const std::string& name, const std::string& state, srf_engine::Json result, double now);  // 돈 시간 (s)
   void detail(const std::string& name, const std::string& text);
-  void result(const std::string& name, srf::Json result);  // 도는 동안 결과 (계속 도는 스킬)
+  void result(const std::string& name, srf_engine::Json result);  // 도는 동안 결과 (계속 도는 스킬)
   void reject(const std::string& name, const std::string& reason, double now);
   std::string holder(const std::string& resource) const;    // 그 자원을 쥔 스킬 이름 ("" = 없음)
   bool running(const std::string& name) const;
   bool camera_busy(const std::string& except) const;        // except 말고 카메라를 쓰는 스킬이 도나
-  srf::Json json(double now) const;                         // skills/status 본문
+  srf_engine::Json json(double now) const;                         // skills/status 본문
 
  private:
   std::string check_locked(const std::string& name) const;
   bool running_locked(const std::string& name) const;
   mutable std::mutex mutex_;
   std::map<std::string, SkillState> states_;
-  srf::Json rejected_;
+  srf_engine::Json rejected_;
 };
 
 // 팔 자세 (artifacts/configs/poses/manipulator.json — 엔진 · 미션 · MoveIt · viz 가 같이 읽는다)

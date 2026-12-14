@@ -17,18 +17,18 @@
 #include <thread>
 #include <utility>
 
-#include "srf/util/args.hpp"
-#include "srf/context.hpp"
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/qos.hpp"
-#include "srf/tf/math.hpp"
-#include "srf/simulator/worlds/maze_world.hpp"
-#include "srf/simulator/runner.hpp"
-#include "srf/simulator/simulator.hpp"
-#include "srf/simulator/snapshot.hpp"
-#include "srf/simulator/simulator_window.hpp"
-#include "srf/time/time.hpp"
+#include "srf_engine/util/args.hpp"
+#include "srf_engine/context.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_simulator/worlds/maze_world.hpp"
+#include "srf_simulator/runner.hpp"
+#include "srf_simulator/simulator.hpp"
+#include "srf_simulator/snapshot.hpp"
+#include "srf_simulator/simulator_window.hpp"
+#include "srf_engine/time/time.hpp"
 
 #include "panels/arm_panel.hpp"
 #include "panels/camera_panel.hpp"
@@ -61,7 +61,7 @@ struct DeckFreeSpot {
 // D435는 상판보다 낮아서 상판 공간을 차지하지 않는다. 로봇은 상판을 볼 수 없으므로
 // 카메라 대신 로봇 모델+payload로 계산한다.
 std::optional<std::pair<double, double>> find_deck_free(
-    const srf::simulator::World& world,
+    const srf_simulator::World& world,
     const srf_default_ws::sim::WafflePiArm& robot) {
   constexpr double kPuckRadius = 0.02;
   constexpr double kMargin = 0.015;
@@ -114,7 +114,7 @@ std::optional<std::pair<double, double>> find_deck_free(
 int main(int argc, char** argv) {
   QApplication application(argc, argv);
 
-  const srf::Args args(argc, argv);
+  const srf_engine::Args args(argc, argv);
   if (args.help()) {
     std::cout << "usage: srf_default_ws_simulator [--port 9000] [--duration SEC] [--pucks N]\n"
                  "                          [--seed N] [--no-noise] [--slam] [--arm]\n";
@@ -149,34 +149,34 @@ int main(int argc, char** argv) {
   std::signal(SIGINT, request_stop);
   std::signal(SIGTERM, request_stop);
 
-  srf::Context::Options context_options;
+  srf_engine::Context::Options context_options;
   context_options.name = "srf_default_ws_sim";
   context_options.executor_threads = 10;
-  context_options.time_source = std::make_shared<srf::SimulatedTimeSource>();
+  context_options.time_source = std::make_shared<srf_engine::SimulatedTimeSource>();
   if (port > 0) {
     context_options.network.name = "srf_default_ws_sim";
     context_options.network.host = "0.0.0.0";
     context_options.network.port = static_cast<std::uint16_t>(port);
     context_options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
   }
-  std::unique_ptr<srf::Context> context_holder;
+  std::unique_ptr<srf_engine::Context> context_holder;
   try {
-    context_holder = std::make_unique<srf::Context>(context_options);
+    context_holder = std::make_unique<srf_engine::Context>(context_options);
   } catch (const std::exception& error) {
     std::cerr << "[srf_default_ws_sim] 시작 실패: " << error.what() << "\n";
     return 1;
   }
-  srf::Context& context = *context_holder;
-  srf::Node ui_node(context, "sim_ui");
+  srf_engine::Context& context = *context_holder;
+  srf_engine::Node ui_node(context, "sim_ui");
 
-  auto world = std::make_unique<srf::simulator::MazeWorld>(pucks, seed);
+  auto world = std::make_unique<srf_simulator::MazeWorld>(pucks, seed);
   auto robot_holder = std::make_unique<srf_default_ws::sim::WafflePiArm>(noisy, seed, SRF_DEFAULT_WS_URDF_PATH);
   auto* robot_model = static_cast<srf_default_ws::sim::WafflePiArm*>(
       world->add(std::move(robot_holder)));
   // MoveIt이 기본 제어자다. 패널에서 슬라이더를 움직이면 수동으로 전환된다.
   robot_model->set_manual_arm(!arm);
 
-  srf::simulator::Simulator simulator(context, *world, *robot_model);
+  srf_simulator::Simulator simulator(context, *world, *robot_model);
 
   srf_default_ws::sim::SimulatorOpenCr opencr(*robot_model, noisy, seed);
   srf_default_ws::sim::SimulatorLds lds(*robot_model, noisy, seed);
@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
   // (서비스 핸들러가 world.objects()를 직접 읽으면 시뮬레이션 스레드와 경쟁한다.)
   DeckFreeSpot deck_free;
   simulator.runner().add_listener(
-      [&deck_free, robot_model](srf::simulator::World& current) {
+      [&deck_free, robot_model](srf_simulator::World& current) {
         const auto spot = find_deck_free(current, *robot_model);
         if (spot) {
           deck_free.x.store(spot->first);
@@ -221,25 +221,25 @@ int main(int argc, char** argv) {
           deck_free.valid.store(false);
         }
       });
-  ui_node.create_service<srf::msgs::String, srf::msgs::String>(
-      "sim/deck_free", [&deck_free](const srf::msgs::String&) {
+  ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "sim/deck_free", [&deck_free](const srf_engine::msgs::String&) {
         if (!deck_free.valid.load()) {
-          return srf::msgs::String{
+          return srf_engine::msgs::String{
               R"({"ok":false,"error":"상판에 빈 자리가 없다"})"};
         }
         char buffer[128];
         std::snprintf(buffer, sizeof(buffer),
                       "{\"ok\":true,\"x\":%.4f,\"y\":%.4f,\"yaw\":0}",
                       deck_free.x.load(), deck_free.y.load());
-        return srf::msgs::String{buffer};
+        return srf_engine::msgs::String{buffer};
       });
   auto* arm_panel = new srf_default_ws::sim::ArmPanel(*robot_model);
   auto* camera_panel = new srf_default_ws::sim::CameraPanel(camera);
-  srf::simulator::SimulatorWindow window(world->walls(), simulator.snapshots(), ui_node,
+  srf_simulator::SimulatorWindow window(world->walls(), simulator.snapshots(), ui_node,
                                      "cmd_vel_teleop", {camera_panel, arm_panel});
   // Alt+드래그: 화면에서 퍽을 집어 바닥으로 옮긴다. 월드는 시뮬레이션 스레드만 만진다.
   window.view().set_move_object_handler([&simulator](int id, double x, double y, double z) {
-    simulator.runner().post([id, x, y, z](srf::simulator::World& current) {
+    simulator.runner().post([id, x, y, z](srf_simulator::World& current) {
       auto& objects = current.objects();
       if (id < 0 || static_cast<std::size_t>(id) >= objects.size()) {
         return;
@@ -281,17 +281,17 @@ int main(int argc, char** argv) {
     const auto now = std::chrono::steady_clock::now();
     if (now - last_objects >= std::chrono::milliseconds(250)) {
       last_objects = now;
-      srf::msgs::Path path;
-      path.header = srf::msgs::Header{context.now(), "odom"};
+      srf_engine::msgs::Path path;
+      path.header = srf_engine::msgs::Header{context.now(), "odom"};
       if (const auto* object = world->graspable(); object != nullptr) {
-        srf::msgs::PoseStamped pose;
+        srf_engine::msgs::PoseStamped pose;
         pose.header = path.header;
         pose.pose.position = {object->pose.x, object->pose.y,
                               object->z + object->height / 2.0};
-        pose.pose.orientation = srf::tfmath::from_yaw(object->pose.theta);
+        pose.pose.orientation = srf_engine::tfmath::from_yaw(object->pose.theta);
         path.poses.push_back(pose);
       }
-      ui_node.publish<srf::msgs::Path>("sim_graspable", std::move(path));
+      ui_node.publish<srf_engine::msgs::Path>("sim_graspable", std::move(path));
     }
     if (now - last_sim_status >= std::chrono::seconds(2)) {
       last_sim_status = now;

@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "srf/util/json.hpp"
-#include "srf/msgs.hpp"
-#include "srf/qos.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/util/json.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/tf/math.hpp"
 
 #ifdef SRF_DEFAULT_WS_HAS_OPENCV
 #include <opencv2/core.hpp>
@@ -134,7 +134,7 @@ std::optional<Candidate> find_candidate(const cv::Mat& hsv, const cv::Mat& bgr) 
 
 }  // namespace
 
-GraspDetectorNode::GraspDetectorNode(srf::Context& context, std::string color_topic,
+GraspDetectorNode::GraspDetectorNode(srf_engine::Context& context, std::string color_topic,
                                      std::string depth_topic, std::string objects_topic,
                                      std::string info_topic)
     : Node(context, "grasp_detector"),
@@ -142,21 +142,21 @@ GraspDetectorNode::GraspDetectorNode(srf::Context& context, std::string color_to
       depth_topic_(std::move(depth_topic)),
       objects_topic_(std::move(objects_topic)),
       info_topic_(std::move(info_topic)) {
-  tf_listener_ = std::make_unique<srf::TransformListener>(tf_buffer_, *this);
-  color_subscription_ = subscribe<srf::msgs::Image>(
-      color_topic_, [this](const srf::msgs::Image& message) {
+  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  color_subscription_ = subscribe<srf_engine::msgs::Image>(
+      color_topic_, [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(image_mutex_);
         color_ = message;
         color_seen_ = true;
       },
-      srf::QOS_SENSOR_DATA);
-  depth_subscription_ = subscribe<srf::msgs::Image>(
-      depth_topic_, [this](const srf::msgs::Image& message) {
+      srf_engine::QOS_SENSOR_DATA);
+  depth_subscription_ = subscribe<srf_engine::msgs::Image>(
+      depth_topic_, [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(image_mutex_);
         depth_ = message;
         depth_seen_ = true;
       },
-      srf::QOS_SENSOR_DATA);
+      srf_engine::QOS_SENSOR_DATA);
   timer_ = create_timer(0.25, [this] { detect(); });
   logger().info("GraspDetector: ready color=%s depth=%s objects=%s",
                 color_topic_.c_str(), depth_topic_.c_str(),
@@ -166,8 +166,8 @@ GraspDetectorNode::GraspDetectorNode(srf::Context& context, std::string color_to
 GraspDetectorNode::~GraspDetectorNode() = default;
 
 void GraspDetectorNode::detect() {
-  srf::msgs::Image color;
-  srf::msgs::Image depth;
+  srf_engine::msgs::Image color;
+  srf_engine::msgs::Image depth;
   {
     std::lock_guard<std::mutex> lock(image_mutex_);
     if (!color_seen_ || !depth_seen_) {
@@ -283,15 +283,15 @@ void GraspDetectorNode::detect() {
   const double camera_y = (static_cast<double>(candidate->center.y) - c_cy) *
                           center_depth / c_fy;
 
-  srf::msgs::Vector3 point{camera_x, camera_y, center_depth};
+  srf_engine::msgs::Vector3 point{camera_x, camera_y, center_depth};
   try {
     // 현재 시각은 odom TF 최신 시각보다 몇 ms 앞설 수 있다. 검출에 쓴
     // color 프레임 stamp로 조회해 "history ... requested" 경고를 피한다.
     const double tf_time =
         (color.header.stamp > 0.0 ? color.header.stamp : current) - 0.05;
-    const srf::msgs::TransformStamped transform =
+    const srf_engine::msgs::TransformStamped transform =
         tf_buffer_.lookup_transform("odom", "camera_color_optical_frame", tf_time);
-    point = srf::tfmath::apply(transform.transform, point);
+    point = srf_engine::tfmath::apply(transform.transform, point);
   } catch (const std::exception& exception) {
     if (!warned_tf_) {
       logger().warn("GraspDetector: odom TF 대기: %s", exception.what());
@@ -305,16 +305,16 @@ void GraspDetectorNode::detect() {
   // 원기둥 앞면/바닥 반사에 끌려 z가 0에 가깝게 나왔다.
   point.z = height * 0.5;
 
-  srf::msgs::Path path;
-  path.header = srf::msgs::Header{current, "odom"};
-  srf::msgs::PoseStamped pose;
+  srf_engine::msgs::Path path;
+  path.header = srf_engine::msgs::Header{current, "odom"};
+  srf_engine::msgs::PoseStamped pose;
   pose.header = path.header;
-  pose.pose.position = srf::msgs::Point{point.x, point.y, point.z};
-  pose.pose.orientation = srf::tfmath::from_yaw(0.0);
+  pose.pose.position = srf_engine::msgs::Point{point.x, point.y, point.z};
+  pose.pose.orientation = srf_engine::tfmath::from_yaw(0.0);
   path.poses.push_back(pose);
-  publish<srf::msgs::Path>(objects_topic_, std::move(path));
+  publish<srf_engine::msgs::Path>(objects_topic_, std::move(path));
 
-  srf::Json info = srf::Json::object();
+  srf_engine::Json info = srf_engine::Json::object();
   info["color"] = candidate->color;
   info["width"] = width;
   info["height"] = height;
@@ -322,7 +322,7 @@ void GraspDetectorNode::detect() {
   info["x"] = point.x;
   info["y"] = point.y;
   info["z"] = point.z;
-  publish<srf::msgs::String>(info_topic_, srf::msgs::String{info.dump()});
+  publish<srf_engine::msgs::String>(info_topic_, srf_engine::msgs::String{info.dump()});
 
   if (current - last_log_ >= 2.0) {
     last_log_ = current;
@@ -334,7 +334,7 @@ void GraspDetectorNode::detect() {
 
 #else
 
-GraspDetectorNode::GraspDetectorNode(srf::Context& context, std::string color_topic,
+GraspDetectorNode::GraspDetectorNode(srf_engine::Context& context, std::string color_topic,
                                      std::string depth_topic, std::string objects_topic,
                                      std::string info_topic)
     : Node(context, "grasp_detector"),

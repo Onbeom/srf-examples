@@ -16,9 +16,9 @@
 #include <string>
 #include <vector>
 
-#include "srf/msgs.hpp"
-#include "srf/qos.hpp"
-#include "srf/viz/viz_model.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_viz/qt/viz_model.hpp"
 
 namespace srf_default_ws::viz {
 
@@ -67,7 +67,7 @@ QString reason_text(int reason) {
 }
 }  // namespace
 
-void RlNavPlugin::initialize(srf::viz::VizHost& host) {
+void RlNavPlugin::initialize(srf_viz::qt::VizHost& host) {
   host_ = &host;
   dock_ = new QDockWidget("RL Nav", &host.window());
   dock_->setObjectName("rlNavDock");
@@ -120,14 +120,14 @@ void RlNavPlugin::initialize(srf::viz::VizHost& host) {
       }
     }
   });
-  model_list_subscription_ = host.model().node().subscribe<srf::msgs::String>(
+  model_list_subscription_ = host.model().node().subscribe<srf_engine::msgs::String>(
       "rl_nav_model_list",
-      [this](const srf::msgs::String& message) {
+      [this](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(model_mutex_);
         model_list_ = message.data;
         model_list_dirty_ = true;
       },
-      srf::QOS_LATCHED);
+      srf_engine::QOS_LATCHED);
 
   status_ = new QLabel("RL: waiting for rl_nav_controller", panel);
   status_->setWordWrap(true);

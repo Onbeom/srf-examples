@@ -13,7 +13,7 @@ namespace srf_default_ws::sim {
 // 이 어댑터는 실기 LDS-03처럼 값만 전달한다.
 SimulatorLds::SimulatorLds(WafflePiArm& robot, bool noisy, std::uint32_t seed)
     : robot_(robot), noisy_(noisy), rng_(seed) {
-  robot_.set_scan_callback([this](const srf::msgs::LaserScan& scan) {
+  robot_.set_scan_callback([this](const srf_engine::msgs::LaserScan& scan) {
     std::lock_guard<std::mutex> lock(scan_mutex_);
     scan_ = scan;
     ++scans_;
@@ -22,7 +22,7 @@ SimulatorLds::SimulatorLds(WafflePiArm& robot, bool noisy, std::uint32_t seed)
   });
 }
 
-std::optional<srf::msgs::LaserScan> SimulatorLds::take_scan(double stamp) {
+std::optional<srf_engine::msgs::LaserScan> SimulatorLds::take_scan(double stamp) {
   std::lock_guard<std::mutex> lock(scan_mutex_);
   if (!scan_) {
     return std::nullopt;

@@ -7,11 +7,11 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
-#include "srf/viz/viz_model.hpp"
+#include "srf_viz/qt/viz_model.hpp"
 
 namespace srf_default_ws::viz {
 
-void ProjectPanelPlugin::initialize(srf::viz::VizHost& host) {
+void ProjectPanelPlugin::initialize(srf_viz::qt::VizHost& host) {
   auto* page = new QWidget(&host.window());
   auto* layout = new QVBoxLayout(page);
   layout->setContentsMargins(18, 18, 18, 18);

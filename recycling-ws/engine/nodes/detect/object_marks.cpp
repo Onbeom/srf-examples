@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws::detector {
 
@@ -14,7 +14,7 @@ double gate_of(const std::string& category) { return category == "obstacle" ? 0.
 
 }  // namespace
 
-bool on_floor(const srf::msgs::OccupancyGrid& map, double x, double y) {
+bool on_floor(const srf_engine::msgs::OccupancyGrid& map, double x, double y) {
   const auto& info = map.info;
   if (info.resolution <= 0.0 || info.width == 0 || info.height == 0) return true;  // 지도가 없으면 거르지 않는다
   // 가운데 칸이 빈 칸이어야 한다 — 벽 칸에 겹친 것은 버린다 (예전엔 옆 칸만 비어도 통과해 벽 속 · 벽 너머 마커가 남았다)
@@ -25,7 +25,7 @@ bool on_floor(const srf::msgs::OccupancyGrid& map, double x, double y) {
   return value >= 0 && value < 50;
 }
 
-bool near_blocked(const srf::msgs::OccupancyGrid& map, double x, double y, double margin_m) {
+bool near_blocked(const srf_engine::msgs::OccupancyGrid& map, double x, double y, double margin_m) {
   const auto& info = map.info;
   if (info.resolution <= 0.0 || info.width == 0 || info.height == 0) return false;
   const int reach = static_cast<int>(std::ceil(margin_m / info.resolution));
@@ -41,10 +41,10 @@ bool near_blocked(const srf::msgs::OccupancyGrid& map, double x, double y, doubl
   return false;
 }
 
-srf::Json tracks_json(const std::vector<Mark>& marks) {
-  srf::Json out = srf::Json::array();
+srf_engine::Json tracks_json(const std::vector<Mark>& marks) {
+  srf_engine::Json out = srf_engine::Json::array();
   for (const auto& m : marks) {
-    srf::Json t = srf::Json::object(), at = srf::Json::array();
+    srf_engine::Json t = srf_engine::Json::object(), at = srf_engine::Json::array();
     for (const double v : {m.at.x, m.at.y, m.at.z}) at.push(std::round(v * 1000.0) / 1000.0);
     t["id"] = static_cast<std::int64_t>(m.id);
     t["name"] = mark_name(m);
@@ -66,14 +66,14 @@ std::string mark_name(const Mark& mark) {
   return mark.category == "obstacle" ? "box_" + std::to_string(mark.id) : "item_" + mark.category + "_" + std::to_string(mark.id);
 }
 
-srf::msgs::MapMarker map_marker(const Mark& m) {
-  srf::msgs::MapMarker marker;
+srf_engine::msgs::MapMarker map_marker(const Mark& m) {
+  srf_engine::msgs::MapMarker marker;
   marker.name = mark_name(m);
   marker.kind = "dynamic";
   marker.owner = "object_detector";
   marker.persistent = false;  // 지도 파일에는 저장하지 않는다
-  marker.pose.position = srf::msgs::Point{m.at.x, m.at.y, m.at.z};
-  marker.pose.orientation = srf::tfmath::from_yaw(m.yaw);
+  marker.pose.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
+  marker.pose.orientation = srf_engine::tfmath::from_yaw(m.yaw);
   marker.scale = m.scale;
   // 지도 색 (viz markers.js properties.color): 캔 빨강 · 페트 하늘 · 종이 주황 · 박스 갈색 · 기억 보라 — 사람이 그은 셀·게이트와 구별
   const char* color = !m.name.empty() ? "#b48cff" : m.category == "can" ? "#ff5a5a" : m.category == "pet" ? "#50dce6" : m.category == "paper" ? "#e6a05a" : "#aa825f";
@@ -85,7 +85,7 @@ srf::msgs::MapMarker map_marker(const Mark& m) {
   return marker;
 }
 
-std::size_t remember_mark(std::vector<Mark>& marks, int& next_id, const std::string& name, const std::string& category, const srf::msgs::Vector3& at, double yaw) {
+std::size_t remember_mark(std::vector<Mark>& marks, int& next_id, const std::string& name, const std::string& category, const srf_engine::msgs::Vector3& at, double yaw) {
   auto it = std::find_if(marks.begin(), marks.end(), [&](const Mark& m) { return m.name == name; });
   if (it == marks.end()) {
     Mark m;

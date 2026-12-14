@@ -24,9 +24,9 @@
 
 #include "view/gpu_recycling_view.hpp"
 
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/qos.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/qos.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -34,7 +34,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 }
 
-RecyclingView::RecyclingView(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+RecyclingView::RecyclingView(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                              std::string teleop_topic, QWidget* parent)
     : QWidget(parent), scene_(scene), snapshots_(snapshots), node_(node), teleop_topic_(std::move(teleop_topic)) {
   setFocusPolicy(Qt::StrongFocus);
@@ -226,13 +226,13 @@ void RecyclingView::publish_teleop() {
   const double linear = 0.26 * teleop_scale_ * forward;
   const double angular = 1.5 * teleop_scale_ * left;
   if (linear != 0.0 || angular != 0.0 || last_linear_ != 0.0 || last_angular_ != 0.0) {
-    node_.publish(teleop_topic_, srf::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}}, srf::QOS_COMMAND);
+    node_.publish(teleop_topic_, srf_engine::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}}, srf_engine::QOS_COMMAND);
   }
   last_linear_ = linear;
   last_angular_ = angular;
 }
 
-RecyclingWindow::RecyclingWindow(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+RecyclingWindow::RecyclingWindow(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                                  std::string teleop_topic, std::vector<QWidget*> side_panels, QWidget* camera_view,
                                  std::function<void(double)> set_speed, double initial_speed)
     : set_speed_(std::move(set_speed)), snapshots_(&snapshots), camera_view_(camera_view) {

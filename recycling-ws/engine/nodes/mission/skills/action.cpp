@@ -7,7 +7,7 @@
 
 namespace srf_recycling_ws {
 
-MissionManager::SkillEnd MissionManager::skill_action(Handle& handle, int generation, const std::string& name, srf::Json& result, const std::function<bool()>& stop) {
+MissionManager::SkillEnd MissionManager::skill_action(Handle& handle, int generation, const std::string& name, srf_engine::Json& result, const std::function<bool()>& stop) {
   const ArmAction* a = find_action(actions_, name);
   if (!a) {
     std::string have;
@@ -28,7 +28,7 @@ MissionManager::SkillEnd MissionManager::skill_action(Handle& handle, int genera
     if (s.joint1_deg) std::snprintf(j1, sizeof(j1), " · joint1 %+.0f°", *s.joint1_deg);
     const std::string what = std::to_string(i + 1) + "/" + std::to_string(a->steps.size()) + " " + (p ? p->title : "경유") + j1;
     publish_status("running", "action", a->title + " — " + what);
-    srf::manipulation::MoveGroupGoal goal;
+    srf_manipulation::MoveGroupGoal goal;
     goal.joint_goal = {s.joint1_deg ? *s.joint1_deg * M_PI / 180.0 : q[0], q[1], q[2], q[3]};
     if (grip == "open") goal.grip = pol_.pick.grip_open;
     else if (grip == "close") goal.grip = pol_.pick.grip_closed;

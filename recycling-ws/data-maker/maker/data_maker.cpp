@@ -15,11 +15,11 @@
 #include <utility>
 #include <vector>
 
-#include "srf/control/controller_manager.hpp"
-#include "srf/node.hpp"
-#include "srf/qos.hpp"
-#include "srf/tf/math.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_recycling_ws::datamaker {
 
@@ -75,16 +75,16 @@ std::string local_time_text(const char* format) {
   return text;
 }
 
-srf::Json array4(const std::array<double, 4>& values) {
-  srf::Json out = srf::Json::array();
+srf_engine::Json array4(const std::array<double, 4>& values) {
+  srf_engine::Json out = srf_engine::Json::array();
   for (const double value : values) {
     out.push(std::round(value * 1e6) / 1e6);
   }
   return out;
 }
 
-srf::Json pose_json(const ArmPose& pose) {
-  srf::Json out = srf::Json::object();
+srf_engine::Json pose_json(const ArmPose& pose) {
+  srf_engine::Json out = srf_engine::Json::object();
   out["joints"] = array4(pose.joints);
   return out;
 }
@@ -105,7 +105,7 @@ bool write_bytes(const std::filesystem::path& path, const std::vector<std::uint8
   return true;
 }
 
-QImage image_from_color(const srf::msgs::Image& message) {
+QImage image_from_color(const srf_engine::msgs::Image& message) {
   if (message.width == 0 || message.height == 0) {
     return {};
   }
@@ -127,7 +127,7 @@ QImage image_from_color(const srf::msgs::Image& message) {
   return message.encoding == "bgr8" ? image.rgbSwapped() : image.copy();
 }
 
-QImage depth_preview_image(const srf::msgs::Image& message) {
+QImage depth_preview_image(const srf_engine::msgs::Image& message) {
   if (message.encoding != "16UC1" || message.width == 0 || message.height == 0) {
     return {};
   }
@@ -158,7 +158,7 @@ QImage depth_preview_image(const srf::msgs::Image& message) {
   return image;
 }
 
-bool save_color_jpeg(const srf::msgs::Image& message, const std::filesystem::path& path, QString& error) {
+bool save_color_jpeg(const srf_engine::msgs::Image& message, const std::filesystem::path& path, QString& error) {
   if (message.encoding == "jpeg") {
     return write_bytes(path, message.data, error);
   }
@@ -170,7 +170,7 @@ bool save_color_jpeg(const srf::msgs::Image& message, const std::filesystem::pat
   return true;
 }
 
-bool save_pi_jpeg(const srf::msgs::Image& message, const std::filesystem::path& path, QString& error) {
+bool save_pi_jpeg(const srf_engine::msgs::Image& message, const std::filesystem::path& path, QString& error) {
   if (message.encoding == "jpeg") {
     return write_bytes(path, message.data, error);
   }
@@ -182,7 +182,7 @@ bool save_pi_jpeg(const srf::msgs::Image& message, const std::filesystem::path& 
   return true;
 }
 
-bool save_depth_vis_jpeg(const srf::msgs::Image& message, const std::filesystem::path& path, QString& error) {
+bool save_depth_vis_jpeg(const srf_engine::msgs::Image& message, const std::filesystem::path& path, QString& error) {
   const QImage image = depth_preview_image(message);
   if (image.isNull() || !image.save(QString::fromStdString(path.string()), "JPEG", 90)) {
     error = QString("깊이 미리보기를 저장할 수 없다: %1").arg(QString::fromStdString(path.string()));
@@ -191,7 +191,7 @@ bool save_depth_vis_jpeg(const srf::msgs::Image& message, const std::filesystem:
   return true;
 }
 
-bool save_depth_png(const srf::msgs::Image& message, const std::filesystem::path& path, QString& error) {
+bool save_depth_png(const srf_engine::msgs::Image& message, const std::filesystem::path& path, QString& error) {
   if (message.encoding != "16UC1") {
     error = QString("깊이 인코딩이 16UC1 이 아니다: %1").arg(qtext(message.encoding));
     return false;
@@ -218,7 +218,7 @@ double seconds_between(std::chrono::steady_clock::time_point from,
 
 }  // namespace
 
-DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
+DataMaker::DataMaker(srf_engine::Context& context, Options options, QObject* parent)
     : QObject(parent), context_(context), options_(std::move(options)) {
   stow_ = ArmPose{kStowJoints, 0.0};
   drive_ = ArmPose{kDriveJoints, 0.0};
@@ -234,11 +234,11 @@ DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
   command_joints_ = stow_.joints;
   active_pose_ = stow_;
 
-  node_ = std::make_unique<srf::Node>(context_, "data_maker");
+  node_ = std::make_unique<srf_engine::Node>(context_, "data_maker");
 
-  node_->subscribe<srf::msgs::Image>(
+  node_->subscribe<srf_engine::msgs::Image>(
       options_.color_topic,
-      [this](const srf::msgs::Image& message) {
+      [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(mutex_);
         color_ = message;
         have_color_ = true;
@@ -246,10 +246,10 @@ DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
         ++stream_stat_[0].count;
         stream_stat_[0].wall = std::chrono::system_clock::now();
       },
-      srf::QOS_SENSOR_DATA);
-  node_->subscribe<srf::msgs::Image>(
+      srf_engine::QOS_SENSOR_DATA);
+  node_->subscribe<srf_engine::msgs::Image>(
       options_.depth_topic,
-      [this](const srf::msgs::Image& message) {
+      [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(mutex_);
         depth_ = message;
         have_depth_ = true;
@@ -257,10 +257,10 @@ DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
         ++stream_stat_[1].count;
         stream_stat_[1].wall = std::chrono::system_clock::now();
       },
-      srf::QOS_SENSOR_DATA);
-  node_->subscribe<srf::msgs::Image>(
+      srf_engine::QOS_SENSOR_DATA);
+  node_->subscribe<srf_engine::msgs::Image>(
       options_.pi_topic,
-      [this](const srf::msgs::Image& message) {
+      [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(mutex_);
         pi_ = message;
         have_pi_ = true;
@@ -268,14 +268,14 @@ DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
         ++stream_stat_[2].count;
         stream_stat_[2].wall = std::chrono::system_clock::now();
       },
-      srf::QOS_SENSOR_DATA);
-  node_->subscribe<srf::msgs::Odometry>(
+      srf_engine::QOS_SENSOR_DATA);
+  node_->subscribe<srf_engine::msgs::Odometry>(
       options_.odom_topic,
-      [this](const srf::msgs::Odometry& message) {
+      [this](const srf_engine::msgs::Odometry& message) {
         std::lock_guard<std::mutex> lock(mutex_);
         const double x = message.pose.pose.position.x;
         const double y = message.pose.pose.position.y;
-        const double yaw = srf::tfmath::yaw_of(message.pose.pose.orientation);
+        const double yaw = srf_engine::tfmath::yaw_of(message.pose.pose.orientation);
         if (have_last_odom_) {
           const double dx = x - last_odom_x_;
           const double dy = y - last_odom_y_;
@@ -300,10 +300,10 @@ DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
         ++stream_stat_[3].count;
         stream_stat_[3].wall = std::chrono::system_clock::now();
       },
-      srf::QOS_DEFAULT);
-  node_->subscribe<srf::msgs::JointState>(
+      srf_engine::QOS_DEFAULT);
+  node_->subscribe<srf_engine::msgs::JointState>(
       options_.joints_topic,
-      [this](const srf::msgs::JointState& message) {
+      [this](const srf_engine::msgs::JointState& message) {
         std::lock_guard<std::mutex> lock(mutex_);
         joints_.clear();
         const std::size_t count = std::min(message.name.size(), message.position.size());
@@ -315,7 +315,7 @@ DataMaker::DataMaker(srf::Context& context, Options options, QObject* parent)
         have_joints_ = true;
         joints_at_ = Clock::now();
       },
-      srf::QOS_DEFAULT);
+      srf_engine::QOS_DEFAULT);
 
   timer_ = new QTimer(this);
   timer_->setInterval(20);  // 50 Hz 상태 기계
@@ -450,7 +450,7 @@ QString DataMaker::camera_summary() const {
     }
     return QString("%1s").arg(seconds_between(at, now), 0, 'f', 1);
   };
-  const auto resolution = [](const srf::msgs::Image& message, bool have) -> QString {
+  const auto resolution = [](const srf_engine::msgs::Image& message, bool have) -> QString {
     if (!have || message.width == 0 || message.height == 0) return QStringLiteral("—");
     return QString("%1x%2").arg(static_cast<qulonglong>(message.width))
         .arg(static_cast<qulonglong>(message.height));
@@ -476,7 +476,7 @@ QString DataMaker::robot_summary() const {
 }
 
 std::optional<QImage> DataMaker::color_preview() const {
-  srf::msgs::Image message;
+  srf_engine::msgs::Image message;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!have_color_) {
@@ -492,7 +492,7 @@ std::optional<QImage> DataMaker::color_preview() const {
 }
 
 std::optional<QImage> DataMaker::depth_preview() const {
-  srf::msgs::Image message;
+  srf_engine::msgs::Image message;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!have_depth_) {
@@ -508,7 +508,7 @@ std::optional<QImage> DataMaker::depth_preview() const {
 }
 
 std::optional<QImage> DataMaker::pi_preview() const {
-  srf::msgs::Image message;
+  srf_engine::msgs::Image message;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!have_pi_) {
@@ -1025,14 +1025,14 @@ void DataMaker::connect_robot() {
 }
 
 void DataMaker::switch_controller(bool manual) {
-  srf::control::SwitchControllerRequest request;
+  srf_engine::control::SwitchControllerRequest request;
   request.start_controllers = manual ? std::vector<std::string>{"arm_command_controller"}
                                      : std::vector<std::string>{"joint_trajectory_controller"};
   request.stop_controllers = manual ? std::vector<std::string>{"joint_trajectory_controller"}
                                     : std::vector<std::string>{"arm_command_controller"};
   request.strictness = 0;
-  const auto response = node_->call_service<srf::control::SwitchControllerRequest,
-                                            srf::control::SwitchControllerResponse>(
+  const auto response = node_->call_service<srf_engine::control::SwitchControllerRequest,
+                                            srf_engine::control::SwitchControllerResponse>(
       "controller_manager/switch_controller", request);
   if (!response.ok) {
     throw std::runtime_error(response.message.empty() ? "switch_controller 실패" : response.message);
@@ -1041,8 +1041,8 @@ void DataMaker::switch_controller(bool manual) {
 
 void DataMaker::set_torque(bool on) {
   try {
-    (void)node_->call_service<srf::msgs::SetBoolRequest, srf::msgs::SetBoolResponse>(
-        "arm/set_torque", srf::msgs::SetBoolRequest{on});
+    (void)node_->call_service<srf_engine::msgs::SetBoolRequest, srf_engine::msgs::SetBoolResponse>(
+        "arm/set_torque", srf_engine::msgs::SetBoolRequest{on});
   } catch (const std::exception& exception) {
     emit_log(QString("토크 서비스 실패(무시): %1").arg(qtext(exception.what())));
   }
@@ -1072,26 +1072,26 @@ void DataMaker::begin_session() {
   }
   session_path_ = session.string();
 
-  srf::Json meta = srf::Json::object();
+  srf_engine::Json meta = srf_engine::Json::object();
   meta["app"] = "srf_recycling_ws_data_maker";
   meta["created_at"] = local_time_text("%Y-%m-%dT%H:%M:%S");
   meta["robot"] = options_.robot;
-  meta["topics"] = srf::Json::object();
+  meta["topics"] = srf_engine::Json::object();
   meta["topics"]["color"] = options_.color_topic;
   meta["topics"]["depth"] = options_.depth_topic;
   meta["topics"]["pi"] = options_.pi_topic;
   meta["topics"]["odom"] = options_.odom_topic;
   meta["topics"]["joints"] = options_.joints_topic;
-  srf::Json steps = srf::Json::array();
+  srf_engine::Json steps = srf_engine::Json::array();
   for (const auto& phase : phases_) {
-    srf::Json item = srf::Json::object();
+    srf_engine::Json item = srf_engine::Json::object();
     item["dir"] = phase.dir;
     item["title"] = phase.title.toStdString();
     item["count"] = phase.count;
     steps.push(item);
   }
   meta["steps"] = std::move(steps);
-  srf::Json settings = srf::Json::object();
+  srf_engine::Json settings = srf_engine::Json::object();
   settings["forward_distance_m"] = options_.forward_distance;
   settings["approach_distance_m"] = options_.approach_distance;
   settings["forward_count"] = options_.forward_count;
@@ -1102,7 +1102,7 @@ void DataMaker::begin_session() {
   settings["settle_sec"] = options_.settle_sec;
   settings["pi_required"] = options_.pi_required;
   meta["settings"] = std::move(settings);
-  srf::Json poses = srf::Json::object();
+  srf_engine::Json poses = srf_engine::Json::object();
   for (int index = 0; index < kPoseCount; ++index) {
     poses[pose_name(index)] = pose_json(named_pose(index));  // stow·front·low·middle·top
   }
@@ -1148,7 +1148,7 @@ void DataMaker::close_session(bool ok, const QString& message) {
     frames_.close();
   }
   if (result_.is_open()) {
-    srf::Json result = srf::Json::object();
+    srf_engine::Json result = srf_engine::Json::object();
     result["ok"] = ok;
     result["message"] = message.toStdString();
     result["captures"] = captured_;
@@ -1389,7 +1389,7 @@ void DataMaker::load_poses(std::array<bool, kPoseCount>& from_file) {
     return;  // 아직 저장한 적 없음 — 기본값
   }
   const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-  const auto doc = srf::Json::parse(text);
+  const auto doc = srf_engine::Json::parse(text);
   if (!doc || !doc->is_object()) {
     std::fprintf(stderr, "[data-maker] %s 를 읽지 못해 기본 자세를 쓴다\n", poses_path_.c_str());
     return;
@@ -1406,9 +1406,9 @@ void DataMaker::load_poses(std::array<bool, kPoseCount>& from_file) {
 }
 
 void DataMaker::save_poses() {
-  srf::Json doc = srf::Json::object();
+  srf_engine::Json doc = srf_engine::Json::object();
   for (int index = 0; index < kPoseCount; ++index) {
-    srf::Json list = srf::Json::array();
+    srf_engine::Json list = srf_engine::Json::array();
     for (const double joint : named_pose(index).joints) {
       list.push(std::round(joint * 180.0 / kPi * 100.0) / 100.0);
     }
@@ -1438,10 +1438,10 @@ bool DataMaker::reset_joint(const std::string& target) {
     return false;
   }
   try {
-    srf::msgs::ArmResetRequest request;
+    srf_engine::msgs::ArmResetRequest request;
     request.target = target;
     const auto response =
-        node_->call_service<srf::msgs::ArmResetRequest, srf::msgs::ArmResetResponse>("arm/reset", request);
+        node_->call_service<srf_engine::msgs::ArmResetRequest, srf_engine::msgs::ArmResetResponse>("arm/reset", request);
     emit_log(QString("관절 리셋 %1 — %2").arg(qtext(target)).arg(response.success ? "요청했다 (서보가 돌아오는 데 1~2초)" : "실패"));
     arm_bias_.fill(0.0);
   bias_gain_ = 0.6;
@@ -1467,11 +1467,11 @@ bool DataMaker::go_pose(int index) {
 }
 
 void DataMaker::command_arm(const ArmPose& pose) {
-  srf::msgs::JointState command;
+  srf_engine::msgs::JointState command;
   command.header.stamp = context_.now();
   command.name = {"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"};
   command.position = {pose.joints[0], pose.joints[1], pose.joints[2], pose.joints[3], gripper_};
-  node_->publish(options_.arm_topic, std::move(command), srf::QOS_DEFAULT);
+  node_->publish(options_.arm_topic, std::move(command), srf_engine::QOS_DEFAULT);
 }
 
 void DataMaker::command_twist(double linear, double angular) {
@@ -1480,10 +1480,10 @@ void DataMaker::command_twist(double linear, double angular) {
 }
 
 void DataMaker::publish_twist(double linear, double angular) {
-  srf::msgs::Twist twist;
+  srf_engine::msgs::Twist twist;
   twist.linear.x = linear;
   twist.angular.z = angular;
-  node_->publish(options_.cmd_topic, twist, srf::QOS_COMMAND);
+  node_->publish(options_.cmd_topic, twist, srf_engine::QOS_COMMAND);
 }
 
 void DataMaker::pause() {
@@ -1631,11 +1631,11 @@ bool DataMaker::frames_ready(QString& error) const {
 }
 
 bool DataMaker::capture(QString& error) {
-  srf::msgs::Image color;
-  srf::msgs::Image depth;
-  srf::msgs::Image pi;
+  srf_engine::msgs::Image color;
+  srf_engine::msgs::Image depth;
+  srf_engine::msgs::Image pi;
   bool has_pi = false;
-  srf::msgs::Odometry odom;
+  srf_engine::msgs::Odometry odom;
   std::map<std::string, double> joints;
   double path = 0.0;
   {
@@ -1691,7 +1691,7 @@ bool DataMaker::capture(QString& error) {
     return false;
   }
 
-  srf::Json row = srf::Json::object();
+  srf_engine::Json row = srf_engine::Json::object();
   row["index"] = captured_ + 1;
   row["phase"] = phase.dir;
   row["phase_title"] = phase.title.toStdString();
@@ -1725,7 +1725,7 @@ bool DataMaker::capture(QString& error) {
         max_mm = std::max(max_mm, mm);
       }
     }
-    row["depth_stats"] = srf::Json::object();
+    row["depth_stats"] = srf_engine::Json::object();
     row["depth_stats"]["min_mm"] = valid ? static_cast<int>(min_mm) : 0;
     row["depth_stats"]["max_mm"] = valid ? static_cast<int>(max_mm) : 0;
     row["depth_stats"]["valid_ratio"] =
@@ -1734,31 +1734,31 @@ bool DataMaker::capture(QString& error) {
     log_max_mm = valid ? static_cast<int>(max_mm) : 0;
     log_valid = depth.width * depth.height == 0 ? 0.0 : static_cast<double>(valid) / (depth.width * static_cast<double>(depth.height));
   }
-  row["stamp"] = srf::Json::object();
+  row["stamp"] = srf_engine::Json::object();
   row["stamp"]["rs_color"] = color.header.stamp;
   row["stamp"]["rs_depth"] = depth.header.stamp;
   row["stamp"]["pi_color"] = has_pi ? pi.header.stamp : 0.0;
-  row["size"] = srf::Json::object();
-  row["size"]["rs_color"] = srf::Json::array();
+  row["size"] = srf_engine::Json::object();
+  row["size"]["rs_color"] = srf_engine::Json::array();
   row["size"]["rs_color"].push(static_cast<int>(color.width));
   row["size"]["rs_color"].push(static_cast<int>(color.height));
-  row["size"]["rs_depth"] = srf::Json::array();
+  row["size"]["rs_depth"] = srf_engine::Json::array();
   row["size"]["rs_depth"].push(static_cast<int>(depth.width));
   row["size"]["rs_depth"].push(static_cast<int>(depth.height));
-  row["odom"] = srf::Json::object();
+  row["odom"] = srf_engine::Json::object();
   row["odom"]["x"] = std::round(odom.pose.pose.position.x * 1e4) / 1e4;
   row["odom"]["y"] = std::round(odom.pose.pose.position.y * 1e4) / 1e4;
   row["odom"]["yaw"] =
-      std::round(srf::tfmath::yaw_of(odom.pose.pose.orientation) * 1e4) / 1e4;
+      std::round(srf_engine::tfmath::yaw_of(odom.pose.pose.orientation) * 1e4) / 1e4;
   row["path_m"] = std::round(path * 1e4) / 1e4;
-  row["target"] = srf::Json::object();
+  row["target"] = srf_engine::Json::object();
   if (forward_phase(phase_)) {
     row["target"]["distance_m"] = std::round(base_target_ * 1e4) / 1e4;
   } else {
     row["target"]["joints"] = array4(step_target_);
     row["target"]["yaw_deg"] = std::round(step_target_[0] * 180.0 / kPi * 100.0) / 100.0;
   }
-  row["joints"] = srf::Json::object();
+  row["joints"] = srf_engine::Json::object();
   for (const auto& [name, position] : joints) {
     row["joints"][name] = std::round(position * 1e6) / 1e6;
   }

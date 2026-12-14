@@ -12,37 +12,37 @@
 #include <set>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf/nodes/map/map_marker.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {
 
-MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int generation, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int generation, srf_engine::Json& result) {
   std::set<std::string> wanted{"can", "pet", "paper"};
-  std::vector<srf::msgs::Point> skip;  // 건너뛸 물체 자리 (map) — 상자 · 이미 넣은 종류 · 여러 번 실패
+  std::vector<srf_engine::msgs::Point> skip;  // 건너뛸 물체 자리 (map) — 상자 · 이미 넣은 종류 · 여러 번 실패
   // 실패 횟수는 자리로 센다 (12 cm 안 = 같은 물체) — 이름으로 세면 마커가 지워졌다 새 번호로 생길 때마다 0 부터 다시 세서, 회수통 앞 헛것에
   //   50 분을 썼다 (shape_145 · 151 · 158 · 161 … 같은 자리, 사용자 2026-12-14)
-  std::vector<std::pair<srf::msgs::Point, int>> tried;
-  const auto fails = [&](const srf::msgs::Point& at) -> int& {
+  std::vector<std::pair<srf_engine::msgs::Point, int>> tried;
+  const auto fails = [&](const srf_engine::msgs::Point& at) -> int& {
     for (auto& [p, n] : tried)
       if (std::hypot(p.x - at.x, p.y - at.y) < 0.12) return n;
     tried.push_back({at, 0});
     return tried.back().second;
   };
-  auto placed = srf::Json::array();
+  auto placed = srf_engine::Json::array();
   const auto stop = [&](const std::string& why) { return SkillEnd{alive(handle, generation) ? "failed" : "stopped", why}; };
-  srf::Json out = srf::Json::object();  // 마지막 단계의 결과
+  srf_engine::Json out = srf_engine::Json::object();  // 마지막 단계의 결과
   const auto step = [&](const char* what, const std::string& target, auto fn) {  // 단계 하나 + 로그
-    out = srf::Json::object();
+    out = srf_engine::Json::object();
     const SkillEnd e = fn(out);
     logger().info("MissionManager: [분리수거] %s %s → %s: %s", what, target.c_str(), e.state.c_str(), e.detail.c_str());
     return e;
   };
   const auto here = [&] {
     const auto t = tf_buffer_.lookup_transform("map", "base_link").transform.translation;
-    return srf::msgs::Point{t.x, t.y, 0.0};
+    return srf_engine::msgs::Point{t.x, t.y, 0.0};
   };
-  srf::msgs::MapMarkers markers;
+  srf_engine::msgs::MapMarkers markers;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     markers = markers_;
@@ -69,7 +69,7 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
       set_phase("탐색 지점", spot);
       std::string error;
       (void)arm_pose(handle, generation, {}, "cruise", error);
-      if (drive(handle, generation, {{it->pose.position.x, it->pose.position.y, srf::tfmath::yaw_of(it->pose.orientation)}}, false, error) != Drive::Arrived) {
+      if (drive(handle, generation, {{it->pose.position.x, it->pose.position.y, srf_engine::tfmath::yaw_of(it->pose.orientation)}}, false, error) != Drive::Arrived) {
         if (!alive(handle, generation)) return stop("중지");
         logger().warn("MissionManager: [분리수거] %s 로 못 갔다 (%s) → 다음 지점", spot_name, error.c_str());
         continue;
@@ -78,8 +78,8 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
     publish_status("running", "recycle", spot + " — 남은 종류 " + std::to_string(wanted.size()));
     // 형태 마커 중 가까운 대상 (건너뛸 자리 12 cm 안 · 상자 · 이미 넣은 종류는 빼고). sure = 스캔을 멈춰도 될 만큼 본 것 (YOLO 종류가 나왔고 5 장 · 2 방향 넘게 — 한 번 비친 헛것 · 아직 모르는 상자에 가지 않게)
     const auto pick_target = [&](bool sure) {
-      std::optional<srf::msgs::MapMarker> target;
-      srf::msgs::Point pos;
+      std::optional<srf_engine::msgs::MapMarker> target;
+      srf_engine::msgs::Point pos;
       try {
         pos = here();
       } catch (const std::exception&) {
@@ -96,14 +96,14 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
         };
         if (const auto klass = prop("class"); !klass.empty() && !wanted.count(klass)) continue;  // 상자 · 이미 넣은 종류 (YOLO 표)
         if (sure && (prop("class").empty() || std::atoi(prop("seen").c_str()) < 5 || std::atoi(prop("views").c_str()) < 2)) continue;  // 종류 (YOLO) 까지 나온 것만
-        const auto d = [&](const srf::msgs::MapMarker& k) { return std::hypot(k.pose.position.x - pos.x, k.pose.position.y - pos.y); };
+        const auto d = [&](const srf_engine::msgs::MapMarker& k) { return std::hypot(k.pose.position.x - pos.x, k.pose.position.y - pos.y); };
         if (!target || d(m) < d(*target)) target = m;
       }
       return target;
     };
     // 스캔하다 대상이 찍히면 그 자리에서 멈추고 간다 (사용자 2026-12-14 — 한 바퀴를 다 기다리지 않는다)
     {  // 이 탐색 지점 스캔은 한 번 — 남은 마커가 없으면 다음 탐색 지점 (사용자 2026-12-14)
-      (void)step("형태 스캔", spot, [&](srf::Json& r) { return skill_shape_scan(handle, generation, r, [&] { return pick_target(true).has_value(); }); });
+      (void)step("형태 스캔", spot, [&](srf_engine::Json& r) { return skill_shape_scan(handle, generation, r, [&] { return pick_target(true).has_value(); }); });
     while (!wanted.empty() && alive(handle, generation)) {
       const auto target = pick_target(false);
       if (!target) break;  // 더 없다 → 다음 탐색 지점
@@ -112,20 +112,20 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
         logger().warn("MissionManager: [분리수거] %s 건너뛴다: %s", name.c_str(), why.c_str());
         skip.push_back(target->pose.position);
       };
-      srf::Json args = srf::Json::object();
+      srf_engine::Json args = srf_engine::Json::object();
       args["target"] = name;
       args["x"] = target->pose.position.x;  // 마커가 지워져도 접근(depth) 이 그 자리 둘레를 다시 찾는다
       args["y"] = target->pose.position.y;
-      if (step("다가가기", name, [&](srf::Json& r) { return skill_approach(handle, generation, args, r); }).state != "done") {
+      if (step("다가가기", name, [&](srf_engine::Json& r) { return skill_approach(handle, generation, args, r); }).state != "done") {
         if (!alive(handle, generation)) return stop("중지");
         if (++fails(target->pose.position) >= 2) give_up("두 번 못 다가갔다");
         continue;
       }
-      auto fine = step("접근 (depth)", name, [&](srf::Json& r) { return skill_approach_fine(handle, generation, args, r); });
+      auto fine = step("접근 (depth)", name, [&](srf_engine::Json& r) { return skill_approach_fine(handle, generation, args, r); });
       if (fine.state != "done" && alive(handle, generation) && fine.detail.find("IK") != std::string::npos) {
         // 쥘 자리가 안 나온다 (벽 · 모서리에 붙었다) → 팔로 끌어내고 다시 접근 (depth) (사용자 2026-12-14)
-        if (step("재정렬 (depth)", name, [&](srf::Json& r) { return skill_reorder_depth(handle, generation, args, r); }).state == "done")
-          fine = step("접근 (depth)", name, [&](srf::Json& r) { return skill_approach_fine(handle, generation, args, r); });
+        if (step("재정렬 (depth)", name, [&](srf_engine::Json& r) { return skill_reorder_depth(handle, generation, args, r); }).state == "done")
+          fine = step("접근 (depth)", name, [&](srf_engine::Json& r) { return skill_approach_fine(handle, generation, args, r); });
       }
       if (fine.state != "done") {
         if (!alive(handle, generation)) return stop("중지");
@@ -145,17 +145,17 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
         give_up(klass == "box" ? "상자" : "이미 넣은 종류 " + klass);
         continue;
       }
-      if (step("집기 (depth)", name, [&](srf::Json& r) { return skill_pick_depth(handle, generation, args, r); }).state != "done") {
+      if (step("집기 (depth)", name, [&](srf_engine::Json& r) { return skill_pick_depth(handle, generation, args, r); }).state != "done") {
         if (!alive(handle, generation)) return stop("중지");
         if (++fails(target->pose.position) >= 3) give_up("세 번 못 집었다");
         continue;  // 다시 다가가 접근 (depth) 부터
       }
       // 집었다 → lock on 을 푼다. 집은 물체의 마커는 그 자리를 다시 볼 때 카메라가 비어 있음을 보고 지운다 (안 지워져도 건너뛸 자리에 넣어 다시 안 고른다)
-      (void)call_service<srf::msgs::String, srf::msgs::String>("object_detector/shape_lock", srf::msgs::String{"{\"name\":\"\"}"});
+      (void)call_service<srf_engine::msgs::String, srf_engine::msgs::String>("object_detector/shape_lock", srf_engine::msgs::String{"{\"name\":\"\"}"});
       skip.push_back(target->pose.position);
-      srf::Json place_args = srf::Json::object();
+      srf_engine::Json place_args = srf_engine::Json::object();
       place_args["category"] = klass;
-      auto put = step("넣기", klass, [&](srf::Json& r) { return skill_place(handle, generation, place_args, r); });
+      auto put = step("넣기", klass, [&](srf_engine::Json& r) { return skill_place(handle, generation, place_args, r); });
       // 넣으러 가다 막혔다 (길 · 멈춤) — 아직 쥐고 있으면 내려놓지 않고 넣기를 다시 한다 (두 번 더). 쥔 것을 바닥에 놓고 다음으로 갔다 (사용자 2026-12-14)
       for (int again = 0; again < 2 && put.state != "done" && alive(handle, generation) && put.detail.find("떨어뜨렸다") == std::string::npos; ++again) {
         std::string why;
@@ -166,7 +166,7 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
           std::lock_guard<std::mutex> lock(mutex_);
           held_category_ = klass;
         }
-        put = step("넣기", klass, [&](srf::Json& r) { return skill_place(handle, generation, place_args, r); });
+        put = step("넣기", klass, [&](srf_engine::Json& r) { return skill_place(handle, generation, place_args, r); });
       }
       if (put.state != "done") {
         if (!alive(handle, generation)) return stop("중지");
@@ -195,7 +195,7 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
   result["missing"] = left;
   if (const auto home = std::find_if(markers.markers.begin(), markers.markers.end(), [](const auto& m) { return m.name == "robot_home"; }); home != markers.markers.end()) {
     (void)arm_pose(handle, generation, {}, "cruise", ignore);
-    (void)drive(handle, generation, {{home->pose.position.x, home->pose.position.y, srf::tfmath::yaw_of(home->pose.orientation)}}, false, ignore);
+    (void)drive(handle, generation, {{home->pose.position.x, home->pose.position.y, srf_engine::tfmath::yaw_of(home->pose.orientation)}}, false, ignore);
     (void)arm_pose(handle, generation, {}, "stow", ignore);
   }
   if (!alive(handle, generation)) return stop("중지");

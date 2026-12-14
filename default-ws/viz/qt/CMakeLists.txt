@@ -10,7 +10,7 @@ add_library(srf_default_ws_viz_plugins STATIC
   plugins/camera_plugin.cpp
 )
 target_include_directories(srf_default_ws_viz_plugins PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(srf_default_ws_viz_plugins PUBLIC srf::viz srf::viz_plugins srf::manipulation)  # moveit_plugin: move_action
+target_link_libraries(srf_default_ws_viz_plugins PUBLIC srf_viz::qt srf_viz::qt_plugins srf_manipulation::srf_manipulation)  # moveit_plugin: move_action
 
 # 하드웨어 드라이버 패널 (realsense · lds03 · opencr): 드라이버 저장소의 viz/ 를 이 빌드에 더한다 (드라이버 README "Viewer plugins").
 foreach(driver realsense lds03 opencr)
@@ -22,8 +22,8 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/srf-manipulation/viz
 target_compile_options(srf_default_ws_viz_plugins PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(srf_default_ws_viz_app main.cpp)
-target_link_libraries(srf_default_ws_viz_app PRIVATE srf::viz srf_default_ws_viz_plugins
-  realsense_srf::viz_qt lds03_srf::viz_qt opencr_srf::viz_qt srf::nav_viz_qt srf::manipulation_viz_qt)
+target_link_libraries(srf_default_ws_viz_app PRIVATE srf_viz::qt srf_default_ws_viz_plugins
+  realsense_srf::viz_qt lds03_srf::viz_qt opencr_srf::viz_qt srf_nav::viz_qt srf_manipulation::viz_qt)
 target_compile_options(srf_default_ws_viz_app PRIVATE -Wall -Wextra -Wpedantic)
 set_target_properties(srf_default_ws_viz_app PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/viz/qt"

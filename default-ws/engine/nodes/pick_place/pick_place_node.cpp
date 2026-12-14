@@ -12,12 +12,12 @@
 #include <thread>
 #include <utility>
 
-#include "srf/control/controller_manager.hpp"
-#include "srf/msgs.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/tf/math.hpp"
 
-#include "srf/util/json.hpp"
-#include "srf/util/strings.hpp"
+#include "srf_engine/util/json.hpp"
+#include "srf_engine/util/strings.hpp"
 
 namespace srf_default_ws {
 
@@ -37,17 +37,17 @@ double close_grip_for(double width) {
   return std::clamp((width - 0.002 - kGripperBaseGap) / 2.0, 0.006, 0.0175);
 }
 
-using Fields = std::initializer_list<std::pair<const char*, srf::Json>>;
+using Fields = std::initializer_list<std::pair<const char*, srf_engine::Json>>;
 
-srf::Json xy(double x, double y) {
-  srf::Json out = srf::Json::array();
+srf_engine::Json xy(double x, double y) {
+  srf_engine::Json out = srf_engine::Json::array();
   out.push(x);
   out.push(y);
   return out;
 }
 
-srf::Json fields(Fields items) {
-  srf::Json out = srf::Json::object();
+srf_engine::Json fields(Fields items) {
+  srf_engine::Json out = srf_engine::Json::object();
   for (const auto& [key, value] : items) out[key] = value;
   return out;
 }
@@ -56,44 +56,44 @@ double wrap_angle(double angle) { return std::atan2(std::sin(angle), std::cos(an
 
 }  // namespace
 
-PickPlaceNode::PickPlaceNode(srf::Context& context, std::string objects_topic,
+PickPlaceNode::PickPlaceNode(srf_engine::Context& context, std::string objects_topic,
                              std::string info_topic)
     : Node(context, "pick_place"),
       objects_topic_(std::move(objects_topic)),
       info_topic_(std::move(info_topic)),
       move_(std::make_unique<MoveClient>(context,
-                                         srf::manipulation::MOVE_ACTION)),
+                                         srf_manipulation::MOVE_ACTION)),
       nav_(std::make_unique<NavClient>(context,
-                                       srf::nav::NAVIGATE_TO_POSE_ACTION)) {
-  objects_subscription_ = subscribe<srf::msgs::Path>(
-      objects_topic_, [this](const srf::msgs::Path& message) {
+                                       srf_nav::NAVIGATE_TO_POSE_ACTION)) {
+  objects_subscription_ = subscribe<srf_engine::msgs::Path>(
+      objects_topic_, [this](const srf_engine::msgs::Path& message) {
         std::lock_guard<std::mutex> lock(object_mutex_);
         objects_ = message;
         objects_seen_ = true;
       });
-  info_subscription_ = subscribe<srf::msgs::String>(
-      info_topic_, [this](const srf::msgs::String& message) {
-        std::lock_guard<std::mutex> lock(info_mutex_);        const srf::Json info = srf::Json::parse(message.data).value_or(srf::Json());
+  info_subscription_ = subscribe<srf_engine::msgs::String>(
+      info_topic_, [this](const srf_engine::msgs::String& message) {
+        std::lock_guard<std::mutex> lock(info_mutex_);        const srf_engine::Json info = srf_engine::Json::parse(message.data).value_or(srf_engine::Json());
         if (info["width"].is_number()) object_width_ = info["width"].as_double();
         if (info["height"].is_number()) object_height_ = info["height"].as_double();
         if (info["color"].is_string()) object_color_ = info["color"].as_string();
       });
-  odom_subscription_ = subscribe<srf::msgs::Odometry>(
-      "odom", [this](const srf::msgs::Odometry& message) {
+  odom_subscription_ = subscribe<srf_engine::msgs::Odometry>(
+      "odom", [this](const srf_engine::msgs::Odometry& message) {
         std::lock_guard<std::mutex> lock(odom_mutex_);
         odom_x_ = message.pose.pose.position.x;
         odom_y_ = message.pose.pose.position.y;
-        odom_yaw_ = srf::tfmath::yaw_of(message.pose.pose.orientation);
+        odom_yaw_ = srf_engine::tfmath::yaw_of(message.pose.pose.orientation);
         odom_seen_ = true;
       });
-  create_service<srf::msgs::String, srf::msgs::String>(
-      "pick/command", [this](const srf::msgs::String& request) {
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "pick/command", [this](const srf_engine::msgs::String& request) {
         return handle_command(request);
       });
-  create_service<srf::msgs::TriggerRequest, srf::msgs::TriggerResponse>(
-      "pick/stop", [this](const srf::msgs::TriggerRequest&) {
+  create_service<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(
+      "pick/stop", [this](const srf_engine::msgs::TriggerRequest&) {
         emergency_stop();
-        return srf::msgs::TriggerResponse{true, "pick stop"};
+        return srf_engine::msgs::TriggerResponse{true, "pick stop"};
       });
   worker_ = std::thread([this] { worker_loop(); });
   logger().info("PickPlaceNode: ready service=pick/command objects=%s info=%s",
@@ -116,9 +116,9 @@ PickPlaceNode::~PickPlaceNode() {
 
 void PickPlaceNode::emergency_stop() {
   cancel_.store(true);
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+      srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   {
     std::lock_guard<std::mutex> lock(nav_mutex_);
     if (nav_ && !nav_goal_id_.empty()) {
@@ -133,19 +133,19 @@ void PickPlaceNode::emergency_stop() {
   }
 }
 
-srf::msgs::String PickPlaceNode::handle_command(
-    const srf::msgs::String& request) {  const srf::Json command = srf::Json::parse(request.data).value_or(srf::Json());
+srf_engine::msgs::String PickPlaceNode::handle_command(
+    const srf_engine::msgs::String& request) {  const srf_engine::Json command = srf_engine::Json::parse(request.data).value_or(srf_engine::Json());
   std::string action = command["action"].as_string("pick");
   std::string color = command["color"].as_string("yellow");
   std::string target = command["target"].as_string(action == "place" ? "floor" : color);
   if (action != "pick" && action != "place") {
-    return srf::msgs::String{
+    return srf_engine::msgs::String{
         R"({"accepted":false,"error":"action은 pick|place"})"};
   }
   if (action == "pick") {
     std::lock_guard<std::mutex> object_lock(object_mutex_);
     if (!objects_seen_ || objects_.poses.empty()) {
-      return srf::msgs::String{
+      return srf_engine::msgs::String{
           R"({"accepted":false,"error":"sim_graspable 물체가 없다"})"};
     }
     const auto& position = objects_.poses.front().pose.position;
@@ -160,7 +160,7 @@ srf::msgs::String PickPlaceNode::handle_command(
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (pending_) {
-      return srf::msgs::String{
+      return srf_engine::msgs::String{
           R"({"accepted":false,"error":"pick/place busy"})"};
     }
     cancel_.store(false);
@@ -171,7 +171,7 @@ srf::msgs::String PickPlaceNode::handle_command(
     pending_target_ = std::move(target);
     condition_.notify_one();
   }
-  return srf::msgs::String{"{\"accepted\":true,\"request_id\":" +
+  return srf_engine::msgs::String{"{\"accepted\":true,\"request_id\":" +
                              std::to_string(pending_id_) + "}"};
 }
 
@@ -210,14 +210,14 @@ void PickPlaceNode::worker_loop() {
 }
 
 bool PickPlaceNode::switch_arm(std::string& error) {
-  srf::control::SwitchControllerRequest request;
+  srf_engine::control::SwitchControllerRequest request;
   request.start_controllers = {"joint_trajectory_controller"};
   request.stop_controllers = {"arm_command_controller"};
   request.strictness = 0;
   try {
     const auto response = context().services().call<
-        srf::control::SwitchControllerRequest,
-        srf::control::SwitchControllerResponse>(
+        srf_engine::control::SwitchControllerRequest,
+        srf_engine::control::SwitchControllerResponse>(
         "controller_manager/switch_controller", request);
     if (!response.ok) {
       error = response.message;
@@ -233,12 +233,12 @@ bool PickPlaceNode::switch_arm(std::string& error) {
 bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
                             double x, double y, double z, double pitch_deg,
                             double grip_m, std::string& error) {
-  srf::manipulation::MoveGroupGoal goal;
-  goal.target_pose.header = srf::msgs::Header{now(), "base_link"};
+  srf_manipulation::MoveGroupGoal goal;
+  goal.target_pose.header = srf_engine::msgs::Header{now(), "base_link"};
   goal.target_pose.pose.position = {x, y, z};
   const double yaw = std::atan2(y, x + 0.08);  // joint1 축 기준
   goal.target_pose.pose.orientation =
-      srf::tfmath::from_rpy(0.0, pitch_deg * kPi / 180.0, yaw);
+      srf_engine::tfmath::from_rpy(0.0, pitch_deg * kPi / 180.0, yaw);
   goal.cartesian = false;  // joint-space: 카메라/차체에 막히는 직선 계획을 피한다
   goal.plan_only = false;
   goal.grip = grip_m;
@@ -248,7 +248,7 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
   for (int attempt = 0; attempt < 2; ++attempt) {
     try {
       const auto handle = move_->send_goal(
-          goal, [this, id, stage](const srf::manipulation::MoveGroupFeedback& feedback) {
+          goal, [this, id, stage](const srf_manipulation::MoveGroupFeedback& feedback) {
             publish_status(id, stage, fields({{"progress", feedback.progress}, {"state", feedback.state}}));
           });
       {
@@ -262,13 +262,13 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
           move_goal_id_.clear();
         }
       }
-      if (result.status == srf::GoalStatus::Succeeded) {
+      if (result.status == srf_engine::GoalStatus::Succeeded) {
         if (result.result.has_value()) {
           try {
             const auto* move_result =
-                std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
+                std::any_cast<srf_manipulation::MoveGroupResult>(&result.result);
             if (move_result != nullptr &&
-                move_result->error_code != srf::manipulation::MoveGroupResult::NONE) {
+                move_result->error_code != srf_manipulation::MoveGroupResult::NONE) {
               error = move_result->error_msg.empty() ? "MoveIt 계획/실행 실패"
                                                      : move_result->error_msg;
               return false;
@@ -281,7 +281,7 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
       if (result.result.has_value()) {
         try {
           const auto* move_result =
-              std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
+              std::any_cast<srf_manipulation::MoveGroupResult>(&result.result);
           if (move_result != nullptr && !move_result->error_msg.empty()) {
             error = move_result->error_msg;
           }
@@ -445,32 +445,32 @@ bool PickPlaceNode::approach(std::uint64_t id, std::string& error) {
     const double angular = std::clamp(1.6 * bearing, -1.0, 1.0);
     const double linear =
         (std::abs(bearing) < 0.35 && range > kStandoff) ? 0.10 : 0.0;
-    publish<srf::msgs::Twist>(
+    publish<srf_engine::msgs::Twist>(
         "cmd_vel_nav",
-        srf::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}});
+        srf_engine::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}});
     const auto current = std::chrono::steady_clock::now();
     if (range < last_range - 0.01) {
       last_range = range;
       last_progress = current;
     } else if (current - last_progress > std::chrono::seconds(3)) {
-      publish<srf::msgs::Twist>(
+      publish<srf_engine::msgs::Twist>(
           "cmd_vel_nav",
-          srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+          srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
       error = "approach stalled (collision?)";
       return false;
     }
     if (current - started > std::chrono::seconds(20)) {
-      publish<srf::msgs::Twist>(
+      publish<srf_engine::msgs::Twist>(
           "cmd_vel_nav",
-          srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+          srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
       error = "approach timeout";
       return false;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+      srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   if (cancel_.load()) {
     error = "cancelled";
     return false;
@@ -504,15 +504,15 @@ bool PickPlaceNode::navigate_to_puck(std::uint64_t id, std::string& error) {
   }
   const double goal_x = ox + (rx - ox) / range * kStandoff;
   const double goal_y = oy + (ry - oy) / range * kStandoff;
-  srf::nav::NavigateToPoseGoal goal;
-  goal.pose.header = srf::msgs::Header{now(), "odom"};
+  srf_nav::NavigateToPoseGoal goal;
+  goal.pose.header = srf_engine::msgs::Header{now(), "odom"};
   goal.pose.pose.position = {goal_x, goal_y, 0.0};
   goal.pose.pose.orientation =
-      srf::tfmath::from_yaw(std::atan2(oy - goal_y, ox - goal_x));
+      srf_engine::tfmath::from_yaw(std::atan2(oy - goal_y, ox - goal_x));
   publish_status(id, "navigating", fields({{"goal", xy(goal_x, goal_y)}}));
   try {
     const auto handle = nav_->send_goal(
-        goal, [this, id](const srf::nav::NavigateToPoseFeedback& feedback) {
+        goal, [this, id](const srf_nav::NavigateToPoseFeedback& feedback) {
           publish_status(id, "navigating", fields({{"remaining", feedback.distance_remaining}}));
         });
     {
@@ -526,12 +526,12 @@ bool PickPlaceNode::navigate_to_puck(std::uint64_t id, std::string& error) {
         nav_goal_id_.clear();
       }
     }
-    if (result.status == srf::GoalStatus::Succeeded) {
+    if (result.status == srf_engine::GoalStatus::Succeeded) {
       return true;
     }
     if (result.result.has_value()) {
       try {
-        const auto* nav_result = std::any_cast<srf::nav::NavigateToPoseResult>(
+        const auto* nav_result = std::any_cast<srf_nav::NavigateToPoseResult>(
             &result.result);
         if (nav_result != nullptr && !nav_result->error_msg.empty()) {
           error = nav_result->error_msg;
@@ -562,8 +562,8 @@ bool PickPlaceNode::pick(std::uint64_t id, const std::string& color,
     return false;
   }
   if (x < 0.12 || x > 0.40 || std::abs(y) > 0.22) {
-    error = "물체가 팔 작업영역 밖이다 (base x=" + srf::strings::fixed(x) +
-            " y=" + srf::strings::fixed(y) + ")";
+    error = "물체가 팔 작업영역 밖이다 (base x=" + srf_engine::strings::fixed(x) +
+            " y=" + srf_engine::strings::fixed(y) + ")";
     return false;
   }
 
@@ -584,8 +584,8 @@ bool PickPlaceNode::pick(std::uint64_t id, const std::string& color,
     detected_color = object_color_;
   }
   if (width > kMaxObjectWidth) {
-    error = "물체 폭 " + srf::strings::fixed(width) + "m가 허용 폭(" +
-            srf::strings::fixed(kMaxObjectWidth) + "m)보다 크다";
+    error = "물체 폭 " + srf_engine::strings::fixed(width) + "m가 허용 폭(" +
+            srf_engine::strings::fixed(kMaxObjectWidth) + "m)보다 크다";
     return false;
   }
   const double close_grip = width > 0.030 ? close_grip_for(width) : kPuckGrip;
@@ -622,7 +622,7 @@ bool PickPlaceNode::place(std::uint64_t id, const std::string& target,
     return false;
   }
   const double hold_grip = holding_grip_ > 0.0 ? holding_grip_ : kPuckGrip;
-  const std::string where = srf::strings::lower(target);
+  const std::string where = srf_engine::strings::lower(target);
   if (where == "body" || where == "deck" || where == "robot" ||
       where == "내몸" || where == "몸") {
     // 로봇 상판 위. 시뮬레이터의 sim/deck_free가 고정물/기존 payload를 피한
@@ -630,9 +630,9 @@ bool PickPlaceNode::place(std::uint64_t id, const std::string& target,
     double body_x = 0.05;
     double body_y = 0.0;
     try {
-      const srf::msgs::String response =
-          call_service<srf::msgs::String, srf::msgs::String>(
-              "sim/deck_free", srf::msgs::String{"{}"});      const srf::Json spot = srf::Json::parse(response.data).value_or(srf::Json());
+      const srf_engine::msgs::String response =
+          call_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+              "sim/deck_free", srf_engine::msgs::String{"{}"});      const srf_engine::Json spot = srf_engine::Json::parse(response.data).value_or(srf_engine::Json());
       body_x = spot["x"].as_double(body_x);
       body_y = spot["y"].as_double(body_y);
     } catch (const std::exception&) {
@@ -691,11 +691,11 @@ bool PickPlaceNode::place(std::uint64_t id, const std::string& target,
   return true;
 }
 
-void PickPlaceNode::publish_status(std::uint64_t id, const std::string& stage, srf::Json extra) {
-  srf::Json out = extra.is_object() ? std::move(extra) : srf::Json::object();
+void PickPlaceNode::publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra) {
+  srf_engine::Json out = extra.is_object() ? std::move(extra) : srf_engine::Json::object();
   out["request_id"] = static_cast<std::int64_t>(id);
   out["stage"] = stage;
-  publish<srf::msgs::String>("pick/status", srf::msgs::String{out.dump()});
+  publish<srf_engine::msgs::String>("pick/status", srf_engine::msgs::String{out.dump()});
 }
 
 }  // namespace srf_default_ws

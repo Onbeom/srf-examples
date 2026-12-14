@@ -6,10 +6,10 @@
 #include <string>
 #include <utility>
 
-#include "srf/app.hpp"
-#include "srf/viz/plugins/registry.hpp"
-#include "srf/viz/viz.hpp"
-#include "srf/viz/viz_cli.hpp"
+#include "srf_engine/app.hpp"
+#include "srf_viz/qt/plugins/registry.hpp"
+#include "srf_viz/qt/viz.hpp"
+#include "srf_viz/qt/viz_cli.hpp"
 #include "lds03_srf_qt_plugin.hpp"
 #include "opencr_srf_qt_plugin.hpp"
 #include "realsense_srf_qt_plugin.hpp"
@@ -37,16 +37,16 @@ int main(int argc, char** argv) {
     }
   }
 
-  srf::viz::VizCliDefaults defaults;
+  srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
   defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai";
   defaults.usage_extra = "[--moveit|--no-moveit]";
 
-  srf::viz::VizOptions options;
+  srf_viz::qt::VizOptions options;
   bool help = false;
   std::string error;
-  if (!srf::viz::parse_viz_options(argc, argv, defaults, options, help, error)) {
+  if (!srf_viz::qt::parse_viz_options(argc, argv, defaults, options, help, error)) {
     std::fprintf(stderr, "[viz] %s\n", error.c_str());
     return 1;
   }
@@ -64,11 +64,11 @@ int main(int argc, char** argv) {
     options.plugins.push_back("moveit");
   }
 
-  srf::viz::VizPluginRegistry registry;
-  srf::viz::register_core_plugins(registry, options.plugins);
+  srf_viz::qt::VizPluginRegistry registry;
+  srf_viz::qt::register_core_plugins(registry, options.plugins);
   // 주행·지도 패널 (slam · navigation) 은 srf-nav, 팔 패널 (manipulator) 은 srf-manipulation 의 viz/qt
-  srf::nav::viz::register_qt_plugins(registry, options.plugins);
-  srf::manipulation::viz::register_qt_plugin(registry);
+  srf_nav::viz::register_qt_plugins(registry, options.plugins);
+  srf_manipulation::viz::register_qt_plugin(registry);
   const auto selected = [&options](const std::string& id) {
     return std::find(options.plugins.begin(), options.plugins.end(), id) != options.plugins.end();
   };
@@ -94,8 +94,8 @@ int main(int argc, char** argv) {
   }
 
   // 원격 Viz도 별도 net::Client 대신 App+PeerNetwork를 쓴다.
-  srf::App app(nullptr, srf::viz::peer_network_options(options));
-  srf::viz::Viz viz(app.context(), std::move(options), std::move(registry));
+  srf_engine::App app(nullptr, srf_viz::qt::peer_network_options(options));
+  srf_viz::qt::Viz viz(app.context(), std::move(options), std::move(registry));
   if (!viz.initialize(error)) {
     std::fprintf(stderr, "[viz] %s\n", error.c_str());
     return 1;

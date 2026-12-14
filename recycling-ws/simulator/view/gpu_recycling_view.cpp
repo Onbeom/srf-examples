@@ -19,9 +19,9 @@
 
 #include "view/recycling_view.hpp"
 
-#include "srf/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/qos.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/qos.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -96,7 +96,7 @@ void main() {
 
 }  // namespace
 
-GpuRecyclingView::GpuRecyclingView(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+GpuRecyclingView::GpuRecyclingView(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                                    std::string teleop_topic, QWidget* parent)
     : QOpenGLWidget(parent), scene_(scene), snapshots_(snapshots), node_(node),
       teleop_topic_(std::move(teleop_topic)) {
@@ -568,7 +568,7 @@ void GpuRecyclingView::publish_teleop() {
   const double linear = 0.26 * teleop_scale_ * forward;
   const double angular = 1.5 * teleop_scale_ * left;
   if (linear != 0.0 || angular != 0.0 || last_linear_ != 0.0 || last_angular_ != 0.0) {
-    node_.publish(teleop_topic_, srf::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}}, srf::QOS_COMMAND);
+    node_.publish(teleop_topic_, srf_engine::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}}, srf_engine::QOS_COMMAND);
   }
   last_linear_ = linear;
   last_angular_ = angular;
@@ -589,7 +589,7 @@ bool gpu_renderer_available() {
   return available;
 }
 
-QWidget* make_scene_view(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+QWidget* make_scene_view(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                          std::string teleop_topic, QWidget* parent) {
   if (gpu_renderer_available()) {
     return new GpuRecyclingView(scene, snapshots, node, std::move(teleop_topic), parent);

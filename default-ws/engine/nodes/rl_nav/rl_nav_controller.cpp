@@ -9,11 +9,11 @@
 #include <sstream>
 #include <utility>
 
-#include "srf/util/strings.hpp"
-#include "srf/tf/math.hpp"
-#include "srf/nav/controllers/dwb_local_planner.hpp"
-#include "srf/nav/controllers/mppi_controller.hpp"
-#include "srf/nav/controllers/regulated_pure_pursuit_controller.hpp"
+#include "srf_engine/util/strings.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_nav/controllers/dwb_local_planner.hpp"
+#include "srf_nav/controllers/mppi_controller.hpp"
+#include "srf_nav/controllers/regulated_pure_pursuit_controller.hpp"
 #include "ml/model_catalog.hpp"
 
 #ifndef SRF_DEFAULT_WS_MODELS_DIR
@@ -37,9 +37,9 @@ std::string join(const std::vector<std::string>& values) {
   return text.empty() ? "-" : text;
 }
 
-void add_value(srf::msgs::DiagnosticStatus& status, const std::string& key,
+void add_value(srf_engine::msgs::DiagnosticStatus& status, const std::string& key,
                const std::string& value) {
-  status.values.push_back(srf::msgs::KeyValue{key, value});
+  status.values.push_back(srf_engine::msgs::KeyValue{key, value});
 }
 }  // namespace
 
@@ -56,7 +56,7 @@ void RlNavController::cancel_subscriptions() {
   reload_service_.destroy();
 }
 
-void RlNavController::configure(srf::Node& node, const std::string& name) {
+void RlNavController::configure(srf_engine::Node& node, const std::string& name) {
   NavControllerPlugin::configure(node, name);
   const auto positive = [](double value) { return value > 0.0; };
   const auto non_negative = [](double value) { return value >= 0.0; };
@@ -94,7 +94,7 @@ void RlNavController::configure(srf::Node& node, const std::string& name) {
   imu_topic_ = node_->declare_parameter<std::string>(prefix("imu_topic"), "imu");
   diagnostics_period_ = node_->declare_parameter<double>(prefix("diagnostics_period"), 1.0, positive);
 
-  listener_ = std::make_unique<srf::TransformListener>(buffer_, *node_);
+  listener_ = std::make_unique<srf_engine::TransformListener>(buffer_, *node_);
   std::lock_guard<std::mutex> lock(mutex_);
   if (!set_fallback_locked(fallback_controller_.value())) {
     node_->logger().warn("RL fallback '%s'를 만들지 못했다", fallback_controller_.value().c_str());
@@ -119,13 +119,13 @@ void RlNavController::configure(srf::Node& node, const std::string& name) {
     }
   }
 
-  scan_subscription_ = node_->subscribe<srf::msgs::LaserScan>(
+  scan_subscription_ = node_->subscribe<srf_engine::msgs::LaserScan>(
       scan_topic_.value(), [this](const auto& message) { on_scan(message); },
-      srf::QOS_SENSOR_DATA);
-  imu_subscription_ = node_->subscribe<srf::msgs::Imu>(
-      imu_topic_.value(), [this](const auto& message) { on_imu(message); }, srf::QOS_SENSOR_DATA);
-  reload_service_ = node_->create_service<srf::msgs::TriggerRequest, srf::msgs::TriggerResponse>(
-      "rl_nav_controller/reload", [this](const srf::msgs::TriggerRequest&) { return on_reload(); });
+      srf_engine::QOS_SENSOR_DATA);
+  imu_subscription_ = node_->subscribe<srf_engine::msgs::Imu>(
+      imu_topic_.value(), [this](const auto& message) { on_imu(message); }, srf_engine::QOS_SENSOR_DATA);
+  reload_service_ = node_->create_service<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(
+      "rl_nav_controller/reload", [this](const srf_engine::msgs::TriggerRequest&) { return on_reload(); });
   last_model_list_ = node_->now();
   publish_status_locked(Velocity{}, 2, false, 0.0);
   // Viz가 늦게 붙어도(특히 시작 직후) 상태/모델 목록을 받도록 주기적으로 다시 낸다.
@@ -153,11 +153,11 @@ void RlNavController::configure(srf::Node& node, const std::string& name) {
 bool RlNavController::set_fallback_locked(const std::string& kind) {
   std::unique_ptr<NavControllerPlugin> inner;
   if (kind == "mppi") {
-    inner = std::make_unique<srf::nav::MPPIController>();
+    inner = std::make_unique<srf_nav::MPPIController>();
   } else if (kind == "dwb") {
-    inner = std::make_unique<srf::nav::DWBLocalPlanner>();
+    inner = std::make_unique<srf_nav::DWBLocalPlanner>();
   } else if (kind == "rpp") {
-    inner = std::make_unique<srf::nav::RegulatedPurePursuitController>();
+    inner = std::make_unique<srf_nav::RegulatedPurePursuitController>();
   }
   if (!inner) {
     return false;
@@ -168,13 +168,13 @@ bool RlNavController::set_fallback_locked(const std::string& kind) {
   return true;
 }
 
-void RlNavController::on_scan(const srf::msgs::LaserScan& message) {
+void RlNavController::on_scan(const srf_engine::msgs::LaserScan& message) {
   std::lock_guard<std::mutex> lock(mutex_);
-  scan_ = std::make_shared<const srf::msgs::LaserScan>(message);
+  scan_ = std::make_shared<const srf_engine::msgs::LaserScan>(message);
   scan_time_ = node_->now();
 }
 
-void RlNavController::on_imu(const srf::msgs::Imu& message) {
+void RlNavController::on_imu(const srf_engine::msgs::Imu& message) {
   std::lock_guard<std::mutex> lock(mutex_);
   gyro_ = message.angular_velocity.z;
 }
@@ -196,7 +196,7 @@ void RlNavController::on_fallback_value(const std::string& fallback) {
   publish_status_locked(Velocity{}, enable_.value() ? 0 : 2, false, 0.0);
 }
 
-srf::msgs::TriggerResponse RlNavController::on_reload() {
+srf_engine::msgs::TriggerResponse RlNavController::on_reload() {
   std::lock_guard<std::mutex> lock(mutex_);
   const std::string target = current_model_.empty() ? model_.value() : current_model_;
   std::string error;
@@ -207,7 +207,7 @@ srf::msgs::TriggerResponse RlNavController::on_reload() {
   prev_action_ = {0.0F, 0.0F};
   active_last_ = false;
   publish_status_locked(Velocity{}, policy_.loaded() ? (enable_.value() ? 0 : 2) : 1, false, 0.0);
-  return srf::msgs::TriggerResponse{ok, ok ? "reloaded " + target : error};
+  return srf_engine::msgs::TriggerResponse{ok, ok ? "reloaded " + target : error};
 }
 
 void RlNavController::on_model_value(const std::string& model) {
@@ -245,7 +245,7 @@ void RlNavController::publish_model_list_locked() {
     }
     text << model_names_[index];
   }
-  node_->publish("rl_nav_model_list", srf::msgs::String{text.str()}, srf::QOS_LATCHED);
+  node_->publish("rl_nav_model_list", srf_engine::msgs::String{text.str()}, srf_engine::QOS_LATCHED);
 }
 
 bool RlNavController::load_policy_locked(const std::string& model, std::string& error) {
@@ -309,9 +309,9 @@ double RlNavController::laser_yaw() {
   }
   try {
     const auto transform = buffer_.lookup_transform(base_frame_.value(), scan_->header.frame_id);
-    laser_yaw_ = srf::tfmath::yaw_of(transform.transform.rotation);
+    laser_yaw_ = srf_engine::tfmath::yaw_of(transform.transform.rotation);
     return *laser_yaw_;
-  } catch (const srf::TransformException&) {
+  } catch (const srf_engine::TransformException&) {
     return 0.0;
   }
 }
@@ -348,7 +348,7 @@ std::vector<float> RlNavController::waypoints(const Pose2& pose,
   };
   double accumulated = 0.0;
   double wanted = step;
-  std::size_t index = srf::nav::closest_index(pose, path);
+  std::size_t index = srf_nav::closest_index(pose, path);
   while (out.size() < static_cast<std::size_t>(2 * count) && index + 1 < path.size()) {
     const auto& a = path[index];
     const auto& b = path[index + 1];
@@ -367,7 +367,7 @@ std::vector<float> RlNavController::waypoints(const Pose2& pose,
   return out;
 }
 
-std::vector<float> RlNavController::scan_rays(const srf::msgs::LaserScan& scan, double laser_yaw,
+std::vector<float> RlNavController::scan_rays(const srf_engine::msgs::LaserScan& scan, double laser_yaw,
                                                double inflation) const {
   // 모델 입력 크기에 맞춰 ray 수를 정한다. 파라미터(기본 36)와 다르면 로드 시 계산된 값을 쓴다.
   const std::int64_t rays = active_rays_ > 0 ? active_rays_ : lidar_rays_.value();
@@ -436,7 +436,7 @@ void RlNavController::publish_status_locked(const Velocity& command, int reason,
     if (!policy_error_.empty()) {
       stream << ";error=" << policy_error_;
     }
-    node_->publish("rl_nav_status", srf::msgs::String{stream.str()}, srf::QOS_LATCHED);
+    node_->publish("rl_nav_status", srf_engine::msgs::String{stream.str()}, srf_engine::QOS_LATCHED);
   }
 
   if (current - last_diagnostics_ >= diagnostics_period_.value()) {
@@ -451,9 +451,9 @@ void RlNavController::publish_diagnostics_locked(const Velocity& command, int re
   if (node_ == nullptr) {
     return;
   }
-  srf::msgs::DiagnosticArray array;
+  srf_engine::msgs::DiagnosticArray array;
   array.header.stamp = node_->now();
-  srf::msgs::DiagnosticStatus status;
+  srf_engine::msgs::DiagnosticStatus status;
   status.name = node_->name() + ": RL Navigation";
   status.hardware_id = "rl_nav_controller";
 
@@ -494,16 +494,16 @@ void RlNavController::publish_diagnostics_locked(const Velocity& command, int re
   add_value(status, "fallback", fallback_controller_.value());
   add_value(status, "active", active ? "true" : "false");
   add_value(status, "reason", std::to_string(reason));
-  add_value(status, "infer_ms", srf::strings::fixed(inference_ms));
+  add_value(status, "infer_ms", srf_engine::strings::fixed(inference_ms));
   add_value(status, "scan", scan_ok ? "true" : "false");
-  add_value(status, "scan_age", srf::strings::fixed(scan_ok ? node_->now() - scan_time_ : -1.0));
-  add_value(status, "v", srf::strings::fixed(command.linear));
-  add_value(status, "w", srf::strings::fixed(command.angular));
+  add_value(status, "scan_age", srf_engine::strings::fixed(scan_ok ? node_->now() - scan_time_ : -1.0));
+  add_value(status, "v", srf_engine::strings::fixed(command.linear));
+  add_value(status, "w", srf_engine::strings::fixed(command.angular));
   if (!policy_error_.empty()) {
     add_value(status, "error", policy_error_);
   }
   array.status.push_back(std::move(status));
-  node_->publish("diagnostics", std::move(array), srf::QOS_DEFAULT);
+  node_->publish("diagnostics", std::move(array), srf_engine::QOS_DEFAULT);
 }
 
 RlNavController::Velocity RlNavController::compute_velocity_commands(
@@ -524,8 +524,8 @@ RlNavController::Velocity RlNavController::compute_velocity_commands(
       }
     }
     if (!fallback_) {
-      throw srf::nav::ControllerError(
-          srf::nav::FollowPathResult::NO_VALID_CONTROL, "RL fallback이 없다");
+      throw srf_nav::ControllerError(
+          srf_nav::FollowPathResult::NO_VALID_CONTROL, "RL fallback이 없다");
     }
     const Velocity command = fallback_->compute_velocity_commands(pose, velocity, path, costmap, dt);
     local_plan_ = fallback_->local_plan();
@@ -582,7 +582,7 @@ RlNavController::Velocity RlNavController::compute_velocity_commands(
   const double linear = std::max(static_cast<double>(a0) * max_linear,
                                  v_min_ratio_.value() * max_linear);
   const double angular = static_cast<double>(a1) * max_angular;
-  local_plan_ = srf::nav::simulate(pose, linear, angular, 1.0, 0.1);
+  local_plan_ = srf_nav::simulate(pose, linear, angular, 1.0, 0.1);
   const Velocity command{linear, angular};
   publish_status_locked(command, 0, true, inference_ms);
   return command;

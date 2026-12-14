@@ -17,7 +17,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kCruiseTol = 0.1;  // joint2~4 가 주행 자세에서 이 안 (rad) 일 때만 낸다 — 다른 자세 (수납 등) 를 arm_servo 로 끌어오지 않는다
 }  // namespace
 
-double joint1_aim(const std::array<double, 4>& q, const srf::msgs::Transform& link5_camera, const srf::msgs::Point& obj, const std::array<double, 2>& ray, double footprint_z) {
+double joint1_aim(const std::array<double, 4>& q, const srf_engine::msgs::Transform& link5_camera, const srf_engine::msgs::Point& obj, const std::array<double, 2>& ray, double footprint_z) {
   constexpr double h = 1e-3;
   const double e = servo_error(q, link5_camera, obj, ray, footprint_z)[0];
   auto q2 = q;
@@ -33,8 +33,8 @@ std::array<double, 2> joint1_follow(double q, double aim, double want, double de
   return {q + std::clamp(err - std::copysign(deadband, err), -max_step, max_step), aim};  // 데드밴드 밖으로 나간 만큼만 (멈췄다 튀지 않게), 속도 제한
 }
 
-srf::msgs::String MissionManager::drive_track(Handle& handle, const srf::Json& args) {
-  srf::Json result = srf::Json::object();
+srf_engine::msgs::String MissionManager::drive_track(Handle& handle, const srf_engine::Json& args) {
+  srf_engine::Json result = srf_engine::Json::object();
   result["command"] = "drive_track";
   if (const auto why = skills_.start("drive_track", now()); !why.empty()) {
     skills_.reject("drive_track", why, now());
@@ -42,7 +42,7 @@ srf::msgs::String MissionManager::drive_track(Handle& handle, const srf::Json& a
     result["ok"] = false;
     result["state"] = "rejected";
     result["error"] = "거부: " + why;
-    return srf::msgs::String{result.dump()};
+    return srf_engine::msgs::String{result.dump()};
   }
   logger().info("MissionManager: [스킬] 주행 트래킹 시작");
   drive_track_stop_ = false;
@@ -113,10 +113,10 @@ srf::msgs::String MissionManager::drive_track(Handle& handle, const srf::Json& a
     if (next != tr.q[0]) step = next - tr.q[0];
     aim = a;
     tr.q = {next, cruise[1], cruise[2], cruise[3]};
-    srf::msgs::JointState command;
+    srf_engine::msgs::JointState command;
     command.name = {"joint1", "joint2", "joint3", "joint4"};  // 그리퍼는 arm_servo 가 마지막 명령값을 지킨다
     command.position = {tr.q[0], tr.q[1], tr.q[2], tr.q[3]};
-    publish<srf::msgs::JointState>("arm_servo/joint_target", command, srf::QOS_COMMAND);  // arm_servo → joint_state_mux (40) — 트래킹과 같은 길
+    publish<srf_engine::msgs::JointState>("arm_servo/joint_target", command, srf_engine::QOS_COMMAND);  // arm_servo → joint_state_mux (40) — 트래킹과 같은 길
     drive_track_sent_ = now();
     if (tick % 20 == 0)
       logger().info("MissionManager: [주행 트래킹] %s · joint1 낸 %.3f 실제 %.3f 목표 %.3f · + 에서 가로 %.1f° · 거꾸로 %d", lost ? "가운데로" : tr.category_seen.c_str(),
@@ -141,7 +141,7 @@ srf::msgs::String MissionManager::drive_track(Handle& handle, const srf::Json& a
   if (!skills_.camera_busy("drive_track")) set_watch(false);  // 감지 · 트래킹이 쓰는 중이면 켜 둔다
   logger().info("MissionManager: [스킬] 주행 트래킹 시작 → %s (%.1f s)%s%s", error.empty() ? "중지" : "실패", took, error.empty() ? "" : " — ", error.c_str());
   publish_skills();
-  return srf::msgs::String{result.dump()};
+  return srf_engine::msgs::String{result.dump()};
 }
 
 }  // namespace srf_recycling_ws

@@ -80,7 +80,7 @@ add_executable(srf_default_ws_real ${SRF_DEFAULT_WS_REAL_SOURCES})
 target_include_directories(srf_default_ws_real PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engine
   ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(srf_default_ws_real PRIVATE srf::core srf::nav srf::manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(srf_default_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 # RealSense 장치는 librealsense2 가 있을 때만 (없으면 카메라 없이 빌드 — --no-camera 와 같다)
 if(TARGET realsense_srf::device)
   target_link_libraries(srf_default_ws_real PRIVATE realsense_srf::device)
@@ -101,7 +101,7 @@ if(SRF_DEFAULT_WS_WITH_ROS2)
     message(FATAL_ERROR "SRF_DEFAULT_WS_WITH_ROS2: git clone https://github.com/dooboostore-robotics/ros2-bridge-srf 를 srf-examples 옆에 두거나 -DSRF_DEFAULT_WS_ROS2_BRIDGE_DIR= 로 위치를 준다")
   endif()
   add_subdirectory(${SRF_DEFAULT_WS_ROS2_BRIDGE_DIR} ros2_bridge_build)
-  target_link_libraries(srf_default_ws_real PRIVATE srf::ros2_bridge)
+  target_link_libraries(srf_default_ws_real PRIVATE ros2_bridge_srf::ros2_bridge_srf)
   target_compile_definitions(srf_default_ws_real PRIVATE SRF_DEFAULT_WS_WITH_ROS2=1)
   message(STATUS "srf_default_ws: ROS 2 브리지 포함 (--ros2로 켠다)")
 endif()
@@ -185,11 +185,11 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     ${CMAKE_CURRENT_SOURCE_DIR}/engine
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-  if(NOT TARGET srf::simulator_qt)
+  if(NOT TARGET srf_simulator::qt)
     message(FATAL_ERROR "srf_default_ws_simulator: Qt6 simulator window가 필요하다")
   endif()
   target_link_libraries(srf_default_ws_simulator PRIVATE
-    srf::core srf::nav srf::manipulation srf::simulator_assets srf::simulator srf::simulator_qt)
+    srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt)
   if(OpenCV_FOUND)
     target_include_directories(srf_default_ws_simulator PRIVATE ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(srf_default_ws_simulator PRIVATE ${OpenCV_LIBS})
@@ -248,7 +248,7 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests
   )
-  target_link_libraries(srf_default_ws_tests PRIVATE srf::core srf::nav srf::manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+  target_link_libraries(srf_default_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
   if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
     target_sources(srf_default_ws_tests PRIVATE
       tests/test_sim_robot.cpp
@@ -257,7 +257,7 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
       simulator/robot/urdf_robot_visualizer.cpp
       simulator/hardwares/realsense/simulator_realsense.cpp)
     target_include_directories(srf_default_ws_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-    target_link_libraries(srf_default_ws_tests PRIVATE srf::simulator_assets)
+    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets)
   endif()
   target_compile_definitions(srf_default_ws_tests PRIVATE
     SRF_DEFAULT_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/urdf/turtlebot3_real.urdf"

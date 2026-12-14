@@ -8,7 +8,7 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -17,15 +17,15 @@ constexpr double kPi = 3.14159265358979323846;
 double round_to(double v, double unit) { return std::round(v / unit) * unit; }
 }  // namespace
 
-std::optional<srf::msgs::Pose2D> goto_goal(const srf::Json& args, const srf::msgs::MapMarkers& markers, const srf::msgs::Pose2D& from, std::string& error) {
-  std::optional<srf::msgs::Pose2D> goal;
+std::optional<srf_engine::msgs::Pose2D> goto_goal(const srf_engine::Json& args, const srf_engine::msgs::MapMarkers& markers, const srf_engine::msgs::Pose2D& from, std::string& error) {
+  std::optional<srf_engine::msgs::Pose2D> goal;
   if (const std::string name = args["marker"].as_string(); !name.empty()) {
     for (const auto& m : markers.markers)
-      if (m.name == name) goal = srf::msgs::Pose2D{m.pose.position.x, m.pose.position.y, srf::tfmath::yaw_of(m.pose.orientation)};
+      if (m.name == name) goal = srf_engine::msgs::Pose2D{m.pose.position.x, m.pose.position.y, srf_engine::tfmath::yaw_of(m.pose.orientation)};
     if (!goal) return error = "마커 없음: " + name, std::nullopt;
   } else if (args["x"].is_number() && args["y"].is_number()) {
     const double x = args["x"].as_double(), y = args["y"].as_double();
-    goal = srf::msgs::Pose2D{x, y, std::atan2(y - from.y, x - from.x)};  // 방향을 안 주면 가는 쪽을 본다
+    goal = srf_engine::msgs::Pose2D{x, y, std::atan2(y - from.y, x - from.x)};  // 방향을 안 주면 가는 쪽을 본다
   } else {
     return error = "목표가 없다 — {\"x\", \"y\", \"yaw\"?} 또는 {\"marker\": 이름}", std::nullopt;
   }
@@ -33,18 +33,18 @@ std::optional<srf::msgs::Pose2D> goto_goal(const srf::Json& args, const srf::msg
   return goal;
 }
 
-MissionManager::SkillEnd MissionManager::skill_goto(Handle& handle, int generation, const srf::Json& args, srf::Json& result) {
-  const auto here = [&]() -> std::optional<srf::msgs::Pose2D> {
+MissionManager::SkillEnd MissionManager::skill_goto(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+  const auto here = [&]() -> std::optional<srf_engine::msgs::Pose2D> {
     try {
       const auto t = tf_buffer_.lookup_transform("map", "base_link").transform;
-      return srf::msgs::Pose2D{t.translation.x, t.translation.y, srf::tfmath::yaw_of(t.rotation)};
+      return srf_engine::msgs::Pose2D{t.translation.x, t.translation.y, srf_engine::tfmath::yaw_of(t.rotation)};
     } catch (const std::exception&) {
       return std::nullopt;
     }
   };
   const auto start = here();
   if (!start) return {"failed", "로봇 위치 (map←base_link) 가 없다"};
-  srf::msgs::MapMarkers markers;
+  srf_engine::msgs::MapMarkers markers;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     markers = markers_;
@@ -55,7 +55,7 @@ MissionManager::SkillEnd MissionManager::skill_goto(Handle& handle, int generati
   char where[64];
   std::snprintf(where, sizeof(where), "(%.2f, %.2f)", goal->x, goal->y);
   const std::string label = args["marker"].as_string().empty() ? where : args["marker"].as_string() + " " + where;
-  auto target = srf::Json::object();
+  auto target = srf_engine::Json::object();
   target["x"] = round_to(goal->x, 0.001);
   target["y"] = round_to(goal->y, 0.001);
   target["yaw"] = round_to(goal->theta, 0.001);
@@ -89,7 +89,7 @@ MissionManager::SkillEnd MissionManager::skill_goto(Handle& handle, int generati
   result["reached"] = d == Drive::Arrived;
   result["took_s"] = round_to(now() - t0, 0.1);
   if (const auto p = here()) {
-    auto xy = srf::Json::array();
+    auto xy = srf_engine::Json::array();
     xy.push(round_to(p->x, 0.001));
     xy.push(round_to(p->y, 0.001));
     result["final_xy"] = xy;

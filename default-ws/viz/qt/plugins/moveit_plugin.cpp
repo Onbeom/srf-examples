@@ -21,13 +21,13 @@
 #include <sstream>
 #include <string>
 
-#include "srf/tf/math.hpp"
-#include "srf/tf/math.hpp"
-#include "srf/manipulation/codecs.hpp"
-#include "srf/msgs.hpp"
-#include "srf/qos.hpp"
-#include "srf/viz/scene_view.hpp"
-#include "srf/viz/viz_model.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
+#include "srf_manipulation/codecs.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_viz/qt/scene_view.hpp"
+#include "srf_viz/qt/viz_model.hpp"
 
 namespace srf_default_ws::viz {
 
@@ -83,9 +83,9 @@ bool parse_field_int(const std::map<std::string, std::string>& fields, const std
 
 }  // namespace
 
-void MoveItPlugin::initialize(srf::viz::VizHost& host) {
+void MoveItPlugin::initialize(srf_viz::qt::VizHost& host) {
   host_ = &host;
-  view_ = new srf::viz::SceneView(host.model(), &host.window());
+  view_ = new srf_viz::qt::SceneView(host.model(), &host.window());
   view_->setObjectName("moveitView");
   view_->set_moveit_interactive(true);
   view_->set_teleop_enabled(false);
@@ -95,17 +95,17 @@ void MoveItPlugin::initialize(srf::viz::VizHost& host) {
     view_->set_enabled(layer, false);
   }
   host.add_tab(view_, "MoveIt");
-  QObject::connect(view_, &srf::viz::SceneView::moveit_target_dragged, view_,
+  QObject::connect(view_, &srf_viz::qt::SceneView::moveit_target_dragged, view_,
                    [this](double x, double y, double z) { on_target_dragged(x, y, z); });
-  QObject::connect(view_, &srf::viz::SceneView::moveit_pitch_dragged, view_,
+  QObject::connect(view_, &srf_viz::qt::SceneView::moveit_pitch_dragged, view_,
                    [this](double degrees) { on_pitch_dragged(degrees); });
-  QObject::connect(view_, &srf::viz::SceneView::moveit_drag_finished, view_,
+  QObject::connect(view_, &srf_viz::qt::SceneView::moveit_drag_finished, view_,
                    [this] { on_drag_finished(); });
 
   build_dock();
-  srf::manipulation::register_codecs();  // move_action goals go to the robot over the peer network
+  srf_manipulation::register_codecs();  // move_action goals go to the robot over the peer network
   client_ = std::make_unique<MoveClient>(host.model().node().context(),
-                                         srf::manipulation::MOVE_ACTION);
+                                         srf_manipulation::MOVE_ACTION);
   preview_timer_ = new QTimer(&host.window());
   preview_timer_->setSingleShot(true);
   preview_timer_->setInterval(180);
@@ -251,7 +251,7 @@ void MoveItPlugin::publish_target(bool preview) {
   if (updating_ || x_ == nullptr || client_ == nullptr) {
     return;
   }
-  if (handle_ && handle_->status() == srf::GoalStatus::Accepted) {
+  if (handle_ && handle_->status() == srf_engine::GoalStatus::Accepted) {
     return;  // 이전 plan/execute가 끝난 뒤 다음 preview를 보낸다
   }
   if (preview_timer_ != nullptr) {
@@ -265,13 +265,13 @@ void MoveItPlugin::send_goal(bool plan_only, const std::string& preset) {
   if (host_ == nullptr || client_ == nullptr || x_ == nullptr) {
     return;
   }
-  if (handle_ && handle_->status() == srf::GoalStatus::Accepted) {
+  if (handle_ && handle_->status() == srf_engine::GoalStatus::Accepted) {
     if (status_label_ != nullptr) {
       status_label_->setText("MoveIt: 이전 goal이 아직 실행 중이다");
     }
     return;
   }
-  srf::manipulation::MoveGroupGoal goal;
+  srf_manipulation::MoveGroupGoal goal;
   goal.plan_only = plan_only;
   goal.cartesian = cartesian_ != nullptr ? cartesian_->isChecked() : true;
   goal.grip = gripper_ != nullptr ? gripper_->value() / 1000.0 : -1.0;
@@ -279,11 +279,11 @@ void MoveItPlugin::send_goal(bool plan_only, const std::string& preset) {
   if (preset.empty()) {
     const double pitch = pitch_->value() * 3.14159265358979323846 / 180.0;
     const double yaw = std::atan2(y_->value(), x_->value() + 0.08);
-    goal.target_pose.header = srf::msgs::Header{host_->model().node().now(), "base_link"};
+    goal.target_pose.header = srf_engine::msgs::Header{host_->model().node().now(), "base_link"};
     goal.target_pose.pose.position = {x_->value(), y_->value(), z_->value()};
-    goal.target_pose.pose.orientation = srf::tfmath::from_rpy(0.0, pitch, yaw);
+    goal.target_pose.pose.orientation = srf_engine::tfmath::from_rpy(0.0, pitch, yaw);
   }
-  handle_ = client_->send_goal(goal, [this](const srf::manipulation::MoveGroupFeedback& feedback) {
+  handle_ = client_->send_goal(goal, [this](const srf_manipulation::MoveGroupFeedback& feedback) {
     if (status_label_ != nullptr) {
       status_label_->setText(QString("MoveIt: %1 %2%")
                                  .arg(QString::fromStdString(feedback.state))
@@ -300,8 +300,8 @@ void MoveItPlugin::send_scrub(int index) {
     return;
   }
   try {
-    const auto response = host_->model().node().call_service<srf::msgs::String, srf::msgs::Bool>(
-        "move_group/scrub", srf::msgs::String{std::to_string(index)});
+    const auto response = host_->model().node().call_service<srf_engine::msgs::String, srf_engine::msgs::Bool>(
+        "move_group/scrub", srf_engine::msgs::String{std::to_string(index)});
     if (!response.data && status_label_ != nullptr) {
       status_label_->setText("Preview scrub 실패");
     }
@@ -326,12 +326,12 @@ void MoveItPlugin::update_preview() {
     }
     return;
   }
-  srf::viz::ArmPreview preview;
+  srf_viz::qt::ArmPreview preview;
   preview.active = true;
   if (arm && !arm->poses.empty()) {
     preview.links.reserve(arm->poses.size());
     for (const auto& pose : arm->poses) {
-      preview.links.push_back(srf::msgs::Transform{{pose.pose.position.x, pose.pose.position.y, pose.pose.position.z},
+      preview.links.push_back(srf_engine::msgs::Transform{{pose.pose.position.x, pose.pose.position.y, pose.pose.position.z},
                                               pose.pose.orientation});
     }
     const auto& last = arm->poses.back().pose.position;
@@ -344,14 +344,14 @@ void MoveItPlugin::update_preview() {
     }
   }
   if (target) {
-    preview.target = srf::msgs::Transform{{target->pose.position.x, target->pose.position.y, target->pose.position.z},
+    preview.target = srf_engine::msgs::Transform{{target->pose.position.x, target->pose.position.y, target->pose.position.z},
                                      target->pose.orientation};
   }
   if (dragging_ && x_ != nullptr) {
     const double pitch = pitch_->value() * 3.141592653589793 / 180.0;
     const double yaw = std::atan2(y_->value(), x_->value() + 0.08);
-    preview.target = srf::msgs::Transform{{x_->value(), y_->value(), z_->value()},
-                                     srf::tfmath::from_rpy(0.0, pitch, yaw)};
+    preview.target = srf_engine::msgs::Transform{{x_->value(), y_->value(), z_->value()},
+                                     srf_engine::tfmath::from_rpy(0.0, pitch, yaw)};
   }
   host_->scene().set_arm_preview(preview);
   if (view_ != nullptr) {
@@ -486,15 +486,15 @@ void MoveItPlugin::refresh() {
   if (dock_ == nullptr || current_label_ == nullptr) {
     return;
   }
-  if (handle_ && handle_->status() != srf::GoalStatus::Accepted) {
+  if (handle_ && handle_->status() != srf_engine::GoalStatus::Accepted) {
     const auto result = handle_->result(0.0);
     if (status_label_ != nullptr) {
-      if (result.status == srf::GoalStatus::Rejected) {
+      if (result.status == srf_engine::GoalStatus::Rejected) {
         status_label_->setText("MoveIt: goal rejected");
       } else if (result.result.has_value()) {
         try {
-          const auto& move = std::any_cast<const srf::manipulation::MoveGroupResult&>(result.result);
-          if (move.error_code != srf::manipulation::MoveGroupResult::NONE) {
+          const auto& move = std::any_cast<const srf_manipulation::MoveGroupResult&>(result.result);
+          if (move.error_code != srf_manipulation::MoveGroupResult::NONE) {
             status_label_->setText(QString("MoveIt: %1 (%2)")
                                        .arg(QString::fromStdString(move.error_msg))
                                        .arg(move.error_code));

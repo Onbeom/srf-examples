@@ -20,12 +20,12 @@
 
 #include "render/scene_renderer.hpp"
 #include "view/shared_scene.hpp"
-#include "srf/simulator/snapshot.hpp"
+#include "srf_simulator/snapshot.hpp"
 
 class QTimer;
 class QLabel;
 
-namespace srf {
+namespace srf_engine {
 class Node;
 }
 
@@ -33,7 +33,7 @@ namespace srf_recycling_ws::sim {
 
 class RecyclingView final : public QWidget {
  public:
-  RecyclingView(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+  RecyclingView(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                 std::string teleop_topic, QWidget* parent = nullptr);
   [[nodiscard]] static QString help_text();
   void reset_camera();
@@ -53,8 +53,8 @@ class RecyclingView final : public QWidget {
   [[nodiscard]] render::Camera make_camera(int width, int height) const;
 
   SharedScene& scene_;
-  srf::simulator::SnapshotStore& snapshots_;
-  srf::Node& node_;
+  srf_simulator::SnapshotStore& snapshots_;
+  srf_engine::Node& node_;
   std::string teleop_topic_;
   std::vector<render::Instance> instances_;
   render::Frame frame_;
@@ -84,7 +84,7 @@ class RecyclingView final : public QWidget {
 // 진실 화면 + 오른쪽 패널(카메라·팔).
 class RecyclingWindow final : public QMainWindow {
  public:
-  RecyclingWindow(SharedScene& scene, srf::simulator::SnapshotStore& snapshots, srf::Node& node,
+  RecyclingWindow(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
                   std::string teleop_topic, std::vector<QWidget*> side_panels, QWidget* camera_view = nullptr,
                   std::function<void(double)> set_speed = {}, double initial_speed = 1.0);
   [[nodiscard]] QWidget& view() { return *canvas_; }
@@ -103,7 +103,7 @@ class RecyclingWindow final : public QMainWindow {
   double last_speed_ = 1.0;
   QLabel* speed_label_ = nullptr;
   QLabel* stats_label_ = nullptr;
-  srf::simulator::SnapshotStore* snapshots_ = nullptr;
+  srf_simulator::SnapshotStore* snapshots_ = nullptr;
   QElapsedTimer stats_clock_;
   double stats_time_ = 0.0;
 };

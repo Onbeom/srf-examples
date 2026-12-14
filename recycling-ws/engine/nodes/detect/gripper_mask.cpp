@@ -5,7 +5,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "srf/util/json.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_recycling_ws::detector {
 
@@ -13,9 +13,9 @@ GripperMask::GripperMask(const std::string& path) {
   std::ifstream in(path);
   std::stringstream text;
   text << in.rdbuf();
-  const auto json = srf::Json::parse(text.str());
+  const auto json = srf_engine::Json::parse(text.str());
   if (!json || !(*json)["masks"].is_array()) return;
-  const auto read = [](const srf::Json& list) {
+  const auto read = [](const srf_engine::Json& list) {
     std::vector<Polygon> polygons;
     for (const auto& p : list.as_array()) {
       Polygon poly;

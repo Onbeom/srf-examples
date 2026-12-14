@@ -75,7 +75,7 @@ SRF_TEST(mission_grasp_height_and_wrist_order) {
   CHECK_NEAR(0.0198, grip_height(k, 0.066, false), 1e-9);  // 누운 것: 높이의 30 %
   CHECK_NEAR(0.008, grip_height(k, 0.02, false), 1e-9);
   CHECK_NEAR(0.03, grip_height(k, 0.20, false), 1e-9);
-  const srf::msgs::Point tcp{0.25, 0.0, 0.01};
+  const srf_engine::msgs::Point tcp{0.25, 0.0, 0.01};
   const auto order = wrist_order(tcp, 60.0, -0.01);
   CHECK(!order.empty() && order.size() <= 4);
   for (std::size_t i = 0; i < order.size(); ++i) {

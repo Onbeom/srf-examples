@@ -22,32 +22,32 @@
 #include <utility>
 #include <vector>
 
-#include "srf/util/args.hpp"
-#include "srf/util/env.hpp"
+#include "srf_engine/util/args.hpp"
+#include "srf_engine/util/env.hpp"
 #include "srf/bag/recorder.hpp"
-#include "srf/context.hpp"
+#include "srf_engine/context.hpp"
 #ifdef SRF_DEFAULT_WS_WITH_ROS2
-#include "srf/bridges/ros2/ros2_bridge.hpp"
+#include "ros2_bridge_srf/ros2_bridge.hpp"
 #endif
-#include "srf/msgs.hpp"
-#include "srf/manipulation/move_group.hpp"
-#include "srf/qos.hpp"
-#include "srf/nodes/cartographer.hpp"
-#include "srf/nav/collision_monitor.hpp"
-#include "srf/nodes/ekf.hpp"
-#include "srf/nav/map_catalog.hpp"
-#include "srf/nav/map_saver.hpp"
-#include "srf/nav/map_server.hpp"
-#include "srf/nav/behavior_server.hpp"
-#include "srf/nav/bt_navigator.hpp"
-#include "srf/nav/controller_server.hpp"
-#include "srf/nav/costmap/costmap_2d_ros.hpp"
-#include "srf/nav/planner_server.hpp"
-#include "srf/nodes/robot_state_publisher.hpp"
-#include "srf/nodes/twist_mux.hpp"
-#include "srf/nav/velocity_smoother.hpp"
-#include "srf/control/controller_manager.hpp"
-#include "srf/time/time.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_manipulation/move_group.hpp"
+#include "srf_engine/qos.hpp"
+#include "srf_engine/nodes/cartographer.hpp"
+#include "srf_nav/collision_monitor.hpp"
+#include "srf_engine/nodes/ekf.hpp"
+#include "srf_nav/map_catalog.hpp"
+#include "srf_nav/map_saver.hpp"
+#include "srf_nav/map_server.hpp"
+#include "srf_nav/behavior_server.hpp"
+#include "srf_nav/bt_navigator.hpp"
+#include "srf_nav/controller_server.hpp"
+#include "srf_nav/costmap/costmap_2d_ros.hpp"
+#include "srf_nav/planner_server.hpp"
+#include "srf_engine/nodes/robot_state_publisher.hpp"
+#include "srf_engine/nodes/twist_mux.hpp"
+#include "srf_nav/velocity_smoother.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/time/time.hpp"
 
 #include "engine.hpp"
 #include "lds03_srf/lds03_device.hpp"
@@ -132,7 +132,7 @@ void usage() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const srf::Args args(argc, argv);
+  const srf_engine::Args args(argc, argv);
   if (args.help()) {
     usage();
     return 0;
@@ -166,33 +166,33 @@ int main(int argc, char** argv) {
   int camera_depth_decimation = 4;
   int executor_threads = 10;
   try {
-    opencr_port = args.get("--opencr", srf::env::get("OPENCR_PORT", "/dev/opencr"));
-    lidar_port = args.get("--lidar", srf::env::get("LIDAR_PORT", ""));
+    opencr_port = args.get("--opencr", srf_engine::env::get("OPENCR_PORT", "/dev/opencr"));
+    lidar_port = args.get("--lidar", srf_engine::env::get("LIDAR_PORT", ""));
     urdf_path = args.get("--urdf", SRF_DEFAULT_WS_URDF_PATH);
-    maps_dir = args.get("--maps", srf::env::get("SRF_DEFAULT_WS_MAPS_DIR", SRF_DEFAULT_WS_MAPS_DIR));
-    server_port = args.get("--port", srf::env::get("SRF_DEFAULT_WS_SERVER_PORT", 9000));
+    maps_dir = args.get("--maps", srf_engine::env::get("SRF_DEFAULT_WS_MAPS_DIR", SRF_DEFAULT_WS_MAPS_DIR));
+    server_port = args.get("--port", srf_engine::env::get("SRF_DEFAULT_WS_SERVER_PORT", 9000));
     enable_lidar = !args.flag("--no-lidar");
-    enable_camera = srf::env::flag("SRF_DEFAULT_WS_CAMERA", true) && !args.flag("--no-camera");
+    enable_camera = srf_engine::env::flag("SRF_DEFAULT_WS_CAMERA", true) && !args.flag("--no-camera");
     slam = args.flag("--slam");
-    enable_ros2 = srf::env::flag("SRF_DEFAULT_WS_ROS2", false) || args.flag("--ros2");
+    enable_ros2 = srf_engine::env::flag("SRF_DEFAULT_WS_ROS2", false) || args.flag("--ros2");
     record_path = args.get("--record", "");
-    token = args.get("--token", srf::env::get("SRF_DEFAULT_WS_TOKEN", ""));
-    announce = srf::env::flag("SRF_DEFAULT_WS_ANNOUNCE", true) && !args.flag("--no-announce");
-    ros2_namespace = args.get("--ros2-namespace", srf::env::get("SRF_DEFAULT_WS_ROS2_NAMESPACE", ""));
-    scan_topic = args.get("--scan-topic", srf::env::get("SRF_DEFAULT_WS_SCAN_TOPIC", "scan"));
-    imu_topic = args.get("--imu-topic", srf::env::get("SRF_DEFAULT_WS_IMU_TOPIC", "imu"));
-    camera_serial = args.get("--camera-serial", srf::env::get("SRF_DEFAULT_WS_CAMERA_SERIAL", ""));
+    token = args.get("--token", srf_engine::env::get("SRF_DEFAULT_WS_TOKEN", ""));
+    announce = srf_engine::env::flag("SRF_DEFAULT_WS_ANNOUNCE", true) && !args.flag("--no-announce");
+    ros2_namespace = args.get("--ros2-namespace", srf_engine::env::get("SRF_DEFAULT_WS_ROS2_NAMESPACE", ""));
+    scan_topic = args.get("--scan-topic", srf_engine::env::get("SRF_DEFAULT_WS_SCAN_TOPIC", "scan"));
+    imu_topic = args.get("--imu-topic", srf_engine::env::get("SRF_DEFAULT_WS_IMU_TOPIC", "imu"));
+    camera_serial = args.get("--camera-serial", srf_engine::env::get("SRF_DEFAULT_WS_CAMERA_SERIAL", ""));
     scan_rate = args.get("--scan-rate", scan_rate);
     imu_rate = args.get("--imu-rate", imu_rate);
-    camera_rate = args.get("--camera-rate", srf::env::get("SRF_DEFAULT_WS_CAMERA_RATE", camera_rate));
-    camera_depth_rate = args.get("--camera-depth-rate", srf::env::get("SRF_DEFAULT_WS_CAMERA_DEPTH_RATE", camera_depth_rate));
+    camera_rate = args.get("--camera-rate", srf_engine::env::get("SRF_DEFAULT_WS_CAMERA_RATE", camera_rate));
+    camera_depth_rate = args.get("--camera-depth-rate", srf_engine::env::get("SRF_DEFAULT_WS_CAMERA_DEPTH_RATE", camera_depth_rate));
     camera_width = args.get("--camera-width", camera_width);
     camera_height = args.get("--camera-height", camera_height);
     camera_fps = args.get("--camera-fps", camera_fps);
     camera_quality = args.get("--camera-quality", camera_quality);
     camera_color_decimation = args.get("--camera-color-decimation", camera_color_decimation);
     camera_depth_decimation = args.get("--camera-depth-decimation", camera_depth_decimation);
-    executor_threads = args.get("--executor-threads", srf::env::get("SRF_DEFAULT_WS_EXECUTOR_THREADS", executor_threads));
+    executor_threads = args.get("--executor-threads", srf_engine::env::get("SRF_DEFAULT_WS_EXECUTOR_THREADS", executor_threads));
   } catch (const std::invalid_argument& error) {
     std::cerr << "[srf_default_ws] " << error.what() << "\n";
     usage();
@@ -221,10 +221,10 @@ int main(int argc, char** argv) {
   std::signal(SIGINT, request_stop);
   std::signal(SIGTERM, request_stop);
 
-  srf::Context::Options options;
+  srf_engine::Context::Options options;
   options.name = "srf_default_ws";
   options.executor_threads = static_cast<std::size_t>(executor_threads);
-  options.time_source = std::make_shared<srf::SystemTimeSource>();
+  options.time_source = std::make_shared<srf_engine::SystemTimeSource>();
   if (server_port > 0) {
     options.network.name = "srf_default_ws";
     options.network.host = "0.0.0.0";
@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
     options.network.token = token;  // 비우면 인증 없음
     options.network.announce = announce;
   }
-  srf::Context context(options);
+  srf_engine::Context context(options);
 
   // bag 녹화: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽도 담는다.
   std::unique_ptr<srf::bag::Recorder> recorder;
@@ -247,9 +247,9 @@ int main(int argc, char** argv) {
 
   // ROS 2 브리지: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽(map, tf_static)도 넘긴다.
 #ifdef SRF_DEFAULT_WS_WITH_ROS2
-  std::unique_ptr<srf::ros2::Ros2Bridge> ros2_bridge;
+  std::unique_ptr<ros2_bridge_srf::Ros2Bridge> ros2_bridge;
   if (enable_ros2) {
-    srf::ros2::Ros2BridgeOptions bridge_options;
+    ros2_bridge_srf::Ros2BridgeOptions bridge_options;
     bridge_options.ros_namespace = ros2_namespace;
     for (auto& route : bridge_options.topics) {
       if (route.topic == "cmd_vel") {
@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
         route.topic = "cmd_vel_teleop";
       }
     }
-    ros2_bridge = std::make_unique<srf::ros2::Ros2Bridge>(std::move(bridge_options));
+    ros2_bridge = std::make_unique<ros2_bridge_srf::Ros2Bridge>(std::move(bridge_options));
     ros2_bridge->start(context);
     std::printf("[srf_default_ws] ROS 2 bridge: on (namespace '%s')\n", ros2_namespace.c_str());
   }
@@ -332,18 +332,18 @@ int main(int argc, char** argv) {
   engine_options.camera_depth_period = 1.0 / camera_depth_rate;
   // 실기 D435 인식: color/depth에서 물체를 찾아 pick에 넘긴다.
   // 카메라가 없거나 인식만 끄고 싶으면 SRF_DEFAULT_WS_GRASP_DETECTOR=0.
-  engine_options.enable_grasp_detector = srf::env::flag("SRF_DEFAULT_WS_GRASP_DETECTOR", true);
+  engine_options.enable_grasp_detector = srf_engine::env::flag("SRF_DEFAULT_WS_GRASP_DETECTOR", true);
   // 사이드카/LLM은 Pi 밖(PC/GPU 서버)에서 돌릴 수 있다.
   engine_options.llm_ollama_url =
-      srf::env::get("SRF_DEFAULT_WS_OLLAMA_URL", engine_options.llm_ollama_url);
-  engine_options.llm_model = srf::env::get("SRF_DEFAULT_WS_OLLAMA_MODEL", engine_options.llm_model);
-  engine_options.llm_mode = srf::env::get("SRF_DEFAULT_WS_LLM_MODE", engine_options.llm_mode);
-  engine_options.llm_include_image = srf::env::flag("SRF_DEFAULT_WS_LLM_IMAGE", true);
-  engine_options.llm_timeout = std::max(1.0, srf::env::get("SRF_DEFAULT_WS_LLM_TIMEOUT", engine_options.llm_timeout));
-  engine_options.vla_url = srf::env::get("SRF_DEFAULT_WS_VLA_URL", engine_options.vla_url);
-  engine_options.vlm_url = srf::env::get("SRF_DEFAULT_WS_VLM_URL", engine_options.vlm_url);
+      srf_engine::env::get("SRF_DEFAULT_WS_OLLAMA_URL", engine_options.llm_ollama_url);
+  engine_options.llm_model = srf_engine::env::get("SRF_DEFAULT_WS_OLLAMA_MODEL", engine_options.llm_model);
+  engine_options.llm_mode = srf_engine::env::get("SRF_DEFAULT_WS_LLM_MODE", engine_options.llm_mode);
+  engine_options.llm_include_image = srf_engine::env::flag("SRF_DEFAULT_WS_LLM_IMAGE", true);
+  engine_options.llm_timeout = std::max(1.0, srf_engine::env::get("SRF_DEFAULT_WS_LLM_TIMEOUT", engine_options.llm_timeout));
+  engine_options.vla_url = srf_engine::env::get("SRF_DEFAULT_WS_VLA_URL", engine_options.vla_url);
+  engine_options.vlm_url = srf_engine::env::get("SRF_DEFAULT_WS_VLM_URL", engine_options.vlm_url);
   engine_options.vla_replan_steps = static_cast<std::size_t>(
-      std::max(0, srf::env::get("SRF_DEFAULT_WS_VLA_REPLAN_STEPS", static_cast<int>(engine_options.vla_replan_steps))));
+      std::max(0, srf_engine::env::get("SRF_DEFAULT_WS_VLA_REPLAN_STEPS", static_cast<int>(engine_options.vla_replan_steps))));
   engine_options.control_read_period = 0.02;
   engine_options.control_write_period = 0.02;
   engine_options.control_period = 0.01;

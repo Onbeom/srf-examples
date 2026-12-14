@@ -13,13 +13,13 @@
 #include <utility>
 #include <vector>
 
-#include "srf/control/controller_manager.hpp"
-#include "srf/msgs.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/tf/math.hpp"
 
-#include "srf/util/base64.hpp"
-#include "srf/util/json.hpp"
-#include "srf/util/strings.hpp"
+#include "srf_engine/util/base64.hpp"
+#include "srf_engine/util/json.hpp"
+#include "srf_engine/util/strings.hpp"
 
 #include "llm_plan.hpp"
 #include "command_rules.hpp"
@@ -70,19 +70,19 @@ When the user asks about the camera/scene, choose vlm_query. When the user asks 
 Always include meters in the JSON. Use 0 when the intent is not drive.
 Return only the JSON object. Do not explain.)";
 
-using Fields = std::initializer_list<std::pair<const char*, srf::Json>>;
+using Fields = std::initializer_list<std::pair<const char*, srf_engine::Json>>;
 
 // {"키", 값} 목록 → Json 객체
-srf::Json fields(Fields items) {
-  srf::Json out = srf::Json::object();
+srf_engine::Json fields(Fields items) {
+  srf_engine::Json out = srf_engine::Json::object();
   for (const auto& [key, value] : items) out[key] = value;
   return out;
 }
 
 // 다른 노드가 준 JSON 문자열 → Json (JSON 이 아니면 문자열 그대로)
-srf::Json parsed(const std::string& text) { return srf::Json::parse(text).value_or(srf::Json(text)); }
+srf_engine::Json parsed(const std::string& text) { return srf_engine::Json::parse(text).value_or(srf_engine::Json(text)); }
 
-std::optional<double> number_at(const srf::Json& value) {
+std::optional<double> number_at(const srf_engine::Json& value) {
   return value.is_number() ? std::optional<double>(value.as_double()) : std::nullopt;
 }
 
@@ -93,7 +93,7 @@ double wrap_angle(double angle) { return std::atan2(std::sin(angle), std::cos(an
 // LLM이 "오른쪽으로 45도"를 arm_preset으로 오분류하는 경우가 있어,
 // 방향/회전 문구는 결정적으로 drive로 보정한다.
 void apply_direction_hint(const std::string& text, llm::Plan& plan) {
-  const std::string lowered = srf::strings::lower(text);
+  const std::string lowered = srf_engine::strings::lower(text);
   if (lowered.find("팔") != std::string::npos ||
       lowered.find("매니") != std::string::npos ||
       lowered.find("arm") != std::string::npos) {
@@ -149,7 +149,7 @@ void apply_direction_hint(const std::string& text, llm::Plan& plan) {
 void apply_parameter_hints(const std::string& text, llm::Plan& plan,
                            const std::optional<llm::Plan>& rule,
                            std::string& source) {
-  const std::string lowered = srf::strings::lower(text);
+  const std::string lowered = srf_engine::strings::lower(text);
   const auto has = [&lowered](std::initializer_list<const char*> words) {
     for (const char* word : words) {
       if (lowered.find(word) != std::string::npos) {
@@ -216,41 +216,41 @@ void apply_parameter_hints(const std::string& text, llm::Plan& plan,
 
 }  // namespace
 
-LlmInput::LlmInput(srf::Context& context, std::string ollama_url, std::string model,
+LlmInput::LlmInput(srf_engine::Context& context, std::string ollama_url, std::string model,
                    double timeout_s, std::string mode, std::string camera_topic,
                    bool include_image)
     : Node(context, "llm_input"),
       client_(std::make_unique<OllamaClient>(std::move(ollama_url), std::move(model),
                                              timeout_s)),
-      move_(std::make_unique<MoveClient>(context, srf::manipulation::MOVE_ACTION)),
+      move_(std::make_unique<MoveClient>(context, srf_manipulation::MOVE_ACTION)),
       mode_(std::move(mode)),
       camera_topic_(std::move(camera_topic)),
       include_image_(include_image) {
-  context_subscription_ = subscribe<srf::msgs::String>(
-      "robot_context", [this](const srf::msgs::String& message) {
+  context_subscription_ = subscribe<srf_engine::msgs::String>(
+      "robot_context", [this](const srf_engine::msgs::String& message) {
         std::lock_guard<std::mutex> lock(context_mutex_);
         robot_context_ = message.data;
-      }, srf::QOS_DEFAULT);
+      }, srf_engine::QOS_DEFAULT);
   if (include_image_) {
-    image_subscription_ = subscribe<srf::msgs::Image>(
-        camera_topic_, [this](const srf::msgs::Image& message) {
+    image_subscription_ = subscribe<srf_engine::msgs::Image>(
+        camera_topic_, [this](const srf_engine::msgs::Image& message) {
           std::lock_guard<std::mutex> lock(image_mutex_);
           image_ = message;
           image_seen_ = true;
-        }, srf::QOS_SENSOR_DATA);
+        }, srf_engine::QOS_SENSOR_DATA);
   }
-  odom_subscription_ = subscribe<srf::msgs::Odometry>(
-      "odom", [this](const srf::msgs::Odometry& message) {
+  odom_subscription_ = subscribe<srf_engine::msgs::Odometry>(
+      "odom", [this](const srf_engine::msgs::Odometry& message) {
         std::lock_guard<std::mutex> lock(odom_mutex_);
         odom_x_ = message.pose.pose.position.x;
         odom_y_ = message.pose.pose.position.y;
-        odom_yaw_ = srf::tfmath::yaw_of(message.pose.pose.orientation);
+        odom_yaw_ = srf_engine::tfmath::yaw_of(message.pose.pose.orientation);
         odom_seen_ = true;
       });
   const auto bind_action_status = [this](const std::string& topic,
                                          auto& subscription) {
-    subscription = subscribe<srf::msgs::String>(
-        topic, [this, topic](const srf::msgs::String& message) {
+    subscription = subscribe<srf_engine::msgs::String>(
+        topic, [this, topic](const srf_engine::msgs::String& message) {
           ActionStatus status;
           status.id = static_cast<std::uint64_t>(              parsed(message.data)["request_id"].as_int(0));
           status.stage = parsed(message.data)["stage"].as_string();
@@ -262,14 +262,14 @@ LlmInput::LlmInput(srf::Context& context, std::string ollama_url, std::string mo
             slot = std::move(status);
           }
           action_cv_.notify_all();
-        }, srf::QOS_DEFAULT);
+        }, srf_engine::QOS_DEFAULT);
   };
   bind_action_status("pick/status", pick_status_subscription_);
   bind_action_status("vla/status", vla_status_subscription_);
   bind_action_status("nav/status", nav_status_subscription_);
   drive_timer_ = create_timer(0.1, [this] { drive_tick(); });
-  create_service<srf::msgs::String, srf::msgs::String>(
-      "llm/command", [this](const srf::msgs::String& request) {
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
+      "llm/command", [this](const srf_engine::msgs::String& request) {
         return handle_command(request);
       });
   worker_ = std::thread([this] { worker_loop(); });
@@ -304,9 +304,9 @@ void LlmInput::emergency_stop() {
   stop_drive();
   for (const char* service : {"vla/stop", "pick/stop", "nav/stop"}) {
     try {
-      (void)context().services().call<srf::msgs::TriggerRequest,
-                                      srf::msgs::TriggerResponse>(
-          service, srf::msgs::TriggerRequest{});
+      (void)context().services().call<srf_engine::msgs::TriggerRequest,
+                                      srf_engine::msgs::TriggerResponse>(
+          service, srf_engine::msgs::TriggerRequest{});
     } catch (const std::exception&) {
     }
   }
@@ -317,15 +317,15 @@ void LlmInput::emergency_stop() {
   }
 }
 
-srf::msgs::String LlmInput::handle_command(const srf::msgs::String& request) {
-  const std::string text = srf::strings::trim(request.data);
+srf_engine::msgs::String LlmInput::handle_command(const srf_engine::msgs::String& request) {
+  const std::string text = srf_engine::strings::trim(request.data);
   if (text.empty()) {
-    return srf::msgs::String{R"({"accepted":false,"error":"빈 명령"})"};
+    return srf_engine::msgs::String{R"({"accepted":false,"error":"빈 명령"})"};
   }
-  const std::string keyword = srf::strings::lower(text);
+  const std::string keyword = srf_engine::strings::lower(text);
   if (keyword == "stop" || text == "정지" || text == "멈춰") {
     emergency_stop();
-    return srf::msgs::String{R"({"accepted":true,"tool":"stop"})"};
+    return srf_engine::msgs::String{R"({"accepted":true,"tool":"stop"})"};
   }
   Request queued;
   queued.id = next_id_.fetch_add(1);
@@ -335,7 +335,7 @@ srf::msgs::String LlmInput::handle_command(const srf::msgs::String& request) {
     queue_.push_back(queued);
   }
   queue_cv_.notify_one();
-  return srf::msgs::String{"{\"accepted\":true,\"request_id\":" +
+  return srf_engine::msgs::String{"{\"accepted\":true,\"request_id\":" +
                              std::to_string(queued.id) + "}"};
 }
 
@@ -400,7 +400,7 @@ void LlmInput::process(const Request& request) {
           (image_.encoding == "jpeg" || image_.encoding == "jpg" ||
            image_.encoding == "png") &&
           !image_.data.empty()) {
-        image_b64 = srf::base64::encode(image_.data);
+        image_b64 = srf_engine::base64::encode(image_.data);
       }
     }
     const OllamaReply reply = client_->chat(kSystemPrompt, user_text, kSchema,
@@ -446,7 +446,7 @@ void LlmInput::process(const Request& request) {
       return;
     }
   }
-  srf::Json plan_fields = fields({{"intent", plan.intent}});
+  srf_engine::Json plan_fields = fields({{"intent", plan.intent}});
   if (plan.meters != 0.0) plan_fields["meters"] = plan.meters;
   if (plan.degrees != 0.0) plan_fields["degrees"] = plan.degrees;
   for (const auto& [key, value] : {std::pair<const char*, const std::string*>{"direction", &plan.direction},
@@ -465,7 +465,7 @@ void LlmInput::dispatch(std::uint64_t id, const std::string& intent, double mete
                         const std::string& question, const std::string& target,
                         const std::string& style) {
   if (intent == "drive") {
-    const std::string heading = srf::strings::lower(direction.empty() ? "forward" : direction);
+    const std::string heading = srf_engine::strings::lower(direction.empty() ? "forward" : direction);
     if (heading == "left" || heading == "right") {
       start_turn(id, heading, degrees > 0.0 ? degrees : 90.0);
       return;
@@ -482,7 +482,7 @@ void LlmInput::dispatch(std::uint64_t id, const std::string& intent, double mete
     return;
   }
   if (intent == "arm_preset") {
-    const std::string mode = srf::strings::lower(preset);
+    const std::string mode = srf_engine::strings::lower(preset);
     if (mode != "home" && mode != "stow") {
       publish_status(id, "error", fields({{"error", "preset은 home|stow"}}));
       return;
@@ -496,11 +496,11 @@ void LlmInput::dispatch(std::uint64_t id, const std::string& intent, double mete
     return;
   }
   if (intent == "dance") {
-    dance(id, srf::strings::lower(style.empty() ? "dance" : style));
+    dance(id, srf_engine::strings::lower(style.empty() ? "dance" : style));
     return;
   }
   if (intent == "buzzer") {
-    const std::string name = srf::strings::lower(melody.empty() ? "beep" : melody);
+    const std::string name = srf_engine::strings::lower(melody.empty() ? "beep" : melody);
     std::string error;
     (void)play_melody(name, error);
     if (!error.empty()) {
@@ -511,7 +511,7 @@ void LlmInput::dispatch(std::uint64_t id, const std::string& intent, double mete
     return;
   }
   if (intent == "pick" || intent == "place") {
-    const std::string normalized = srf::strings::lower(target);
+    const std::string normalized = srf_engine::strings::lower(target);
     const bool body_place =
         normalized == "body" || normalized == "deck" || normalized == "robot" ||
         target.find("몸") != std::string::npos;
@@ -595,7 +595,7 @@ void LlmInput::dance(std::uint64_t id, const std::string& style) {
   stop_drive();
   const bool use_arm = style == "show" || style == "wave";
   const auto switch_arm = [&](bool manual) {
-    srf::control::SwitchControllerRequest request;
+    srf_engine::control::SwitchControllerRequest request;
     request.start_controllers =
         manual ? std::vector<std::string>{"arm_command_controller"}
                : std::vector<std::string>{"joint_trajectory_controller"};
@@ -604,8 +604,8 @@ void LlmInput::dance(std::uint64_t id, const std::string& style) {
                : std::vector<std::string>{"arm_command_controller"};
     request.strictness = 0;
     try {
-      (void)context().services().call<srf::control::SwitchControllerRequest,
-                                      srf::control::SwitchControllerResponse>(
+      (void)context().services().call<srf_engine::control::SwitchControllerRequest,
+                                      srf_engine::control::SwitchControllerResponse>(
           "controller_manager/switch_controller", request);
     } catch (const std::exception&) {
     }
@@ -659,14 +659,14 @@ void LlmInput::dance(std::uint64_t id, const std::string& style) {
       linear = 0.07 * std::sin(elapsed * 3.0);
       angular = 0.7 * std::sin(elapsed * 6.0);
     }
-    publish<srf::msgs::Twist>(
+    publish<srf_engine::msgs::Twist>(
         "cmd_vel_nav",
-        srf::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}});
+        srf_engine::msgs::Twist{{linear, 0.0, 0.0}, {0.0, 0.0, angular}});
     if (use_arm && step % 2 == 0) {
       // 5관절을 5Hz로 흔든다. show는 크게, wave는 손목 위주로.
       const double phase = elapsed * (style == "show" ? 4.0 : 6.0);
       const double amplitude = style == "show" ? 1.0 : 0.7;
-      srf::msgs::JointState command;
+      srf_engine::msgs::JointState command;
       command.header.stamp = now();
       command.name = {"joint1", "joint2", "joint3", "joint4",
                       "gripper_left_joint"};
@@ -676,13 +676,13 @@ void LlmInput::dance(std::uint64_t id, const std::string& style) {
           std::clamp(0.45 + 0.20 * std::sin(phase + 2.0), -0.5, 1.2),
           std::clamp(0.50 + 0.30 * std::sin(phase + 3.0), -0.8, 1.5),
           0.015};
-      publish<srf::msgs::JointState>("arm_joint_command", std::move(command));
+      publish<srf_engine::msgs::JointState>("arm_joint_command", std::move(command));
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     ++step;
   }
-  publish<srf::msgs::Twist>(
-      "cmd_vel_nav", srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+  publish<srf_engine::msgs::Twist>(
+      "cmd_vel_nav", srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   if (use_arm) {
     switch_arm(false);
   }
@@ -794,9 +794,9 @@ void LlmInput::drive_tick_linear() {
     publish_status(drive_request_, "error", fields({{"error", "drive stalled (collision?)"}, {"distance", distance}}));
     return;
   }
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{drive_speed_ * drive_sign_, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+      srf_engine::msgs::Twist{{drive_speed_ * drive_sign_, 0.0, 0.0}, {0.0, 0.0, 0.0}});
 }
 
 void LlmInput::drive_tick_turn() {
@@ -819,15 +819,15 @@ void LlmInput::drive_tick_turn() {
     publish_status(drive_request_, "error", fields({{"error", "turn stalled (collision?)"}, {"degrees", turned * 180.0 / kPi}}));
     return;
   }
-  publish<srf::msgs::Twist>(
+  publish<srf_engine::msgs::Twist>(
       "cmd_vel_nav",
-      srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, turn_angular_}});
+      srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, turn_angular_}});
 }
 
 void LlmInput::stop_drive() {
   if (drive_active_.exchange(false)) {
-    publish<srf::msgs::Twist>("cmd_vel_nav",
-                                srf::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+    publish<srf_engine::msgs::Twist>("cmd_vel_nav",
+                                srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   }
 }
 
@@ -838,25 +838,25 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
   }
   // VLA/pick이 arm_command_controller를 켜 둘 수 있다. MoveIt 전에 trajectory로 되돌린다.
   {
-    srf::control::SwitchControllerRequest request;
+    srf_engine::control::SwitchControllerRequest request;
     request.start_controllers = {"joint_trajectory_controller"};
     request.stop_controllers = {"arm_command_controller"};
     request.strictness = 0;
     try {
-      (void)context().services().call<srf::control::SwitchControllerRequest,
-                                      srf::control::SwitchControllerResponse>(
+      (void)context().services().call<srf_engine::control::SwitchControllerRequest,
+                                      srf_engine::control::SwitchControllerResponse>(
           "controller_manager/switch_controller", request);
     } catch (const std::exception&) {
     }
   }
-  srf::manipulation::MoveGroupGoal goal;
+  srf_manipulation::MoveGroupGoal goal;
   goal.preset = preset;
   goal.plan_only = false;
   goal.cartesian = true;
   goal.grip = -1.0;
   try {
     const auto handle = move_->send_goal(
-        goal, [this, id](const srf::manipulation::MoveGroupFeedback& feedback) {
+        goal, [this, id](const srf_manipulation::MoveGroupFeedback& feedback) {
           publish_status(id, "moveit", fields({{"tool", "arm_preset"}, {"progress", feedback.progress}, {"state", feedback.state}}));
         });
     {
@@ -873,7 +873,7 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
         move_goal_id_.clear();
       }
     }
-    if (result.status == srf::GoalStatus::Succeeded) {
+    if (result.status == srf_engine::GoalStatus::Succeeded) {
       publish_status(id, "done", fields({{"tool", "arm_preset"}, {"preset", preset}}));
       return;
     }
@@ -881,7 +881,7 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
     if (result.result.has_value()) {
       try {
         const auto* move_result =
-            std::any_cast<srf::manipulation::MoveGroupResult>(&result.result);
+            std::any_cast<srf_manipulation::MoveGroupResult>(&result.result);
         if (move_result != nullptr && !move_result->error_msg.empty()) {
           detail = move_result->error_msg;
         }
@@ -897,8 +897,8 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
 std::string LlmInput::play_melody(const std::string& name, std::string& error) {
   try {
     const auto response =
-        context().services().call<srf::msgs::String, srf::msgs::TriggerResponse>(
-            "buzzer/melody", srf::msgs::String{name});
+        context().services().call<srf_engine::msgs::String, srf_engine::msgs::TriggerResponse>(
+            "buzzer/melody", srf_engine::msgs::String{name});
     if (!response.success) {
       error = response.message;
       return {};
@@ -918,13 +918,13 @@ std::string LlmInput::safety_stop_reason(const std::string& tool) const {
   }
   if (context.empty()) {
     return {};
-  }  const srf::Json state = parsed(context);
+  }  const srf_engine::Json state = parsed(context);
   const auto battery = number_at(state["battery"]["percent"]);
   if (battery && *battery < 10.0) {
-    return "배터리 부족 (" + srf::strings::fixed(*battery) + "%)";
+    return "배터리 부족 (" + srf_engine::strings::fixed(*battery) + "%)";
   }  const auto arm_temperature = number_at(state["arm"]["max_temperature"]);
   if (arm_temperature && *arm_temperature >= 75.0) {
-    return "매니퓰레이터 과열 (" + srf::strings::fixed(*arm_temperature) + "°C)";
+    return "매니퓰레이터 과열 (" + srf_engine::strings::fixed(*arm_temperature) + "°C)";
   }  const auto front = number_at(state["lidar"]["front"]);
   const bool moving = tool == "drive" || tool == "nav" || tool == "vla";
   // 팔이 라이다 전방을 가리는 경우가 있어, 시작 시점보다 새로 가까워진 경우만
@@ -932,7 +932,7 @@ std::string LlmInput::safety_stop_reason(const std::string& tool) const {
   const double baseline = action_front_baseline_.load();
   if (moving && front && *front > 0.0 && baseline > 0.0 &&
       *front < 0.12 && *front < baseline - 0.04) {
-    return "전방 장애물 (" + srf::strings::fixed(*front) + " m)";
+    return "전방 장애물 (" + srf_engine::strings::fixed(*front) + " m)";
   }
   return {};
 }
@@ -996,9 +996,9 @@ LlmInput::ActionResult LlmInput::wait_action(std::uint64_t command_id,
 std::string LlmInput::call_optional(const std::string& service,
                                     const std::string& payload, std::string& error) {
   try {
-    const auto response = context().services().call<srf::msgs::String,
-                                                    srf::msgs::String>(
-        service, srf::msgs::String{payload});
+    const auto response = context().services().call<srf_engine::msgs::String,
+                                                    srf_engine::msgs::String>(
+        service, srf_engine::msgs::String{payload});
     return response.data;
   } catch (const std::exception& exception) {
     error = exception.what();
@@ -1006,11 +1006,11 @@ std::string LlmInput::call_optional(const std::string& service,
   }
 }
 
-void LlmInput::publish_status(std::uint64_t id, const std::string& stage, srf::Json extra) {
-  srf::Json out = extra.is_object() ? std::move(extra) : srf::Json::object();
+void LlmInput::publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra) {
+  srf_engine::Json out = extra.is_object() ? std::move(extra) : srf_engine::Json::object();
   out["request_id"] = static_cast<std::int64_t>(id);
   out["stage"] = stage;
-  publish<srf::msgs::String>("llm/status", srf::msgs::String{out.dump()});
+  publish<srf_engine::msgs::String>("llm/status", srf_engine::msgs::String{out.dump()});
 }
 
 }  // namespace srf_default_ws

@@ -10,11 +10,11 @@
 #include <string>
 #include <thread>
 
-#include "srf/action.hpp"
-#include "srf/msgs.hpp"
-#include "srf/manipulation/msgs.hpp"
-#include "srf/node.hpp"
-#include "srf/util/json.hpp"
+#include "srf_engine/action.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_manipulation/msgs.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/util/json.hpp"
 
 #include "llm_client.hpp"
 
@@ -23,9 +23,9 @@ namespace srf_default_ws {
 // 평문 명령을 Ollama /api/chat으로 보내 intent를 뽑고, srf 도구로 라우팅한다.
 // service: llm/command (String -> JSON String)
 // topic:   llm/status  (String JSON), 진행 상황/에러
-class LlmInput final : public srf::Node {
+class LlmInput final : public srf_engine::Node {
  public:
-  LlmInput(srf::Context& context, std::string ollama_url, std::string model,
+  LlmInput(srf_engine::Context& context, std::string ollama_url, std::string model,
            double timeout_s, std::string mode = "llm",
            std::string camera_topic = "camera/color/image_raw",
            bool include_image = true);
@@ -38,9 +38,9 @@ class LlmInput final : public srf::Node {
   void emergency_stop();
 
  private:
-  using MoveClient = srf::ActionClient<srf::manipulation::MoveGroupGoal,
-                                         srf::manipulation::MoveGroupFeedback,
-                                         srf::manipulation::MoveGroupResult>;
+  using MoveClient = srf_engine::ActionClient<srf_manipulation::MoveGroupGoal,
+                                         srf_manipulation::MoveGroupFeedback,
+                                         srf_manipulation::MoveGroupResult>;
 
   struct Request {
     std::uint64_t id = 0;
@@ -60,10 +60,10 @@ class LlmInput final : public srf::Node {
     std::string json;
   };
 
-  srf::msgs::String handle_command(const srf::msgs::String& request);
+  srf_engine::msgs::String handle_command(const srf_engine::msgs::String& request);
   void worker_loop();
   void process(const Request& request);
-  void publish_status(std::uint64_t id, const std::string& stage, srf::Json extra = srf::Json::object());
+  void publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra = srf_engine::Json::object());
   void dispatch(std::uint64_t id, const std::string& intent, double meters,
                 double degrees, const std::string& direction,
                 const std::string& preset, const std::string& melody,
@@ -95,7 +95,7 @@ class LlmInput final : public srf::Node {
   std::string robot_context_;
 
   std::mutex image_mutex_;
-  srf::msgs::Image image_;
+  srf_engine::msgs::Image image_;
   bool image_seen_ = false;
 
   std::deque<Request> queue_;
@@ -137,13 +137,13 @@ class LlmInput final : public srf::Node {
   std::mutex move_mutex_;
   std::string move_goal_id_;
 
-  srf::Timer drive_timer_;
-  srf::Subscription<srf::msgs::String> context_subscription_;
-  srf::Subscription<srf::msgs::Image> image_subscription_;
-  srf::Subscription<srf::msgs::String> pick_status_subscription_;
-  srf::Subscription<srf::msgs::String> vla_status_subscription_;
-  srf::Subscription<srf::msgs::String> nav_status_subscription_;
-  srf::Subscription<srf::msgs::Odometry> odom_subscription_;
+  srf_engine::Timer drive_timer_;
+  srf_engine::Subscription<srf_engine::msgs::String> context_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Image> image_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> pick_status_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> vla_status_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::String> nav_status_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::Odometry> odom_subscription_;
 };
 
 }  // namespace srf_default_ws

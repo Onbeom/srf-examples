@@ -9,7 +9,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
-#include "srf/viz/viz_model.hpp"
+#include "srf_viz/qt/viz_model.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -20,13 +20,13 @@ namespace srf_default_ws::viz {
 
 namespace {
 
-QString size_text(const srf::msgs::Image& image) {
+QString size_text(const srf_engine::msgs::Image& image) {
   return QString("%1x%2").arg(image.width).arg(image.height);
 }
 
 }  // namespace
 
-void CameraPlugin::initialize(srf::viz::VizHost& host) {
+void CameraPlugin::initialize(srf_viz::qt::VizHost& host) {
   images_ = std::make_shared<Images>();
   auto* panel = new QWidget();
   auto* layout = new QVBoxLayout(panel);
@@ -63,22 +63,22 @@ void CameraPlugin::initialize(srf::viz::VizHost& host) {
 
   host.add_tab(panel, "Camera", false);
 
-  color_subscription_ = host.model().node().subscribe<srf::msgs::Image>(
+  color_subscription_ = host.model().node().subscribe<srf_engine::msgs::Image>(
       "camera/color/image_raw",
-      [images = images_](const srf::msgs::Image& message) {
+      [images = images_](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(images->mutex);
         images->color = message;
         images->color_seen = true;
       },
-      srf::QOS_SENSOR_DATA);
-  depth_subscription_ = host.model().node().subscribe<srf::msgs::Image>(
+      srf_engine::QOS_SENSOR_DATA);
+  depth_subscription_ = host.model().node().subscribe<srf_engine::msgs::Image>(
       "camera/depth/image_rect_raw",
-      [images = images_](const srf::msgs::Image& message) {
+      [images = images_](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(images->mutex);
         images->depth = message;
         images->depth_seen = true;
       },
-      srf::QOS_SENSOR_DATA);
+      srf_engine::QOS_SENSOR_DATA);
 
   timer_ = new QTimer(panel);
   QObject::connect(timer_, &QTimer::timeout, panel, [this] { render(); });
@@ -93,7 +93,7 @@ void CameraPlugin::shutdown() {
   depth_subscription_.cancel();
 }
 
-QImage CameraPlugin::to_image(const srf::msgs::Image& image) {
+QImage CameraPlugin::to_image(const srf_engine::msgs::Image& image) {
   if (image.data.empty() || image.width == 0 || image.height == 0) {
     return {};
   }
@@ -115,7 +115,7 @@ QImage CameraPlugin::to_image(const srf::msgs::Image& image) {
   return {};
 }
 
-QImage CameraPlugin::depth_image(const srf::msgs::Image& image) {
+QImage CameraPlugin::depth_image(const srf_engine::msgs::Image& image) {
   if (image.data.empty() || image.width == 0 || image.height == 0 ||
       image.encoding != "16UC1") {
     return {};
@@ -156,8 +156,8 @@ void CameraPlugin::render() {
   if (!images_) {
     return;
   }
-  srf::msgs::Image color;
-  srf::msgs::Image depth;
+  srf_engine::msgs::Image color;
+  srf_engine::msgs::Image depth;
   bool color_seen = false;
   bool depth_seen = false;
   {

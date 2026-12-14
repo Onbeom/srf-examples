@@ -4,7 +4,7 @@
 #include <map>
 #include <string>
 
-#include "srf/util/json.hpp"
+#include "srf_engine/util/json.hpp"
 
 namespace srf_recycling_ws::detector {
 
@@ -40,8 +40,8 @@ struct DetectIgnore {
   IgnoreRule fallback;
   std::map<std::string, IgnoreRule> classes;
 
-  static DetectIgnore parse(const srf::Json& json) {
-    const auto read = [](const srf::Json& j, IgnoreRule r) {  // 빠진 값은 r (default) 그대로
+  static DetectIgnore parse(const srf_engine::Json& json) {
+    const auto read = [](const srf_engine::Json& j, IgnoreRule r) {  // 빠진 값은 r (default) 그대로
       if (j.contains("min_box_area")) r.min_area = j["min_box_area"].as_double();
       if (j.contains("max_box_area")) r.max_area = j["max_box_area"].as_double();
       if (j.contains("enabled")) r.enabled = j["enabled"].as_bool(true);
@@ -55,7 +55,7 @@ struct DetectIgnore {
     return d;
   }
   // 파일 하나 (카메라마다): "rgb" = 컬러 영상 검출 상자 거르기 (parse) · "depth" = 깊이만으로 잡는 형태 감지 거르기
-  static DetectIgnore from_file(const srf::Json& file) {
+  static DetectIgnore from_file(const srf_engine::Json& file) {
     DetectIgnore d = parse(file["rgb"]);
     if (const auto& j = file["depth"]; j.is_object()) {
       d.depth.gripper_mask = j["gripper_mask"].as_bool(d.depth.gripper_mask);

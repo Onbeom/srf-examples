@@ -14,9 +14,9 @@
 #include "hardwares/realsense/d435_depth.hpp"
 #include "render/gpu_renderer.hpp"
 #include "render/scene_renderer.hpp"
-#include "srf/nodes/map/map_io.hpp"
-#include "srf/nodes/map/map_marker.hpp"
-#include "srf/util/args.hpp"
+#include "srf_engine/nodes/map/map_io.hpp"
+#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_engine/util/args.hpp"
 #include "world/recycling_world.hpp"
 
 using namespace srf_recycling_ws::sim;
@@ -49,10 +49,10 @@ int main(int argc, char** argv) {
   std::string out_dir = "snapshot";
   std::string urdf = SRF_RECYCLING_WS_URDF_PATH;
   int width = 640, height = 360;  // 실기 D435 color 와 같다
-  srf::msgs::Pose2D robot{-1.0, 0.0, 0.0};  // 기본: 작업 영역 앞
+  srf_engine::msgs::Pose2D robot{-1.0, 0.0, 0.0};  // 기본: 작업 영역 앞
   std::map<std::string, double> joints{{"joint1", 0.0}, {"joint2", -1.0}, {"joint3", 0.3}, {"joint4", 0.7},
                                        {"gripper_left_joint", 0.015}, {"gripper_right_joint", 0.015}};
-  const srf::Args args(argc, argv);
+  const srf_engine::Args args(argc, argv);
   const auto print_usage = [&] {
     std::printf("usage: %s [--seed N] [--scene normal|multi|ambiguous|absent] [--target can|pet|paper]\n"
                   "          [--items N] [--obstacles N] [--out DIR]\n"
@@ -95,8 +95,8 @@ int main(int argc, char** argv) {
   RecyclingWorld world;
   world.randomize(scene);
   if (!export_map.empty()) {
-    srf::nodes::save_map(world.truth_map(), (std::filesystem::path(export_map) / "map").string());
-    srf::nodes::save_markers(srf::msgs::MapMarkers{}, (std::filesystem::path(export_map) / "markers.yaml").string());  // 빈 마커 — 미션 마커(robot_home·search_*·bin_*·cell_*)가 있는 폴더에 내보내면 지워지니 다른 폴더에 내보내고 지도만 옮긴다
+    srf_engine::nodes::save_map(world.truth_map(), (std::filesystem::path(export_map) / "map").string());
+    srf_engine::nodes::save_markers(srf_engine::msgs::MapMarkers{}, (std::filesystem::path(export_map) / "markers.yaml").string());  // 빈 마커 — 미션 마커(robot_home·search_*·bin_*·cell_*)가 있는 폴더에 내보내면 지워지니 다른 폴더에 내보내고 지도만 옮긴다
     std::printf("exported %s/{map.yaml,map.pgm,markers.yaml(빈)}\n", export_map.c_str());
     return 0;
   }

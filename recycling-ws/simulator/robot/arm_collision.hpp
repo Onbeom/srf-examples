@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "render/scene_renderer.hpp"
-#include "srf/urdf.hpp"
+#include "srf_engine/urdf.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -41,7 +41,7 @@ class ArmCollision {
     std::shared_ptr<const Bvh> bvh;
   };
 
-  srf::UrdfRobot robot_;
+  srf_engine::UrdfRobot robot_;
   std::vector<Body> bodies_;
   std::set<std::string> arm_links_;
   std::vector<std::pair<std::size_t, std::size_t>> pairs_;  // 검사할 형상 쌍

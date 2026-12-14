@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <limits>
 
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 SRF_TEST(mission_parse_command) {
   using srf_recycling_ws::parse_command;
@@ -23,9 +23,9 @@ SRF_TEST(mission_parse_command) {
 
 SRF_TEST(mission_search_route_and_seen) {
   using namespace srf_recycling_ws;
-  srf::msgs::MapMarkers m;
+  srf_engine::msgs::MapMarkers m;
   for (const char* name : {"search_10", "search_2", "search_1", "robot_home"}) {
-    srf::msgs::MapMarker k;
+    srf_engine::msgs::MapMarker k;
     k.name = name;
     k.kind = std::string(name) == "robot_home" ? "home" : "search";
     k.pose.position.x = std::string(name) == "search_10" ? 10.0 : std::string(name) == "search_2" ? 2.0 : 1.0;
@@ -37,11 +37,11 @@ SRF_TEST(mission_search_route_and_seen) {
   CHECK_NEAR(1.0, route[0].x, 1e-9);
   CHECK_NEAR(2.0, route[1].x, 1e-9);
   CHECK_NEAR(10.0, route[2].x, 1e-9);
-  CHECK(search_route(srf::msgs::MapMarkers{}).empty());
+  CHECK(search_route(srf_engine::msgs::MapMarkers{}).empty());
   // 찾을 물체: object_detector 마커 · 찾는 종류 · 한 번이라도 본 것 · 넘긴 것 아님 · 거리 안에서 가장 가까운 것
-  srf::msgs::MapMarkers seen;
+  srf_engine::msgs::MapMarkers seen;
   const auto add = [&](const char* name, const char* category, double x, const char* times) {
-    srf::msgs::MapMarker k;
+    srf_engine::msgs::MapMarker k;
     k.name = name;
     k.owner = "object_detector";
     k.pose.position.x = x;
@@ -65,20 +65,20 @@ SRF_TEST(mission_search_route_and_seen) {
 SRF_TEST(mission_front_point_and_object_at) {
   using namespace srf_recycling_ws;
   // 라이다 (base_link 와 같은 자리): 정면 0.25 m · 옆 (90°) 0.10 m · 비스듬히 통로 밖
-  srf::msgs::LaserScan scan;
+  srf_engine::msgs::LaserScan scan;
   scan.angle_min = 0.0;
   scan.angle_increment = 3.14159265358979323846 / 4.0;  // 0° · 45° · 90°
   scan.range_min = 0.05;
   scan.ranges = {0.25f, 0.40f, 0.10f};
-  const auto f = front_point(scan, srf::msgs::Transform{}, 0.15);
+  const auto f = front_point(scan, srf_engine::msgs::Transform{}, 0.15);
   CHECK(f.has_value());
   CHECK_NEAR(0.25, f->x, 1e-6);  // 45° 점 (y 0.28) · 90° 점 (x 0) 은 통로 밖
   scan.ranges = {std::numeric_limits<float>::infinity(), 0.40f, 0.10f};
-  CHECK(!front_point(scan, srf::msgs::Transform{}, 0.15).has_value());
+  CHECK(!front_point(scan, srf_engine::msgs::Transform{}, 0.15).has_value());
   // 검출 마커 (owner=object_detector) 만, 회수통은 빼고, 반경 (radius) + 여유 안
-  srf::msgs::MapMarkers m;
+  srf_engine::msgs::MapMarkers m;
   const auto add = [&](const char* name, const char* owner, const char* category, double x, const char* radius) {
-    srf::msgs::MapMarker k;
+    srf_engine::msgs::MapMarker k;
     k.name = name;
     k.owner = owner;
     k.pose.position.x = x;
@@ -99,7 +99,7 @@ SRF_TEST(mission_front_point_and_object_at) {
 SRF_TEST(mission_front_extent) {
   using namespace srf_recycling_ws;
   // 0.25 m 앞에 y -0.05 ~ 0.20 박스 (1 cm 간격 점) · 그 옆 y 0.30 에 다른 것 (4 cm 넘게 떨어짐)
-  srf::msgs::LaserScan scan;
+  srf_engine::msgs::LaserScan scan;
   scan.range_min = 0.05;
   scan.angle_increment = 0.0;
   std::vector<double> angles;
@@ -113,22 +113,22 @@ SRF_TEST(mission_front_extent) {
     const double y = 0.25 * std::tan(a);
     scan.ranges[static_cast<std::size_t>(std::lround((a + 1.0) / 0.001))] = static_cast<float>(std::hypot(0.25, y));
   }
-  const auto e = front_extent(scan, srf::msgs::Transform{}, srf::msgs::Point{0.25, 0.0, 0.0});
+  const auto e = front_extent(scan, srf_engine::msgs::Transform{}, srf_engine::msgs::Point{0.25, 0.0, 0.0});
   CHECK(e.has_value());
   CHECK_NEAR(-0.05, e->first, 0.002);
   CHECK_NEAR(0.20, e->second, 0.002);  // y 0.30 은 다른 물체
-  CHECK(!front_extent(scan, srf::msgs::Transform{}, srf::msgs::Point{0.25, -0.3, 0.0}).has_value());
+  CHECK(!front_extent(scan, srf_engine::msgs::Transform{}, srf_engine::msgs::Point{0.25, -0.3, 0.0}).has_value());
 }
 
 SRF_TEST(mission_aim_joints_gripper_faces_object) {
   using namespace srf_recycling_ws;
-  const srf::msgs::Point cam{0.048, 0.0325, 0.0636};  // URDF link5 → camera_color_optical_frame
-  for (const auto& at : {srf::msgs::Point{0.25, 0.05, 0.03}, srf::msgs::Point{0.85, -0.05, 0.08}}) {  // 몸 앞 (joint1 = 0 쪽) 가까이 · 멀리
+  const srf_engine::msgs::Point cam{0.048, 0.0325, 0.0636};  // URDF link5 → camera_color_optical_frame
+  for (const auto& at : {srf_engine::msgs::Point{0.25, 0.05, 0.03}, srf_engine::msgs::Point{0.85, -0.05, 0.08}}) {  // 몸 앞 (joint1 = 0 쪽) 가까이 · 멀리
     const auto q = aim_joints(at, cam, -0.01, 0.12, 60.0);
     CHECK(q.has_value());
     const auto t = arm_camera_tcp(*q, cam, -0.01)[1];
-    const auto w = arm_camera_tcp(*q, srf::msgs::Point{0.0, 0.0, 0.0}, -0.01)[0];
-    const auto angle = [](const srf::msgs::Point& a, const srf::msgs::Point& b, const srf::msgs::Point& c) {  // a→b 와 a→c 사이
+    const auto w = arm_camera_tcp(*q, srf_engine::msgs::Point{0.0, 0.0, 0.0}, -0.01)[0];
+    const auto angle = [](const srf_engine::msgs::Point& a, const srf_engine::msgs::Point& b, const srf_engine::msgs::Point& c) {  // a→b 와 a→c 사이
       const double ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, bx = c.x - a.x, by = c.y - a.y, bz = c.z - a.z;
       return std::acos((ax * bx + ay * by + az * bz) / std::sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)));
     };
@@ -137,19 +137,19 @@ SRF_TEST(mission_aim_joints_gripper_faces_object) {
       CHECK(std::hypot(at.x - t.x, at.y - t.y, at.z - t.z) > 0.09);
     } else {  // 멀다: 카메라 광축 (그리퍼보다 30° 숙임) 이 물체로
       const auto c = arm_camera_tcp(*q, cam, -0.01)[0];
-      const auto look = arm_camera_tcp(*q, srf::msgs::Point{cam.x + std::cos(0.5235987756), cam.y, cam.z - std::sin(0.5235987756)}, -0.01)[0];
+      const auto look = arm_camera_tcp(*q, srf_engine::msgs::Point{cam.x + std::cos(0.5235987756), cam.y, cam.z - std::sin(0.5235987756)}, -0.01)[0];
       CHECK(angle(c, look, at) < 0.02);
     }
   }
   // joint1 = 0 은 몸 앞: 바로 앞 물체는 joint1 ~0, 바로 뒤 (뒤 ±18° 는 joint1 한계 밖) 는 그리퍼로 못 바라본다
-  const auto front = aim_joints(srf::msgs::Point{0.24, 0.0, 0.03}, cam, -0.01, 0.12, 60.0);
+  const auto front = aim_joints(srf_engine::msgs::Point{0.24, 0.0, 0.03}, cam, -0.01, 0.12, 60.0);
   CHECK(front.has_value() && std::abs((*front)[0]) < 0.05);
-  CHECK(!aim_joints(srf::msgs::Point{-0.46, 0.0, 0.03}, cam, -0.01, 0.12, 60.0).has_value());
+  CHECK(!aim_joints(srf_engine::msgs::Point{-0.46, 0.0, 0.03}, cam, -0.01, 0.12, 60.0).has_value());
 }
 
 SRF_TEST(mission_parse_seen) {
   using namespace srf_recycling_ws;
-  const auto json = srf::Json::parse(R"({"camera":"realsense","objects":[{"category":"can","bbox":[100,200,300,400],"base":[0.3,0.05,0.03]},{"category":"obstacle","bbox":[0,0,10,10]}]})");
+  const auto json = srf_engine::Json::parse(R"({"camera":"realsense","objects":[{"category":"can","bbox":[100,200,300,400],"base":[0.3,0.05,0.03]},{"category":"obstacle","bbox":[0,0,10,10]}]})");
   CHECK(json.has_value());
   const auto seen = parse_seen(*json);
   CHECK_EQ(1u, seen.size());  // 3D 없는 박스는 뺀다
@@ -163,12 +163,12 @@ SRF_TEST(mission_parse_seen) {
 SRF_TEST(mission_visual_servo_step) {
   using namespace srf_recycling_ws;
   constexpr double kPi = 3.14159265358979323846;
-  srf::msgs::Transform cam;  // link5 → camera_color_optical_frame (URDF 대략: 앞 4 cm · 위 7 cm, 30° 숙임)
+  srf_engine::msgs::Transform cam;  // link5 → camera_color_optical_frame (URDF 대략: 앞 4 cm · 위 7 cm, 30° 숙임)
   cam.translation = {0.043, 0.0175, 0.071};
-  cam.rotation = srf::tfmath::multiply(srf::tfmath::from_rpy(0.0, kPi / 6.0, 0.0), srf::tfmath::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
+  cam.rotation = srf_engine::tfmath::multiply(srf_engine::tfmath::from_rpy(0.0, kPi / 6.0, 0.0), srf_engine::tfmath::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
   const std::array<double, 2> ray{0.05, 0.25};  // + 는 화면 가운데보다 조금 오른쪽 아래
   const double floor_z = -0.01;
-  for (const auto& obj : {srf::msgs::Point{0.40, 0.10, 0.03}, srf::msgs::Point{0.30, -0.25, 0.03}, srf::msgs::Point{0.90, 0.05, 0.03}}) {
+  for (const auto& obj : {srf_engine::msgs::Point{0.40, 0.10, 0.03}, srf_engine::msgs::Point{0.30, -0.25, 0.03}, srf_engine::msgs::Point{0.90, 0.05, 0.03}}) {
     std::array<double, 4> q{0.0, -1.0, 0.3, 0.7};  // cruise
     const auto t0 = std::chrono::steady_clock::now();
     for (int k = 0; k < 200; ++k) q = visual_servo_step(q, cam, obj, ray, 0.30, kPi / 3.0, floor_z, 0.7, 0.05);
@@ -184,7 +184,7 @@ SRF_TEST(mission_visual_servo_step) {
   double worst = 0.0;
   for (int k = 0; k < 100; ++k) {
     const double a = 0.025 * k;  // 0.5 rad/s · 50 ms — 2.5 rad 까지 (joint1 한계 2.82 안)
-    const srf::msgs::Point obj{-0.08 + 0.45 * std::cos(a), 0.45 * std::sin(a), 0.03};
+    const srf_engine::msgs::Point obj{-0.08 + 0.45 * std::cos(a), 0.45 * std::sin(a), 0.03};
     q = visual_servo_step(q, cam, obj, ray, 0.30, kPi / 3.0, floor_z, 0.7, 0.05);
     if (k > 40) worst = std::max(worst, std::abs(servo_error(q, cam, obj, ray, floor_z)[0]));
   }
@@ -196,11 +196,11 @@ SRF_TEST(mission_visual_servo_step) {
 SRF_TEST(mission_drive_track_joint1) {
   using namespace srf_recycling_ws;
   constexpr double kPi = 3.14159265358979323846;
-  srf::msgs::Transform cam;  // mission_visual_servo_step 과 같은 카메라
+  srf_engine::msgs::Transform cam;  // mission_visual_servo_step 과 같은 카메라
   cam.translation = {0.043, 0.0175, 0.071};
-  cam.rotation = srf::tfmath::multiply(srf::tfmath::from_rpy(0.0, kPi / 6.0, 0.0), srf::tfmath::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
+  cam.rotation = srf_engine::tfmath::multiply(srf_engine::tfmath::from_rpy(0.0, kPi / 6.0, 0.0), srf_engine::tfmath::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
   const std::array<double, 2> ray{0.05, 0.25};
-  for (const auto& obj : {srf::msgs::Point{0.6, 0.3, 0.03}, srf::msgs::Point{0.5, -0.4, 0.03}}) {
+  for (const auto& obj : {srf_engine::msgs::Point{0.6, 0.3, 0.03}, srf_engine::msgs::Point{0.5, -0.4, 0.03}}) {
     std::array<double, 4> q{-0.0522, -2.0693, 1.5278, 0.6381};  // cruise (manipulator.json)
     for (int k = 0; k < 5; ++k) q[0] = joint1_aim(q, cam, obj, ray, -0.01);
     CHECK(std::abs(servo_error(q, cam, obj, ray, -0.01)[0]) < 0.01);  // 가로 0.6° 안

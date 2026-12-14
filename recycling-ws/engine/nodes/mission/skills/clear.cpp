@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf/tf/math.hpp"
+#include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -37,15 +37,15 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
     std::lock_guard<std::mutex> lock(mutex_);
     before = joints_;
   }
-  const auto base_xy = [&]() -> std::optional<srf::msgs::Point> {
+  const auto base_xy = [&]() -> std::optional<srf_engine::msgs::Point> {
     try {
       const auto t = tf_buffer_.lookup_transform("map", "base_link").transform.translation;
-      return srf::msgs::Point{t.x, t.y, 0.0};
+      return srf_engine::msgs::Point{t.x, t.y, 0.0};
     } catch (const std::exception&) {
       return std::nullopt;
     }
   };
-  std::optional<srf::msgs::Point> still_from;
+  std::optional<srf_engine::msgs::Point> still_from;
   int still_k = 0;
   bool stuck = false;
   // 1) 막은 점이 pol_.clear.sweep_x_m 가 되게 붙거나 물러난다 (cmd_vel_recycle 3 cm/s — 충돌 감시가 대상 앞에서 세우지 않게). 물러나는 것은 15 cm 까지.
@@ -96,10 +96,10 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   }
   // 2) 쓸 자리: 위치는 라이다 (막은 점 — 마커 가운데는 몇 cm 어긋난다), 크기·방향·높이는 depth 로 잰 마커 (scale · yaw · z)
   //    → 몸에서 본 물체 폭 w 를 막은 점 둘레로 놓고, 그 옆 끝 바깥에서 들어가 물체가 몸 통로 (±pol_.drive.corridor_halfwidth_m) 밖으로 나갈 때까지 joint1 호로 쓴다
-  const srf::msgs::Point front_at = now_blocked->front;
+  const srf_engine::msgs::Point front_at = now_blocked->front;
   double rel = 0.0, w = 0.10, h = 0.05;
   try {
-    const double robot_yaw = srf::tfmath::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
+    const double robot_yaw = srf_engine::tfmath::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
     rel = now_blocked->yaw - robot_yaw;
     w = std::abs(now_blocked->size.x * std::sin(rel)) + std::abs(now_blocked->size.y * std::cos(rel));  // 몸 옆 (y) 으로 본 폭
     h = now_blocked->size.z;
@@ -111,7 +111,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   double y_lo = front_at.y - w / 2.0, y_hi = front_at.y + w / 2.0;
   bool lidar_ends = false;  // 라이다로 옆 끝을 쟀나 (못 쟀으면 위 폭 짐작)
   {
-    std::optional<srf::msgs::LaserScan> scan;
+    std::optional<srf_engine::msgs::LaserScan> scan;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       scan = scan_;
@@ -134,7 +134,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   bool looked = false;  // 팔을 내려다보는 자세로 옮겼다 — 잰 뒤 쓸기 전 자세 (before) 로 되돌린다 (쓸기 시작 길은 그대로)
   const auto depth_measure = [&]() -> std::optional<detector::FoundObject> {
     double footprint_z = 0.0;
-    srf::msgs::Point cam;
+    srf_engine::msgs::Point cam;
     try {
       footprint_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
       const auto v = tf_buffer_.lookup_transform("link5", "camera_color_optical_frame").transform.translation;
@@ -143,13 +143,13 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
       why = std::string("TF: ") + e.what();
       return std::nullopt;
     }
-    const srf::msgs::Point at{front_at.x + 0.05, (y_lo + y_hi) / 2.0, footprint_z + h / 2.0};
+    const srf_engine::msgs::Point at{front_at.x + 0.05, (y_lo + y_hi) / 2.0, footprint_z + h / 2.0};
     const auto q = aim_joints(at, cam, footprint_z, pol_.clear.look_standoff_m, pol_.clear.look_pitch_deg, -2.82, 2.82);
     if (!q) {
       why = "내려다볼 팔 자세가 없다";
       return std::nullopt;
     }
-    srf::manipulation::MoveGroupGoal look;
+    srf_manipulation::MoveGroupGoal look;
     look.joint_goal = {(*q)[0], (*q)[1], (*q)[2], (*q)[3]};
     look.grip = -1.0;  // 그리퍼 그대로 (들고 가는 것을 놓지 않게)
     look.speed = pol_.pick.arm_fast;
@@ -162,7 +162,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
     for (const double x : {front_at.x, front_at.x + 0.15})
       for (const double y : {y_lo, y_hi})
         for (const double z : {footprint_z, 0.45})
-          if (const auto p = detector::project(frame, srf::msgs::Vector3{x, y, z}))
+          if (const auto p = detector::project(frame, srf_engine::msgs::Vector3{x, y, z}))
             bbox = {std::min(bbox[0], (*p)[0]), std::min(bbox[1], (*p)[1]), std::max(bbox[2], (*p)[0]), std::max(bbox[3], (*p)[1])};
     for (auto& v : bbox) v = std::clamp(v, 0.0, 1000.0);
     if (bbox[2] - bbox[0] < 5.0 || bbox[3] - bbox[1] < 5.0) {
@@ -218,7 +218,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   const auto angle = [&](double y) { return std::clamp(std::asin(std::clamp(y / reach, -0.99, 0.99)), -pol_.head.pan_limit_rad, pol_.head.pan_limit_rad); };
   const auto reachable = [&](double r, double height) {
     const auto ok = [&](double yaw) {
-      const srf::msgs::Point p{r * std::cos(yaw) - kArmYawX, r * std::sin(yaw), height};
+      const srf_engine::msgs::Point p{r * std::cos(yaw) - kArmYawX, r * std::sin(yaw), height};
       for (double pitch = -60.0; pitch <= 90.0; pitch += 5.0)
         if (arm_reaches(p, pitch * kPi / 180.0, floor_z)) return true;
       return false;
@@ -238,7 +238,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
         }
   }();
   const double from = angle(y_from), to = angle(y_to);
-  const auto tip = [&](double yaw, double height) { return srf::msgs::Point{reach * std::cos(yaw) - kArmYawX, reach * std::sin(yaw), height}; };
+  const auto tip = [&](double yaw, double height) { return srf_engine::msgs::Point{reach * std::cos(yaw) - kArmYawX, reach * std::sin(yaw), height}; };
   logger().info("MissionManager: %s (%s) 가 길을 막았다 (앞 %.2f m, 폭 %.2f · 높이 %.2f — %s) → 팔로 %s 으로 쓴다 (joint1 %.2f → %.2f rad, 손끝 거리 %.2f · 높이 %.2f)",
                 b.name.c_str(), b.category.c_str(), front_at.x, w, h, measured_by.c_str(), side > 0 ? "왼쪽" : "오른쪽", from, to, reach, z);
   publish_status("running", "recycle", b.name + " 이 길을 막았다 → 팔로 " + (side > 0 ? "왼쪽" : "오른쪽") + "으로 쓴다");
@@ -253,7 +253,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
     error = "팔 관절 (joint_states) 을 모른다";
     return false;
   }
-  srf::manipulation::MoveGroupGoal sweep;
+  srf_manipulation::MoveGroupGoal sweep;
   sweep.joint_goal = {to, (*low)[1], (*low)[2], (*low)[3]};
   sweep.speed = pol_.pick.arm_sweep;
   sweep.cartesian = false;
@@ -262,7 +262,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   sweep.speed = pol_.pick.arm_fast;
   if (!arm(handle, generation, sweep, error)) return false;
   // 3) 팔을 쓸기 전 자세로 (모르면 home)
-  srf::manipulation::MoveGroupGoal back;
+  srf_manipulation::MoveGroupGoal back;
   if (before) {
     back.joint_goal = {(*before)[0], (*before)[1], (*before)[2], (*before)[3]};
     back.grip = std::max((*before)[4], 0.0);

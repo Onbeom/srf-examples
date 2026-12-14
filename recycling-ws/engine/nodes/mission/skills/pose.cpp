@@ -6,7 +6,7 @@
 
 namespace srf_recycling_ws {
 
-MissionManager::SkillEnd MissionManager::skill_pose(Handle& handle, int generation, const std::string& name, srf::Json& result) {
+MissionManager::SkillEnd MissionManager::skill_pose(Handle& handle, int generation, const std::string& name, srf_engine::Json& result) {
   const ArmPose* p = find_pose(poses_, name);
   if (!p) return {"failed", pose_missing(poses_, name)};
   publish_status("running", "pose", p->title + " (" + name + ") 자세로");
@@ -19,7 +19,7 @@ MissionManager::SkillEnd MissionManager::skill_pose(Handle& handle, int generati
     q = joints_;
   }
   const auto list = [](const auto& v, std::size_t n) {
-    auto a = srf::Json::array();
+    auto a = srf_engine::Json::array();
     for (std::size_t i = 0; i < n; ++i) a.push(std::round(v[i] * 10000.0) / 10000.0);
     return a;
   };
