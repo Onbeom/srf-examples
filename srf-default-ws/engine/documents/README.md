@@ -177,7 +177,7 @@ ROS 2처럼 namespace가 자동으로 붙지 않고, 노드 이름도 자동 pre
 ## 8. 실행 (Mac 시뮬레이터)
 
 ```bash
-cd /Users/hyunhakim/workspace/visualkhh/source/ros2
+cd srf-examples
 ./srf-default-ws/run-mac.sh            # simulator:9000 + viz-web:8080
 ```
 

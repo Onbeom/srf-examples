@@ -29,8 +29,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh      # the venv scripts use uv (
 ## 2. Source
 
 ```bash
-git clone git@github.com:visualkhh/ros2.git && cd ros2
-git submodule update --init srf          # srf framework — srf-recycling-ws uses ../srf
+git clone git@github.com:dooboostore-robotics/srf-examples.git && cd srf-examples
+git submodule update --init             # srf-libs/: srf, srf-simulator and the hardware drivers
 cd srf-recycling-ws
 ```
 
@@ -45,13 +45,13 @@ cd srf-recycling-ws
 |---|---|
 | `robot` | `srf_recycling_ws_real` (robot engine) |
 | `simulator` (PC) | `srf_recycling_ws_simulator` · `_snapshot` · `_dataset` · `_vla_demos` · `_data_maker` |
-| `viz-web` (PC) | `srf_recycling_ws_viz_web` (→ `../srf/build/viz/web/`) |
+| `viz-web` (PC) | `srf_recycling_ws_viz_web` (→ `../srf-libs/srf/build/viz/web/`) |
 | `data-maker` (PC) | `srf_recycling_ws_data_maker` |
 | `data-engine` | Same as `robot` (the data-maker profile uses the same binary with `--profile data-maker`) |
 | `tools` | `srf` command (bag · topic) |
 | `tests` | Test binaries |
 
-Build folders: Linux `build/` · `../srf/build/`, macOS `build-mac/` · `../srf/build-mac/`. Parallel jobs via `SRF_RECYCLING_WS_JOBS`; `git pull` before building via `SRF_RECYCLING_WS_PULL=1`.
+Build folders: Linux `build/` · `../srf-libs/srf/build/`, macOS `build-mac/` · `../srf-libs/srf/build-mac/`. Parallel jobs via `SRF_RECYCLING_WS_JOBS`; `git pull` before building via `SRF_RECYCLING_WS_PULL=1`.
 
 ## 4. Python environments (venv) — once per machine
 

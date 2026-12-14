@@ -3,10 +3,10 @@
 #
 #   # Mac: 데이터셋 복사 (751MB)
 #   rsync -av --progress srf-recycling-ws/artifacts/datasets/vlm/v3 \
-#       work:~/ros2/srf-recycling-ws/artifacts/datasets/vlm/
+#       work:~/srf-examples/srf-recycling-ws/artifacts/datasets/vlm/
 #
 #   # Ubuntu:
-#   cd ~/ros2/srf-recycling-ws
+#   cd ~/srf-examples/srf-recycling-ws
 #   ./ml/setting-venv.sh --cuda       # ml/.venv + torch cu128 + ml/requirements.txt
 #   source ml/.venv/bin/activate
 #   ./ml/vlm/train-cuda.sh

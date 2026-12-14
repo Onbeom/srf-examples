@@ -1,0 +1,20 @@
+[submodule "srf-libs/srf"]
+	path = srf-libs/srf
+	url = git@github.com:dooboostore-robotics/srf.git
+	branch = main
+[submodule "srf-libs/srf-simulator"]
+	path = srf-libs/srf-simulator
+	url = git@github.com:dooboostore-robotics/srf-simulator.git
+	branch = main
+[submodule "srf-libs/realsense-srf"]
+	path = srf-libs/realsense-srf
+	url = git@github.com:dooboostore-robotics/realsense-srf.git
+	branch = main
+[submodule "srf-libs/lds03-srf"]
+	path = srf-libs/lds03-srf
+	url = git@github.com:dooboostore-robotics/lds03-srf.git
+	branch = main
+[submodule "srf-libs/opencr-srf"]
+	path = srf-libs/opencr-srf
+	url = git@github.com:dooboostore-robotics/opencr-srf.git
+	branch = main

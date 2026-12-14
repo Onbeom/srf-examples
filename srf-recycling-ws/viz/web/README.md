@@ -8,7 +8,7 @@ browser ──HTTP/WebSocket (:8080, /ws)── srf_recycling_ws_viz_web (PC) �
 ```
 
 Why: robot topics are SRF binary frames that a browser cannot read directly. The gateway relays topics (frames passed through unchanged over WebSocket),
-and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../srf/viz/web/`);
+and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../srf-libs/srf/viz/web/`);
 this folder only adds the **plugins and RPCs** specific to the recycling robot.
 
 ## Running
@@ -27,7 +27,7 @@ SRF_RECYCLING_WS_VIZ_HOST=10.42.0.203 ./run-viz-web.sh
 | `SRF_RECYCLING_WS_VIZ_WEB_BIND` | `0.0.0.0` | Bind address (reachable from other devices on the same network) |
 
 Remaining arguments are passed to the binary. Binary arguments: `--robot HOST:PORT` · `--port` · `--bind` · `--token` (same token as the robot) · `--www DIR`.
-Binary location: `$SRF_BUILD_DIR/viz/web/srf_recycling_ws_viz_web` (Linux `../srf/build/…`, macOS `../srf/build-mac/…` — `paths.sh`).
+Binary location: `$SRF_BUILD_DIR/viz/web/srf_recycling_ws_viz_web` (Linux `../srf-libs/srf/build/…`, macOS `../srf-libs/srf/build-mac/…` — `paths.sh`).
 
 With the simulator: `./run-simulator-vizweb.sh` (simulator :9000 + web :8080, log `/tmp/srf_recycling_ws_simulator_vizweb.log`);
 with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./stop-simulator-vizweb-ai.sh`). `./stop-simulator.sh` also stops the web Viz.

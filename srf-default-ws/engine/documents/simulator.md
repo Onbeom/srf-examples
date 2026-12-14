@@ -6,7 +6,7 @@
 ## 1. 실행
 
 ```bash
-cd /Users/hyunhakim/workspace/visualkhh/source/ros2
+cd srf-examples
 ./srf-default-ws/run-mac.sh                 # truth 창 + 웹 Viz(:8080)
 ./srf-default-ws/build-mac/srf_default_ws_simulator --pucks 10 --no-noise
 ```

@@ -11,6 +11,6 @@ New here? Read from the top.
 - [Network](network.md) — machines · addresses · ports
 
 Docs elsewhere: [Simulator maps · markers](../artifacts/maps/README.md) · [Simulator textures](../simulator/assets/README.md) · [Web viz](../viz/web/README.md) ·
-[Machine learning](../ml/README.md) · [Data collection](../data-maker/README.md) · [OpenCR firmware](../../opencr-srf/firmware/README.md) · [Robot description](../engine/description/turtlebot3_manipulation_description/README.md)
+[Machine learning](../ml/README.md) · [Data collection](../data-maker/README.md) · [OpenCR firmware](../../srf-libs/opencr-srf/firmware/README.md) · [Robot description](../engine/description/turtlebot3_manipulation_description/README.md)
 
 Past records (differ from the current structure): [Integration test 2026-11-29](test-report-2026-11-29.md)

@@ -1,0 +1,46 @@
+# srf-examples
+
+Complete robot applications built on [srf](https://github.com/dooboostore-robotics/srf), the ROS 2–style C++ robotics framework. Each example is a workspace you can build and run: on the real robot (Raspberry Pi) and in the simulator on a PC, with the same code.
+
+| Example | What it is |
+|---|---|
+| [srf-recycling-ws](srf-recycling-ws/README.md) | Recycling-sorting robot: a TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) with a wrist RealSense D435 finds cans, PET bottles and paper cartons in a maze, picks them up and drops each into the right bin. Mission skills, object detection, web viewer, MuJoCo simulator, ML tooling. |
+| [srf-default-ws](srf-default-ws/README.md) | Base TurtleBot3 workspace: OpenCR + LDS-03 on the Pi, SLAM, navigation, arm control, Qt and web viewers. A starting point for your own robot. |
+
+## Layout
+
+```
+srf-libs/                 srf libraries, as git submodules
+  srf/                    framework: CLI (srf topic · srf bag), viewers (Qt · TUI · web), docs — and the engine for now
+  srf-simulator/          MuJoCo-based simulator core and truth view
+  opencr-srf/             ROBOTIS OpenCR driver (wheels, arm, IMU) + board firmware
+  lds03-srf/              ROBOTIS LDS-03 lidar driver
+  realsense-srf/          Intel RealSense D400 camera driver
+srf-recycling-ws/         example: recycling-sorting robot
+srf-default-ws/           example: base TurtleBot3 workspace
+```
+
+The examples find the libraries at `../srf-libs/<name>`; each library also builds on its own (see its README).
+
+## Getting started
+
+```bash
+git clone git@github.com:dooboostore-robotics/srf-examples.git
+cd srf-examples
+git submodule update --init          # fetch srf-libs/
+
+cd srf-recycling-ws
+./build.sh                           # PC: robot engine + simulator + web viewer (Pi: robot engine)
+./run-tests.sh
+./run-simulator-vizweb.sh            # simulator + web viewer on http://localhost:8080
+```
+
+Requirements and the full setup (Python environments, models, AI servers, deploying to the robot) are in each example's docs, e.g. [srf-recycling-ws/documents/setup.md](srf-recycling-ws/documents/setup.md).
+
+## Updating the libraries
+
+The submodules are pinned to the commits these examples were tested with. To move to the latest:
+
+```bash
+git submodule update --remote srf-libs/srf     # or any other srf-libs/<name>
+```

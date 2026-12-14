@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pak 에 한 번에 올린다: 배포용 작업 트리 (커밋된 코드만) 를 <ref> 로 → Pi 크로스 빌드 → 배포 → 엔진 다시 켜기 → 떴나 확인
 #   ./tools/cross/ship-pak.sh [ref]      ref 기본 origin/main (먼저 push). 로컬의 커밋 안 한 수정은 안 간다
-#   SRF_SHIP_WT  배포용 작업 트리 (기본 <repo>/../ros2-ship — 없으면 git worktree 로 만든다, 빌드 캐시가 남는다)
+#   SRF_SHIP_WT  배포용 작업 트리 (기본 <repo>/../srf-examples-ship — 없으면 git worktree 로 만든다, 빌드 캐시가 남는다)
 #   PI_HOST · PI_ROOT 는 build-pi.sh · deploy-pi.sh 와 같다
 # viz (PC 의 run-viz-web.sh) 는 건드리지 않는다 — viz 가 바뀌었으면 끝에 알려 준다
 set -euo pipefail
@@ -9,7 +9,7 @@ set -euo pipefail
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=submodule.recurse GIT_CONFIG_VALUE_0=false
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
-wt="${SRF_SHIP_WT:-$(cd "$root/.." && pwd)/ros2-ship}"
+wt="${SRF_SHIP_WT:-$(cd "$root/.." && pwd)/srf-examples-ship}"
 ref="${1:-origin/main}"
 pi_host="${PI_HOST:-pak}"
 dst="${PI_ROOT:-/home/pak/srf-robot}/srf-recycling-ws"
@@ -21,7 +21,7 @@ git -C "$root" fetch -q origin
 git -C "$wt" checkout -q -- .  # 배포용 트리 — 여기서 고친 것은 없어야 한다
 old="$(git -C "$wt" rev-parse HEAD)"
 git -C "$wt" checkout -q --detach "$ref"
-git -C "$wt" submodule update -q --init srf
+git -C "$wt" submodule update -q --init srf-libs/srf srf-libs/srf-simulator srf-libs/opencr-srf srf-libs/lds03-srf srf-libs/realsense-srf
 new="$(git -C "$wt" rev-parse --short HEAD)"
 echo "[ship] $new $(git -C "$wt" log -1 --format=%s | cut -c1-80)"
 

@@ -5,7 +5,7 @@
 ## 1. Environment (CUDA PC)
 
 ```bash
-cd ~/ros2/srf-recycling-ws
+cd ~/srf-examples/srf-recycling-ws
 ./ml/setting-venv.sh --cuda      # ml/.venv + torch cu128 (override with TORCH_INDEX_URL) + onnxruntime-gpu + ml/requirements.txt
 ml/.venv/bin/python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
@@ -15,7 +15,7 @@ Without `nvidia-smi` the script falls back to CPU (same as `--cpu`).
 ## 2. Moving the data
 
 ```bash
-rsync -av srf-recycling-ws/artifacts/datasets/vlm/v3 <CUDA-PC>:~/ros2/srf-recycling-ws/artifacts/datasets/vlm/
+rsync -av srf-recycling-ws/artifacts/datasets/vlm/v3 <CUDA-PC>:~/srf-examples/srf-recycling-ws/artifacts/datasets/vlm/
 ```
 
 Image paths inside the jsonl are absolute paths on the PC that generated them. On start, `train-cuda.sh` keeps only the part after `…/artifacts/datasets/vlm/<folder>/` and **rewrites them to this PC's paths**.

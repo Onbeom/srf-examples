@@ -4,7 +4,7 @@
 
 The engine is the C++ code that **assembles every node that drives one robot into a single process** (the `Engine` class in `engine/engine.cpp`).
 The goal is "code that runs in the simulator runs unchanged on the real robot". So the real-robot binary (`srf_recycling_ws_real`) and the simulator (`srf_recycling_ws_simulator`) use **the same `Engine`**; only the device implementations plugged in (OpenCR · lidar · camera) differ.
-Nodes, topics, services and actions come from SRF (`../srf`), our own robotics framework that implements the same concepts as ROS 2 without ROS.
+Nodes, topics, services and actions come from SRF (`../srf-libs/srf`), our own robotics framework that implements the same concepts as ROS 2 without ROS.
 
 ---
 
@@ -60,7 +60,7 @@ flowchart TB
 
 ## 2. Build
 
-`build.sh` is the single build entry point. `paths.sh` sets the paths — `build-mac/` (`../srf/build-mac`) on macOS, `build/` (`../srf/build`) on Linux (Pi · PC). macOS gets its own build folder because the repo's `build/` may hold a Linux (Docker) CMake cache.
+`build.sh` is the single build entry point. `paths.sh` sets the paths — `build-mac/` (`../srf-libs/srf/build-mac`) on macOS, `build/` (`../srf-libs/srf/build`) on Linux (Pi · PC). macOS gets its own build folder because the repo's `build/` may hold a Linux (Docker) CMake cache.
 
 | Command | Builds | Where |
 |---|---|---|
@@ -74,7 +74,7 @@ flowchart TB
 
 - Environment variables: `SRF_RECYCLING_WS_JOBS` (parallel jobs, Pi default 2), `SRF_RECYCLING_WS_PULL=1` (`git pull --ff-only` before building), `SRF_RECYCLING_WS_REALSENSE_ROOT` (librealsense2 install location).
 - With CMake 4.x, `build.sh` adds `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` (so old dependencies' `cmake_minimum_required` doesn't fail).
-- `CMakeLists.txt` pulls in `../srf/engine` as a subproject to build `srf::core`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
+- `CMakeLists.txt` pulls in `../srf-libs/srf/engine` as a subproject to build `srf::core`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
 - The **ROS 2 bridge** is optional: `--ros2` works only when built with `-DSRF_RECYCLING_WS_WITH_ROS2=ON`.
 - Default paths are baked into the binary (`target_compile_definitions` in `CMakeLists.txt`): URDF · SRDF · `artifacts/maps` · `artifacts/configs/policy/mission` · `artifacts/configs` · `artifacts/models`.
 - Simulator and data-tool targets are not built on Linux ARM (Pi).
@@ -158,7 +158,7 @@ The minimal set for collecting training data. `--profile data-maker` turns off l
 
 Device classes handle **only the physical connection**; the Sensor layer publishes topics and the Control layer writes commands. That way swapping only the device implementation switches between real robot and simulator.
 
-Each device and its nodes live in their own driver repo, pulled in as submodules next to `srf` (`../opencr-srf`, `../lds03-srf`, `../realsense-srf`; CMake targets `opencr_srf::opencr_srf`, `lds03_srf::lds03_srf`, `realsense_srf::realsense_srf` + `realsense_srf::device` when librealsense2 is found). The simulator implements the same interfaces in `simulator/hardwares/`.
+Each device and its nodes live in their own driver repo, pulled in as submodules next to `srf` (`../srf-libs/opencr-srf`, `../srf-libs/lds03-srf`, `../srf-libs/realsense-srf`; CMake targets `opencr_srf::opencr_srf`, `lds03_srf::lds03_srf`, `realsense_srf::realsense_srf` + `realsense_srf::device` when librealsense2 is found). The simulator implements the same interfaces in `simulator/hardwares/`.
 
 | Interface | Real implementation | Logical layer | What it does |
 |---|---|---|---|
@@ -168,7 +168,7 @@ Each device and its nodes live in their own driver repo, pulled in as submodules
 
 ### OpenCR (`OpenCrSerial`)
 
-- USB serial at 115200, one-line ASCII protocol (firmware side: [opencr-srf/firmware/README.md](../../opencr-srf/firmware/README.md)).
+- USB serial at 115200, one-line ASCII protocol (firmware side: [opencr-srf/firmware/README.md](../../srf-libs/opencr-srf/firmware/README.md)).
   - Sends: `C,<left>,<right>` (wheel rad/s, every 20 ms) · `A,<j1>,<j2>,<j3>,<j4>,<gripper m>` (blank = hold) · `AT,…` (arm torque) · `AR,…` (arm reboot) · `B,<Hz>,<ms>` (buzzer).
   - Receives: `S` (wheel position · velocity · current · temperature · battery) · `I` (IMU) · `M` (arm position · velocity · current · temperature) · `F` (arm errors) · `E` (wheel errors). Unknown lines are discarded.
 - A reader thread opens the port asynchronously and reopens it every 1 s if it drops.
@@ -380,5 +380,5 @@ engine/
 tools/cross/                 Pi cross-build · deploy
 ```
 
-Hardware drivers (device + sensor / control node) live in `../opencr-srf`, `../lds03-srf`, `../realsense-srf`; the OpenCR firmware is in `../opencr-srf/firmware/`.
-Shared nodes (EKF · Cartographer · Nav2 · MoveIt · map · twist_mux · velocity_smoother · collision_monitor · joint_state_mux · arm_servo · resource_monitor) live in `../srf/engine`.
+Hardware drivers (device + sensor / control node) live in `../srf-libs/opencr-srf`, `../srf-libs/lds03-srf`, `../srf-libs/realsense-srf`; the OpenCR firmware is in `../srf-libs/opencr-srf/firmware/`.
+Shared nodes (EKF · Cartographer · Nav2 · MoveIt · map · twist_mux · velocity_smoother · collision_monitor · joint_state_mux · arm_servo · resource_monitor) live in `../srf-libs/srf/engine`.
