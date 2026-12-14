@@ -482,19 +482,19 @@ Viz의 **MoveIt** 도킹 패널/탭은 `default-ws/viz/qt/plugins/moveit_plugin.
 ### 녹화 · 실시간 보기 (srf 명령)
 
 ```bash
-./build.sh tools                                              # srf 명령 빌드 → ../srf-libs/srf/build-mac/tools/srf/srf (Pi: ../srf-libs/srf/build)
+./build.sh tools                                              # srf 명령 빌드 → ../srf-libs/srf/build-mac/srf (Pi: ../srf-libs/srf/build/srf)
 srf topic echo rosout --robot <pi-ip>:9000                    # 실시간 로그
 srf bag record -a -o run1.mcap --robot <pi-ip>:9000 --compress  # PC에서 녹화
 ./build/srf_default_ws_real --record /data/run1.mcap          # 로봇 안에서 빠짐없이 녹화
 srf bag report run1.mcap -o report.html                       # 요약 보고서
 ```
 
-자세한 것은 `../srf-libs/srf/tools/srf/bag/README.md`.
+자세한 것은 `../srf-libs/srf/docs/bag.md`.
 
 ### ROS 2와 잇기 (선택)
 
 ROS 2가 있는 환경에서 브리지를 넣어 빌드하면, 로봇 프로세스 안에서 SRF 토픽을 ROS 2로 내보낸다
-(`../srf-libs/srf/bridges/ros2`). 기본 빌드에는 ROS가 필요 없다.
+(따로 받은 [ros2-bridge-srf](https://github.com/dooboostore-robotics/ros2-bridge-srf), 기본 위치 `../../ros2-bridge-srf`). 기본 빌드에는 ROS가 필요 없다.
 
 ```bash
 source /opt/ros/lyrical/setup.bash

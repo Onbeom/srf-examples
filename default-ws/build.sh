@@ -10,7 +10,7 @@
 #   ./build.sh viz             # srf_default_ws_viz_app (PC 전용, Qt6)
 #   ./build.sh viz-web         # srf_default_ws_viz_web (PC 전용, 로봇 9000에 접속)
 #   ./build.sh viz-tui         # srf_viz_tui (터미널 Viz, Pi에서도 된다)
-#   ./build.sh tools           # srf 명령 (srf bag / srf topic) → $SRF_BUILD_DIR/tools/srf/srf
+#   ./build.sh tools           # srf 명령 (srf bag / srf topic) → $SRF_BUILD_DIR/srf
 #
 # 환경변수:
 #   SRF_DEFAULT_WS_JOBS=2   빌드 병렬 수 (기본: Pi/ARM=2, 그 외 nproc)
@@ -116,7 +116,7 @@ build_tools() {
     configure_srf
   fi
   cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_cli
-  echo "[build] srf 명령: $SRF_BUILD_DIR/tools/srf/srf  (PATH에 넣으려면: cmake --install $SRF_BUILD_DIR --prefix ~/.local)"
+  echo "[build] srf 명령: $SRF_BUILD_DIR/srf  (PATH에 넣으려면: cmake --install $SRF_BUILD_DIR --prefix ~/.local)"
 }
 
 build_viz() {

@@ -32,4 +32,4 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -e SRF_BUILD_DIR="$pi_root/srf-libs/srf/build-aarch64" -e SRF_RECYCLING_WS_BUILD_DIR="$pi_root/recycling-ws/build-aarch64" \
   -e SRF_RECYCLING_WS_REALSENSE_ROOT=/opt/pi -e SRF_RECYCLING_WS_JOBS="${SRF_RECYCLING_WS_JOBS:-$(nproc)}" \
   -v "$root:$pi_root" -v "$pi_dir:/opt/pi:ro" -w "$pi_root/recycling-ws" "$image" \
-  bash -c './build.sh robot && ./build.sh tools && aarch64-linux-gnu-strip -o build-aarch64/srf_recycling_ws_real.stripped build-aarch64/srf_recycling_ws_real && aarch64-linux-gnu-strip -o build-aarch64/srf.stripped ../srf-libs/srf/build-aarch64/tools/srf/srf && file build-aarch64/*.stripped'
+  bash -c './build.sh robot && ./build.sh tools && aarch64-linux-gnu-strip -o build-aarch64/srf_recycling_ws_real.stripped build-aarch64/srf_recycling_ws_real && aarch64-linux-gnu-strip -o build-aarch64/srf.stripped ../srf-libs/srf/build-aarch64/srf && file build-aarch64/*.stripped'

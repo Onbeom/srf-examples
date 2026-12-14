@@ -11,7 +11,7 @@ set(SRF_BUILD_TESTS OFF)
 set(SRF_BUILD_BENCH OFF)
 set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_EXAMPLES OFF)
-add_subdirectory(../srf-libs/srf/engine engine_build)
+add_subdirectory(../srf-libs/srf-engine engine_build)
 
 # 하드웨어 드라이버 (각자 레포 · 하위 모듈): 장치 + 그 장치의 센서/제어 노드
 set(SRF_RECYCLING_WS_OPENCR_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/opencr-srf" CACHE PATH "opencr-srf checkout")
@@ -64,14 +64,20 @@ if(TARGET realsense_srf::device)
   target_compile_definitions(srf_recycling_ws_real PRIVATE SRF_RECYCLING_WS_HAS_REALSENSE=1)
 endif()
 
-# bag 녹화 (--record PATH). srf::bag(srf/tools/srf/bag)은 엔진에만 의존한다.
-add_subdirectory(../srf-libs/srf/tools/srf/bag bag_build)
+# bag 녹화 (--record PATH). srf::bag (srf-libs/srf)은 엔진에만 의존한다.
+set(SRF_BUILD_TOOLS OFF)  # srf::bag 만 (srf 명령은 srf 워크스페이스 빌드가 만든다)
+add_subdirectory(../srf-libs/srf srf_build)
 target_link_libraries(srf_recycling_ws_real PRIVATE srf::bag)
 
 # ROS 2 브리지 (선택). ROS 2 환경(source /opt/ros/<distro>/setup.bash)에서만 켠다.
 option(SRF_RECYCLING_WS_WITH_ROS2 "srf_recycling_ws_real에 ROS 2 브리지를 넣는다 (--ros2로 켬)" OFF)
 if(SRF_RECYCLING_WS_WITH_ROS2)
-  add_subdirectory(../srf-libs/srf/bridges/ros2 ros2_bridge_build)
+  # ROS 2 브리지는 srf-examples 하위 모듈이 아니다 — 따로 받은 ros2-bridge-srf (기본: srf-examples 옆)
+  set(SRF_RECYCLING_WS_ROS2_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../ros2-bridge-srf" CACHE PATH "ros2-bridge-srf checkout")
+  if(NOT EXISTS "${SRF_RECYCLING_WS_ROS2_BRIDGE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "SRF_RECYCLING_WS_WITH_ROS2: git clone https://github.com/dooboostore-robotics/ros2-bridge-srf 를 srf-examples 옆에 두거나 -DSRF_RECYCLING_WS_ROS2_BRIDGE_DIR= 로 위치를 준다")
+  endif()
+  add_subdirectory(${SRF_RECYCLING_WS_ROS2_BRIDGE_DIR} ros2_bridge_build)
   target_link_libraries(srf_recycling_ws_real PRIVATE srf::ros2_bridge)
   target_compile_definitions(srf_recycling_ws_real PRIVATE SRF_RECYCLING_WS_WITH_ROS2=1)
   message(STATUS "srf_recycling_ws: ROS 2 브리지 포함 (--ros2로 켠다)")
@@ -298,12 +304,12 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     engine/nodes/mission/skills/grip.cpp
     engine/nodes/mission/mission_policy.cpp
     engine/nodes/vla/vla_pilot.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf/engine/tests/test_main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf-engine/tests/test_main.cpp
   )
   target_include_directories(srf_recycling_ws_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf/engine/tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/../srf-libs/srf-engine/tests
   )
   target_link_libraries(srf_recycling_ws_tests PRIVATE srf::core realsense_srf::realsense_srf)
   target_compile_definitions(srf_recycling_ws_tests PRIVATE SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"

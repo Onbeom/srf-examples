@@ -11,7 +11,9 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 
 ```
 srf-libs/                 srf libraries, as git submodules
-  srf/                    framework: CLI (srf topic · srf bag), viewers (Qt · TUI · web), docs — and the engine for now
+  srf/                    the srf command (topic · service · bag), srf::bag recording, and the family's docs
+  srf-engine/             the core library: nodes, topics, TF, actions, control, Nav2/MoveIt-style nodes
+  srf-viz/                viewers: Qt (3D/2D), web, terminal
   srf-simulator/          MuJoCo-based simulator core and truth view
   opencr-srf/             ROBOTIS OpenCR driver (wheels, arm, IMU) + board firmware
   lds03-srf/              ROBOTIS LDS-03 lidar driver
@@ -19,6 +21,8 @@ srf-libs/                 srf libraries, as git submodules
 recycling-ws/             example: recycling-sorting robot
 default-ws/               example: base TurtleBot3 workspace
 ```
+
+Not a submodule: the [ROS 2 bridge](https://github.com/dooboostore-robotics/ros2-bridge-srf) — the examples don't need it. To build an example with `-D<APP>_WITH_ROS2=ON`, clone it next to srf-examples (`../ros2-bridge-srf`).
 
 The examples find the libraries at `../srf-libs/<name>`; each library also builds on its own (see its README).
 

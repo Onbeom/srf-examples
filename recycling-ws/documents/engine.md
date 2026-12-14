@@ -74,7 +74,7 @@ flowchart TB
 
 - Environment variables: `SRF_RECYCLING_WS_JOBS` (parallel jobs, Pi default 2), `SRF_RECYCLING_WS_PULL=1` (`git pull --ff-only` before building), `SRF_RECYCLING_WS_REALSENSE_ROOT` (librealsense2 install location).
 - With CMake 4.x, `build.sh` adds `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` (so old dependencies' `cmake_minimum_required` doesn't fail).
-- `CMakeLists.txt` pulls in `../srf-libs/srf/engine` as a subproject to build `srf::core`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
+- `CMakeLists.txt` pulls in `../srf-libs/srf-engine` as a subproject to build `srf::core`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
 - The **ROS 2 bridge** is optional: `--ros2` works only when built with `-DSRF_RECYCLING_WS_WITH_ROS2=ON`.
 - Default paths are baked into the binary (`target_compile_definitions` in `CMakeLists.txt`): URDF · SRDF · `artifacts/maps` · `artifacts/configs/policy/mission` · `artifacts/configs` · `artifacts/models`.
 - Simulator and data-tool targets are not built on Linux ARM (Pi).
@@ -381,4 +381,4 @@ tools/cross/                 Pi cross-build · deploy
 ```
 
 Hardware drivers (device + sensor / control node) live in `../srf-libs/opencr-srf`, `../srf-libs/lds03-srf`, `../srf-libs/realsense-srf`; the OpenCR firmware is in `../srf-libs/opencr-srf/firmware/`.
-Shared nodes (EKF · Cartographer · Nav2 · MoveIt · map · twist_mux · velocity_smoother · collision_monitor · joint_state_mux · arm_servo · resource_monitor) live in `../srf-libs/srf/engine`.
+Shared nodes (EKF · Cartographer · Nav2 · MoveIt · map · twist_mux · velocity_smoother · collision_monitor · joint_state_mux · arm_servo · resource_monitor) live in `../srf-libs/srf-engine`.

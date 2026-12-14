@@ -18,3 +18,11 @@
 	path = srf-libs/opencr-srf
 	url = git@github.com:dooboostore-robotics/opencr-srf.git
 	branch = main
+[submodule "srf-libs/srf-engine"]
+	path = srf-libs/srf-engine
+	url = git@github.com:dooboostore-robotics/srf-engine.git
+	branch = main
+[submodule "srf-libs/srf-viz"]
+	path = srf-libs/srf-viz
+	url = git@github.com:dooboostore-robotics/srf-viz.git
+	branch = main

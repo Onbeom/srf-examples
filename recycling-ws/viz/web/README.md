@@ -8,7 +8,7 @@ browser ──HTTP/WebSocket (:8080, /ws)── srf_recycling_ws_viz_web (PC) �
 ```
 
 Why: robot topics are SRF binary frames that a browser cannot read directly. The gateway relays topics (frames passed through unchanged over WebSocket),
-and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../srf-libs/srf/viz/web/`);
+and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../srf-libs/srf-viz/web/`);
 this folder only adds the **plugins and RPCs** specific to the recycling robot.
 
 ## Running
