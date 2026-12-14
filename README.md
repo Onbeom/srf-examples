@@ -30,16 +30,20 @@ The examples find the libraries at `../srf-libs/<name>`; each library also build
 
 ## Getting started
 
-```bash
-git clone git@github.com:dooboostore-robotics/srf-examples.git
-cd srf-examples
-git submodule update --init          # fetch srf-libs/
+System packages once (C++20 compiler, CMake ≥ 3.25, Qt6 for the simulator window; MuJoCo and the srf libraries come with the repo):
 
-cd recycling-ws
-./build.sh                           # PC: robot engine + simulator + web viewer (Pi: robot engine)
-./run-tests.sh
-./run-simulator-vizweb.sh            # simulator + web viewer on http://localhost:8080
+```bash
+brew install cmake qt jpeg-turbo                                     # macOS
+sudo apt install -y build-essential cmake pkg-config git qt6-base-dev libgl1-mesa-dev libjpeg-dev   # Ubuntu 24.04
 ```
+
+Then one line — clone with the libraries, build, test, and start the robot in the simulator with the web viewer:
+
+```bash
+git clone --recursive https://github.com/dooboostore-robotics/srf-examples.git && cd srf-examples/recycling-ws && ./build.sh && ./run-tests.sh && ./run-simulator-vizweb.sh   # → http://localhost:8080
+```
+
+`./build.sh` builds the robot engine, the simulator and the web viewer on a PC (only the robot engine on a Pi). Already cloned without `--recursive`? `git submodule update --init`.
 
 Requirements and the full setup (Python environments, models, AI servers, deploying to the robot) are in each example's docs, e.g. [recycling-ws/documents/setup.md](recycling-ws/documents/setup.md).
 
