@@ -13,6 +13,13 @@ target_link_libraries(srf_recycling_ws_viz_web PRIVATE realsense_srf::viz_web ld
 # 주행·지도 패널 (slam · navigation · mapeditor): srf-nav 의 viz/ (srf-nav README "Viewer plugins")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/srf-nav/viz" "${CMAKE_CURRENT_BINARY_DIR}/srf_nav_viz")
 target_link_libraries(srf_recycling_ws_viz_web PRIVATE srf_nav::viz_web)
+# 장비 자원 · 웹 터미널 패널 (resources): srf-system-agent 와 그 viz/
+if(NOT TARGET srf_system_agent::srf_system_agent)
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/srf-system-agent" "${CMAKE_CURRENT_BINARY_DIR}/srf_system_agent")
+endif()
+# 라이브러리가 이미 다른 뷰어(먼저 처리된 프로젝트)에서 더해졌으면 그때 없던 패널 대상이 빠져 있다 — viz/ 를 다시 더한다 (대상마다 한 번만 정의)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/srf-system-agent/viz" "${CMAKE_CURRENT_BINARY_DIR}/srf_system_agent_viz")
+target_link_libraries(srf_recycling_ws_viz_web PRIVATE srf_system_agent::viz_web)
 target_compile_definitions(srf_recycling_ws_viz_web PRIVATE
   SRF_RECYCLING_WS_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/www")
 target_compile_options(srf_recycling_ws_viz_web PRIVATE -Wall -Wextra -Wpedantic)

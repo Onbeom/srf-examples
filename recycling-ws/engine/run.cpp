@@ -32,22 +32,22 @@
 #include "ros2_bridge_srf/ros2_bridge.hpp"
 #endif
 #include "srf_engine/msgs.hpp"
-#include "srf_manipulation/move_group.hpp"
+#include "srf_manipulation/nodes/move_group.hpp"
 #include "srf_engine/qos.hpp"
-#include "srf_engine/nodes/cartographer.hpp"
-#include "srf_nav/collision_monitor.hpp"
+#include "srf_cartographer/nodes/cartographer.hpp"
+#include "srf_nav/nodes/collision_monitor.hpp"
 #include "srf_engine/nodes/ekf.hpp"
-#include "srf_nav/map_catalog.hpp"
-#include "srf_nav/map_saver.hpp"
-#include "srf_nav/map_server.hpp"
-#include "srf_nav/behavior_server.hpp"
-#include "srf_nav/bt_navigator.hpp"
-#include "srf_nav/controller_server.hpp"
-#include "srf_nav/costmap/costmap_2d_ros.hpp"
-#include "srf_nav/planner_server.hpp"
+#include "srf_nav/nodes/map_catalog.hpp"
+#include "srf_nav/nodes/map_saver.hpp"
+#include "srf_nav/nodes/map_server.hpp"
+#include "srf_nav/nodes/behavior_server.hpp"
+#include "srf_nav/nodes/bt_navigator.hpp"
+#include "srf_nav/nodes/controller_server.hpp"
+#include "srf_nav/nodes/costmap.hpp"
+#include "srf_nav/nodes/planner_server.hpp"
 #include "srf_engine/nodes/robot_state_publisher.hpp"
 #include "srf_engine/nodes/twist_mux.hpp"
-#include "srf_nav/velocity_smoother.hpp"
+#include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/control/controller_manager.hpp"
 #include "srf_engine/time/time.hpp"
 
@@ -113,7 +113,7 @@ void usage() {
                "  --profile: full(기본) | data-maker(라이다·지도·Nav2·MoveIt·AI off)\n"
                "  --disable/--enable: 쉼표 목록. lidar, camera, slam, map, nav2,\n"
                "                      collision, moveit, arm, status,\n"
-               "                      resource_monitor, robot_state_publisher\n"
+               "                      system_agent, robot_state_publisher\n"
                "  --slam: SLAM(mapping)을 켠다 (없으면 idle). 원격 viz는 --fixed-frame map\n"
                "  --ros2: ROS 2 브리지를 프로세스 안에서 켠다 (SRF_RECYCLING_WS_WITH_ROS2=ON 빌드만).\n"
                "          ROS /cmd_vel은 cmd_vel_teleop으로 들어가 twist_mux·collision_monitor를 거친다\n"
@@ -396,7 +396,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     engine_options.enable_map = false;
     engine_options.enable_nav2 = false;
     engine_options.enable_collision_monitor = false;
-    engine_options.enable_resource_monitor = false;
+    engine_options.enable_system_agent = false;
     engine_options.enable_status = true;
     engine_options.enable_arm = true;
     engine_options.enable_camera = enable_camera;
@@ -416,7 +416,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   set_option("arm", engine_options.enable_arm);
   set_option("camera", engine_options.enable_camera);
   set_option("status", engine_options.enable_status);
-  set_option("resource_monitor", engine_options.enable_resource_monitor);
+  set_option("system_agent", engine_options.enable_system_agent);
   set_option("robot_state_publisher", engine_options.enable_robot_state_publisher);
   engine_options.slam = slam;
   engine_options.control_read_period = 0.02;

@@ -20,6 +20,8 @@
 #include "srf_engine/qos.hpp"
 #include "srf_engine/tf/math.hpp"
 #include "srf_engine/util/json.hpp"
+#include "srf_manipulation/codecs.hpp"
+#include "srf_manipulation/msgs.hpp"
 
 namespace srf_recycling_ws::datamaker {
 
@@ -220,6 +222,7 @@ double seconds_between(std::chrono::steady_clock::time_point from,
 
 DataMaker::DataMaker(srf_engine::Context& context, Options options, QObject* parent)
     : QObject(parent), context_(context), options_(std::move(options)) {
+  srf_manipulation::register_codecs();  // arm/reset 을 로봇 엔진으로 보낸다
   stow_ = ArmPose{kStowJoints, 0.0};
   drive_ = ArmPose{kDriveJoints, 0.0};
   arm_up_ = ArmPose{kArmUpJoints, 0.0};
@@ -1438,10 +1441,10 @@ bool DataMaker::reset_joint(const std::string& target) {
     return false;
   }
   try {
-    srf_engine::msgs::ArmResetRequest request;
+    srf_manipulation::ArmResetRequest request;
     request.target = target;
     const auto response =
-        node_->call_service<srf_engine::msgs::ArmResetRequest, srf_engine::msgs::ArmResetResponse>("arm/reset", request);
+        node_->call_service<srf_manipulation::ArmResetRequest, srf_manipulation::ArmResetResponse>("arm/reset", request);
     emit_log(QString("관절 리셋 %1 — %2").arg(qtext(target)).arg(response.success ? "요청했다 (서보가 돌아오는 데 1~2초)" : "실패"));
     arm_bias_.fill(0.0);
   bias_gain_ = 0.6;

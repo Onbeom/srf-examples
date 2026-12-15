@@ -156,14 +156,14 @@ cmake --build build -j 4
 - `arm/set_torque`(`std_srvs/SetBool`): 전체 토크 ON/OFF
 - `arm/stop`(`std_srvs/Trigger`): 현재 자세 유지
 - 수동/자동 전환은 `controller_manager/switch_controller` 서비스로 한다 (기존 `arm_manual` 토픽 제거)
-- `arm/reset`(`srf_default_ws/srv/ArmReset`): `all` / `joint1`..`joint4` / `gripper` — OpenCR `AR`로 해당 DYNAMIXEL 재부팅 (Hardware Error 해제)
-- `buzzer`(`srf_default_ws/srv/Buzzer`): `frequency`(Hz), `duration`(ms)
+- `arm/reset`(`srf_manipulation/srv/ArmReset`): `all` / `joint1`..`joint4` / `gripper` — OpenCR `AR`로 해당 DYNAMIXEL 재부팅 (Hardware Error 해제)
+- `buzzer`(`opencr_srf/srv/Buzzer`): `frequency`(Hz), `duration`(ms)
 - `arm_status`(String): `present=...;err=...;temp=...` — Viz Manipulator 패널에 에러가 빨간색으로 표시된다
 - 손목 roll 관절은 없다. ID 16은 사용하지 않는다.
 
 ## 주행 / Multi Goal
 
-- nav2와 같은 노드 구조: `global_costmap`/`local_costmap`(`Costmap2DROS`) → `planner_server`
+- nav2와 같은 노드 구조: `global_costmap`/`local_costmap`(`CostmapNode`) → `planner_server`
   (`NavfnPlanner` 등) → `controller_server`(`RegulatedPurePursuitController` 등) → `bt_navigator`.
 - 단일 목표: Viz/웹이 nav2 표준 `navigate_to_pose` 액션을 보내고, `bt_navigator`가
   `compute_path_to_pose` 액션으로 계획한 뒤 `follow_path` 액션으로 따라간다.

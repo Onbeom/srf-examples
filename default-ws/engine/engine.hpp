@@ -15,10 +15,14 @@ class ControllerManager;
 namespace srf_engine::sensor {
 class SensorManager;
 }
-namespace srf_engine::nodes {
+namespace srf_cartographer {
 class Cartographer;
-class Ekf;
+}
+namespace srf_map {
 class MapMarker;
+}
+namespace srf_engine::nodes {
+class Ekf;
 class RobotStatePublisher;
 class TwistMux;
 }
@@ -30,7 +34,7 @@ class BehaviorServer;
 class BtNavigator;
 class CollisionMonitor;
 class ControllerServer;
-class Costmap2DROS;
+class CostmapNode;
 class MapCatalog;
 class MapSaver;
 class MapServer;
@@ -179,15 +183,15 @@ class Engine {
   std::unique_ptr<srf_engine::nodes::Ekf> ekf_;
   std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
 
-  std::unique_ptr<srf_engine::nodes::Cartographer> cartographer_;
+  std::unique_ptr<srf_cartographer::Cartographer> cartographer_;
   std::unique_ptr<srf_nav::MapServer> map_server_;
   std::unique_ptr<srf_nav::MapSaver> map_saver_;
-  std::unique_ptr<srf_engine::nodes::MapMarker> map_marker_;
+  std::unique_ptr<srf_map::MapMarker> map_marker_;
   std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
   std::unique_ptr<srf_engine::nodes::RobotStatePublisher> robot_state_;
 
-  std::unique_ptr<srf_nav::Costmap2DROS> global_costmap_;
-  std::unique_ptr<srf_nav::Costmap2DROS> local_costmap_;
+  std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
+  std::unique_ptr<srf_nav::CostmapNode> local_costmap_;
   std::unique_ptr<srf_nav::PlannerServer> planner_;
   std::unique_ptr<srf_nav::ControllerServer> controller_;
   std::unique_ptr<srf_nav::BehaviorServer> behavior_;

@@ -14,8 +14,8 @@
 #include "hardwares/realsense/d435_depth.hpp"
 #include "render/gpu_renderer.hpp"
 #include "render/scene_renderer.hpp"
-#include "srf_engine/nodes/map/map_io.hpp"
-#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_map/map_io.hpp"
+#include "srf_map/nodes/map_marker.hpp"
 #include "srf_engine/util/args.hpp"
 #include "world/recycling_world.hpp"
 
@@ -95,8 +95,8 @@ int main(int argc, char** argv) {
   RecyclingWorld world;
   world.randomize(scene);
   if (!export_map.empty()) {
-    srf_engine::nodes::save_map(world.truth_map(), (std::filesystem::path(export_map) / "map").string());
-    srf_engine::nodes::save_markers(srf_engine::msgs::MapMarkers{}, (std::filesystem::path(export_map) / "markers.yaml").string());  // 빈 마커 — 미션 마커(robot_home·search_*·bin_*·cell_*)가 있는 폴더에 내보내면 지워지니 다른 폴더에 내보내고 지도만 옮긴다
+    srf_map::save_map(world.truth_map(), (std::filesystem::path(export_map) / "map").string());
+    srf_map::save_markers(srf_engine::msgs::MapMarkers{}, (std::filesystem::path(export_map) / "markers.yaml").string());  // 빈 마커 — 미션 마커(robot_home·search_*·bin_*·cell_*)가 있는 폴더에 내보내면 지워지니 다른 폴더에 내보내고 지도만 옮긴다
     std::printf("exported %s/{map.yaml,map.pgm,markers.yaml(빈)}\n", export_map.c_str());
     return 0;
   }

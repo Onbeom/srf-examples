@@ -13,7 +13,9 @@ set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_EXAMPLES OFF)
 add_subdirectory(../libs/srf-engine engine_build)
 # 주행 (nav2 · navigator · velocity_smoother · collision_monitor) 과 팔 (moveit · arm_servo · arm_chain) 은 엔진 밖 레포 (하위 모듈)
+add_subdirectory(../libs/srf-map srf_map_build)
 add_subdirectory(../libs/srf-nav srf_nav_build)
+add_subdirectory(../libs/srf-cartographer srf_cartographer_build)
 add_subdirectory(../libs/srf-manipulation srf_manipulation_build)
 
 # 하드웨어 드라이버 (각자 레포 · 하위 모듈): 장치 + 그 장치의 센서/제어 노드
@@ -80,7 +82,7 @@ add_executable(srf_default_ws_real ${SRF_DEFAULT_WS_REAL_SOURCES})
 target_include_directories(srf_default_ws_real PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engine
   ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(srf_default_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(srf_default_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 # RealSense 장치는 librealsense2 가 있을 때만 (없으면 카메라 없이 빌드 — --no-camera 와 같다)
 if(TARGET realsense_srf::device)
   target_link_libraries(srf_default_ws_real PRIVATE realsense_srf::device)
@@ -189,7 +191,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     message(FATAL_ERROR "srf_default_ws_simulator: Qt6 simulator window가 필요하다")
   endif()
   target_link_libraries(srf_default_ws_simulator PRIVATE
-    srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt)
+    srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt)
   if(OpenCV_FOUND)
     target_include_directories(srf_default_ws_simulator PRIVATE ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(srf_default_ws_simulator PRIVATE ${OpenCV_LIBS})
@@ -248,7 +250,7 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests
   )
-  target_link_libraries(srf_default_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+  target_link_libraries(srf_default_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
   if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
     target_sources(srf_default_ws_tests PRIVATE
       tests/test_sim_robot.cpp

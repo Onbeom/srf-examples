@@ -7,7 +7,7 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_map/nodes/map_marker.hpp"
 
 namespace srf_recycling_ws {
 
@@ -93,7 +93,7 @@ MissionManager::SkillEnd MissionManager::skill_place(Handle& handle, int generat
       if (const auto it = std::find_if(z.properties.begin(), z.properties.end(), [](const auto& kv) { return kv.key == "category"; }); it == z.properties.end() || it->value != category) continue;
       for (const auto& m : markers_.markers) {
         const auto& q = m.pose.position;
-        if (m.name.rfind("shape_", 0) != 0 || before.count(m.name) || srf_engine::nodes::zone_contains(z, q.x, q.y)) continue;
+        if (m.name.rfind("shape_", 0) != 0 || before.count(m.name) || srf_map::zone_contains(z, q.x, q.y)) continue;
         if (std::hypot(q.x - z.pose.position.x, q.y - z.pose.position.y) > std::max(z.size.x, z.size.y) / 2 + 0.35) continue;
         logger().warn("MissionManager: [넣기] %s 회수통 밖 (%.2f, %.2f) 에 새 형태 마커 %s — 통 밖에 떨어졌다", z.name.c_str(), q.x, q.y, m.name.c_str());
         result["fell_outside"] = m.name;

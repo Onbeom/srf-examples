@@ -12,9 +12,13 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 ```
 libs/                     the libraries and tools these examples use, as git submodules
   srf/                    the srf command (topic · service · bag), srf::bag recording, and the family's docs
-  srf-engine/             the core library: nodes, topics, TF, actions, control, SLAM, maps
+  srf-engine/             the core library: nodes, topics, TF, actions, control, peer network
   srf-nav/                navigation: Nav2-style stack, navigator, velocity smoother, collision monitor
   srf-manipulation/       arm: MoveIt-style planning, arm servo, URDF arm chain
+  srf-map/                map files (nav2 map.yaml + PGM) and map markers / zones
+  srf-cartographer/       2D SLAM: mapping and localization
+  srf-scheduler/          cron-style scheduler: action goals at set times
+  srf-system-agent/       the node on the robot's OS: resources, commands, terminal (+ viewer panels)
   srf-viz/                viewers: Qt (3D/2D), web, terminal
   srf-simulator/          MuJoCo-based simulator core and truth view
   opencr-srf/             ROBOTIS OpenCR driver (wheels, arm, IMU) + board firmware
@@ -132,9 +136,13 @@ Pick what your robot needs:
 
 | Library | Gives you | CMake target |
 |---|---|---|
-| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, built-in nodes (odometry, EKF, SLAM, maps, control) | `srf_engine::srf_engine` |
-| [srf-nav](https://github.com/dooboostore-robotics/srf-nav) | Navigation: Nav2-style planners, controllers, costmaps, navigator, velocity smoother, collision monitor, map server | `srf_nav::srf_nav` |
+| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, built-in nodes (odometry, EKF, robot_state_publisher, command mux, control) | `srf_engine::srf_engine` |
+| [srf-nav](https://github.com/dooboostore-robotics/srf-nav) | Navigation: Nav2-style planners, controllers, costmaps, navigator, velocity smoother, collision monitor, map server | `srf_nav::srf_nav` (needs srf-map) |
 | [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) | Arm planning: MoveIt-style move_group, kinematics, arm servo | `srf_manipulation::srf_manipulation` |
+| [srf-map](https://github.com/dooboostore-robotics/srf-map) | Map files (nav2 `map.yaml` + PGM) and the map_marker node (named markers, keepout / speed zones) | `srf_map::srf_map` |
+| [srf-cartographer](https://github.com/dooboostore-robotics/srf-cartographer) | 2D SLAM: builds a map from lidar scans, or localizes in an existing one | `srf_cartographer::srf_cartographer` |
+| [srf-scheduler](https://github.com/dooboostore-robotics/srf-scheduler) | Cron-style scheduler: sends action goals at set times, keeps run history | `srf_scheduler::srf_scheduler` |
+| [srf-system-agent](https://github.com/dooboostore-robotics/srf-system-agent) | The node on the robot's OS: CPU / RAM / GPU / temperatures, shell commands, web terminal; viewer panels in `viz/` | `srf_system_agent::srf_system_agent` · `srf_system_agent::viz_web` / `viz_qt` / `viz_tui` |
 | [srf-viz](https://github.com/dooboostore-robotics/srf-viz) | Viewers: web (browser), terminal (SSH), Qt (needs Qt6) | `srf_viz::web` · `srf_viz::tui` · `srf_viz::qt` |
 | [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) | MuJoCo simulator, worlds, a TurtleBot, truth view (Qt6) | `srf_simulator::srf_simulator` · `srf_simulator::assets` · `srf_simulator::qt` |
 | [srf](https://github.com/dooboostore-robotics/srf) | The `srf` command (topic · service · bag · discover) and in-process recording | `srf::bag` |
@@ -196,12 +204,12 @@ cat > main.cpp <<'CPP'
 #include <thread>
 #include <vector>
 
-#include "lds03_srf/lds03_node.hpp"
+#include "lds03_srf/nodes/lds03.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "srf_engine/app.hpp"
-#include "srf_nav/velocity_smoother.hpp"
+#include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
-#include "srf_engine/tf/tf_ros.hpp"
+#include "srf_engine/tf/tf_topics.hpp"
 
 namespace {
 

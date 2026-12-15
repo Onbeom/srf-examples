@@ -20,6 +20,7 @@ target_include_directories(srf_recycling_ws_data_maker PRIVATE ${CMAKE_CURRENT_S
 target_link_libraries(srf_recycling_ws_data_maker
   PRIVATE
     srf_engine::srf_engine
+    srf_manipulation::srf_manipulation  # arm/reset (ArmReset)
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets

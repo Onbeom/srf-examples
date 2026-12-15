@@ -25,7 +25,7 @@
 #include "realsense_srf/align_depth.hpp"
 #include "hardwares/realsense/d435_depth.hpp"
 #include "render/scene_renderer.hpp"
-#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_map/nodes/map_marker.hpp"
 #include "srf_engine/util/args.hpp"
 #include "robot/arm_ik.hpp"
 #include "world/recycling_world.hpp"
@@ -600,7 +600,7 @@ int main(int argc, char** argv) {
         if (std::abs(w.z) > 0.03) continue;  // 바닥만
         ++floor_pixels;
         for (std::size_t k = 0; k < markers.zones.size(); ++k) {
-          if (srf_engine::nodes::zone_contains(markers.zones[k], w.x, w.y)) zone_boxes[k].add(x, y);
+          if (srf_map::zone_contains(markers.zones[k], w.x, w.y)) zone_boxes[k].add(x, y);
         }
       }
     }

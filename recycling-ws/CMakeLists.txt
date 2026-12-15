@@ -13,7 +13,10 @@ set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_EXAMPLES OFF)
 add_subdirectory(../libs/srf-engine engine_build)
 # 주행 (nav2 · navigator · velocity_smoother · collision_monitor) 과 팔 (moveit · arm_servo · arm_chain) 은 엔진 밖 레포 (하위 모듈)
+add_subdirectory(../libs/srf-map srf_map_build)
 add_subdirectory(../libs/srf-nav srf_nav_build)
+add_subdirectory(../libs/srf-cartographer srf_cartographer_build)
+add_subdirectory(../libs/srf-system-agent srf_system_agent_build)
 add_subdirectory(../libs/srf-manipulation srf_manipulation_build)
 
 # 하드웨어 드라이버 (각자 레포 · 하위 모듈): 장치 + 그 장치의 센서/제어 노드
@@ -59,7 +62,7 @@ add_executable(srf_recycling_ws_real ${SRF_RECYCLING_WS_REAL_SOURCES})
 target_include_directories(srf_recycling_ws_real PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engine
   ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(srf_recycling_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(srf_recycling_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 # RealSense 장치는 librealsense2 가 있을 때만 (없으면 카메라 없이 빌드 — --no-camera 와 같다)
 if(TARGET realsense_srf::device)
   target_link_libraries(srf_recycling_ws_real PRIVATE realsense_srf::device)
@@ -141,7 +144,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     simulator/world/facility.cpp)
   target_include_directories(srf_recycling_ws_sim_world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
   # 텍스처 생성에 QImage/QPainter를 쓴다 (렌더러 자체는 Qt를 모른다)
-  target_link_libraries(srf_recycling_ws_sim_world PUBLIC srf_engine::srf_engine srf_simulator::srf_simulator Qt6::Gui)
+  target_link_libraries(srf_recycling_ws_sim_world PUBLIC srf_engine::srf_engine srf_map::srf_map srf_simulator::srf_simulator Qt6::Gui)
   target_compile_options(srf_recycling_ws_sim_world PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(srf_recycling_ws_sim_world PRIVATE SRF_RECYCLING_WS_PHOTO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/assets/photos")
   # 카메라 GPU 렌더 (render/gpu_renderer.cpp): 리눅스 EGL (cuda → gpu) · 맥 CGL (mps). 없으면 CPU 만
@@ -189,7 +192,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   target_link_libraries(srf_recycling_ws_vla_demos PRIVATE opencr_srf::opencr_srf realsense_srf::realsense_srf)
   target_include_directories(srf_recycling_ws_vla_demos PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation srf_simulator::srf_simulator srf_simulator::assets
+  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::srf_simulator srf_simulator::assets
     srf_recycling_ws_sim_world Qt6::Gui Qt6::Widgets)
   target_compile_definitions(srf_recycling_ws_vla_demos PRIVATE
     SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
@@ -243,7 +246,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     message(FATAL_ERROR "srf_recycling_ws_simulator: Qt6 simulator window가 필요하다")
   endif()
   target_link_libraries(srf_recycling_ws_simulator PRIVATE
-    srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt srf_recycling_ws_sim_world)
+    srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt srf_recycling_ws_sim_world)
   if(TARGET Qt6::OpenGLWidgets)
     target_link_libraries(srf_recycling_ws_simulator PRIVATE Qt6::OpenGLWidgets)
     target_compile_definitions(srf_recycling_ws_simulator PRIVATE SRF_RECYCLING_WS_HAS_OPENGL=1)
@@ -312,7 +315,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests
   )
-  target_link_libraries(srf_recycling_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation realsense_srf::realsense_srf)
+  target_link_libraries(srf_recycling_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation realsense_srf::realsense_srf)
   target_compile_definitions(srf_recycling_ws_tests PRIVATE SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
     SRF_RECYCLING_WS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs"
     SRF_RECYCLING_WS_GRIPPER_MASK="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/detector/real_realsense_gripper_ignore_mask.json")

@@ -12,7 +12,7 @@
 #include <set>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_map/nodes/map_marker.hpp"
 #include "srf_engine/tf/math.hpp"
 
 namespace srf_recycling_ws {

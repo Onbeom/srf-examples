@@ -27,9 +27,9 @@
 #include "srf_engine/net/rpc.hpp"
 #include "srf_engine/net/rpc_codec.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_manipulation/move_group.hpp"
+#include "srf_manipulation/nodes/move_group.hpp"
 #include "srf_engine/tf/tf.hpp"
-#include "srf_engine/tf/tf_ros.hpp"
+#include "srf_engine/tf/tf_topics.hpp"
 #include "srf_engine/util/json.hpp"
 
 // 분리수거 미션 노드 (documents/strategy-2v.md):

@@ -15,11 +15,17 @@ class ControllerManager;
 namespace srf_engine::sensor {
 class SensorManager;
 }
-namespace srf_engine::nodes {
+namespace srf_cartographer {
 class Cartographer;
-class Ekf;
-class ResourceMonitor;  // 장비 CPU·RAM·GPU → diagnostics
+}
+namespace srf_system_agent {
+class SystemAgent;  // 장비 CPU·RAM·GPU → diagnostics, system/command · 터미널
+}
+namespace srf_map {
 class MapMarker;
+}
+namespace srf_engine::nodes {
+class Ekf;
 class RobotStatePublisher;
 class TwistMux;
 class JointStateMux;
@@ -35,7 +41,7 @@ class BehaviorServer;
 class BtNavigator;
 class CollisionMonitor;
 class ControllerServer;
-class Costmap2DROS;
+class CostmapNode;
 class FrontierExplorer;
 class MapCatalog;
 class MapSaver;
@@ -85,7 +91,7 @@ struct EngineOptions {
   bool enable_collision_monitor = true;  // 텔레옵/주행 cmd_vel 충돌 감시
   bool enable_arm = true;
   bool enable_status = true;
-  bool enable_resource_monitor = true;  // 이 장비의 CPU·RAM·GPU 등을 diagnostics 로 (노드 resource_monitor)
+  bool enable_system_agent = true;  // 이 장비의 CPU·RAM·GPU 등을 diagnostics 로 (노드 system_agent)
   double resource_period = 1.0;
   bool enable_robot_state_publisher = true;
   bool enable_camera = true;
@@ -171,22 +177,22 @@ class Engine {
   std::unique_ptr<NavCellPlanner> nav_cell_planner_;  // 셀·게이트 → 웨이포인트 → navigate_through_poses
   std::unique_ptr<VlaPilot> vla_pilot_;  // VLA 집기 (action vla_pick — 정책 pick.vla.enabled 일 때 미션이 부른다)
   std::unique_ptr<MissionManager> mission_manager_;  // 분리수거 미션 (viz 분리수거 탭 명령)
-  std::unique_ptr<srf_engine::nodes::ResourceMonitor> resource_monitor_;
+  std::unique_ptr<srf_system_agent::SystemAgent> system_agent_;
   std::unique_ptr<srf_engine::control::ControllerManager> controller_manager_;
   std::unique_ptr<srf_engine::nodes::Ekf> ekf_;
   std::unique_ptr<srf_manipulation::MoveItPlanner> moveit_planner_;
   std::unique_ptr<srf_manipulation::MoveItExecutor> moveit_executor_;
   std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
 
-  std::unique_ptr<srf_engine::nodes::Cartographer> cartographer_;
+  std::unique_ptr<srf_cartographer::Cartographer> cartographer_;
   std::unique_ptr<srf_nav::MapServer> map_server_;
   std::unique_ptr<srf_nav::MapSaver> map_saver_;
-  std::unique_ptr<srf_engine::nodes::MapMarker> map_marker_;
+  std::unique_ptr<srf_map::MapMarker> map_marker_;
   std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
   std::unique_ptr<srf_engine::nodes::RobotStatePublisher> robot_state_;
 
-  std::unique_ptr<srf_nav::Costmap2DROS> global_costmap_;
-  std::unique_ptr<srf_nav::Costmap2DROS> local_costmap_;
+  std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
+  std::unique_ptr<srf_nav::CostmapNode> local_costmap_;
   std::unique_ptr<srf_nav::PlannerServer> planner_;
   std::unique_ptr<srf_nav::ControllerServer> controller_;
   std::unique_ptr<srf_nav::BehaviorServer> behavior_;

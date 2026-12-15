@@ -17,29 +17,29 @@
 
 #include "srf_engine/control/control_manager.hpp"
 #include "srf_engine/control/controller_manager.hpp"
-#include "srf_engine/nodes/cartographer.hpp"
-#include "srf_nav/collision_monitor.hpp"
+#include "srf_cartographer/nodes/cartographer.hpp"
+#include "srf_nav/nodes/collision_monitor.hpp"
 #include "srf_engine/nodes/ekf.hpp"
-#include "srf_nav/map_catalog.hpp"
-#include "srf_nav/map_saver.hpp"
-#include "srf_engine/nodes/map/map_marker.hpp"
-#include "srf_nav/map_server.hpp"
-#include "srf_manipulation/move_group.hpp"
-#include "srf_nav/behavior_server.hpp"
-#include "srf_nav/bt_navigator.hpp"
-#include "srf_nav/controller_server.hpp"
-#include "srf_nav/costmap/costmap_2d_ros.hpp"
-#include "srf_nav/planner_server.hpp"
+#include "srf_nav/nodes/map_catalog.hpp"
+#include "srf_nav/nodes/map_saver.hpp"
+#include "srf_map/nodes/map_marker.hpp"
+#include "srf_nav/nodes/map_server.hpp"
+#include "srf_manipulation/nodes/move_group.hpp"
+#include "srf_nav/nodes/behavior_server.hpp"
+#include "srf_nav/nodes/bt_navigator.hpp"
+#include "srf_nav/nodes/controller_server.hpp"
+#include "srf_nav/nodes/costmap.hpp"
+#include "srf_nav/nodes/planner_server.hpp"
 #include "srf_engine/nodes/robot_state_publisher.hpp"
 #include "srf_engine/nodes/twist_mux.hpp"
-#include "srf_nav/velocity_smoother.hpp"
+#include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_engine/urdf.hpp"
 
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_node.hpp"
+#include "opencr_srf/nodes/opencr.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
 #include "nodes/ai_context/ai_context_node.hpp"
@@ -50,8 +50,8 @@
 #include "nodes/robot_status/robot_status.hpp"
 #include "nodes/vla/vla_node.hpp"
 #include "nodes/vlm/vlm_node.hpp"
-#include "lds03_srf/lds03_node.hpp"
-#include "realsense_srf/realsense_node.hpp"
+#include "lds03_srf/nodes/lds03.hpp"
+#include "realsense_srf/nodes/realsense.hpp"
 
 #include "realsense_srf/realsense_camera.hpp"
 
@@ -354,7 +354,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   }
 
   if (options_.enable_map) {
-    cartographer_ = std::make_unique<srf_engine::nodes::Cartographer>(
+    cartographer_ = std::make_unique<srf_cartographer::Cartographer>(
         context_, "cartographer_node",
         std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
@@ -372,7 +372,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
         context_, "map_saver",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
-    map_marker_ = std::make_unique<srf_engine::nodes::MapMarker>(context_, "map_marker");
+    map_marker_ = std::make_unique<srf_map::MapMarker>(context_, "map_marker");
     map_catalog_ = std::make_unique<srf_nav::MapCatalog>(
         context_, "map_catalog",
         std::map<std::string, srf_engine::ParamValue>{
@@ -382,7 +382,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
             {"list_period", 1.0}});
   }
 
-  global_costmap_ = std::make_unique<srf_nav::Costmap2DROS>(
+  global_costmap_ = std::make_unique<srf_nav::CostmapNode>(
       context_, "global_costmap",
       std::map<std::string, srf_engine::ParamValue>{
           {"global_frame", std::string("map")},
@@ -393,7 +393,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"robot_radius", 0.22},
           {"inflation_radius", 0.55},
           {"cost_scaling_factor", 3.0}});
-  local_costmap_ = std::make_unique<srf_nav::Costmap2DROS>(
+  local_costmap_ = std::make_unique<srf_nav::CostmapNode>(
       context_, "local_costmap",
       std::map<std::string, srf_engine::ParamValue>{
           {"global_frame", std::string("odom")},

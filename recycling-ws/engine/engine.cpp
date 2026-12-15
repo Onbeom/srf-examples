@@ -22,47 +22,47 @@
 #define SRF_RECYCLING_WS_CALIBRATION_DIR "artifacts/configs"
 #endif
 #include "srf_engine/control/controller_manager.hpp"
-#include "srf_engine/nodes/cartographer.hpp"
-#include "srf_nav/collision_monitor.hpp"
+#include "srf_cartographer/nodes/cartographer.hpp"
+#include "srf_nav/nodes/collision_monitor.hpp"
 #include "srf_engine/nodes/ekf.hpp"
-#include "srf_nav/map_catalog.hpp"
-#include "srf_nav/map_saver.hpp"
-#include "srf_nav/explore/frontier_explorer.hpp"
-#include "srf_engine/nodes/map/map_marker.hpp"
-#include "srf_nav/map_server.hpp"
-#include "srf_manipulation/move_group.hpp"
-#include "srf_manipulation/moveit_executor.hpp"
-#include "srf_manipulation/moveit_planner.hpp"
-#include "srf_nav/behavior_server.hpp"
-#include "srf_nav/bt_navigator.hpp"
-#include "srf_nav/controller_server.hpp"
-#include "srf_nav/costmap/costmap_2d_ros.hpp"
-#include "srf_nav/planner_server.hpp"
+#include "srf_nav/nodes/map_catalog.hpp"
+#include "srf_nav/nodes/map_saver.hpp"
+#include "srf_nav/nodes/frontier_explorer.hpp"
+#include "srf_map/nodes/map_marker.hpp"
+#include "srf_nav/nodes/map_server.hpp"
+#include "srf_manipulation/nodes/move_group.hpp"
+#include "srf_manipulation/nodes/moveit_executor.hpp"
+#include "srf_manipulation/nodes/moveit_planner.hpp"
+#include "srf_nav/nodes/behavior_server.hpp"
+#include "srf_nav/nodes/bt_navigator.hpp"
+#include "srf_nav/nodes/controller_server.hpp"
+#include "srf_nav/nodes/costmap.hpp"
+#include "srf_nav/nodes/planner_server.hpp"
 #include "srf_engine/nodes/robot_state_publisher.hpp"
 #include "srf_engine/nodes/twist_mux.hpp"
 #include "srf_engine/nodes/joint_state_mux.hpp"
-#include "srf_manipulation/arm_servo.hpp"
-#include "srf_nav/velocity_smoother.hpp"
+#include "srf_manipulation/nodes/arm_servo.hpp"
+#include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_engine/urdf.hpp"
 
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_node.hpp"
+#include "opencr_srf/nodes/opencr.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
 #include "nodes/status/robot_status.hpp"
 #include "nodes/mission/mission_manager.hpp"
 #include "nodes/detect/detect_ignore.hpp"
 #include "nodes/detect/gripper_mask.hpp"
-#include "realsense_srf/depth_processor_node.hpp"
+#include "realsense_srf/nodes/depth_processor.hpp"
 #include "nodes/detect/object_detector.hpp"
 #include "nodes/nav/nav_cell_planner.hpp"
 #include "nodes/vla/vla_pilot.hpp"
-#include "srf_engine/nodes/resource_monitor.hpp"
-#include "lds03_srf/lds03_node.hpp"
-#include "realsense_srf/realsense_node.hpp"
+#include "srf_system_agent/nodes/system_agent.hpp"
+#include "lds03_srf/nodes/lds03.hpp"
+#include "realsense_srf/nodes/realsense.hpp"
 
 #include "realsense_srf/realsense_camera.hpp"
 
@@ -133,8 +133,8 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   if (options_.enable_status) {
     status_ = std::make_unique<RobotStatus>(context_, opencr_, lidar_);
   }
-  if (options_.enable_resource_monitor) {
-    resource_monitor_ = std::make_unique<srf_engine::nodes::ResourceMonitor>(context_, "diagnostics", options_.resource_period);
+  if (options_.enable_system_agent) {
+    system_agent_ = std::make_unique<srf_system_agent::SystemAgent>(context_, "diagnostics", options_.resource_period);
   }
   // 가공 깊이 (depth_processor) 는 컬러 크기 · 컬러 화각 — 받는 쪽 카메라 모델의 깊이 화각 = 컬러 화각 (세로는 16:9 에서), 깊이 · 컬러 자세 = 고친 프레임
   const double vfov_color = 2.0 * std::atan(std::tan(options_.camera_color_hfov_deg * M_PI / 360.0) * 9.0 / 16.0) * 360.0 / (2.0 * M_PI);
@@ -300,7 +300,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   }
 
   if (options_.enable_map) {
-    cartographer_ = std::make_unique<srf_engine::nodes::Cartographer>(
+    cartographer_ = std::make_unique<srf_cartographer::Cartographer>(
         context_, "cartographer_node",
         std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
@@ -322,7 +322,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
         context_, "map_saver",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
-    map_marker_ = std::make_unique<srf_engine::nodes::MapMarker>(context_, "map_marker");
+    map_marker_ = std::make_unique<srf_map::MapMarker>(context_, "map_marker");
     map_catalog_ = std::make_unique<srf_nav::MapCatalog>(
         context_, "map_catalog",
         std::map<std::string, srf_engine::ParamValue>{
@@ -342,7 +342,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   // 원점(바퀴 축)이 앞쪽이라 뒤로 0.197, 앞으로 0.069. 원(robot_radius)으로는 회전·후진 때 뒤 꼭짓점(반경 0.24 m)이 벽·상자에 닿는다.
   // 주면 Nav2 처럼 robot_radius 는 안 쓰고, inscribed(0.069) 로 팽창하고 controller·spin·backup 이 자세마다 몸 다각형으로 충돌을 본다.
   const std::string footprint = "[[0.069, 0.133], [0.069, -0.133], [-0.197, -0.133], [-0.197, 0.133]]";
-  global_costmap_ = std::make_unique<srf_nav::Costmap2DROS>(
+  global_costmap_ = std::make_unique<srf_nav::CostmapNode>(
       context_, "global_costmap",
       std::map<std::string, srf_engine::ParamValue>{
           {"global_frame", std::string("map")},
@@ -360,7 +360,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           //   주의: 2026-12-07 에 0.25 · 4.0 으로 키웠던 까닭 — 0.1 이면 경로가 벽에 붙어 제자리 회전 때 몸 뒤 모서리 (반경 0.24 m) 가 벽 끝 기둥에 닿았다
           {"inflation_radius", 0.1},
           {"cost_scaling_factor", 1.0}});
-  local_costmap_ = std::make_unique<srf_nav::Costmap2DROS>(
+  local_costmap_ = std::make_unique<srf_nav::CostmapNode>(
       context_, "local_costmap",
       std::map<std::string, srf_engine::ParamValue>{
           {"global_frame", std::string("odom")},

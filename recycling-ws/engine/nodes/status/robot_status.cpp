@@ -8,10 +8,13 @@
 #include <vector>
 
 #include "lds03_srf/lds_device.hpp"
+#include "opencr_srf/buzzer.hpp"
 #include "opencr_srf/opencr_device.hpp"
 #include "srf_engine/util/strings.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
+#include "srf_manipulation/codecs.hpp"
+#include "srf_manipulation/msgs.hpp"
 
 namespace srf_recycling_ws {
 
@@ -50,17 +53,20 @@ RobotStatus::RobotStatus(srf_engine::Context& context, opencr_srf::OpenCrDevice&
         opencr_.write_arm(arm.position);
         return srf_engine::msgs::TriggerResponse{true, "현재 자세 유지"};
       });
-  create_service<srf_engine::msgs::BuzzerRequest, srf_engine::msgs::BuzzerResponse>(
-      "buzzer", [this](const srf_engine::msgs::BuzzerRequest& request) {
+  // buzzer · arm/reset 를 다른 프로세스(뷰어 · data-maker)가 부를 수 있게 codec 등록
+  opencr_srf::register_buzzer_codecs();
+  srf_manipulation::register_codecs();
+  create_service<opencr_srf::BuzzerRequest, opencr_srf::BuzzerResponse>(
+      "buzzer", [this](const opencr_srf::BuzzerRequest& request) {
         if (request.frequency <= 0 || request.duration <= 0) {
-          return srf_engine::msgs::BuzzerResponse{false, "frequency/duration은 0보다 커야 한다"};
+          return opencr_srf::BuzzerResponse{false, "frequency/duration은 0보다 커야 한다"};
         }
         {
           std::lock_guard<std::mutex> lock(melody_mutex_);
           melody_active_ = false;
         }
         opencr_.buzzer(request.frequency, request.duration);
-        return srf_engine::msgs::BuzzerResponse{true, "buzzer"};
+        return opencr_srf::BuzzerResponse{true, "buzzer"};
       });
   create_service<srf_engine::msgs::String, srf_engine::msgs::TriggerResponse>(
       "buzzer/melody", [this](const srf_engine::msgs::String& request) {
@@ -70,8 +76,8 @@ RobotStatus::RobotStatus(srf_engine::Context& context, opencr_srf::OpenCrDevice&
         }
         return srf_engine::msgs::TriggerResponse{true, "melody " + request.data};
       });
-  create_service<srf_engine::msgs::ArmResetRequest, srf_engine::msgs::ArmResetResponse>(
-      "arm/reset", [this](const srf_engine::msgs::ArmResetRequest& request) {
+  create_service<srf_manipulation::ArmResetRequest, srf_manipulation::ArmResetResponse>(
+      "arm/reset", [this](const srf_manipulation::ArmResetRequest& request) {
         std::array<bool, 5> mask{};
         const std::string text = request.target;
         if (text.empty() || text == "all" || text == "*") {
@@ -104,7 +110,7 @@ RobotStatus::RobotStatus(srf_engine::Context& context, opencr_srf::OpenCrDevice&
         opencr_.reboot_arm(mask);
         logger().info("팔 리셋(AR): j1=%d j2=%d j3=%d j4=%d grip=%d", mask[0], mask[1], mask[2],
                       mask[3], mask[4]);
-        return srf_engine::msgs::ArmResetResponse{true, "arm reset"};
+        return srf_manipulation::ArmResetResponse{true, "arm reset"};
       });
   logger().info("로봇 %s: OpenCR=%s, LDS-03=%s", "turtlebot3_waffle_pi",
                 opencr_.port().c_str(), (lidar_ != nullptr) ? lidar_->port().c_str() : "없음");

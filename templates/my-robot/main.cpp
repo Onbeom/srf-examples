@@ -12,12 +12,12 @@
 #include <thread>
 #include <vector>
 
-#include "lds03_srf/lds03_node.hpp"
+#include "lds03_srf/nodes/lds03.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "srf_engine/app.hpp"
-#include "srf_nav/velocity_smoother.hpp"
+#include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
-#include "srf_engine/tf/tf_ros.hpp"
+#include "srf_engine/tf/tf_topics.hpp"
 
 namespace {
 

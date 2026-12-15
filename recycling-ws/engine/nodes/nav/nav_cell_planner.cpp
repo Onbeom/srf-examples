@@ -5,7 +5,7 @@
 #include <limits>
 #include <utility>
 
-#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_map/nodes/map_marker.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/tf/math.hpp"
 #include "srf_engine/util/json.hpp"
@@ -17,13 +17,13 @@ std::pair<srf_engine::msgs::Point, srf_engine::msgs::Point> gate_ends(const srf_
   const double dx = to.pose.position.x - from.pose.position.x, dy = to.pose.position.y - from.pose.position.y;
   if (gate.shape == "path" && gate.polygon.size() >= 2) {  // 선: 두 점, from 셀 쪽 점 먼저
     srf_engine::msgs::Point p = gate.polygon.front(), q = gate.polygon.back();
-    const bool p_in_to = srf_engine::nodes::zone_contains(to, p.x, p.y) && !srf_engine::nodes::zone_contains(from, p.x, p.y);
-    if (p_in_to || (!srf_engine::nodes::zone_contains(from, p.x, p.y) && (q.x - p.x) * dx + (q.y - p.y) * dy < 0)) std::swap(p, q);
+    const bool p_in_to = srf_map::zone_contains(to, p.x, p.y) && !srf_map::zone_contains(from, p.x, p.y);
+    if (p_in_to || (!srf_map::zone_contains(from, p.x, p.y) && (q.x - p.x) * dx + (q.y - p.y) * dy < 0)) std::swap(p, q);
     return {p, q};
   }
   const srf_engine::msgs::Point c{gate.pose.position.x, gate.pose.position.y, 0.0};
   const double yaw = srf_engine::tfmath::yaw_of(gate.pose.orientation);
-  const auto in = [](const srf_engine::msgs::MapZone& z, const srf_engine::msgs::Point& p) { return srf_engine::nodes::zone_contains(z, p.x, p.y); };
+  const auto in = [](const srf_engine::msgs::MapZone& z, const srf_engine::msgs::Point& p) { return srf_map::zone_contains(z, p.x, p.y); };
   std::pair<srf_engine::msgs::Point, srf_engine::msgs::Point> best{c, c};
   double best_score = -1.0;
   for (int axis = 0; axis < 2; ++axis) {  // 상자의 두 축 중 하나: 한 끝은 from 셀에만, 다른 끝은 to 셀에만 들면 그 축 (아니면 셀 가운데를 잇는 방향에 가까운 축)
@@ -46,7 +46,7 @@ std::optional<CellPlan> plan_cells(const srf_engine::msgs::MapMarkers& markers, 
   }
   const auto cell_at = [&](double x, double y) -> int {
     for (std::size_t i = 0; i < cells.size(); ++i) {
-      if (srf_engine::nodes::zone_contains(*cells[i], x, y)) return static_cast<int>(i);
+      if (srf_map::zone_contains(*cells[i], x, y)) return static_cast<int>(i);
     }
     return -1;
   };
@@ -66,7 +66,7 @@ std::optional<CellPlan> plan_cells(const srf_engine::msgs::MapMarkers& markers, 
   std::vector<Node> nodes{{start.x, start.y, {from}, ""}, {goal.x, goal.y, {to}, ""}};
   for (const auto* gate : gates) {
     // 선 게이트 (path): 두 점. 상자 게이트: 바닥 네 꼭짓점
-    auto points = gate->shape == "path" ? std::vector<srf_engine::msgs::Point>(gate->polygon.begin(), gate->polygon.end()) : srf_engine::nodes::zone_footprint(*gate);
+    auto points = gate->shape == "path" ? std::vector<srf_engine::msgs::Point>(gate->polygon.begin(), gate->polygon.end()) : srf_map::zone_footprint(*gate);
     if (points.empty()) continue;
     double cx = 0, cy = 0;
     for (const auto& p : points) cx += p.x / static_cast<double>(points.size()), cy += p.y / static_cast<double>(points.size());
@@ -74,7 +74,7 @@ std::optional<CellPlan> plan_cells(const srf_engine::msgs::MapMarkers& markers, 
     Node n{cx, cy, {}, gate->name, gate};
     for (std::size_t c = 0; c < cells.size(); ++c) {
       for (const auto& p : points) {
-        if (srf_engine::nodes::zone_contains(*cells[c], p.x, p.y)) {
+        if (srf_map::zone_contains(*cells[c], p.x, p.y)) {
           n.cells.push_back(static_cast<int>(c));
           break;
         }

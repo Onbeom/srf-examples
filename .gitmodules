@@ -38,3 +38,19 @@
 	path = libs/data-studio
 	url = https://github.com/dooboostore-robotics/data-studio.git
 	branch = main
+[submodule "libs/srf-scheduler"]
+	path = libs/srf-scheduler
+	url = https://github.com/dooboostore-robotics/srf-scheduler.git
+	branch = main
+[submodule "libs/srf-cartographer"]
+	path = libs/srf-cartographer
+	url = https://github.com/dooboostore-robotics/srf-cartographer.git
+	branch = main
+[submodule "libs/srf-map"]
+	path = libs/srf-map
+	url = https://github.com/dooboostore-robotics/srf-map.git
+	branch = main
+[submodule "libs/srf-system-agent"]
+	path = libs/srf-system-agent
+	url = https://github.com/dooboostore-robotics/srf-system-agent.git
+	branch = main

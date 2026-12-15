@@ -17,7 +17,7 @@
 ## 2. 서비스
 
 ```text
-buzzer         : srf_default_ws/srv/Buzzer {frequency, duration} → success
+buzzer         : opencr_srf/srv/Buzzer {frequency, duration} → success
 buzzer/melody  : String {mario_death|success|alarm|beep} → TriggerResponse
 ```
 

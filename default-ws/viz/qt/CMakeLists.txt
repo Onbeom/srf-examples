@@ -25,6 +25,13 @@ add_executable(srf_default_ws_viz_app main.cpp)
 target_link_libraries(srf_default_ws_viz_app PRIVATE srf_viz::qt srf_default_ws_viz_plugins
   realsense_srf::viz_qt lds03_srf::viz_qt opencr_srf::viz_qt srf_nav::viz_qt srf_manipulation::viz_qt)
 target_compile_options(srf_default_ws_viz_app PRIVATE -Wall -Wextra -Wpedantic)
+# 장비 자원 · 웹 터미널 패널 (resources): srf-system-agent 와 그 viz/
+if(NOT TARGET srf_system_agent::srf_system_agent)
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/srf-system-agent" "${CMAKE_CURRENT_BINARY_DIR}/srf_system_agent")
+endif()
+# 라이브러리가 이미 다른 뷰어(먼저 처리된 프로젝트)에서 더해졌으면 그때 없던 패널 대상이 빠져 있다 — viz/ 를 다시 더한다 (대상마다 한 번만 정의)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/srf-system-agent/viz" "${CMAKE_CURRENT_BINARY_DIR}/srf_system_agent_viz")
+target_link_libraries(srf_default_ws_viz_app PRIVATE srf_system_agent::viz_qt)
 set_target_properties(srf_default_ws_viz_app PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/viz/qt"
 )

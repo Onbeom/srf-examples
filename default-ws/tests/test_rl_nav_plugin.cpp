@@ -2,9 +2,9 @@
 #include <vector>
 
 #include "srf_engine/msgs.hpp"
-#include "srf_nav/controller_server.hpp"
+#include "srf_nav/nodes/controller_server.hpp"
 #include "srf_nav/controllers/controller.hpp"
-#include "srf_nav/costmap/costmap_2d_ros.hpp"
+#include "srf_nav/nodes/costmap.hpp"
 
 #include "nodes/rl_nav/rl_nav_controller.hpp"
 
@@ -28,7 +28,7 @@ SRF_TEST(rl_nav_plugin_publishes_status_and_diagnostics) {
         got_diagnostics = true;
       });
 
-  srf_nav::Costmap2DROS local(
+  srf_nav::CostmapNode local(
       context, "local_costmap",
       {{"global_frame", "odom"},
        {"robot_base_frame", "base_footprint"},

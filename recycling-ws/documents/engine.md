@@ -116,7 +116,7 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 | `--slam` | — | off (`idle`) | Run cartographer in `mapping` |
 | `--no-lidar` · `--no-camera` | `SRF_RECYCLING_WS_CAMERA=0` | on | Disable a device |
 | `--profile full\|data-maker` | `SRF_RECYCLING_WS_PROFILE` | `full` | Node set (below) |
-| `--disable` · `--enable` name,… | `SRF_RECYCLING_WS_DISABLE` · `_ENABLE` | — | Turn off/on any of `lidar camera slam map nav2 collision moveit arm status resource_monitor robot_state_publisher` (enable applies last) |
+| `--disable` · `--enable` name,… | `SRF_RECYCLING_WS_DISABLE` · `_ENABLE` | — | Turn off/on any of `lidar camera slam map nav2 collision moveit arm status system_agent robot_state_publisher` (enable applies last) |
 | `--scan-topic` · `--imu-topic` | `SRF_RECYCLING_WS_SCAN_TOPIC` · `_IMU_TOPIC` | `scan` · `imu` | Sensor topic names |
 | `--scan-rate` · `--imu-rate` | — | 10 · 50 Hz | Sensor read rate |
 | `--camera-width/height` | — | 640×360 | D435 depth stream |
@@ -210,7 +210,7 @@ Names without parentheses are SRF node names. They are toggled by the `enable_*`
 | (ControlManager) | srf | always | Device read/write 50 Hz + `controller_manager.update` 100 Hz |
 | `controller_manager` | srf | always | `joint_state_broadcaster` · `diff_drive_controller` (+ arm: `joint_trajectory_controller` · `arm_command_controller`) |
 | `robot_status` | `engine/nodes/status/` | `status` | OpenCR · lidar diagnostics, `arm_status`, arm torque · stop · reset, buzzer · melodies. Enables arm torque at startup (so the arm doesn't drop under gravity) |
-| `resource_monitor` | srf | `resource_monitor` | This machine's CPU · RAM · GPU → `diagnostics` (1 s) |
+| `system_agent` | srf | `system_agent` | This machine's CPU · RAM · GPU → `diagnostics` (1 s) |
 | `robot_state_publisher` | srf | `robot_state_publisher` | URDF → TF |
 | `ekf_filter_node` | srf | always | Wheel linear · angular velocity + IMU gyro → `odom → base_footprint` TF (50 Hz) |
 | `cartographer_node` | srf | `map` | Scan matching: builds a map with `--slam`, otherwise localization only (`idle`) → `map → odom` TF |
@@ -298,7 +298,7 @@ Published by the engine base (devices · status):
 | `scan` | topic LaserScan | Lds03Sensor | 10 Hz, `base_scan` |
 | `camera/color/image_raw` · `camera/depth/image_rect_raw` | topic Image | RealSenseSensor | JPEG · 16UC1 mm |
 | `odom` · `joint_states` | topic | controller_manager | Wheel odometry · joint state |
-| `diagnostics` | topic | robot_status · RealSenseSensor · resource_monitor | OpenCR · LDS-03 · D435 · machine resources |
+| `diagnostics` | topic | robot_status · RealSenseSensor · system_agent | OpenCR · LDS-03 · D435 · machine resources |
 | `arm_status` | topic String | robot_status | `present=…;err=…` arm summary (0.5 s) |
 | `cmd_vel_teleop` · `cmd_vel_nav` · `cmd_vel_recycle` → `cmd_vel` | topic Twist | §6 | Wheel command chain |
 | `arm_joint_command_*` → `arm_joint_command` | topic JointState | §7 | Arm command chain |
@@ -381,4 +381,4 @@ tools/cross/                 Pi cross-build · deploy
 ```
 
 Hardware drivers (device + sensor / control node) live in `../libs/opencr-srf`, `../libs/lds03-srf`, `../libs/realsense-srf`; the OpenCR firmware is in `../libs/opencr-srf/firmware/`.
-Shared nodes (EKF · Cartographer · Nav2 · MoveIt · map · twist_mux · velocity_smoother · collision_monitor · joint_state_mux · arm_servo · resource_monitor) live in `../libs/srf-engine`.
+Shared nodes (EKF · Cartographer · Nav2 · MoveIt · map · twist_mux · velocity_smoother · collision_monitor · joint_state_mux · arm_servo · system_agent) live in `../libs/srf-engine`.

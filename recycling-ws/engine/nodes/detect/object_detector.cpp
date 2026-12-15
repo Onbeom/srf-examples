@@ -14,7 +14,7 @@
 #include <tuple>
 #include <utility>
 
-#include "srf_engine/nodes/map/map_marker.hpp"
+#include "srf_map/nodes/map_marker.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/util/http.hpp"
 #include "srf_engine/util/json.hpp"
@@ -1112,7 +1112,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
   };
   const auto in_bin = [&](const Sighting& s, double margin) {
     return std::any_of(bins.begin(), bins.end(), [&](const auto& z) {
-      if (margin <= 0.0) return srf_engine::nodes::zone_contains(z, s.at.x, s.at.y);
+      if (margin <= 0.0) return srf_map::zone_contains(z, s.at.x, s.at.y);
       return std::hypot(s.at.x - z.pose.position.x, s.at.y - z.pose.position.y) < margin;
     });
   };

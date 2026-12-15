@@ -7,6 +7,7 @@
 #include <thread>
 #include <utility>
 
+#include "srf_system_agent_web_plugins.hpp"
 #include "nodes/mission/mission_manager.hpp"
 #include "srf_engine/action.hpp"
 #include "srf_engine/app.hpp"
@@ -20,6 +21,7 @@
 #include "srf_nav_web_plugins.hpp"
 #include "lds03_srf_web_plugin.hpp"
 #include "opencr_srf_web_plugin.hpp"
+#include "opencr_srf/buzzer.hpp"
 #include "realsense_srf_web_plugin.hpp"
 
 #ifndef SRF_RECYCLING_WS_VIZ_WEB_ROOT
@@ -160,10 +162,10 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
 
   rpc.add("arm/reset",
           [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
-            const auto response = context.services().call<srf_engine::msgs::ArmResetRequest,
-                                                          srf_engine::msgs::ArmResetResponse>(
+            const auto response = context.services().call<srf_manipulation::ArmResetRequest,
+                                                          srf_manipulation::ArmResetResponse>(
                 "arm/reset",
-                srf_engine::msgs::ArmResetRequest{params["target"].as_string("all")});
+                srf_manipulation::ArmResetRequest{params["target"].as_string("all")});
             srf_engine::Json result = srf_engine::Json::object();
             result["success"] = response.success;
             result["message"] = response.message;
@@ -172,11 +174,11 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
 
   rpc.add("buzzer",
           [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
-            srf_engine::msgs::BuzzerRequest request;
+            opencr_srf::BuzzerRequest request;
             request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
             request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
-            const auto response = context.services().call<srf_engine::msgs::BuzzerRequest,
-                                                          srf_engine::msgs::BuzzerResponse>(
+            const auto response = context.services().call<opencr_srf::BuzzerRequest,
+                                                          opencr_srf::BuzzerResponse>(
                 "buzzer", request);
             srf_engine::Json result = srf_engine::Json::object();
             result["success"] = response.success;
@@ -257,7 +259,8 @@ int main(int argc, char** argv) {
   srf_viz::web::VizWebPluginRegistry registry;
   // 주행·지도 패널 (slam · navigation · mapeditor) 은 srf-nav 의 viz/web 이 준다
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  srf_viz::web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers", "scheduler", "resources"});
+  srf_viz::web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers", "scheduler"});
+  srf_system_agent::viz::register_web_plugins(registry, {"resources"});
   srf_nav::viz::register_web_plugins(registry, {"mapeditor"});
   // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/web (플러그인이 configure() 에서 자기 www 폴더를 더한다)
   opencr_srf::viz::register_web_plugin(registry);
@@ -298,7 +301,8 @@ int main(int argc, char** argv) {
   }
   network.token = options.token;
   srf_engine::App app(nullptr, network);
-  srf_manipulation::register_codecs();  // moveit/* RPC 가 move_action goal 을 로봇으로 보낸다
+  srf_manipulation::register_codecs();  // moveit/* · arm/reset RPC 가 로봇으로 보낸다
+  opencr_srf::register_buzzer_codecs();  // buzzer RPC
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   register_move_rpc(web.rpc(), app.context());
   register_arm_rpc(web.rpc(), app.context());

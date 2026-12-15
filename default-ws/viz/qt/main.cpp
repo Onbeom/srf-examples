@@ -15,6 +15,7 @@
 #include "realsense_srf_qt_plugin.hpp"
 #include "manipulator_plugin.hpp"
 #include "srf_nav_qt_plugins.hpp"
+#include "srf_system_agent_qt_plugins.hpp"
 
 #include "plugins/moveit_plugin.hpp"
 #include "plugins/ai_plugin.hpp"
@@ -66,6 +67,7 @@ int main(int argc, char** argv) {
 
   srf_viz::qt::VizPluginRegistry registry;
   srf_viz::qt::register_core_plugins(registry, options.plugins);
+  srf_system_agent::viz::register_qt_plugins(registry, options.plugins);
   // 주행·지도 패널 (slam · navigation) 은 srf-nav, 팔 패널 (manipulator) 은 srf-manipulation 의 viz/qt
   srf_nav::viz::register_qt_plugins(registry, options.plugins);
   srf_manipulation::viz::register_qt_plugin(registry);
