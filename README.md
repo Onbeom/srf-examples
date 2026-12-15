@@ -54,6 +54,8 @@ sudo apt install -y qt6-multimedia-dev      # optional: the simulator's buzzer s
 
 Tested with Apple Clang 21 (Xcode 27) + CMake 3.28 on macOS, GCC 13 + CMake 3.28 (Ubuntu 24.04) and GCC 15 + CMake 4.2 (Ubuntu 26.04).
 
+No local toolchain, or on a Mac and want the Linux build? Build and run inside the container: [docker/README.md](docker/README.md).
+
 ### 2. Get the source
 
 ```bash
@@ -341,10 +343,45 @@ Open <http://localhost:8080/>: the lidar ring (a round wall 1.5 m away) around t
 - A full application — mission logic, object detection, a camera, its own simulator and web panels: [recycling-ws](recycling-ws/README.md).
 - Each library's README has its own Getting started and API notes.
 
-## Updating the libraries
+## Working with the submodules
 
-The submodules are pinned to the commits these examples were tested with. To move to the latest:
+Each `libs/<name>` is its own git repository, pinned to the commit these examples were tested with. srf-examples records only that commit, not the library's files.
+
+**Pull srf-examples and the matching library commits:**
+
+```bash
+git pull --recurse-submodules
+git submodule update --init --recursive    # also picks up a library added since your clone
+```
+
+`git config submodule.recurse true` once makes plain `git pull` / `git checkout` do this for you.
+
+**Move a library to its latest `main`** (all of them: drop the path):
 
 ```bash
 git submodule update --remote libs/srf     # or any other libs/<name>
+cd recycling-ws && ./build.sh && ./run-tests.sh   # check the examples still build and pass
+git add libs/srf && git commit -m "libs/srf: update"
 ```
+
+**Change a library from here.** After `submodule update` a library is on a detached HEAD (`git status` in it says "HEAD detached"); commits made there belong to no branch and are easy to lose. Switch to the branch first:
+
+```bash
+cd libs/srf-engine
+git switch main && git pull
+# edit, build, test …
+git commit -am "…" && git push            # push the library first
+cd ../..
+git add libs/srf-engine && git commit -m "libs/srf-engine: …"   # then record the new commit here
+```
+
+Push the library before srf-examples, or others get a pointer to a commit they can't fetch.
+
+**Troubleshooting**
+
+| Symptom | Fix |
+|---|---|
+| `libs/<name>` is empty, CMake can't find `../libs/<name>` | `git submodule update --init --recursive` |
+| `git status` shows `modified: libs/<name> (new commits)` you didn't make | you pulled without the submodules: `git submodule update --recursive` |
+| `... but it did not contain <sha>` or `not our ref` on update | the library commit wasn't pushed; ask whoever committed it to push the library |
+| An older clone still points at `srf-libs/` or SSH URLs | `git submodule sync --recursive && git submodule update --init --recursive`, then delete the old `srf-libs/` folder |
