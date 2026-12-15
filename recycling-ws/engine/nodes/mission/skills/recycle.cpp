@@ -13,7 +13,7 @@
 
 #include "nodes/mission/mission_manager.hpp"
 #include "srf_map/nodes/map_marker.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -69,7 +69,7 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
       set_phase("탐색 지점", spot);
       std::string error;
       (void)arm_pose(handle, generation, {}, "cruise", error);
-      if (drive(handle, generation, {{it->pose.position.x, it->pose.position.y, srf_engine::tfmath::yaw_of(it->pose.orientation)}}, false, error) != Drive::Arrived) {
+      if (drive(handle, generation, {{it->pose.position.x, it->pose.position.y, srf_engine::math::yaw_of(it->pose.orientation)}}, false, error) != Drive::Arrived) {
         if (!alive(handle, generation)) return stop("중지");
         logger().warn("MissionManager: [분리수거] %s 로 못 갔다 (%s) → 다음 지점", spot_name, error.c_str());
         continue;
@@ -195,7 +195,7 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
   result["missing"] = left;
   if (const auto home = std::find_if(markers.markers.begin(), markers.markers.end(), [](const auto& m) { return m.name == "robot_home"; }); home != markers.markers.end()) {
     (void)arm_pose(handle, generation, {}, "cruise", ignore);
-    (void)drive(handle, generation, {{home->pose.position.x, home->pose.position.y, srf_engine::tfmath::yaw_of(home->pose.orientation)}}, false, ignore);
+    (void)drive(handle, generation, {{home->pose.position.x, home->pose.position.y, srf_engine::math::yaw_of(home->pose.orientation)}}, false, ignore);
     (void)arm_pose(handle, generation, {}, "stow", ignore);
   }
   if (!alive(handle, generation)) return stop("중지");

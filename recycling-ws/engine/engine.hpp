@@ -25,10 +25,14 @@ namespace srf_map {
 class MapMarker;
 }
 namespace srf_engine::nodes {
-class Ekf;
-class RobotStatePublisher;
 class TwistMux;
 class JointStateMux;
+}
+namespace srf_localization {
+class Ekf;
+}
+namespace srf_tf {
+class RobotStatePublisher;
 }
 namespace srf_manipulation {
 class ArmServo;
@@ -179,7 +183,7 @@ class Engine {
   std::unique_ptr<MissionManager> mission_manager_;  // 분리수거 미션 (viz 분리수거 탭 명령)
   std::unique_ptr<srf_system_agent::SystemAgent> system_agent_;
   std::unique_ptr<srf_engine::control::ControllerManager> controller_manager_;
-  std::unique_ptr<srf_engine::nodes::Ekf> ekf_;
+  std::unique_ptr<srf_localization::Ekf> ekf_;
   std::unique_ptr<srf_manipulation::MoveItPlanner> moveit_planner_;
   std::unique_ptr<srf_manipulation::MoveItExecutor> moveit_executor_;
   std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
@@ -189,7 +193,7 @@ class Engine {
   std::unique_ptr<srf_nav::MapSaver> map_saver_;
   std::unique_ptr<srf_map::MapMarker> map_marker_;
   std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
-  std::unique_ptr<srf_engine::nodes::RobotStatePublisher> robot_state_;
+  std::unique_ptr<srf_tf::RobotStatePublisher> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
   std::unique_ptr<srf_nav::CostmapNode> local_costmap_;

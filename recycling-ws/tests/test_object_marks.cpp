@@ -3,7 +3,7 @@
 #include "nodes/detect/gripper_mask.hpp"
 #include "nodes/detect/object_marks.hpp"
 #include "nodes/detect/perception.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "test_framework.hpp"
 
 SRF_TEST(object_marks_average_and_forget) {

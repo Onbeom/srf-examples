@@ -22,9 +22,13 @@ namespace srf_map {
 class MapMarker;
 }
 namespace srf_engine::nodes {
-class Ekf;
-class RobotStatePublisher;
 class TwistMux;
+}
+namespace srf_localization {
+class Ekf;
+}
+namespace srf_tf {
+class RobotStatePublisher;
 }
 namespace srf_manipulation {
 class MoveGroup;
@@ -180,7 +184,7 @@ class Engine {
   std::unique_ptr<GraspDetectorNode> grasp_detector_;
   std::unique_ptr<AiContextNode> ai_context_;
   std::unique_ptr<srf_engine::control::ControllerManager> controller_manager_;
-  std::unique_ptr<srf_engine::nodes::Ekf> ekf_;
+  std::unique_ptr<srf_localization::Ekf> ekf_;
   std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
 
   std::unique_ptr<srf_cartographer::Cartographer> cartographer_;
@@ -188,7 +192,7 @@ class Engine {
   std::unique_ptr<srf_nav::MapSaver> map_saver_;
   std::unique_ptr<srf_map::MapMarker> map_marker_;
   std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
-  std::unique_ptr<srf_engine::nodes::RobotStatePublisher> robot_state_;
+  std::unique_ptr<srf_tf::RobotStatePublisher> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
   std::unique_ptr<srf_nav::CostmapNode> local_costmap_;

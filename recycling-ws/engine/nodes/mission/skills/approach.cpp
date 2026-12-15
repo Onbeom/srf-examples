@@ -10,7 +10,7 @@
 
 #include "nodes/detect/object_marks.hpp"
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -100,7 +100,7 @@ std::optional<detector::FoundObject> MissionManager::live_shape(Handle& handle, 
     } catch (const std::exception&) {
     }
     if (sh["id"].is_number() && sh["id"].as_int() == want) return f;  // lock on 한 것
-    const auto w = srf_engine::tfmath::apply(map_from_base, srf_engine::msgs::Point{f.center.x, f.center.y, f.center.z});
+    const auto w = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{f.center.x, f.center.y, f.center.z});
     if (const double d = std::hypot(w.x - near.x, w.y - near.y); d < best_d) best_d = d, best = f;
   }
   return best;
@@ -112,7 +112,7 @@ MissionManager::SkillEnd MissionManager::skill_approach(Handle& handle, int gene
   srf_engine::msgs::Pose2D robot;
   try {
     const auto tf = tf_buffer_.lookup_transform("map", "base_link").transform;
-    robot = {tf.translation.x, tf.translation.y, srf_engine::tfmath::yaw_of(tf.rotation)};
+    robot = {tf.translation.x, tf.translation.y, srf_engine::math::yaw_of(tf.rotation)};
   } catch (const std::exception& e) {
     return {"failed", std::string("로봇 위치가 없다: ") + e.what()};
   }
@@ -134,7 +134,7 @@ MissionManager::SkillEnd MissionManager::skill_approach(Handle& handle, int gene
   if (!target) return {"failed", wanted.empty() ? "형태 마커가 없다 (형태 감지 · 스캔으로 먼저 찍는다)" : "형태 마커가 없다: " + wanted};
   const std::string name = target->name;
   const auto& c = target->pose.position;
-  const double axis = srf_engine::tfmath::yaw_of(target->pose.orientation);  // 긴 축 (scale.x 방향)
+  const double axis = srf_engine::math::yaw_of(target->pose.orientation);  // 긴 축 (scale.x 방향)
   const bool standing = std::any_of(target->properties.begin(), target->properties.end(), [](const auto& kv) { return kv.key == "pose" && kv.value == "standing"; });
   set_phase("다가가기", name);
   try {  // lock on — 마커가 진한 색 · locked 로 보이고, 크기가 바뀌어 합쳐져도 검출기가 넘겨받는다
@@ -208,11 +208,11 @@ MissionManager::SkillEnd MissionManager::skill_approach(Handle& handle, int gene
   }
   try {
     const auto tf = tf_buffer_.lookup_transform("map", "base_link").transform;
-    const auto b = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf), c);
+    const auto b = srf_engine::math::apply(srf_engine::math::inverse(tf), c);
     result["front_cm"] = std::round(b.x * 1000) / 10.0;
     result["side_cm"] = std::round(b.y * 1000) / 10.0;
     logger().info("MissionManager: [다가가기] %s 도착 — 물체 몸 앞 (%.1f, %.1f) cm, 긴 축 어긋남 %.0f°", name.c_str(), b.x * 100, b.y * 100,
-                  std::remainder(axis - srf_engine::tfmath::yaw_of(tf.rotation), kPi) * 180 / kPi);
+                  std::remainder(axis - srf_engine::math::yaw_of(tf.rotation), kPi) * 180 / kPi);
   } catch (const std::exception&) {
   }
   if (d == Drive::Stopped) return {"stopped", "다가가기: 중지"};
@@ -278,7 +278,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     if (std::abs(rad) <= 0.05) return true;
     double before = 0.0;
     try {
-      before = srf_engine::tfmath::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
+      before = srf_engine::math::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
     } catch (const std::exception&) {
     }
     if (turn(handle, generation, rad, std::abs(rad) > 0.6 ? 1.0 : 0.3)) return true;
@@ -287,7 +287,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     back_out(handle, generation, 0.10);
     double now_yaw = before;
     try {
-      now_yaw = srf_engine::tfmath::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
+      now_yaw = srf_engine::math::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
     } catch (const std::exception&) {
     }
     const double left = std::remainder(rad - std::remainder(now_yaw - before, 2 * kPi), 2 * kPi);
@@ -303,7 +303,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
       //   몇 cm 만 가고 섰다 (좌우 −15 → −4 cm 에 다섯 번, 사용자 2026-12-14)
       bool self = f && std::abs(f->y) <= 0.04;
       if (f && aim_map) try {
-          const auto a = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), *aim_map);
+          const auto a = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), *aim_map);
           self = self || std::hypot(f->x - a.x, f->y - a.y) < 0.10;
         } catch (const std::exception&) {
         }
@@ -331,7 +331,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     const auto t = locked();
     if (!t) return;
     try {
-      const auto b = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), t->pose.position);
+      const auto b = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), t->pose.position);
       srf_manipulation::MoveGroupGoal goal;
       goal.joint_goal = {std::clamp(std::atan2(b.y, b.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
       goal.grip = pol_.pick.grip_open;
@@ -377,15 +377,15 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     double floor_z = 0.0;
     try {
       const auto tf = tf_buffer_.lookup_transform("map", "base_link").transform;
-      robot = {tf.translation.x, tf.translation.y, srf_engine::tfmath::yaw_of(tf.rotation)};
-      b = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf), m->pose.position);
+      robot = {tf.translation.x, tf.translation.y, srf_engine::math::yaw_of(tf.rotation)};
+      b = srf_engine::math::apply(srf_engine::math::inverse(tf), m->pose.position);
       floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
     } catch (const std::exception& e) {
       return {"failed", std::string("TF: ") + e.what()};
     }
     // 쥘 자리는 지금 깊이 한 장으로 (마커는 lock on — 어느 물체인지만): 가운데 · 윗면 높이 · 긴 축. 깊이로 못 잡으면 마커로
     bool standing = std::any_of(m->properties.begin(), m->properties.end(), [](const auto& kv) { return kv.key == "pose" && kv.value == "standing"; });
-    double top = m->scale.z, axis = srf_engine::tfmath::yaw_of(m->pose.orientation);
+    double top = m->scale.z, axis = srf_engine::math::yaw_of(m->pose.orientation);
     const auto live = live_shape(handle, generation, m->pose.position);
     if (live) {
       const srf_engine::msgs::Point marker_b = b;
@@ -427,7 +427,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     // 설 자리를 새 마커로: 누운 것은 긴 축의 두 끝 중 몸 방향에 가까운 쪽, 서 있는 것은 지금 쪽에서
     const double h = standing ? robot.theta + std::atan2(b.y, b.x)
                               : (std::abs(std::remainder(axis - robot.theta, 2 * kPi)) <= kPi / 2 ? axis : axis + kPi);
-    const auto c_map = srf_engine::tfmath::apply(tf_buffer_.lookup_transform("map", "base_link").transform, b);  // 물체 가운데 (지금 깊이, map)
+    const auto c_map = srf_engine::math::apply(tf_buffer_.lookup_transform("map", "base_link").transform, b);  // 물체 가운데 (지금 깊이, map)
     aim_map = c_map;
     // 설 거리: 몸 앞 12 ~ 32 cm 중 이 물체 (높이 · 손목) 를 IK 로 쥘 수 있는 거리, 기본 (pick_x_m) 에 가장 가까운 것 (사용자 2026-12-14).
     //   고정 거리에서 "2 cm 더 다가선다" 는 키 큰 선 페트 (17 cm) 를 14 cm 까지 붙여 팔이 못 접혀 IK 가 영영 안 나왔다 — 키 큰 것은 더 떨어져야 한다
@@ -450,7 +450,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
     }
     const srf_engine::msgs::Point want{c_map.x - go * std::cos(h), c_map.y - go * std::sin(h), 0.0};
     const auto tf = tf_buffer_.lookup_transform("map", "base_link").transform;
-    const auto e = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf), want);
+    const auto e = srf_engine::math::apply(srf_engine::math::inverse(tf), want);
     if (const double dist = std::hypot(e.x, e.y); dist > 0.02) {
       const double facing = std::atan2(e.y, e.x);
       const bool behind = std::abs(facing) > kPi / 2;
@@ -462,7 +462,7 @@ MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int
       else forward(dist);
     }
     const auto tf2 = tf_buffer_.lookup_transform("map", "base_link").transform;
-    if (!turn_to(std::remainder(h - srf_engine::tfmath::yaw_of(tf2.rotation), 2 * kPi)) && !alive(handle, generation)) return {"stopped", "중지"};
+    if (!turn_to(std::remainder(h - srf_engine::math::yaw_of(tf2.rotation), 2 * kPi)) && !alive(handle, generation)) return {"stopped", "중지"};
   }
   result["tries"] = tries;
   result["votes"] = tally();

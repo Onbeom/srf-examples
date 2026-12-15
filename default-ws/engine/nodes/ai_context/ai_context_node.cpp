@@ -14,7 +14,7 @@
 
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 #include "srf_engine/util/http.hpp"
 #include "srf_engine/util/json.hpp"
@@ -160,7 +160,7 @@ AiContextNode::AiContextNode(srf_engine::Context& context, std::string scan_topi
       depth_topic_(std::move(depth_topic)),
       geometry_(geometry),
       servers_(std::move(servers)) {
-  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   odom_subscription_ = subscribe<srf_engine::msgs::Odometry>(
       "odom", [this](const srf_engine::msgs::Odometry& message) {
         std::lock_guard<std::mutex> lock(state_mutex_);

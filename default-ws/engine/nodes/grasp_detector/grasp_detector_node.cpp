@@ -13,7 +13,7 @@
 #include "srf_engine/util/json.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 #ifdef SRF_DEFAULT_WS_HAS_OPENCV
 #include <opencv2/core.hpp>
@@ -142,7 +142,7 @@ GraspDetectorNode::GraspDetectorNode(srf_engine::Context& context, std::string c
       depth_topic_(std::move(depth_topic)),
       objects_topic_(std::move(objects_topic)),
       info_topic_(std::move(info_topic)) {
-  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   color_subscription_ = subscribe<srf_engine::msgs::Image>(
       color_topic_, [this](const srf_engine::msgs::Image& message) {
         std::lock_guard<std::mutex> lock(image_mutex_);
@@ -291,7 +291,7 @@ void GraspDetectorNode::detect() {
         (color.header.stamp > 0.0 ? color.header.stamp : current) - 0.05;
     const srf_engine::msgs::TransformStamped transform =
         tf_buffer_.lookup_transform("odom", "camera_color_optical_frame", tf_time);
-    point = srf_engine::tfmath::apply(transform.transform, point);
+    point = srf_engine::math::apply(transform.transform, point);
   } catch (const std::exception& exception) {
     if (!warned_tf_) {
       logger().warn("GraspDetector: odom TF 대기: %s", exception.what());
@@ -310,7 +310,7 @@ void GraspDetectorNode::detect() {
   srf_engine::msgs::PoseStamped pose;
   pose.header = path.header;
   pose.pose.position = srf_engine::msgs::Point{point.x, point.y, point.z};
-  pose.pose.orientation = srf_engine::tfmath::from_yaw(0.0);
+  pose.pose.orientation = srf_engine::math::from_yaw(0.0);
   path.poses.push_back(pose);
   publish<srf_engine::msgs::Path>(objects_topic_, std::move(path));
 

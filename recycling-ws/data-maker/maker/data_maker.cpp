@@ -18,7 +18,7 @@
 #include "srf_engine/control/controller_manager.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/qos.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_engine/util/json.hpp"
 #include "srf_manipulation/codecs.hpp"
 #include "srf_manipulation/msgs.hpp"
@@ -278,7 +278,7 @@ DataMaker::DataMaker(srf_engine::Context& context, Options options, QObject* par
         std::lock_guard<std::mutex> lock(mutex_);
         const double x = message.pose.pose.position.x;
         const double y = message.pose.pose.position.y;
-        const double yaw = srf_engine::tfmath::yaw_of(message.pose.pose.orientation);
+        const double yaw = srf_engine::math::yaw_of(message.pose.pose.orientation);
         if (have_last_odom_) {
           const double dx = x - last_odom_x_;
           const double dy = y - last_odom_y_;
@@ -1752,7 +1752,7 @@ bool DataMaker::capture(QString& error) {
   row["odom"]["x"] = std::round(odom.pose.pose.position.x * 1e4) / 1e4;
   row["odom"]["y"] = std::round(odom.pose.pose.position.y * 1e4) / 1e4;
   row["odom"]["yaw"] =
-      std::round(srf_engine::tfmath::yaw_of(odom.pose.pose.orientation) * 1e4) / 1e4;
+      std::round(srf_engine::math::yaw_of(odom.pose.pose.orientation) * 1e4) / 1e4;
   row["path_m"] = std::round(path * 1e4) / 1e4;
   row["target"] = srf_engine::Json::object();
   if (forward_phase(phase_)) {

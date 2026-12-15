@@ -22,7 +22,7 @@
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/qos.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_simulator/worlds/maze_world.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
@@ -288,7 +288,7 @@ int main(int argc, char** argv) {
         pose.header = path.header;
         pose.pose.position = {object->pose.x, object->pose.y,
                               object->z + object->height / 2.0};
-        pose.pose.orientation = srf_engine::tfmath::from_yaw(object->pose.theta);
+        pose.pose.orientation = srf_engine::math::from_yaw(object->pose.theta);
         path.poses.push_back(pose);
       }
       ui_node.publish<srf_engine::msgs::Path>("sim_graspable", std::move(path));

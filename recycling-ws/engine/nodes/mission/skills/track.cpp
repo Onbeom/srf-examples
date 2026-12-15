@@ -9,7 +9,7 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -28,7 +28,7 @@ std::array<double, 3> servo_error(const std::array<double, 4>& q, const srf_engi
   const double vx = obj.x - c.x, vy = obj.y - c.y, vz = obj.z - c.z;
   const double x1 = vx * std::cos(yaw) + vy * std::sin(yaw), y1 = -vx * std::sin(yaw) + vy * std::cos(yaw);
   const srf_engine::msgs::Vector3 v2{x1 * std::cos(p) - vz * std::sin(p), y1, x1 * std::sin(p) + vz * std::cos(p)};
-  const auto o = srf_engine::tfmath::rotate(srf_engine::tfmath::conjugate(link5_camera.rotation), v2);
+  const auto o = srf_engine::math::rotate(srf_engine::math::conjugate(link5_camera.rotation), v2);
   return {std::atan2(o.x, o.z) - std::atan(ray[0]), std::atan2(o.y, o.z) - std::atan(ray[1]), std::sqrt(vx * vx + vy * vy + vz * vz)};
 }
 
@@ -106,7 +106,7 @@ bool MissionManager::track_begin(Tracker& tr, std::string& error) {
   try {
     const auto tip = tf_buffer_.lookup_transform("link5", "end_effector_link").transform.translation;
     const auto& c = tr.link5_camera.translation;
-    const auto o = srf_engine::tfmath::rotate(srf_engine::tfmath::conjugate(tr.link5_camera.rotation), srf_engine::msgs::Vector3{tip.x - c.x, tip.y - c.y, tip.z - c.z});
+    const auto o = srf_engine::math::rotate(srf_engine::math::conjugate(tr.link5_camera.rotation), srf_engine::msgs::Vector3{tip.x - c.x, tip.y - c.y, tip.z - c.z});
     const double tanh = std::tan(camera_.color_hfov_deg * kPi / 360.0);
     const double aspect = color_.width > 0 ? static_cast<double>(color_.height) / color_.width : 9.0 / 16.0;
     tr.cross = {500.0 + 500.0 * o.x / o.z / tanh + aim_offset_px_[0], 500.0 + 500.0 * o.y / o.z / (tanh * aspect) + aim_offset_px_[1]};
@@ -123,9 +123,9 @@ bool MissionManager::track_begin(Tracker& tr, std::string& error) {
   if (!tr.wanted.empty() && tr.wanted.find_first_not_of("0123456789") == std::string::npos) tr.want_id = std::stoll(tr.wanted);
   if (tr.hint) {  // 처음 볼 자리 (map) — 보기 전에는 여기를 겨눈다
     try {
-      const auto odom_from_map = srf_engine::tfmath::compose(tf_buffer_.lookup_transform("odom", "base_link").transform,
-                                                      srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform));
-      tr.odom = srf_engine::tfmath::apply(odom_from_map, *tr.hint);
+      const auto odom_from_map = srf_engine::math::compose(tf_buffer_.lookup_transform("odom", "base_link").transform,
+                                                      srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform));
+      tr.odom = srf_engine::math::apply(odom_from_map, *tr.hint);
       tr.has = true;
     } catch (const std::exception&) {
     }
@@ -145,7 +145,7 @@ double MissionManager::track_lost_s(const Tracker& tr) const {
 std::optional<srf_engine::msgs::Point> MissionManager::track_where(const Tracker& tr) {
   if (!tr.has) return std::nullopt;
   try {
-    return srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("odom", "base_link").transform), tr.odom);
+    return srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("odom", "base_link").transform), tr.odom);
   } catch (const std::exception&) {
     return std::nullopt;
   }
@@ -199,7 +199,7 @@ void MissionManager::track_see(Tracker& tr) {
     const auto item = [&](const SeenObject& o) { return o.has_base && o.category != "obstacle" && o.category != "bin"; };
     const auto map_of = [&](const SeenObject& o) -> std::optional<srf_engine::msgs::Point> {
       try {  // 마커 · hint 는 map 이다
-        return srf_engine::tfmath::apply(tf_buffer_.lookup_transform("map", "base_link").transform, o.base);
+        return srf_engine::math::apply(tf_buffer_.lookup_transform("map", "base_link").transform, o.base);
       } catch (const std::exception&) {
         return std::nullopt;
       }
@@ -207,7 +207,7 @@ void MissionManager::track_see(Tracker& tr) {
     const SeenObject* best = nullptr;
     double best_d = 1e9;
     if (tf_ok) {
-      const auto base_then = tr.has ? std::optional(srf_engine::tfmath::apply(srf_engine::tfmath::inverse(odom_from_base), tr.odom)) : std::nullopt;
+      const auto base_then = tr.has ? std::optional(srf_engine::math::apply(srf_engine::math::inverse(odom_from_base), tr.odom)) : std::nullopt;
       std::optional<srf_engine::msgs::Point> marker;  // 대상이 마커 이름이면 그 자리 (map)
       std::string marker_kind;
       if (!tr.wanted.empty() && tr.want_id < 0) {
@@ -244,7 +244,7 @@ void MissionManager::track_see(Tracker& tr) {
       }
     }
     if (best) {
-      const auto at = srf_engine::tfmath::apply(odom_from_base, best->base);
+      const auto at = srf_engine::math::apply(odom_from_base, best->base);
       srf_engine::msgs::Transform odom_now = odom_from_base;
       try {
         odom_now = tf_buffer_.lookup_transform("odom", "base_link").transform;
@@ -253,7 +253,7 @@ void MissionManager::track_see(Tracker& tr) {
       // 서 있다: 물체가 기억한 자리 2 cm 안 · 몸이 영상 찍은 뒤 1 cm · 0.02 rad 안 (bias 를 고쳐도 된다)
       tr.still = tr.confirmed && std::hypot(at.x - tr.odom.x, at.y - tr.odom.y) < 0.02 &&
                  std::hypot(odom_now.translation.x - odom_from_base.translation.x, odom_now.translation.y - odom_from_base.translation.y) < 0.01 &&
-                 std::abs(std::remainder(srf_engine::tfmath::yaw_of(odom_now.rotation) - srf_engine::tfmath::yaw_of(odom_from_base.rotation), 2.0 * kPi)) < 0.02;
+                 std::abs(std::remainder(srf_engine::math::yaw_of(odom_now.rotation) - srf_engine::math::yaw_of(odom_from_base.rotation), 2.0 * kPi)) < 0.02;
       if (!tr.confirmed || (best->track_id >= 0 && best->track_id == tr.track_id && std::hypot(at.x - tr.odom.x, at.y - tr.odom.y) > tp.match_m)) {
         tr.odom = at;  // 처음 · 같은 트랙이 멀리 옮겨졌다 — 바로 그 자리
       } else {
@@ -270,7 +270,7 @@ void MissionManager::track_see(Tracker& tr) {
       tr.seen_at = now;
       tr.fresh = *best;
       tr.last_px = {best->cx, best->cy};
-      tr.fresh_yaw = srf_engine::tfmath::yaw_of(odom_from_base.rotation);
+      tr.fresh_yaw = srf_engine::math::yaw_of(odom_from_base.rotation);
       if (tr.lost_now) logger().info("MissionManager: [트래킹] %s 를 다시 봤다", best->category.c_str());
       tr.lost_now = false;
       ++tr.hits;

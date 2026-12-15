@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "srf_engine/util/strings.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_nav/controllers/dwb_local_planner.hpp"
 #include "srf_nav/controllers/mppi_controller.hpp"
 #include "srf_nav/controllers/regulated_pure_pursuit_controller.hpp"
@@ -94,7 +94,7 @@ void RlNavController::configure(srf_engine::Node& node, const std::string& name)
   imu_topic_ = node_->declare_parameter<std::string>(prefix("imu_topic"), "imu");
   diagnostics_period_ = node_->declare_parameter<double>(prefix("diagnostics_period"), 1.0, positive);
 
-  listener_ = std::make_unique<srf_engine::TransformListener>(buffer_, *node_);
+  listener_ = std::make_unique<srf_tf::TransformListener>(buffer_, *node_);
   std::lock_guard<std::mutex> lock(mutex_);
   if (!set_fallback_locked(fallback_controller_.value())) {
     node_->logger().warn("RL fallback '%s'를 만들지 못했다", fallback_controller_.value().c_str());
@@ -309,9 +309,9 @@ double RlNavController::laser_yaw() {
   }
   try {
     const auto transform = buffer_.lookup_transform(base_frame_.value(), scan_->header.frame_id);
-    laser_yaw_ = srf_engine::tfmath::yaw_of(transform.transform.rotation);
+    laser_yaw_ = srf_engine::math::yaw_of(transform.transform.rotation);
     return *laser_yaw_;
-  } catch (const srf_engine::TransformException&) {
+  } catch (const srf_tf::TransformException&) {
     return 0.0;
   }
 }

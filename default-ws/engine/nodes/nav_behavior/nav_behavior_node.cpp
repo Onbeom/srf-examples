@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "srf_engine/msgs.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 #include "srf_engine/util/json.hpp"
 
@@ -47,7 +47,7 @@ NavBehaviorNode::NavBehaviorNode(srf_engine::Context& context, std::string costm
       scan_topic_(std::move(scan_topic)),
       nav_(std::make_unique<NavClient>(context,
                                        srf_nav::NAVIGATE_TO_POSE_ACTION)) {
-  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   grid_subscription_ = subscribe<srf_engine::msgs::OccupancyGrid>(
       costmap_topic_, [this](const srf_engine::msgs::OccupancyGrid& message) {
         std::lock_guard<std::mutex> lock(grid_mutex_);
@@ -284,7 +284,7 @@ bool NavBehaviorNode::run_hide(std::string& error) {
   srf_nav::NavigateToPoseGoal goal;
   goal.pose.header = srf_engine::msgs::Header{now(), frame};
   goal.pose.pose.position = {goal_x, goal_y, 0.0};
-  goal.pose.pose.orientation = srf_engine::tfmath::from_yaw(0.0);
+  goal.pose.pose.orientation = srf_engine::math::from_yaw(0.0);
   const std::uint64_t id = active_id_.load();
   publish_status(id, "navigating", fields({{"goal", xy(goal_x, goal_y)}}));
   try {

@@ -7,7 +7,7 @@
 #include <random>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -35,7 +35,7 @@ MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int
     if (!m) return std::nullopt;
     Seen s;
     try {
-      s.p = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
+      s.p = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
       s.floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
     } catch (const std::exception&) {
       return std::nullopt;

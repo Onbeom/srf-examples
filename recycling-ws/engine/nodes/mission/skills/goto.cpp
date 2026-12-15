@@ -8,7 +8,7 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -21,7 +21,7 @@ std::optional<srf_engine::msgs::Pose2D> goto_goal(const srf_engine::Json& args, 
   std::optional<srf_engine::msgs::Pose2D> goal;
   if (const std::string name = args["marker"].as_string(); !name.empty()) {
     for (const auto& m : markers.markers)
-      if (m.name == name) goal = srf_engine::msgs::Pose2D{m.pose.position.x, m.pose.position.y, srf_engine::tfmath::yaw_of(m.pose.orientation)};
+      if (m.name == name) goal = srf_engine::msgs::Pose2D{m.pose.position.x, m.pose.position.y, srf_engine::math::yaw_of(m.pose.orientation)};
     if (!goal) return error = "마커 없음: " + name, std::nullopt;
   } else if (args["x"].is_number() && args["y"].is_number()) {
     const double x = args["x"].as_double(), y = args["y"].as_double();
@@ -37,7 +37,7 @@ MissionManager::SkillEnd MissionManager::skill_goto(Handle& handle, int generati
   const auto here = [&]() -> std::optional<srf_engine::msgs::Pose2D> {
     try {
       const auto t = tf_buffer_.lookup_transform("map", "base_link").transform;
-      return srf_engine::msgs::Pose2D{t.translation.x, t.translation.y, srf_engine::tfmath::yaw_of(t.rotation)};
+      return srf_engine::msgs::Pose2D{t.translation.x, t.translation.y, srf_engine::math::yaw_of(t.rotation)};
     } catch (const std::exception&) {
       return std::nullopt;
     }

@@ -21,8 +21,8 @@
 #include <sstream>
 #include <string>
 
-#include "srf_engine/tf/math.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_manipulation/codecs.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
@@ -281,7 +281,7 @@ void MoveItPlugin::send_goal(bool plan_only, const std::string& preset) {
     const double yaw = std::atan2(y_->value(), x_->value() + 0.08);
     goal.target_pose.header = srf_engine::msgs::Header{host_->model().node().now(), "base_link"};
     goal.target_pose.pose.position = {x_->value(), y_->value(), z_->value()};
-    goal.target_pose.pose.orientation = srf_engine::tfmath::from_rpy(0.0, pitch, yaw);
+    goal.target_pose.pose.orientation = srf_engine::math::from_rpy(0.0, pitch, yaw);
   }
   handle_ = client_->send_goal(goal, [this](const srf_manipulation::MoveGroupFeedback& feedback) {
     if (status_label_ != nullptr) {
@@ -351,7 +351,7 @@ void MoveItPlugin::update_preview() {
     const double pitch = pitch_->value() * 3.141592653589793 / 180.0;
     const double yaw = std::atan2(y_->value(), x_->value() + 0.08);
     preview.target = srf_engine::msgs::Transform{{x_->value(), y_->value(), z_->value()},
-                                     srf_engine::tfmath::from_rpy(0.0, pitch, yaw)};
+                                     srf_engine::math::from_rpy(0.0, pitch, yaw)};
   }
   host_->scene().set_arm_preview(preview);
   if (view_ != nullptr) {

@@ -34,7 +34,7 @@
 #include "srf_nav/map_srv.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/qos.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
 #include "srf_simulator/snapshot.hpp"
@@ -360,7 +360,7 @@ int main(int argc, char** argv) {
       srf_engine::msgs::PoseStamped pose;
       pose.header = items.header;
       pose.pose.position = {item->pose.x, item->pose.y, item->z + item->height / 2.0};
-      pose.pose.orientation = srf_engine::tfmath::from_yaw(item->pose.theta);
+      pose.pose.orientation = srf_engine::math::from_yaw(item->pose.theta);
       items.poses.push_back(pose);
     }
     std::string json = recycling.truth_json(current.time());
@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
           pose.header = srf_engine::msgs::Header{context.now(), "map"};
           const auto start = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(simulator.world()).layout().robot_start;
           pose.pose.pose.position = srf_engine::msgs::Point{start.x, start.y, 0.0};
-          pose.pose.pose.orientation = srf_engine::tfmath::from_yaw(start.theta);
+          pose.pose.pose.orientation = srf_engine::math::from_yaw(start.theta);
           ui_node.publish<srf_engine::msgs::PoseWithCovarianceStamped>("initialpose", pose);
         }
         return srf_engine::msgs::String{R"({"ok":true})"};
@@ -563,7 +563,7 @@ int main(int argc, char** argv) {
     srf_engine::msgs::PoseWithCovarianceStamped pose;
     pose.header = srf_engine::msgs::Header{context.now(), "map"};
     pose.pose.pose.position = srf_engine::msgs::Point{start.x, start.y, 0.0};
-    pose.pose.pose.orientation = srf_engine::tfmath::from_yaw(start.theta);
+    pose.pose.pose.orientation = srf_engine::math::from_yaw(start.theta);
     ui_node.publish<srf_engine::msgs::PoseWithCovarianceStamped>("initialpose", pose);
     std::printf("[srf_recycling_ws_sim] initialpose = 출발 자리 (%.2f, %.2f, %.0f°)\n", start.x, start.y, start.theta * 180.0 / 3.141592653589793);
   });

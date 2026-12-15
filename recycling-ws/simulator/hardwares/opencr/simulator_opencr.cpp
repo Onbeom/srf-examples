@@ -8,7 +8,7 @@
 #include <random>
 #include <utility>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -55,7 +55,7 @@ std::optional<srf_engine::msgs::Imu> SimulatorOpenCr::consume_imu() {
   const double true_angular = imu->angular_velocity.z;
   const double measured_angular = gyro_.apply(true_angular, rng_) + bias_walk_;
   yaw_error_ += (measured_angular - true_angular) * dt;
-  imu->orientation = srf_engine::tfmath::from_yaw(srf_engine::tfmath::yaw_of(imu->orientation) + yaw_error_);
+  imu->orientation = srf_engine::math::from_yaw(srf_engine::math::yaw_of(imu->orientation) + yaw_error_);
   imu->angular_velocity.z = measured_angular;
   imu->linear_acceleration.x = accel_.apply(imu->linear_acceleration.x, rng_);
   imu->linear_acceleration.y = accel_.apply(imu->linear_acceleration.y, rng_);

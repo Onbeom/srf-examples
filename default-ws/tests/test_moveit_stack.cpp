@@ -12,7 +12,7 @@
 
 #include "srf_engine/action.hpp"
 #include "srf_manipulation/arm_chain.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_manipulation/nodes/move_group.hpp"
 #include "srf_manipulation/nodes/moveit_executor.hpp"
@@ -210,7 +210,7 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
   srf_manipulation::MoveGroupGoal target_goal;
   target_goal.target_pose.header = srf_engine::msgs::Header{0.0, "base_link"};
   target_goal.target_pose.pose.position = {target.x, target.y, target.z};
-  target_goal.target_pose.pose.orientation = srf_engine::tfmath::from_rpy(0.0, pitch, yaw);
+  target_goal.target_pose.pose.orientation = srf_engine::math::from_rpy(0.0, pitch, yaw);
   target_goal.cartesian = true;
   target_goal.grip = 0.0;
   target_goal.plan_only = true;

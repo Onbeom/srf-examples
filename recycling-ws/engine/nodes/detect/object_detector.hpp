@@ -17,8 +17,8 @@
 #include "perception.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/tf/tf.hpp"
-#include "srf_engine/tf/tf_topics.hpp"
+#include "srf_tf/buffer.hpp"
+#include "srf_tf/tf_topics.hpp"
 
 // 물체 검출 노드: 손목 RealSense 영상을 검출기 서버 (tools/detect_server.py, pa200) 에 보내고 결과를 낸다.
 //   service object_detector/watch (Trigger): 검출 보기 켜기/끄기 토글 (viz 분리수거 탭)
@@ -111,8 +111,8 @@ class ObjectDetector final : public srf_engine::Node {
   static constexpr int kInFlight = 12;
 
   Options options_;
-  srf_engine::Buffer tf_buffer_;
-  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
+  srf_tf::Buffer tf_buffer_;
+  std::unique_ptr<srf_tf::TransformListener> tf_listener_;
   srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_;
   srf_engine::Subscription<srf_engine::msgs::Image> depth_subscription_;
   std::mutex mutex_;

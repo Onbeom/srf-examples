@@ -14,8 +14,8 @@
 #include "srf_engine/action.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/tf/tf.hpp"
-#include "srf_engine/tf/tf_topics.hpp"
+#include "srf_tf/buffer.hpp"
+#include "srf_tf/tf_topics.hpp"
 #include "srf_engine/util/json.hpp"
 
 // VLA 집기 노드 (SmolVLA, tools/vla_server.py — pa200 GPU):

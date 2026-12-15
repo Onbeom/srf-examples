@@ -12,9 +12,11 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 ```
 libs/                     the libraries and tools these examples use, as git submodules
   srf/                    the srf command (topic · service · bag), srf::bag recording, and the family's docs
-  srf-engine/             the core library: nodes, topics, TF, actions, control, peer network
+  srf-engine/             the core library: nodes, topics, actions, control, peer network
   srf-nav/                navigation: Nav2-style stack, navigator, velocity smoother, collision monitor
   srf-manipulation/       arm: MoveIt-style planning, arm servo, URDF arm chain
+  srf-tf/                 coordinate transforms: TF buffer, listener, broadcasters, robot_state_publisher
+  srf-localization/       wheel odometry and the odometry + IMU EKF
   srf-map/                map files (nav2 map.yaml + PGM) and map markers / zones
   srf-cartographer/       2D SLAM: mapping and localization
   srf-scheduler/          cron-style scheduler: action goals at set times
@@ -136,9 +138,11 @@ Pick what your robot needs:
 
 | Library | Gives you | CMake target |
 |---|---|---|
-| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, built-in nodes (odometry, EKF, robot_state_publisher, command mux, control) | `srf_engine::srf_engine` |
+| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, command muxes, hardware control | `srf_engine::srf_engine` |
 | [srf-nav](https://github.com/dooboostore-robotics/srf-nav) | Navigation: Nav2-style planners, controllers, costmaps, navigator, velocity smoother, collision monitor, map server | `srf_nav::srf_nav` (needs srf-map) |
 | [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) | Arm planning: MoveIt-style move_group, kinematics, arm servo | `srf_manipulation::srf_manipulation` |
+| [srf-tf](https://github.com/dooboostore-robotics/srf-tf) | **Almost always.** TF: buffer, listener, broadcasters, robot_state_publisher (URDF → TF), tf_echo | `srf_tf::srf_tf` |
+| [srf-localization](https://github.com/dooboostore-robotics/srf-localization) | Wheel odometry (diff_drive_odometry) and the odometry + IMU EKF | `srf_localization::srf_localization` |
 | [srf-map](https://github.com/dooboostore-robotics/srf-map) | Map files (nav2 `map.yaml` + PGM) and the map_marker node (named markers, keepout / speed zones) | `srf_map::srf_map` |
 | [srf-cartographer](https://github.com/dooboostore-robotics/srf-cartographer) | 2D SLAM: builds a map from lidar scans, or localizes in an existing one | `srf_cartographer::srf_cartographer` |
 | [srf-scheduler](https://github.com/dooboostore-robotics/srf-scheduler) | Cron-style scheduler: sends action goals at set times, keeps run history | `srf_scheduler::srf_scheduler` |

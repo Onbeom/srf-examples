@@ -54,3 +54,11 @@
 	path = libs/srf-system-agent
 	url = https://github.com/dooboostore-robotics/srf-system-agent.git
 	branch = main
+[submodule "libs/srf-tf"]
+	path = libs/srf-tf
+	url = https://github.com/dooboostore-robotics/srf-tf.git
+	branch = main
+[submodule "libs/srf-localization"]
+	path = libs/srf-localization
+	url = https://github.com/dooboostore-robotics/srf-localization.git
+	branch = main

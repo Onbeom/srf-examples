@@ -4,18 +4,18 @@
 #include <functional>
 #include <utility>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_default_ws::sim {
 
 namespace msgs = srf_engine::msgs;
-namespace tfmath = srf_engine::tfmath;
+namespace math = srf_engine::math;
 
 namespace {
 
 msgs::Transform joint_origin(const srf_engine::UrdfJoint& joint) {
   return msgs::Transform{{joint.xyz[0], joint.xyz[1], joint.xyz[2]},
-                         tfmath::from_rpy(joint.rpy[0], joint.rpy[1], joint.rpy[2])};
+                         math::from_rpy(joint.rpy[0], joint.rpy[1], joint.rpy[2])};
 }
 
 msgs::Transform joint_motion(const srf_engine::UrdfJoint& joint, double position) {
@@ -23,7 +23,7 @@ msgs::Transform joint_motion(const srf_engine::UrdfJoint& joint, double position
   if (joint.type == "revolute" || joint.type == "continuous") {
     const double length = std::hypot(joint.axis[0], joint.axis[1], joint.axis[2]);
     if (length > 1e-12) {
-      motion.rotation = tfmath::from_axis_angle(
+      motion.rotation = math::from_axis_angle(
           {joint.axis[0] / length, joint.axis[1] / length, joint.axis[2] / length}, position);
     }
   } else if (joint.type == "prismatic") {
@@ -57,7 +57,7 @@ std::vector<srf_simulator::RobotVisual> UrdfRobotVisualizer::visuals(
   }
 
   std::map<std::string, msgs::Transform> links;
-  links[robot_.root] = msgs::Transform{{base.x, base.y, 0.0}, tfmath::from_yaw(base.theta)};
+  links[robot_.root] = msgs::Transform{{base.x, base.y, 0.0}, math::from_yaw(base.theta)};
   const std::function<void(const std::string&)> visit = [&](const std::string& parent) {
     const auto found = children.find(parent);
     if (found == children.end()) {
@@ -72,8 +72,8 @@ std::vector<srf_simulator::RobotVisual> UrdfRobotVisualizer::visuals(
           position = value->second;
         }
       }
-      const msgs::Transform transform = tfmath::compose(
-          links.at(parent), tfmath::compose(joint_origin(*joint), joint_motion(*joint, position)));
+      const msgs::Transform transform = math::compose(
+          links.at(parent), math::compose(joint_origin(*joint), joint_motion(*joint, position)));
       links[joint->child] = transform;
       visit(joint->child);
     }
@@ -91,10 +91,10 @@ std::vector<srf_simulator::RobotVisual> UrdfRobotVisualizer::visuals(
           visual.geometry.type == srf_engine::UrdfGeometryType::Mesh) {
         continue;
       }
-      const msgs::Transform transform = tfmath::compose(
+      const msgs::Transform transform = math::compose(
           found->second,
           msgs::Transform{{visual.xyz[0], visual.xyz[1], visual.xyz[2]},
-                          tfmath::from_rpy(visual.rpy[0], visual.rpy[1], visual.rpy[2])});
+                          math::from_rpy(visual.rpy[0], visual.rpy[1], visual.rpy[2])});
       RobotVisual part;
       part.transform = transform;
       part.color = material_color(robot_, visual.material);

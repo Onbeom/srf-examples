@@ -19,7 +19,7 @@
 #include "srf_engine/control/controller_manager.hpp"
 #include "srf_cartographer/nodes/cartographer.hpp"
 #include "srf_nav/nodes/collision_monitor.hpp"
-#include "srf_engine/nodes/ekf.hpp"
+#include "srf_localization/nodes/ekf.hpp"
 #include "srf_nav/nodes/map_catalog.hpp"
 #include "srf_nav/nodes/map_saver.hpp"
 #include "srf_map/nodes/map_marker.hpp"
@@ -30,7 +30,7 @@
 #include "srf_nav/nodes/controller_server.hpp"
 #include "srf_nav/nodes/costmap.hpp"
 #include "srf_nav/nodes/planner_server.hpp"
-#include "srf_engine/nodes/robot_state_publisher.hpp"
+#include "srf_tf/nodes/robot_state_publisher.hpp"
 #include "srf_engine/nodes/twist_mux.hpp"
 #include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/msgs.hpp"
@@ -318,7 +318,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   controller_manager_ = std::make_unique<srf_engine::control::ControllerManager>(
       context_, "controller_manager", controller_params, opencr_node_->control());
 
-  ekf_ = std::make_unique<srf_engine::nodes::Ekf>(
+  ekf_ = std::make_unique<srf_localization::Ekf>(
       context_, "ekf_filter_node",
       std::map<std::string, srf_engine::ParamValue>{
           {"odom0", std::string("odom")},
@@ -327,7 +327,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"publish_tf", true}});
 
   if (options_.enable_robot_state_publisher) {
-    robot_state_ = std::make_unique<srf_engine::nodes::RobotStatePublisher>(
+    robot_state_ = std::make_unique<srf_tf::RobotStatePublisher>(
         context_, "robot_state_publisher",
         std::map<std::string, srf_engine::ParamValue>{{"robot_description", urdf_}});
   }

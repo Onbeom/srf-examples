@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "nodes/mission/mission_manager.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -99,7 +99,7 @@ bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& 
   const srf_engine::msgs::Point front_at = now_blocked->front;
   double rel = 0.0, w = 0.10, h = 0.05;
   try {
-    const double robot_yaw = srf_engine::tfmath::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
+    const double robot_yaw = srf_engine::math::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
     rel = now_blocked->yaw - robot_yaw;
     w = std::abs(now_blocked->size.x * std::sin(rel)) + std::abs(now_blocked->size.y * std::cos(rel));  // 몸 옆 (y) 으로 본 폭
     h = now_blocked->size.z;

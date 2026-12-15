@@ -8,7 +8,7 @@
 
 #include "srf_engine/action.hpp"
 #include "srf_engine/app.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_manipulation/msgs.hpp"
 #include "srf_viz/web/viz_web.hpp"
@@ -79,7 +79,7 @@ void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) 
               const double yaw = std::atan2(y, x + 0.08);
               goal.target_pose.header = srf_engine::msgs::Header{context.now(), "base_link"};
               goal.target_pose.pose.position = {x, y, z};
-              goal.target_pose.pose.orientation = srf_engine::tfmath::from_rpy(0.0, pitch, yaw);
+              goal.target_pose.pose.orientation = srf_engine::math::from_rpy(0.0, pitch, yaw);
             }
             state->handle = state->client->send_goal(
                 goal, [notify](const srf_manipulation::MoveGroupFeedback& feedback) {

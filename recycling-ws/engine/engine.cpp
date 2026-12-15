@@ -24,7 +24,7 @@
 #include "srf_engine/control/controller_manager.hpp"
 #include "srf_cartographer/nodes/cartographer.hpp"
 #include "srf_nav/nodes/collision_monitor.hpp"
-#include "srf_engine/nodes/ekf.hpp"
+#include "srf_localization/nodes/ekf.hpp"
 #include "srf_nav/nodes/map_catalog.hpp"
 #include "srf_nav/nodes/map_saver.hpp"
 #include "srf_nav/nodes/frontier_explorer.hpp"
@@ -38,7 +38,7 @@
 #include "srf_nav/nodes/controller_server.hpp"
 #include "srf_nav/nodes/costmap.hpp"
 #include "srf_nav/nodes/planner_server.hpp"
-#include "srf_engine/nodes/robot_state_publisher.hpp"
+#include "srf_tf/nodes/robot_state_publisher.hpp"
 #include "srf_engine/nodes/twist_mux.hpp"
 #include "srf_engine/nodes/joint_state_mux.hpp"
 #include "srf_manipulation/nodes/arm_servo.hpp"
@@ -160,7 +160,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"body_box", std::vector<double>{cfg.body_x_min, cfg.body_x_max, cfg.body_y_abs}}});
       auto mask = std::make_shared<detector::GripperMask>((calibration / options_.gripper_mask).string());
       if (!mask->empty())
-        depth_processor_->set_mask_provider([mask](const srf_engine::Buffer& tf, double stamp) {  // 그 시각 그리퍼 벌림 → 손목 카메라에 비친 손가락
+        depth_processor_->set_mask_provider([mask](const srf_tf::Buffer& tf, double stamp) {  // 그 시각 그리퍼 벌림 → 손목 카메라에 비친 손가락
           const double grip = tf.lookup_transform("link5", "gripper_left_link", stamp).transform.translation.y - 0.021;
           return mask->depth_at(grip);
         });
@@ -242,7 +242,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   controller_manager_ = std::make_unique<srf_engine::control::ControllerManager>(
       context_, "controller_manager", controller_params, opencr_node_->control());
 
-  ekf_ = std::make_unique<srf_engine::nodes::Ekf>(
+  ekf_ = std::make_unique<srf_localization::Ekf>(
       context_, "ekf_filter_node",
       std::map<std::string, srf_engine::ParamValue>{
           // robot_localization 표준: 바퀴는 직진·회전 속도, IMU 는 회전 속도 (자이로).
@@ -255,7 +255,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"publish_tf", true}});
 
   if (options_.enable_robot_state_publisher) {
-    robot_state_ = std::make_unique<srf_engine::nodes::RobotStatePublisher>(
+    robot_state_ = std::make_unique<srf_tf::RobotStatePublisher>(
         context_, "robot_state_publisher",
         std::map<std::string, srf_engine::ParamValue>{{"robot_description", urdf_}});
   }

@@ -11,7 +11,7 @@
 
 #include "nodes/mission/mission_manager.hpp"
 #include "nodes/model_config.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
@@ -101,7 +101,7 @@ MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int ge
   srf_engine::msgs::Point p;
   double floor_z = 0.0;
   try {
-    p = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
+    p = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
     floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
   } catch (const std::exception& e) {
     return {"failed", std::string("TF: ") + e.what()};

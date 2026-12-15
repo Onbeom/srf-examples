@@ -5,7 +5,7 @@
 #include <cmath>
 #include <random>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 #include "srf_engine/util/base64.hpp"
 #include "srf_engine/util/json.hpp"
 
@@ -27,7 +27,7 @@ struct Pinhole {
   double c_fx = 0.0, d_fx = 0.0, d_fy = 0.0;
   double cw = 0.0, ch = 0.0;
   int dw = 0, dh = 0, step = 0;
-  srf_engine::msgs::Transform color_from_depth = srf_engine::tfmath::kIdentity;  // 두 렌즈 사이 (D435 15 mm) — base_from_depth 가 없으면 같은 자리
+  srf_engine::msgs::Transform color_from_depth = srf_engine::math::kIdentity;  // 두 렌즈 사이 (D435 15 mm) — base_from_depth 가 없으면 같은 자리
 };
 
 std::optional<Pinhole> pinhole(const Frame& frame) {
@@ -43,13 +43,13 @@ std::optional<Pinhole> pinhole(const Frame& frame) {
   p.c_fx = (p.cw * 0.5) / std::tan(frame.model.color_hfov_deg * kPi / 360.0);
   p.d_fx = (p.dw * 0.5) / std::tan(frame.model.depth_hfov_deg * kPi / 360.0);
   p.d_fy = (p.dh * 0.5) / std::tan(frame.model.depth_vfov_deg * kPi / 360.0);
-  if (frame.base_from_depth) p.color_from_depth = srf_engine::tfmath::compose(srf_engine::tfmath::inverse(frame.base_from_camera), *frame.base_from_depth);
+  if (frame.base_from_depth) p.color_from_depth = srf_engine::math::compose(srf_engine::math::inverse(frame.base_from_camera), *frame.base_from_depth);
   return p;
 }
 
 // 컬러 화소 (u, v) 를 컬러 광학 z 깊이에 둔 점 → 깊이 영상 화소 (렌즈 사이 15 mm 시차 포함)
 std::array<double, 2> depth_pixel_of(const Pinhole& p, double u, double v, double z) {
-  const auto d = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(p.color_from_depth),
+  const auto d = srf_engine::math::apply(srf_engine::math::inverse(p.color_from_depth),
                                     srf_engine::msgs::Vector3{(u - p.cw * 0.5) * z / p.c_fx, (v - p.ch * 0.5) * z / p.c_fx, z});
   return {p.dw * 0.5 + p.d_fx * d.x / d.z, p.dh * 0.5 + p.d_fy * d.y / d.z};
 }
@@ -75,7 +75,7 @@ std::vector<double> depths_in(const Frame& frame, const Pinhole& p, const std::a
       const std::size_t at = static_cast<std::size_t>(y) * static_cast<std::size_t>(p.step) + static_cast<std::size_t>(x) * 2;
       const double z = (frame.depth.data[at] | (frame.depth.data[at + 1] << 8)) / 1000.0;
       if (z <= 0.0) continue;
-      const auto c = srf_engine::tfmath::apply(p.color_from_depth, srf_engine::msgs::Vector3{(x - p.dw * 0.5) * z / p.d_fx, (y - p.dh * 0.5) * z / p.d_fy, z});
+      const auto c = srf_engine::math::apply(p.color_from_depth, srf_engine::msgs::Vector3{(x - p.dw * 0.5) * z / p.d_fx, (y - p.dh * 0.5) * z / p.d_fy, z});
       if (c.z < 0.10 || c.z > 2.5) continue;
       const double u = p.cw * 0.5 + p.c_fx * c.x / c.z, v = p.ch * 0.5 + p.c_fx * c.y / c.z;
       if (u >= x0 + mx && u <= x1 - mx && v >= y0 + my && v <= y1 - my) out.push_back(c.z);
@@ -87,7 +87,7 @@ std::vector<double> depths_in(const Frame& frame, const Pinhole& p, const std::a
 
 srf_engine::msgs::Vector3 ray_point(const Frame& frame, const Pinhole& p, double u, double v, double z) {
   const srf_engine::msgs::Vector3 optical{(u - p.cw * 0.5) * z / p.c_fx, (v - p.ch * 0.5) * z / p.c_fx, z};
-  return srf_engine::tfmath::apply(frame.base_from_camera, optical);
+  return srf_engine::math::apply(frame.base_from_camera, optical);
 }
 
 // 16UC1 깊이 영상 → mm 배열
@@ -244,7 +244,7 @@ Cloud segment(const std::vector<std::uint16_t>& depth_mm, const DepthCamera& cam
       const double z = depth_mm[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)] / 1000.0;
       if (z < 0.10 || z > 2.5) continue;
       const srf_engine::msgs::Vector3 optical{(x - camera.cx) * z / camera.fx, (y - camera.cy) * z / camera.fy, z};
-      const auto p = srf_engine::tfmath::apply(base_from_optical, optical);
+      const auto p = srf_engine::math::apply(base_from_optical, optical);
       const std::size_t i = static_cast<std::size_t>(y - y0) * static_cast<std::size_t>(cw) + static_cast<std::size_t>(x - x0);
       point[i] = p;
       solid[i] = p.z - floor_z >= kMinHeight && p.z - floor_z <= max_height && p.z < top_z;
@@ -459,7 +459,7 @@ std::optional<srf_engine::msgs::Vector3> locate_point(const Frame& frame, const 
 
 std::optional<std::array<double, 2>> project(const Frame& frame, const srf_engine::msgs::Vector3& base_point) {
   if (frame.color.width == 0 || frame.color.height == 0) return std::nullopt;
-  const auto p = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(frame.base_from_camera), base_point);  // 광학 좌표 (+z 앞)
+  const auto p = srf_engine::math::apply(srf_engine::math::inverse(frame.base_from_camera), base_point);  // 광학 좌표 (+z 앞)
   if (p.z <= 1e-3) return std::nullopt;
   const double cw = frame.color.width, ch = frame.color.height;
   const double f = (cw * 0.5) / std::tan(frame.model.color_hfov_deg * kPi / 360.0);
@@ -470,7 +470,7 @@ std::optional<std::array<double, 2>> project(const Frame& frame, const srf_engin
 std::optional<std::array<double, 2>> project_depth(const Frame& frame, const srf_engine::msgs::Vector3& base_point) {
   const auto p = pinhole(frame);
   if (!p) return std::nullopt;
-  const auto o = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(frame.base_from_depth.value_or(frame.base_from_camera)), base_point);
+  const auto o = srf_engine::math::apply(srf_engine::math::inverse(frame.base_from_depth.value_or(frame.base_from_camera)), base_point);
   if (o.z <= 1e-3) return std::nullopt;
   const double u = p->dw * 0.5 + p->d_fx * o.x / o.z, v = p->dh * 0.5 + p->d_fy * o.y / o.z;
   return std::array<double, 2>{u / p->dw * 1000.0, v / p->dh * 1000.0};
@@ -487,7 +487,7 @@ int points_near(const Frame& frame, const std::vector<Polygon>& mask, const srf_
     for (int x = 0; x < p->dw; x += 2) {
       const double z = mm[static_cast<std::size_t>(y) * static_cast<std::size_t>(p->dw) + static_cast<std::size_t>(x)] * 0.001;
       if (z < 0.10 || z > 2.5) continue;
-      const auto q = srf_engine::tfmath::apply(base_from_optical, srf_engine::msgs::Vector3{(x - p->dw * 0.5) * z / p->d_fx, (y - p->dh * 0.5) * z / p->d_fy, z});
+      const auto q = srf_engine::math::apply(base_from_optical, srf_engine::msgs::Vector3{(x - p->dw * 0.5) * z / p->d_fx, (y - p->dh * 0.5) * z / p->d_fy, z});
       n += std::hypot(q.x - center.x, q.y - center.y, q.z - center.z) <= radius;
     }
   return n;
@@ -498,9 +498,9 @@ std::vector<bool> seen_through(const Frame& frame, const std::vector<srf_engine:
   const auto p = pinhole(frame);
   if (!p) return out;
   const auto mm = depth_mm_of(frame, *p);
-  const auto optical_from_base = srf_engine::tfmath::inverse(frame.base_from_depth.value_or(frame.base_from_camera));
+  const auto optical_from_base = srf_engine::math::inverse(frame.base_from_depth.value_or(frame.base_from_camera));
   for (std::size_t i = 0; i < base_points.size(); ++i) {
-    const auto o = srf_engine::tfmath::apply(optical_from_base, base_points[i]);
+    const auto o = srf_engine::math::apply(optical_from_base, base_points[i]);
     if (o.z < 0.15) continue;  // 카메라 뒤 · 너무 가깝다
     const int x = static_cast<int>(std::lround(p->dw * 0.5 + p->d_fx * o.x / o.z - 0.5)), y = static_cast<int>(std::lround(p->dh * 0.5 + p->d_fy * o.y / o.z - 0.5));
     if (x < 2 || y < 2 || x >= p->dw - 2 || y >= p->dh - 2) continue;
@@ -516,7 +516,7 @@ std::optional<srf_engine::msgs::Vector3> floor_point(const Frame& frame, double 
   const double f = (cw * 0.5) / std::tan(frame.model.color_hfov_deg * kPi / 360.0);
   const srf_engine::msgs::Vector3 optical{(u / 1000.0 * cw - cw * 0.5) / f, (v / 1000.0 * ch - ch * 0.5) / f, 1.0};
   const auto& origin = frame.base_from_camera.translation;
-  const auto ahead = srf_engine::tfmath::apply(frame.base_from_camera, optical);
+  const auto ahead = srf_engine::math::apply(frame.base_from_camera, optical);
   const double dx = ahead.x - origin.x, dy = ahead.y - origin.y, dz = ahead.z - origin.z;
   if (dz > -1e-3) return std::nullopt;  // 바닥을 향하지 않는다
   const double t = (height - origin.z) / dz;

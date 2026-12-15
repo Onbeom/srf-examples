@@ -6,8 +6,8 @@
 
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/tf/tf.hpp"
-#include "srf_engine/tf/tf_topics.hpp"
+#include "srf_tf/buffer.hpp"
+#include "srf_tf/tf_topics.hpp"
 
 namespace srf_default_ws {
 
@@ -41,8 +41,8 @@ class GraspDetectorNode final : public srf_engine::Node {
   bool color_seen_ = false;
   bool depth_seen_ = false;
 
-  srf_engine::Buffer tf_buffer_;
-  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
+  srf_tf::Buffer tf_buffer_;
+  std::unique_ptr<srf_tf::TransformListener> tf_listener_;
 
   double last_log_ = 0.0;
   bool warned_tf_ = false;

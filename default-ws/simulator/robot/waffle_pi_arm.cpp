@@ -9,14 +9,14 @@
 #include <utility>
 #include <vector>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 #include "robot/urdf_robot_visualizer.hpp"
 
 namespace srf_default_ws::sim {
 
 namespace msgs = srf_engine::msgs;
-namespace tfmath = srf_engine::tfmath;
+namespace math = srf_engine::math;
 
 namespace {
 
@@ -425,7 +425,7 @@ void WafflePiArm::sample_imu(double time, double imu_dt) {
   msgs::Imu imu;
   imu.header.stamp = time;
   imu.header.frame_id = "imu_link";
-  imu.orientation = tfmath::from_yaw(pose.theta);
+  imu.orientation = math::from_yaw(pose.theta);
   imu.angular_velocity = {0.0, 0.0, true_angular};
   imu.linear_acceleration = {forward_accel, lateral_accel, gravity};
   if (imu_callback_) {

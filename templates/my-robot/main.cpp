@@ -17,7 +17,7 @@
 #include "srf_engine/app.hpp"
 #include "srf_nav/nodes/velocity_smoother.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
-#include "srf_engine/tf/tf_topics.hpp"
+#include "srf_tf/tf_topics.hpp"
 
 namespace {
 
@@ -78,8 +78,8 @@ class Base final : public srf_engine::Node {
     odom_.publish(odom);
   }
 
-  srf_engine::TransformBroadcaster tf_;
-  srf_engine::StaticTransformBroadcaster static_tf_;
+  srf_tf::TransformBroadcaster tf_;
+  srf_tf::StaticTransformBroadcaster static_tf_;
   srf_engine::Subscription<srf_engine::msgs::Twist> cmd_vel_;
   srf_engine::Publisher<srf_engine::msgs::Odometry> odom_;
   srf_engine::Timer timer_;

@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <limits>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 SRF_TEST(mission_parse_command) {
   using srf_recycling_ws::parse_command;
@@ -165,7 +165,7 @@ SRF_TEST(mission_visual_servo_step) {
   constexpr double kPi = 3.14159265358979323846;
   srf_engine::msgs::Transform cam;  // link5 → camera_color_optical_frame (URDF 대략: 앞 4 cm · 위 7 cm, 30° 숙임)
   cam.translation = {0.043, 0.0175, 0.071};
-  cam.rotation = srf_engine::tfmath::multiply(srf_engine::tfmath::from_rpy(0.0, kPi / 6.0, 0.0), srf_engine::tfmath::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
+  cam.rotation = srf_engine::math::multiply(srf_engine::math::from_rpy(0.0, kPi / 6.0, 0.0), srf_engine::math::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
   const std::array<double, 2> ray{0.05, 0.25};  // + 는 화면 가운데보다 조금 오른쪽 아래
   const double floor_z = -0.01;
   for (const auto& obj : {srf_engine::msgs::Point{0.40, 0.10, 0.03}, srf_engine::msgs::Point{0.30, -0.25, 0.03}, srf_engine::msgs::Point{0.90, 0.05, 0.03}}) {
@@ -198,7 +198,7 @@ SRF_TEST(mission_drive_track_joint1) {
   constexpr double kPi = 3.14159265358979323846;
   srf_engine::msgs::Transform cam;  // mission_visual_servo_step 과 같은 카메라
   cam.translation = {0.043, 0.0175, 0.071};
-  cam.rotation = srf_engine::tfmath::multiply(srf_engine::tfmath::from_rpy(0.0, kPi / 6.0, 0.0), srf_engine::tfmath::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
+  cam.rotation = srf_engine::math::multiply(srf_engine::math::from_rpy(0.0, kPi / 6.0, 0.0), srf_engine::math::from_rpy(-kPi / 2.0, 0.0, -kPi / 2.0));
   const std::array<double, 2> ray{0.05, 0.25};
   for (const auto& obj : {srf_engine::msgs::Point{0.6, 0.3, 0.03}, srf_engine::msgs::Point{0.5, -0.4, 0.03}}) {
     std::array<double, 4> q{-0.0522, -2.0693, 1.5278, 0.6381};  // cruise (manipulator.json)

@@ -15,7 +15,7 @@
 
 #include "srf_engine/control/controller_manager.hpp"
 #include "srf_engine/msgs.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 #include "srf_engine/util/base64.hpp"
 #include "srf_engine/util/json.hpp"
@@ -244,7 +244,7 @@ LlmInput::LlmInput(srf_engine::Context& context, std::string ollama_url, std::st
         std::lock_guard<std::mutex> lock(odom_mutex_);
         odom_x_ = message.pose.pose.position.x;
         odom_y_ = message.pose.pose.position.y;
-        odom_yaw_ = srf_engine::tfmath::yaw_of(message.pose.pose.orientation);
+        odom_yaw_ = srf_engine::math::yaw_of(message.pose.pose.orientation);
         odom_seen_ = true;
       });
   const auto bind_action_status = [this](const std::string& topic,

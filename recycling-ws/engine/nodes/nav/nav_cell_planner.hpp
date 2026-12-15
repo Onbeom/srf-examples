@@ -10,8 +10,8 @@
 #include "srf_engine/msgs.hpp"
 #include "srf_nav/msgs.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/tf/tf.hpp"
-#include "srf_engine/tf/tf_topics.hpp"
+#include "srf_tf/buffer.hpp"
+#include "srf_tf/tf_topics.hpp"
 
 // 셀 사이 이동 계획 (documents/strategy-2v.md): 지도 구역 kind=cell (네모 칸) · kind=gate (셀 테두리를 걸친 경유 구역).
 //   게이트는 로봇이 들어갈 문이 아니라 "여기를 지나라" 는 표시다: 목표까지 어느 셀·게이트를 지날지 정하고 (Dijkstra)
@@ -59,8 +59,8 @@ class NavCellPlanner final : public srf_engine::Node {
                                           srf_nav::ComputePathThroughPosesResult>;
   std::unique_ptr<ComputeClient> compute_;
 
-  srf_engine::Buffer tf_buffer_;
-  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
+  srf_tf::Buffer tf_buffer_;
+  std::unique_ptr<srf_tf::TransformListener> tf_listener_;
   srf_engine::Subscription<srf_engine::msgs::MapMarkers> markers_subscription_;
   // 예상 경로 (preview) 도 planner_server 가 plan (latched) 으로 내보낸다 → 지도에 "Nav2 마지막 경로" 로 남는다.
   //   preview 전 plan 을 기억했다가 끝나면 되돌린다 (없었으면 빈 경로)

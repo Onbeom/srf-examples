@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws::detector {
 
@@ -73,7 +73,7 @@ srf_engine::msgs::MapMarker map_marker(const Mark& m) {
   marker.owner = "object_detector";
   marker.persistent = false;  // 지도 파일에는 저장하지 않는다
   marker.pose.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
-  marker.pose.orientation = srf_engine::tfmath::from_yaw(m.yaw);
+  marker.pose.orientation = srf_engine::math::from_yaw(m.yaw);
   marker.scale = m.scale;
   // 지도 색 (viz markers.js properties.color): 캔 빨강 · 페트 하늘 · 종이 주황 · 박스 갈색 · 기억 보라 — 사람이 그은 셀·게이트와 구별
   const char* color = !m.name.empty() ? "#b48cff" : m.category == "can" ? "#ff5a5a" : m.category == "pet" ? "#50dce6" : m.category == "paper" ? "#e6a05a" : "#aa825f";

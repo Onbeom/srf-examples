@@ -46,7 +46,7 @@ srf_engine::Json box_json(const std::array<double, 4>& b) { return numbers({b[0]
 
 ObjectDetector::ObjectDetector(srf_engine::Context& context, Options options)
     : Node(context, "object_detector"), options_(std::move(options)), gripper_mask_(options_.gripper_mask_path) {
-  tf_listener_ = std::make_unique<srf_engine::TransformListener>(tf_buffer_, *this);
+  tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   // 쓸 서버 · 모델: model.json 이 있으면 그것 (viz 에서 고른 것 — 다시 켜도 그대로. 서버에 기본 모델이 없다 — 주소 끝 /detect/<모델>)
   default_base_ = server_base(options_.detect_url);
   {
@@ -388,7 +388,7 @@ void ObjectDetector::shape_loop() {
       continue;  // 영상 시각 TF 가 아직 없다 — 다음 장에
     }
     const auto& map_from_base = *frame.map_from_base;
-    const auto cam = srf_engine::tfmath::apply(map_from_base, srf_engine::msgs::Point{frame.base_from_camera.translation.x, frame.base_from_camera.translation.y, frame.base_from_camera.translation.z});
+    const auto cam = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{frame.base_from_camera.translation.x, frame.base_from_camera.translation.y, frame.base_from_camera.translation.z});
     {  // 새로 잴 마커: 모은 점을 비운다 (자리는 둔다 — 가까운 새 덩어리를 이어받을 기준)
       std::lock_guard<std::mutex> lock(shape_class_mutex_);
       for (auto& m : shapes)
@@ -433,14 +433,14 @@ void ObjectDetector::shape_loop() {
         note(f, "손에 든 것", -1);
         continue;
       }
-      const auto center = srf_engine::tfmath::apply(map_from_base, srf_engine::msgs::Point{f.center.x, f.center.y, f.center.z});
+      const auto center = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{f.center.x, f.center.y, f.center.z});
       if (map && !detector::on_floor(*map, center.x, center.y)) {  // 벽 속
         note(f, "벽 속", -1);
         continue;
       }
       // 회수통 구역 + 8 cm (회수통 테두리 · 바깥 벽은 구역 밖에 걸친다)
       if (std::any_of(bins.begin(), bins.end(), [&](const auto& z) {
-            const double yaw = srf_engine::tfmath::yaw_of(z.pose.orientation), dx = center.x - z.pose.position.x, dy = center.y - z.pose.position.y;
+            const double yaw = srf_engine::math::yaw_of(z.pose.orientation), dx = center.x - z.pose.position.x, dy = center.y - z.pose.position.y;
             return std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) <= z.size.x / 2.0 + 0.08 && std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) <= z.size.y / 2.0 + 0.08;
           })) {
         note(f, "회수통 둘레", -1);
@@ -449,7 +449,7 @@ void ObjectDetector::shape_loop() {
       std::vector<std::tuple<int, int, int>> keys;
       int walls = 0;
       for (const auto& p : f.points) {
-        const auto q = srf_engine::tfmath::apply(map_from_base, srf_engine::msgs::Point{p.x, p.y, p.z});
+        const auto q = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{p.x, p.y, p.z});
         walls += map && detector::near_blocked(*map, q.x, q.y, cfg.wall_margin_m);
         keys.push_back(key(q));
       }
@@ -497,7 +497,7 @@ void ObjectDetector::shape_loop() {
           std::lock_guard<std::mutex> lock(shape_class_mutex_);
           const bool lost = !shape_lock_.empty() && std::none_of(shapes.begin(), shapes.end(), [&](const Shape& o) { return name_of(o) == shape_lock_; });
           // 예전 lock on 상자 (긴 축 방향, 여유 3 cm) 와 겹치거나 가운데가 15 cm 안이면 같은 물체
-          const double ly = srf_engine::tfmath::yaw_of(shape_lock_at_.orientation), dx = center.x - shape_lock_at_.position.x, dy = center.y - shape_lock_at_.position.y;
+          const double ly = srf_engine::math::yaw_of(shape_lock_at_.orientation), dx = center.x - shape_lock_at_.position.x, dy = center.y - shape_lock_at_.position.y;
           const bool inside = std::abs(std::cos(ly) * dx + std::sin(ly) * dy) <= shape_lock_size_.x / 2 + 0.03 + f.footprint[1] / 2 &&
                               std::abs(-std::sin(ly) * dx + std::cos(ly) * dy) <= shape_lock_size_.y / 2 + 0.03 + f.footprint[0] / 2;
           if (lost && (inside || std::hypot(dx, dy) < 0.15)) {
@@ -523,12 +523,12 @@ void ObjectDetector::shape_loop() {
     }
     // 지운 칸 (움직인 물체가 떠난 자리 — 안 지우면 지나간 길만큼 마커가 길게 번진다): 지금 깊이가 그 칸 뒤까지 비어 보이면 뺀다
     {
-      const auto base_from_map = srf_engine::tfmath::inverse(map_from_base);
+      const auto base_from_map = srf_engine::math::inverse(map_from_base);
       for (std::size_t k = 0; k < shapes.size(); ++k) {
         std::vector<std::tuple<int, int, int>> ks(shapes[k].cells.begin(), shapes[k].cells.end());
         std::vector<srf_engine::msgs::Vector3> pts;
         for (const auto& c : ks) {
-          const auto q = srf_engine::tfmath::apply(base_from_map, srf_engine::msgs::Point{(std::get<0>(c) + 0.5) * kCell, (std::get<1>(c) + 0.5) * kCell, (std::get<2>(c) + 0.5) * kCell});
+          const auto q = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{(std::get<0>(c) + 0.5) * kCell, (std::get<1>(c) + 0.5) * kCell, (std::get<2>(c) + 0.5) * kCell});
           pts.push_back({q.x, q.y, q.z});
         }
         const auto free = detector::seen_through(frame, pts, 0.06);
@@ -546,14 +546,14 @@ void ObjectDetector::shape_loop() {
     std::vector<std::string> gone;
     // 몸 안 마커: 상자 네 모서리가 다 로봇 몸 (Nav2 footprint, base_link xy = base_footprint xy) 안에 들면 지운다 — 몸 아래 물체는 없다.
     //   카메라 40 cm 안 · 깊이 0 (손가락 그림자) 이라 위 두 규칙이 못 지운 몸 위 마커 (사용자 2026-12-14). 몸에 붙은 물체는 상자가 몸 밖으로 나와 남는다
-    const auto base_from_map_now = srf_engine::tfmath::inverse(map_from_base);
+    const auto base_from_map_now = srf_engine::math::inverse(map_from_base);
     const auto inside_body = [&](const Shape& s) {
       // engine.cpp footprint 그대로 — 3 cm 줄였더니 몸 위 마커 (앞 끝 5.9 cm · 옆 12.6 cm) 가 안 걸렸다 (2026-12-14). 몸에 붙은 진짜 물체는 몸보다 커서 통째로 들 수 없다
       constexpr double kFront = 0.069, kBack = -0.197, kSide = 0.133;
       const double c = std::cos(s.yaw), sn = std::sin(s.yaw);
       for (const auto& [u, v] : {std::pair{1, 1}, std::pair{1, -1}, std::pair{-1, -1}, std::pair{-1, 1}}) {
         const double dx = u * s.scale.x / 2, dy = v * s.scale.y / 2;
-        const auto q = srf_engine::tfmath::apply(base_from_map_now, srf_engine::msgs::Point{s.at.x + dx * c - dy * sn, s.at.y + dx * sn + dy * c, s.at.z});
+        const auto q = srf_engine::math::apply(base_from_map_now, srf_engine::msgs::Point{s.at.x + dx * c - dy * sn, s.at.y + dx * sn + dy * c, s.at.z});
         if (q.x > kFront || q.x < kBack || std::abs(q.y) > kSide) return false;
       }
       return true;
@@ -566,7 +566,7 @@ void ObjectDetector::shape_loop() {
         continue;
       }
       if (k < matched.size() && matched[k] && !shapes[k].cells.empty()) continue;
-      const auto base = srf_engine::tfmath::apply(srf_engine::tfmath::inverse(map_from_base), srf_engine::msgs::Point{shapes[k].at.x, shapes[k].at.y, shapes[k].at.z});
+      const auto base = srf_engine::math::apply(srf_engine::math::inverse(map_from_base), srf_engine::msgs::Point{shapes[k].at.x, shapes[k].at.y, shapes[k].at.z});
       const auto uv = detector::project(frame, srf_engine::msgs::Vector3{base.x, base.y, base.z});
       // 카메라 40 cm 안은 "못 봤다" 로 지우지 않는다 — 다가가 선 물체 (22 cm) 는 그리퍼 마스크 · 화각에 깊이가 가려 1.5 s 만에 지워졌고,
       //   바로 다음 종류 확인이 "형태 마커가 없다" 로 4 번 실패했다 (seed 42, 2026-12-13). 떠난 물체는 깊이로 비어 보이는 칸 지우기가 맡는다
@@ -629,7 +629,7 @@ void ObjectDetector::shape_loop() {
         std::lock_guard<std::mutex> lock(shape_class_mutex_);
         srf_engine::msgs::Pose at;
         at.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
-        at.orientation = srf_engine::tfmath::from_yaw(m.yaw);
+        at.orientation = srf_engine::math::from_yaw(m.yaw);
         shape_at_[name_of(m)] = {at, m.scale};
         if (!shape_votes_.count(name_of(m)) && name_of(m) != shape_lock_) hidden[m.id] = "YOLO 안 겹침";
       }
@@ -640,7 +640,7 @@ void ObjectDetector::shape_loop() {
       marker.owner = "object_detector";
       marker.persistent = false;
       marker.pose.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
-      marker.pose.orientation = srf_engine::tfmath::from_yaw(m.yaw);
+      marker.pose.orientation = srf_engine::math::from_yaw(m.yaw);
       marker.scale = m.scale;
       const auto mm = [](double v) { return std::to_string(std::round(v * 1000.0) / 1000.0).substr(0, 5); };
       const std::size_t views = m.views.size();
@@ -1084,7 +1084,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
   if (!frame.map_from_base) return result;  // 지도 TF 가 아직 없다 (SLAM 시작 직후)
   const srf_engine::msgs::Transform map_from_base = *frame.map_from_base;  // 찍은 때 TF 묶음 (보낼 때 찍어 둔 것)
   const srf_engine::msgs::Vector3 tcp = frame.tcp.value_or(srf_engine::msgs::Vector3{0.0, 0.0, 10.0});
-  const double base_yaw = srf_engine::tfmath::yaw_of(map_from_base.rotation);
+  const double base_yaw = srf_engine::math::yaw_of(map_from_base.rotation);
   std::vector<srf_engine::msgs::MapZone> bins, cells;
   std::optional<srf_engine::msgs::OccupancyGrid> map;
   {
@@ -1100,13 +1100,13 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
     if (map && !detector::on_floor(*map, x, y)) return true;
     // cell 둘레 25 cm 까지는 둔다 — 회수통 앞 (cell 밖 · 벽 안) 으로 밀려난 물품까지 버려 못 찾았다 (seed 4)
     return !cells.empty() && std::none_of(cells.begin(), cells.end(), [&](const auto& z) {
-      const double yaw = srf_engine::tfmath::yaw_of(z.pose.orientation), dx = x - z.pose.position.x, dy = y - z.pose.position.y;
+      const double yaw = srf_engine::math::yaw_of(z.pose.orientation), dx = x - z.pose.position.x, dy = y - z.pose.position.y;
       const double u = std::cos(yaw) * dx + std::sin(yaw) * dy, v = -std::sin(yaw) * dx + std::cos(yaw) * dy;
       return std::abs(u) <= z.size.x / 2.0 + 0.25 && std::abs(v) <= z.size.y / 2.0 + 0.25;
     });
   };
   const auto to_map = [&](Sighting& s) {
-    const auto p = srf_engine::tfmath::apply(map_from_base, srf_engine::msgs::Point{s.at.x, s.at.y, s.at.z});
+    const auto p = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{s.at.x, s.at.y, s.at.z});
     s.at = {p.x, p.y, s.at.z};
     s.yaw += base_yaw;
   };
@@ -1155,7 +1155,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
       double near = 1e9;
       for (const auto& [name, at] : shape_at_) {
         const auto& [pose, scale] = at;
-        const double yaw = srf_engine::tfmath::yaw_of(pose.orientation), dx = s.at.x - pose.position.x, dy = s.at.y - pose.position.y;
+        const double yaw = srf_engine::math::yaw_of(pose.orientation), dx = s.at.x - pose.position.x, dy = s.at.y - pose.position.y;
         if (std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) > scale.x / 2 + 0.03 || std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) > scale.y / 2 + 0.03) continue;
         if (const double d = std::hypot(dx, dy); d < near) near = d, best = &name;
       }
@@ -1182,7 +1182,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
       }
     }
   }
-  const auto base_from_map = srf_engine::tfmath::inverse(map_from_base);
+  const auto base_from_map = srf_engine::math::inverse(map_from_base);
   const auto camera = frame.base_from_camera.translation;
   std::lock_guard<std::mutex> guard(marks_mutex_);
   std::vector<std::string> off;  // 이미 올린 것 중 지도 밖 · 벽 속 (지도를 바꿨다 · 밀려 나갔다) · 로봇 몸 자리 → 지운다
@@ -1190,7 +1190,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
     if (!marks_[k].name.empty()) continue;  // 기억 마커는 자동으로 지우지 않는다
     // 몸이 지금 그 자리에 있으면 거기 물체는 없다 (밀어냈거나 헛것). 카메라 0.3 m 안 · 화면 밖이라 아래 놓침으로는 영영 안 지워졌다
     //   (실기 2026-12-09: 로봇 밑에 박스 마커가 남았다 — 사용자 "앞에 박스도 없는데 박스가 마커에 있네")
-    const auto b = srf_engine::tfmath::apply(base_from_map, marks_[k].at);
+    const auto b = srf_engine::math::apply(base_from_map, marks_[k].at);
     const bool under_robot = b.x > -0.217 && b.x < 0.09 && std::abs(b.y) < 0.16;
     // depth 로 박스만 한 박스 검출 15 cm 안의 물품 마커는 박스 위 헛것
     const bool on_solid_box = marks_[k].category != "obstacle" && std::any_of(keep.begin(), keep.end(), [&](const Sighting& s) {
@@ -1207,7 +1207,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
   const double focal = 1000.0 / (2.0 * std::tan(options_.camera.color_hfov_deg * kDeg / 2.0));  // m/거리 → 화면 가로 (0~1000)
   auto changes = detector::merge_marks(marks_, next_mark_id_, keep, [&](const detector::Mark& m) {
     // 보여야 할 자리: 화면 안 (가장자리 6 % 빼고) · 카메라에서 0.3 ~ 1.2 m (박스는 커서 2.0 m) · 그리퍼 마스크에 안 가림
-    const auto p = srf_engine::tfmath::apply(base_from_map, srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z});
+    const auto p = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z});
     const double distance = std::hypot(p.x - camera.x, p.y - camera.y);
     const bool box = m.category == "obstacle";
     const auto at = detector::project(frame, srf_engine::msgs::Vector3{p.x, p.y, p.z});

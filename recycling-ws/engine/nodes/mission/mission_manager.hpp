@@ -28,8 +28,8 @@
 #include "srf_engine/net/rpc_codec.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_manipulation/nodes/move_group.hpp"
-#include "srf_engine/tf/tf.hpp"
-#include "srf_engine/tf/tf_topics.hpp"
+#include "srf_tf/buffer.hpp"
+#include "srf_tf/tf_topics.hpp"
 #include "srf_engine/util/json.hpp"
 
 // 분리수거 미션 노드 (documents/strategy-2v.md):
@@ -306,8 +306,8 @@ class MissionManager final : public srf_engine::Node {
   std::chrono::steady_clock::time_point joints_at_{};  // 마지막 joint_states (mutex_) — 끊겼다 다시 오면 OpenCR 가 다시 켜진 것 → 수납
   MissionPolicy pol_;      // 지금 명령의 정책 (run() 이 명령마다 artifacts/configs/policy/mission/<이름>.yaml 에서 다시 읽는다)
   std::vector<std::pair<srf_engine::msgs::Point, int>> pushed_at_;  // 쓸어 본 자리 (map) · 횟수 — 같은 자리가 또 막히면 그만
-  srf_engine::Buffer tf_buffer_;
-  std::unique_ptr<srf_engine::TransformListener> tf_listener_;
+  srf_tf::Buffer tf_buffer_;
+  std::unique_ptr<srf_tf::TransformListener> tf_listener_;
   srf_engine::Subscription<srf_engine::msgs::MapMarkers> markers_subscription_;
   srf_engine::Subscription<srf_engine::msgs::String> seen_subscription_;
   srf_engine::Subscription<srf_engine::msgs::String> tracks_subscription_, held_subscription_, shapes_subscription_;

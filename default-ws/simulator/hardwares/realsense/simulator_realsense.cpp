@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 namespace srf_default_ws::sim {
 
@@ -138,7 +138,7 @@ void SimulatorRealSense::render(double time) {
       inside = visual.radius > 0.0 &&
                std::hypot(camera_x - vx, camera_y - vy) < visual.radius;
     } else {
-      const double yaw = srf_engine::tfmath::yaw_of(visual.transform.rotation);
+      const double yaw = srf_engine::math::yaw_of(visual.transform.rotation);
       const double c = std::cos(yaw);
       const double s = std::sin(yaw);
       const double local_x = c * (camera_x - vx) + s * (camera_y - vy);
@@ -223,7 +223,7 @@ void SimulatorRealSense::render(double time) {
           hit = std::isfinite(t) && t > 0.0;
           half_z = visual.length * 0.5;
         } else {
-          const double yaw = srf_engine::tfmath::yaw_of(visual.transform.rotation);
+          const double yaw = srf_engine::math::yaw_of(visual.transform.rotation);
           hit = ray_box_2d(vx, vy, yaw, visual.size[0], visual.size[1], camera_x,
                            camera_y, dx, dy, t);
           half_z = visual.size[2] * 0.5;

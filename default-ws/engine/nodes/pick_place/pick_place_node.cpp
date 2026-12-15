@@ -14,7 +14,7 @@
 
 #include "srf_engine/control/controller_manager.hpp"
 #include "srf_engine/msgs.hpp"
-#include "srf_engine/tf/math.hpp"
+#include "srf_engine/math.hpp"
 
 #include "srf_engine/util/json.hpp"
 #include "srf_engine/util/strings.hpp"
@@ -83,7 +83,7 @@ PickPlaceNode::PickPlaceNode(srf_engine::Context& context, std::string objects_t
         std::lock_guard<std::mutex> lock(odom_mutex_);
         odom_x_ = message.pose.pose.position.x;
         odom_y_ = message.pose.pose.position.y;
-        odom_yaw_ = srf_engine::tfmath::yaw_of(message.pose.pose.orientation);
+        odom_yaw_ = srf_engine::math::yaw_of(message.pose.pose.orientation);
         odom_seen_ = true;
       });
   create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
@@ -238,7 +238,7 @@ bool PickPlaceNode::move_to(std::uint64_t id, const std::string& stage,
   goal.target_pose.pose.position = {x, y, z};
   const double yaw = std::atan2(y, x + 0.08);  // joint1 축 기준
   goal.target_pose.pose.orientation =
-      srf_engine::tfmath::from_rpy(0.0, pitch_deg * kPi / 180.0, yaw);
+      srf_engine::math::from_rpy(0.0, pitch_deg * kPi / 180.0, yaw);
   goal.cartesian = false;  // joint-space: 카메라/차체에 막히는 직선 계획을 피한다
   goal.plan_only = false;
   goal.grip = grip_m;
@@ -508,7 +508,7 @@ bool PickPlaceNode::navigate_to_puck(std::uint64_t id, std::string& error) {
   goal.pose.header = srf_engine::msgs::Header{now(), "odom"};
   goal.pose.pose.position = {goal_x, goal_y, 0.0};
   goal.pose.pose.orientation =
-      srf_engine::tfmath::from_yaw(std::atan2(oy - goal_y, ox - goal_x));
+      srf_engine::math::from_yaw(std::atan2(oy - goal_y, ox - goal_x));
   publish_status(id, "navigating", fields({{"goal", xy(goal_x, goal_y)}}));
   try {
     const auto handle = nav_->send_goal(
