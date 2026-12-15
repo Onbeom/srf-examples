@@ -2,9 +2,9 @@
 #include <vector>
 
 #include "srf_engine/msgs.hpp"
-#include "srf_nav/nodes/controller_server.hpp"
+#include "srf_nav/nodes/controller_server_node.hpp"
 #include "srf_nav/controllers/controller.hpp"
-#include "srf_nav/nodes/costmap.hpp"
+#include "srf_nav/nodes/costmap_node.hpp"
 
 #include "nodes/rl_nav/rl_nav_controller.hpp"
 
@@ -41,7 +41,7 @@ SRF_TEST(rl_nav_plugin_publishes_status_and_diagnostics) {
   srf_nav::ControllerRegistry registry = srf_nav::builtin_controllers();
   registry.add("rl_nav_controller::RlNavController",
                [] { return std::make_unique<srf_default_ws::RlNavController>(); });
-  srf_nav::ControllerServer server(
+  srf_nav::ControllerServerNode server(
       context, local, "controller_server",
       {{"controller_plugins", std::vector<std::string>{"FollowPath"}},
        {"FollowPath.plugin", std::string("rl_nav_controller::RlNavController")},

@@ -238,7 +238,7 @@ export function init(host) {
   btn(searchBar, '탐색 경로로 가기', () => goOrder(false), 'primary').title = '지금 로봇 자리에서 탐색 점을 차례로 (검출은 안 켠다 — 미션은 분리수거 탭)';
   section(tools, '이동 시험 (Nav2)');
   const cellMove = group(tools);
-  btn(cellMove, '멈춤', () => { host.cancelNavigation(); void host.rpc('nav_cell/cancel', {}).catch(() => {}); setLevel(status, 'Nav2 멈춤'); }, 'danger');
+  btn(cellMove, '멈춤', () => { void host.rpc('nav/cancel').catch(() => {}); void host.rpc('nav_cell/cancel', {}).catch(() => {}); setLevel(status, 'Nav2 멈춤'); }, 'danger');
   btn(cellMove, '목표 찍기', () => startPick({ pose: TARGET })).title = '지도에서 갈 자리 클릭 → 바라볼 쪽 클릭 → nav_cell_planner 가 셀·게이트로 길을 계산 (점선)';
   btn(cellMove, '셀 경로로 가기', () => goCells(), 'primary').title = '찍은 목표로: 게이트 가운데들 + 목표를 navigate_through_poses 로';
   btn(cellMove, '목표 예상 경로', () => startPick({ preview: true })).title = '시작 자리 → 바라볼 쪽 → 끝 자리 → 바라볼 쪽 클릭: 셀·게이트를 지나는 nav_cell_planner 가 셀·게이트 길 (분홍 점선) 과 Nav2 예상 경로 (초록) 를 낸다 (로봇은 안 움직인다)';

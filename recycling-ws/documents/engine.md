@@ -87,7 +87,7 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 |---|---|
 | `tools/cross/build-pi.sh` | Runs `./build.sh robot && ./build.sh tools` inside a Docker image (`Dockerfile`, Ubuntu 26.04 + aarch64 toolchain `aarch64.cmake`) → `build-aarch64/srf_recycling_ws_real.stripped`. librealsense2 is fetched once from the Pi's `/usr/local` (source build) into `~/.cache/srf-cross/pi` |
 | `tools/cross/deploy-pi.sh` | Copies the binary · `srf` · `engine/description` · `artifacts/maps` (not overwritten if present) · `artifacts/configs` (not overwritten if the Pi's file is newer) and `run.sh` to `PI_HOST:PI_ROOT/recycling-ws/` |
-| `tools/cross/ship-pak.sh [ref]` | Checks out committed code (`origin/main` by default) separately → cross-build → deploy → restarts the Pi engine and checks that `ObjectDetector: ready` appears in the log |
+| `tools/cross/ship-pak.sh [ref]` | Checks out committed code (`origin/main` by default) separately → cross-build → deploy → restarts the Pi engine and checks that `ObjectDetectorNode: ready` appears in the log |
 
 - Defaults: `PI_HOST=pak`, `PI_ROOT=/home/pak/srf-robot`. The source is mounted at the `PI_ROOT` path inside the container, so the default paths baked into the binary are also correct on the Pi.
 - The Pi's `run.sh` sets `SRF_RECYCLING_WS_DETECT_URL` (default `http://pa200.local:8768/detect`), `SRF_RECYCLING_WS_POLICY_DIR` · `SRF_RECYCLING_WS_CONFIG_DIR` · `SRF_RECYCLING_WS_CALIBRATION_DIR` and runs `./build/srf_recycling_ws_real "$@"`.

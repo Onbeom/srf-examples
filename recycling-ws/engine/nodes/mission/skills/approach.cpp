@@ -9,7 +9,7 @@
 #include <cstdlib>
 
 #include "nodes/detect/object_marks.hpp"
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
@@ -19,7 +19,7 @@ constexpr double kPi = 3.14159265358979323846;
 }  // namespace
 
 // lock on 한 형태 마커 (locked) — 없으면 이름 (wanted) · 가장 가까운 형태 마커
-std::optional<srf_engine::msgs::MapMarker> MissionManager::lock_target(const std::string& wanted) {
+std::optional<srf_engine::msgs::MapMarker> MissionManagerNode::lock_target(const std::string& wanted) {
   std::optional<srf_engine::msgs::MapMarker> best;
   srf_engine::msgs::Point me{};
   try {
@@ -38,7 +38,7 @@ std::optional<srf_engine::msgs::MapMarker> MissionManager::lock_target(const std
 }
 
 // 투명 페트 가운데: 깊이 가운데 (near, base_link) 15 cm 안의 YOLO 페트 검출 상자 가운데 (base_bbox) — 깊이는 끝 조각만 나와 가운데가 8 cm 틀렸다 (사용자 2026-12-14)
-std::optional<srf_engine::msgs::Point> MissionManager::pet_center(const srf_engine::msgs::Point& near) {
+std::optional<srf_engine::msgs::Point> MissionManagerNode::pet_center(const srf_engine::msgs::Point& near) {
   std::lock_guard<std::mutex> lock(mutex_);
   std::optional<srf_engine::msgs::Point> best;
   double best_d = 0.15;
@@ -48,7 +48,7 @@ std::optional<srf_engine::msgs::Point> MissionManager::pet_center(const srf_engi
   return best;
 }
 
-std::optional<detector::FoundObject> MissionManager::live_shape(Handle& handle, int generation, const srf_engine::msgs::Point& near) {
+std::optional<detector::FoundObject> MissionManagerNode::live_shape(Handle& handle, int generation, const srf_engine::msgs::Point& near) {
   // 검출기가 매 장 낸 덩어리 (object_detector/shapes) 중 lock on 한 마커 번호와 같은 것 — 지금 깊이 그대로 (마커는 여러 장을 모아 번질 수 있다:
   //   번진 마커 가운데 15 cm 안에서 찾다가 진짜 덩어리를 못 찾아 마커 값으로 허공을 쥐었다, 사용자 2026-12-13). 번호가 없으면 마커 가까운 것 (30 cm 안)
   std::string locked;
@@ -106,7 +106,7 @@ std::optional<detector::FoundObject> MissionManager::live_shape(Handle& handle, 
   return best;
 }
 
-MissionManager::SkillEnd MissionManager::skill_approach(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_approach(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "approach", "다가가기");
   shape_watch(true);  // 형태 감지를 켜 둔다 — 마커 · 이 장의 덩어리 (지금 깊이) 가 나온다
   srf_engine::msgs::Pose2D robot;
@@ -223,14 +223,14 @@ MissionManager::SkillEnd MissionManager::skill_approach(Handle& handle, int gene
 // 3D lockon 마커 접근 (depth) (바퀴 · 팔 · 카메라, 사용자 2026-12-13): 다가간 뒤부터는 깊이만 본다 (팔은 형태 보기 자세 — 위에서 내려다본다) — lock on 한 형태 마커 (locked) 를 다시 읽으며
 //   그 물체를 쥘 손끝 (쥘 높이 · 그 위 pre_grasp) 에 IK 가 나오고, 누운 것은 긴 축이 몸 앞과 10° 안이 될 때까지 몸을 조금씩 옮긴다 (10 번까지).
 //   한 번: 설 자리 (긴 축 끝, 물체 가운데가 몸 정면 lockon.pick_x_m) 를 새 마커로 다시 구해 → 그쪽으로 돌고 (뒤면 반대로) → 가고 · 물러나고 → 방향을 맞춘다
-MissionManager::SkillEnd MissionManager::skill_approach_fine(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_approach_fine(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "approach_fine", "3D lockon 마커 접근 (depth)");
   shape_watch(true);  // 이 장의 덩어리 (지금 깊이) 가 나와야 한다
   // 접근하는 동안 YOLO 로 종류를 센다 (사용자 2026-12-13): 잴 때마다 물체 20 cm 안에 나온 종류 한 표 — 안 잡힌 번은 건너뛴다.
   //   2 표 이상 · 2 등보다 많으면 그 종류를 lock on 마커에 class 로 적는다 (1 등이 바뀌면 다시). 끝나면 YOLO 는 처음 상태로
   set_watch(true);
   struct WatchOff {
-    MissionManager& self;
+    MissionManagerNode& self;
     ~WatchOff() { self.set_watch(false); }  // 다른 스킬 (주행 트래킹) 이 켜 둔 것은 set_watch 가 안 끈다
   } watch_off{*this};
   std::map<std::string, int> votes;

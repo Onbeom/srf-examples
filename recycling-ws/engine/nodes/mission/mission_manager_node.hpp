@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "nodes/detect/perception.hpp"
-#include "nodes/nav/nav_cell_planner.hpp"
+#include "nodes/nav/nav_cell_planner_node.hpp"
 #include "nodes/mission/grasp.hpp"
 #include "nodes/mission/mission_policy.hpp"
 #include "nodes/mission/skills/skills.hpp"
@@ -27,7 +27,7 @@
 #include "srf_engine/net/rpc.hpp"
 #include "srf_engine/net/rpc_codec.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_manipulation/nodes/move_group.hpp"
+#include "srf_manipulation/nodes/move_group_node.hpp"
 #include "srf_tf/buffer.hpp"
 #include "srf_tf/tf_topics.hpp"
 #include "srf_engine/util/json.hpp"
@@ -133,15 +133,15 @@ std::optional<srf_engine::msgs::Pose2D> goto_goal(const srf_engine::Json& args, 
 // 둘러보기 스킬: after 에 새로 생긴 object_detector 마커 — before 에 같은 이름이나 same_m 안 마커가 있던 것은 뺀다
 std::vector<srf_engine::msgs::MapMarker> new_markers(const srf_engine::msgs::MapMarkers& before, const srf_engine::msgs::MapMarkers& after, double same_m = 0.15);
 
-class MissionManager final : public srf_engine::Node {
+class MissionManagerNode final : public srf_engine::Node {
  public:
   // aim_offset: artifacts/configs/ 아래 그리퍼 조준 offset 파일 (시뮬레이터는 sim_ 것)
   // camera: 손목 RealSense 화각 (object_detector 와 같은 값 — 치우기 전 depth 로 크기를 잰다)
-  explicit MissionManager(srf_engine::Context& context, std::string aim_offset = "offset/real_vla_gripper_offset.json", detector::CameraModel camera = {});
-  ~MissionManager() override;
+  explicit MissionManagerNode(srf_engine::Context& context, std::string aim_offset = "offset/real_vla_gripper_offset.json", detector::CameraModel camera = {});
+  ~MissionManagerNode() override;
 
-  MissionManager(const MissionManager&) = delete;
-  MissionManager& operator=(const MissionManager&) = delete;
+  MissionManagerNode(const MissionManagerNode&) = delete;
+  MissionManagerNode& operator=(const MissionManagerNode&) = delete;
 
  private:
   using Server = srf_engine::ActionServer<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>;

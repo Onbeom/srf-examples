@@ -2,7 +2,7 @@
 
 [Architecture contents](README.md) · Rule summary: [../mission.md](../mission.md)
 
-The mission loop is the `recycle` part of `run_skill()` (`engine/nodes/mission/mission_manager.cpp:818-970`), and each object is handled by `collect()` = `pick()` + `deliver()` (`:1476-1535`).
+The mission loop is the `recycle` part of `run_skill()` (`engine/nodes/mission/mission_manager_node.cpp:818-970`), and each object is handled by `collect()` = `pick()` + `deliver()` (`:1476-1535`).
 
 > **2026-12-13: the recycling plan is being redesigned from scratch.** "Overall flow", "1. Target selection", "3. Picking" and "5. Retries and finish" below describe the removed old flow (lock-on · `approach_to` · `collect`) and no longer match the code — they will be rewritten once the new plan is settled. "2. Driving" and "4. Placing" are shared behaviors still in use.
 
@@ -37,7 +37,7 @@ flowchart TD
 
 ## 2. Driving (`drive`, `:973-1258`)
 
-- Route: `plan_route()` (`engine/nodes/nav/nav_cell_planner.hpp:39-46`) connects start → goal through the map's cell (`cell`) and gate (`gate`) zones with Dijkstra, and places waypoints at both ends of each gate box. The mission sends those waypoints **directly** to `bt_navigator`'s `navigate_through_poses` (the `nav_cell/*` services are for viz). Why: in a narrow maze, Nav2 alone grazed wall corners or detoured through the wrong cells — the cell graph sets the big route and Nav2 handles movement inside each cell.
+- Route: `plan_route()` (`engine/nodes/nav/nav_cell_planner_node.hpp:39-46`) connects start → goal through the map's cell (`cell`) and gate (`gate`) zones with Dijkstra, and places waypoints at both ends of each gate box. The mission sends those waypoints **directly** to `bt_navigator`'s `navigate_through_poses` (the `nav_cell/*` services are for viz). Why: in a narrow maze, Nav2 alone grazed wall corners or detoured through the wrong cells — the cell graph sets the big route and Nav2 handles movement inside each cell.
 - Obstacles: boxes and people on the route are not pushed aside with the arm. The Nav2 costmap obstacle layer routes around them (`:1256`). Clearing remains only as a skill.
 - Head: when heading to a target, within 1.5 m it aims at the marker (or the camera-sighted spot) with joint1 and joint4; while searching it sweeps joint4 from 0.7 (horizontal) to 1.7 (at its feet) with an 8 s period. Commands go to `arm_joint_command_mission` (mux 50) (`:1048-1112`).
 - Stop on sighting: while heading to a target, if the wrist camera picks up the object within 0.6 m or more than 15 cm away from the marker, Nav2 is cancelled and control passes to lock-on (`:1078-1089`).

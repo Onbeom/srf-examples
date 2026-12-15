@@ -46,9 +46,9 @@ std::optional<CellPlan> plan_route(const srf_engine::msgs::MapMarkers& markers, 
 // 플랜 웨이포인트 → bt_navigator navigate_through_poses 목표 (map 좌표)
 srf_nav::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const srf_engine::msgs::Header& header);
 
-class NavCellPlanner final : public srf_engine::Node {
+class NavCellPlannerNode final : public srf_engine::Node {
  public:
-  explicit NavCellPlanner(srf_engine::Context& context);
+  explicit NavCellPlannerNode(srf_engine::Context& context);
 
  private:
   using ThroughClient = srf_engine::ActionClient<srf_nav::NavigateThroughPosesGoal, srf_nav::NavigateThroughPosesFeedback,

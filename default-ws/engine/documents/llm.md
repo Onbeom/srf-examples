@@ -11,7 +11,7 @@
 | 파일 | 역할 |
 |---|---|
 | `default-ws/engine/nodes/llm_input/command_rules.cpp` | 90개 자연어 규칙, 결정적 파서 |
-| `default-ws/engine/nodes/llm_input/llm_input.cpp` | 규칙→Ollama 폴백, worker, dispatch, drive/turn/dance |
+| `default-ws/engine/nodes/llm_input/llm_input_node.cpp` | 규칙→Ollama 폴백, worker, dispatch, drive/turn/dance |
 | `default-ws/engine/nodes/llm_input/llm_plan.cpp` | Ollama 응답 content·plan 파서 (`srf_engine::Json`) |
 | `default-ws/engine/nodes/llm_input/llm_client.cpp` | `/api/chat` 요청 본문 + 응답 content |
 | `../libs/srf-engine/include/srf_engine/util/http.hpp` | 의존성 없는 HTTP/1.1 POST/GET (srf 공통 유틸) |
@@ -299,7 +299,7 @@ open http://localhost:8080
 ## 14. 로봇 상태 컨텍스트 (robot_context)
 
 `AiContextNode`가 5Hz로 `robot_context` String(JSON)을 발행한다. 하드웨어를
-직접 제어하지 않고 `RobotStatus`의 diagnostics와 기존 센서/TF 토픽을 조합만 한다.
+직접 제어하지 않고 `RobotStatusNode`의 diagnostics와 기존 센서/TF 토픽을 조합만 한다.
 
 | 필드 | 내용 | 출처 |
 |---|---|---|

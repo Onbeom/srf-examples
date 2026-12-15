@@ -16,42 +16,43 @@
 #include <vector>
 
 #include "srf_engine/control/control_manager.hpp"
-#include "srf_engine/control/controller_manager.hpp"
-#include "srf_cartographer/nodes/cartographer.hpp"
-#include "srf_nav/nodes/collision_monitor.hpp"
-#include "srf_localization/nodes/ekf.hpp"
-#include "srf_nav/nodes/map_catalog.hpp"
-#include "srf_nav/nodes/map_saver.hpp"
-#include "srf_map/nodes/map_marker.hpp"
-#include "srf_nav/nodes/map_server.hpp"
-#include "srf_manipulation/nodes/move_group.hpp"
-#include "srf_nav/nodes/behavior_server.hpp"
-#include "srf_nav/nodes/bt_navigator.hpp"
-#include "srf_nav/nodes/controller_server.hpp"
-#include "srf_nav/nodes/costmap.hpp"
-#include "srf_nav/nodes/planner_server.hpp"
-#include "srf_tf/nodes/robot_state_publisher.hpp"
-#include "srf_engine/nodes/twist_mux.hpp"
-#include "srf_nav/nodes/velocity_smoother.hpp"
+#include "srf_engine/control/controller_manager_node.hpp"
+#include "srf_cartographer/nodes/cartographer_node.hpp"
+#include "srf_nav/nodes/collision_monitor_node.hpp"
+#include "srf_localization/nodes/ekf_node.hpp"
+#include "srf_nav/nodes/map_catalog_node.hpp"
+#include "srf_nav/nodes/map_saver_node.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
+#include "srf_nav/nodes/map_server_node.hpp"
+#include "srf_manipulation/nodes/move_group_node.hpp"
+#include "srf_nav/nodes/behavior_server_node.hpp"
+#include "srf_nav/nodes/bt_navigator_node.hpp"
+#include "srf_nav/nodes/controller_server_node.hpp"
+#include "srf_nav/nodes/costmap_node.hpp"
+#include "srf_nav/nodes/planner_server_node.hpp"
+#include "srf_tf/nodes/robot_state_publisher_node.hpp"
+#include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
+#include "srf_engine/nodes/twist_mux_node.hpp"
+#include "srf_nav/nodes/velocity_smoother_node.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_engine/urdf.hpp"
 
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/nodes/opencr.hpp"
+#include "opencr_srf/nodes/opencr_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
 #include "nodes/ai_context/ai_context_node.hpp"
 #include "nodes/grasp_detector/grasp_detector_node.hpp"
-#include "nodes/llm_input/llm_input.hpp"
+#include "nodes/llm_input/llm_input_node.hpp"
 #include "nodes/nav_behavior/nav_behavior_node.hpp"
 #include "nodes/pick_place/pick_place_node.hpp"
-#include "nodes/robot_status/robot_status.hpp"
+#include "nodes/robot_status/robot_status_node.hpp"
 #include "nodes/vla/vla_node.hpp"
 #include "nodes/vlm/vlm_node.hpp"
-#include "lds03_srf/nodes/lds03.hpp"
-#include "realsense_srf/nodes/realsense.hpp"
+#include "lds03_srf/nodes/lds03_node.hpp"
+#include "realsense_srf/nodes/realsense_node.hpp"
 
 #include "realsense_srf/realsense_camera.hpp"
 
@@ -226,10 +227,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
                                                {"depth_period", options_.camera_depth_period}});
   }
   if (options_.enable_status) {
-    status_ = std::make_unique<RobotStatus>(context_, opencr_, lidar_);
+    status_ = std::make_unique<RobotStatusNode>(context_, opencr_, lidar_);
   }
   if (options_.enable_llm) {
-    llm_ = std::make_unique<LlmInput>(context_, options_.llm_ollama_url,
+    llm_ = std::make_unique<LlmInputNode>(context_, options_.llm_ollama_url,
                                       options_.llm_model, options_.llm_timeout,
                                       options_.llm_mode, options_.camera_color_topic,
                                       options_.llm_include_image);
@@ -315,10 +316,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
     controller_params.erase("arm_command_controller.command_topic");
     controller_params.erase("arm_command_controller.auto_activate");
   }
-  controller_manager_ = std::make_unique<srf_engine::control::ControllerManager>(
+  controller_manager_ = std::make_unique<srf_engine::control::ControllerManagerNode>(
       context_, "controller_manager", controller_params, opencr_node_->control());
 
-  ekf_ = std::make_unique<srf_localization::Ekf>(
+  ekf_ = std::make_unique<srf_localization::EkfNode>(
       context_, "ekf_filter_node",
       std::map<std::string, srf_engine::ParamValue>{
           {"odom0", std::string("odom")},
@@ -327,13 +328,13 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"publish_tf", true}});
 
   if (options_.enable_robot_state_publisher) {
-    robot_state_ = std::make_unique<srf_tf::RobotStatePublisher>(
+    robot_state_ = std::make_unique<srf_tf::RobotStatePublisherNode>(
         context_, "robot_state_publisher",
         std::map<std::string, srf_engine::ParamValue>{{"robot_description", urdf_}});
   }
 
   if (options_.enable_moveit) {
-    move_group_ = std::make_unique<srf_manipulation::MoveGroup>(
+    move_group_ = std::make_unique<srf_manipulation::MoveGroupNode>(
         context_, "move_group",
         std::map<std::string, srf_engine::ParamValue>{
             {"base_link", std::string("base_link")},
@@ -354,7 +355,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   }
 
   if (options_.enable_map) {
-    cartographer_ = std::make_unique<srf_cartographer::Cartographer>(
+    cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
         context_, "cartographer_node",
         std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
@@ -365,15 +366,15 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
             {"map_publish_period_sec", 2.0},
             {"tf_publish_period_sec", 0.02},
             {"tf_smoothing", 0.35}});
-    map_server_ = std::make_unique<srf_nav::MapServer>(
+    map_server_ = std::make_unique<srf_nav::MapServerNode>(
         context_, "map_server",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
-    map_saver_ = std::make_unique<srf_nav::MapSaver>(
+    map_saver_ = std::make_unique<srf_nav::MapSaverNode>(
         context_, "map_saver",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
-    map_marker_ = std::make_unique<srf_map::MapMarker>(context_, "map_marker");
-    map_catalog_ = std::make_unique<srf_nav::MapCatalog>(
+    map_marker_ = std::make_unique<srf_map::MapMarkerNode>(context_, "map_marker");
+    map_catalog_ = std::make_unique<srf_nav::MapCatalogNode>(
         context_, "map_catalog",
         std::map<std::string, srf_engine::ParamValue>{
             {"maps_directory", options_.maps_dir},
@@ -412,7 +413,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"inflation_radius", 0.35},
           {"cost_scaling_factor", 3.0}});
 
-  planner_ = std::make_unique<srf_nav::PlannerServer>(
+  planner_ = std::make_unique<srf_nav::PlannerServerNode>(
       context_, *global_costmap_, "planner_server",
       std::map<std::string, srf_engine::ParamValue>{
           {"planner_plugins", std::vector<std::string>{"GridBased", "Theta", "Smac2D",
@@ -434,7 +435,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
     follow_plugin = "rl_nav_controller::RlNavController";
   }
 #endif
-  controller_ = std::make_unique<srf_nav::ControllerServer>(
+  controller_ = std::make_unique<srf_nav::ControllerServerNode>(
       context_, *local_costmap_, "controller_server",
       std::map<std::string, srf_engine::ParamValue>{
           {"controller_plugins", std::vector<std::string>{"FollowPath"}},
@@ -450,14 +451,16 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"max_linear_accel", 0.0},
           {"max_angular_accel", 0.0}},
       controller_registry);
-  behavior_ = std::make_unique<srf_nav::BehaviorServer>(
+  behavior_ = std::make_unique<srf_nav::BehaviorServerNode>(
       context_, "behavior_server", std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_topic", std::string("cmd_vel_nav")}});
-  bt_navigator_ = std::make_unique<srf_nav::BtNavigator>(
+  bt_navigator_ = std::make_unique<srf_nav::BtNavigatorNode>(
       context_, "bt_navigator",
       std::map<std::string, srf_engine::ParamValue>{{"replanning_period", 1.0},
                                                {"number_of_recoveries", std::int64_t{3}},
                                                {"recovery_backup", true}});
-  mux_ = std::make_unique<srf_engine::nodes::TwistMux>(
+  // diagnostics (노드마다 · 드라이버) → diagnostics_agg · diagnostics_toplevel_state
+  diagnostic_aggregator_ = std::make_unique<srf_engine::nodes::DiagnosticAggregatorNode>(context_);
+  mux_ = std::make_unique<srf_engine::nodes::TwistMuxNode>(
       context_, "twist_mux",
       std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_out", std::string("cmd_vel_mux")},
@@ -468,7 +471,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"teleop.topic", std::string("cmd_vel_teleop")},
           {"teleop.priority", std::int64_t{100}},
           {"teleop.timeout", 0.5}});
-  smoother_ = std::make_unique<srf_nav::VelocitySmoother>(
+  smoother_ = std::make_unique<srf_nav::VelocitySmootherNode>(
       context_, "velocity_smoother",
       std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_mux")},
@@ -479,7 +482,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"max_angular_speed", 1.82},
           {"frequency", 100.0},
           {"input_timeout", 0.5}});
-  collision_ = std::make_unique<srf_nav::CollisionMonitor>(
+  collision_ = std::make_unique<srf_nav::CollisionMonitorNode>(
       context_, "collision_monitor",
       std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_smoothed")},
@@ -512,7 +515,7 @@ bool Engine::start() {
   }
   started_ = true;
   // 연결은 reader 스레드가 비동기로 연다. 시작 시 한 번 상태를 찍어 두고,
-  // 이후에는 RobotStatus diagnostics가 1초마다 갱신한다.
+  // 이후에는 RobotStatusNode diagnostics가 1초마다 갱신한다.
   const bool opencr_ok = opencr_.is_connected();
   const bool lidar_ok = lidar_ == nullptr || lidar_->is_connected();
   const bool camera_ok =

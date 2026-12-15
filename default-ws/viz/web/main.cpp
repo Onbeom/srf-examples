@@ -15,7 +15,10 @@
 #include "srf_viz/web/viz_web_cli.hpp"
 #include "srf_viz/web/viz_web_plugins.hpp"
 #include "srf_manipulation/codecs.hpp"
+#include "srf_localization_web_plugins.hpp"
+#include "srf_map_web_plugins.hpp"
 #include "srf_nav_web_plugins.hpp"
+#include "srf_tf_web_plugins.hpp"
 #include "lds03_srf_web_plugin.hpp"
 #include "opencr_srf_web_plugin.hpp"
 #include "opencr_srf/buzzer.hpp"
@@ -207,9 +210,14 @@ int main(int argc, char** argv) {
 
   // 코어 플러그인 + srf_default_ws 프로젝트 플러그인.
   srf_viz::web::VizWebPluginRegistry registry;
-  // 주행·지도 패널 (slam · navigation) 은 srf-nav 의 viz/web 이 준다
+  // 지도 · TF · 로봇 모델 · odom 표시: 각 라이브러리의 viz/web (패널 없이 지도 위에 그린다)
+  srf_map::viz::register_web_plugins(registry, {"map"});
+  srf_tf::viz::register_web_plugins(registry, {"tf"});
+  srf_localization::viz::register_web_plugins(registry, {"odometry"});
+  // 주행·지도 패널 (slam · navigation) 은 srf-nav 의 viz/web 이 준다 (costmap · 경로 · 목표 표시도)
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  srf_viz::web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers"});
+  srf_viz::web::register_web_plugins(registry, {"teleop", "diagnostics"});
+  srf_map::viz::register_web_plugins(registry, {"markers"});
   // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/web (플러그인이 configure() 에서 자기 www 폴더를 더한다)
   opencr_srf::viz::register_web_plugin(registry);
   lds03_srf::viz::register_web_plugin(registry);

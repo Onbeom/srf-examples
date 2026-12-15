@@ -190,7 +190,7 @@ CMAKE
 
 ### 3. The program
 
-`StandInLidar` takes the place of the LDS-03 so this runs without hardware — the driver's node takes any `LdsDevice`, the way the simulator plugs in its own. `Base` is your node: a timer, a subscription and two publishers.
+`StandInLidar` takes the place of the LDS-03 so this runs without hardware — the driver's node takes any `LdsDevice`, the way the simulator plugs in its own. `BaseNode` is your node: a timer, a subscription and two publishers.
 
 ```bash
 cat > main.cpp <<'CPP'
@@ -208,10 +208,10 @@ cat > main.cpp <<'CPP'
 #include <thread>
 #include <vector>
 
-#include "lds03_srf/nodes/lds03.hpp"
+#include "lds03_srf/nodes/lds03_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "srf_engine/app.hpp"
-#include "srf_nav/nodes/velocity_smoother.hpp"
+#include "srf_nav/nodes/velocity_smoother_node.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_engine/tf/tf_topics.hpp"
 
@@ -249,9 +249,9 @@ class StandInLidar final : public lds03_srf::LdsDevice {
 
 // Your own node: a pretend wheel base. It drives from cmd_vel and publishes where it is
 // (odom topic + odom → base_footprint TF) 20 times a second.
-class Base final : public srf_engine::Node {
+class BaseNode final : public srf_engine::Node {
  public:
-  explicit Base(srf_engine::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
+  explicit BaseNode(srf_engine::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
     static_tf_.send_transform({{now(), "base_footprint"}, "base_scan", {{0.0, 0.0, 0.17}, {}}});
     cmd_vel_ = subscribe<srf_engine::msgs::Twist>("cmd_vel", [this](const srf_engine::msgs::Twist& twist) { command_ = twist; },
                                            srf_engine::QOS_COMMAND);
@@ -309,7 +309,7 @@ int main() {
             std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_in_topic", std::string("cmd_vel_teleop")},
                                                    {"cmd_vel_out_topic", std::string("cmd_vel")}}));
         // your node
-        nodes.push_back(std::make_unique<Base>(context));
+        nodes.push_back(std::make_unique<BaseNode>(context));
         return nodes;
       },
       network);
@@ -347,7 +347,7 @@ lists `scan` (`sensor_msgs/LaserScan`), `odom`, `tf`, `tf_static`, `cmd_vel_tele
 ./build/libs/srf-viz/web/srf_viz_web --robot 127.0.0.1:9000 --port 8080
 ```
 
-Open <http://localhost:8080/>: the lidar ring (a round wall 1.5 m away) around the robot. Drive with W/A/S/D (or the Teleop panel's arrows) — the viewer publishes `cmd_vel_teleop`, the velocity smoother limits it to `cmd_vel`, and `Base` turns and drives; with "follow robot" on the view follows it, so the ring stays around the robot while the `odom` frame falls behind.
+Open <http://localhost:8080/>: the lidar ring (a round wall 1.5 m away) around the robot. Drive with W/A/S/D (or the Teleop panel's arrows) — the viewer publishes `cmd_vel_teleop`, the velocity smoother limits it to `cmd_vel`, and `BaseNode` turns and drives; with "follow robot" on the view follows it, so the ring stays around the robot while the `odom` frame falls behind.
 
 ### 5. Where to go next
 

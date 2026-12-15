@@ -1,4 +1,4 @@
-#include "object_detector.hpp"
+#include "object_detector_node.hpp"
 
 #include <algorithm>
 #include <array>
@@ -14,7 +14,7 @@
 #include <tuple>
 #include <utility>
 
-#include "srf_map/nodes/map_marker.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/util/http.hpp"
 #include "srf_engine/util/json.hpp"
@@ -44,7 +44,7 @@ srf_engine::Json box_json(const std::array<double, 4>& b) { return numbers({b[0]
 
 }  // namespace
 
-ObjectDetector::ObjectDetector(srf_engine::Context& context, Options options)
+ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options options)
     : Node(context, "object_detector"), options_(std::move(options)), gripper_mask_(options_.gripper_mask_path) {
   tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   // 쓸 서버 · 모델: model.json 이 있으면 그것 (viz 에서 고른 것 — 다시 켜도 그대로. 서버에 기본 모델이 없다 — 주소 끝 /detect/<모델>)
@@ -268,7 +268,7 @@ ObjectDetector::ObjectDetector(srf_engine::Context& context, Options options)
   logger().info("ObjectDetector: ready (service=object_detector/watch, topic=object_detector/seen, detect=%s)", options_.detect_url.c_str());
 }
 
-ObjectDetector::~ObjectDetector() {
+ObjectDetectorNode::~ObjectDetectorNode() {
   closing_.store(true);
   if (health_.joinable()) health_.join();
   watching_.store(false);
@@ -277,7 +277,7 @@ ObjectDetector::~ObjectDetector() {
   if (shape_thread_.joinable()) shape_thread_.join();
 }
 
-void ObjectDetector::set_shape_watch(bool on) {
+void ObjectDetectorNode::set_shape_watch(bool on) {
   std::lock_guard<std::mutex> guard(shape_mutex_);
   if (shaping_.load() == on) return;
   shaping_.store(on);
@@ -285,7 +285,7 @@ void ObjectDetector::set_shape_watch(bool on) {
   if (on) shape_thread_ = std::thread([this] { shape_loop(); });
 }
 
-void ObjectDetector::shape_loop() {
+void ObjectDetectorNode::shape_loop() {
   // 마커 하나 = 지도 좌표 3 cm 격자에 모은 덩어리 점들. 여러 방향에서 볼수록 면이 더해져 형태가 정확해진다 (장마다 평균 내지 않는다)
   struct Shape {
     int id = 0;
@@ -694,7 +694,7 @@ void ObjectDetector::shape_loop() {
   for (const auto& m : shapes) remove(name_of(m));  // 휘발성: 끄면 같이 지운다
 }
 
-void ObjectDetector::set_watch(bool on) {
+void ObjectDetectorNode::set_watch(bool on) {
   std::lock_guard<std::mutex> guard(watch_mutex_);
   if (watching_.load() == on) return;
   watching_.store(on);
@@ -708,12 +708,12 @@ void ObjectDetector::set_watch(bool on) {
   publish_status("");
 }
 
-void ObjectDetector::set_lock(std::optional<std::string> category) {
+void ObjectDetectorNode::set_lock(std::optional<std::string> category) {
   std::lock_guard<std::mutex> lock(mutex_);
   lock_ = std::move(category);
 }
 
-void ObjectDetector::publish_status(std::optional<std::string> error) {
+void ObjectDetectorNode::publish_status(std::optional<std::string> error) {
   srf_engine::Json out = srf_engine::Json::object();
   out["watching"] = watching_.load();
   {
@@ -754,7 +754,7 @@ void ObjectDetector::publish_status(std::optional<std::string> error) {
   publish<srf_engine::msgs::String>("object_detector/status", srf_engine::msgs::String{out.dump()}, srf_engine::QOS_LATCHED);
 }
 
-void ObjectDetector::watch_loop() {
+void ObjectDetectorNode::watch_loop() {
   std::string last_error;
   while (watching_.load()) {
     std::string error;
@@ -786,7 +786,7 @@ void ObjectDetector::watch_loop() {
   }
 }
 
-bool ObjectDetector::look(std::string& error) {
+bool ObjectDetectorNode::look(std::string& error) {
   const auto claimed_at = std::chrono::steady_clock::now();
   detector::Frame frame;
   std::optional<std::string> lock_on;
@@ -1078,7 +1078,7 @@ bool ObjectDetector::look(std::string& error) {
 }
 
 // 이 영상의 검출 (base_link, 영상 시각) → 지도 (영상 시각의 map←base_link) → 트랙 (마커) 합치기 → map_marker 에 바로 (휘발성)
-ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& frame, std::vector<Sighting> sightings,
+ObjectDetectorNode::MarkUpdate ObjectDetectorNode::update_marks(const detector::Frame& frame, std::vector<Sighting> sightings,
                                                         const std::vector<detector::Polygon>& ignore, std::vector<srf_engine::Json>& objects) {
   MarkUpdate result;
   if (!frame.map_from_base) return result;  // 지도 TF 가 아직 없다 (SLAM 시작 직후)
@@ -1253,7 +1253,7 @@ ObjectDetector::MarkUpdate ObjectDetector::update_marks(const detector::Frame& f
   return result;
 }
 
-srf_engine::Json ObjectDetector::tracks() {
+srf_engine::Json ObjectDetectorNode::tracks() {
   std::lock_guard<std::mutex> guard(marks_mutex_);
   return detector::tracks_json(marks_);
 }

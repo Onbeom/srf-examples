@@ -1,4 +1,4 @@
-#include "robot_status.hpp"
+#include "robot_status_node.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +18,7 @@
 
 namespace srf_default_ws {
 
-RobotStatus::RobotStatus(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar)
+RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar)
     : Node(context, "robot_status"), opencr_(opencr), lidar_(lidar),
       arm_torque_on_start_(declare_parameter<bool>("arm_torque_on_start", true)) {
   last_arm_status_ = now();
@@ -107,7 +107,7 @@ RobotStatus::RobotStatus(srf_engine::Context& context, opencr_srf::OpenCrDevice&
   melody_timer_ = create_timer(0.02, [this] { melody_tick(); });
 }
 
-bool RobotStatus::play_melody(const std::string& name) {
+bool RobotStatusNode::play_melody(const std::string& name) {
   std::vector<MelodyNote> notes;
   if (name == "mario_death") {
     // Super Mario Bros. death jingle (RTTTL smbdeath, tempo 90)
@@ -141,7 +141,7 @@ bool RobotStatus::play_melody(const std::string& name) {
   return true;
 }
 
-void RobotStatus::melody_tick() {
+void RobotStatusNode::melody_tick() {
   std::lock_guard<std::mutex> lock(melody_mutex_);
   if (!melody_active_) {
     return;
@@ -161,7 +161,7 @@ void RobotStatus::melody_tick() {
   melody_next_ = current + static_cast<double>(note.duration_ms) / 1000.0 + 0.02;
 }
 
-void RobotStatus::poll() {
+void RobotStatusNode::poll() {
   const double current = now();
   if (current - last_arm_status_ >= 0.5) {
     publish_arm_status();
@@ -169,7 +169,7 @@ void RobotStatus::poll() {
   }
 }
 
-void RobotStatus::publish_arm_status() {
+void RobotStatusNode::publish_arm_status() {
   const opencr_srf::ArmStatus arm = opencr_.arm_status();
   std::string text = "present=";
   text += arm.present ? "1" : "0";

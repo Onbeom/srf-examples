@@ -7,7 +7,7 @@
 
 The robot drives around a closed maze arena, finds and picks **one can, one PET bottle and one paper item** (one of each type), puts each in the bin for its type, and returns to its starting spot.
 
-- "One of each type": once a type has been delivered, the robot stops looking for it. The mission ends when all three types are in (`engine/nodes/mission/mission_manager.cpp:829`, `:897-911`).
+- "One of each type": once a type has been delivered, the robot stops looking for it. The mission ends when all three types are in (`engine/nodes/mission/mission_manager_node.cpp:829`, `:897-911`).
 - Robot: TurtleBot3 Waffle Pi + OpenMANIPULATOR-X (4-axis arm + gripper) + wrist RealSense D435 (color and depth). The **wrist RealSense is the only camera** used for mission decisions (`mission_manager.cpp:330` — only `camera == "realsense"` is accepted).
 
 ## 2. Arena and map markers
@@ -16,14 +16,14 @@ The arena is defined by one map (`artifacts/maps/recycling_facility/markers.yaml
 
 | Marker | Meaning | Where the mission uses it |
 |---|---|---|
-| zone `kind: cell` (9) | maze cells | route planning between cells (`engine/nodes/nav/nav_cell_planner.cpp`) |
+| zone `kind: cell` (9) | maze cells | route planning between cells (`engine/nodes/nav/nav_cell_planner_node.cpp`) |
 | zone `kind: gate` (10) | passages connecting cells | route planning waypoints |
 | `search_1` … `search_13` (`kind: search`) | search route (in number order) | `search_route()` (`mission_manager.cpp:60-73`) |
 | zone `kind: bin` + `category` (can · pet · paper) | bin box (position, size, height) | where to place · "placed inside the bin?" check (`mission_manager.cpp:2052-2057`, `:2140-2151`) |
 | `bin_30/31/32_approach` (`role: bin_approach`, `category`) | standing spot in front of a bin | goal when going to place (`mission_manager.cpp:2048-2051`) |
 | `robot_home` (`role: start`) | start and return spot | where it returns at the end (`mission_manager.cpp:905`, `:774-778`) |
 
-Detected items and boxes are put straight onto the map by `object_detector` as **volatile markers** (`item_<type>_<number>`, `box_<number>`, `owner=object_detector`, `kind=dynamic`) (`engine/nodes/detect/object_detector.hpp:30-32`). The mission picks its targets from these markers.
+Detected items and boxes are put straight onto the map by `object_detector` as **volatile markers** (`item_<type>_<number>`, `box_<number>`, `owner=object_detector`, `kind=dynamic`) (`engine/nodes/detect/object_detector_node.hpp:30-32`). The mission picks its targets from these markers.
 
 ## 3. Commands
 

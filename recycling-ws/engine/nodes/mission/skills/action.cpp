@@ -3,11 +3,11 @@
 #include <cmath>
 #include <cstdio>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 
 namespace srf_recycling_ws {
 
-MissionManager::SkillEnd MissionManager::skill_action(Handle& handle, int generation, const std::string& name, srf_engine::Json& result, const std::function<bool()>& stop) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_action(Handle& handle, int generation, const std::string& name, srf_engine::Json& result, const std::function<bool()>& stop) {
   const ArmAction* a = find_action(actions_, name);
   if (!a) {
     std::string have;

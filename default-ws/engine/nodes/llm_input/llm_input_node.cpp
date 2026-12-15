@@ -1,4 +1,4 @@
-#include "llm_input.hpp"
+#include "llm_input_node.hpp"
 
 #include <algorithm>
 #include <any>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/control/controller_manager_node.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/math.hpp"
 
@@ -216,13 +216,13 @@ void apply_parameter_hints(const std::string& text, llm::Plan& plan,
 
 }  // namespace
 
-LlmInput::LlmInput(srf_engine::Context& context, std::string ollama_url, std::string model,
+LlmInputNode::LlmInputNode(srf_engine::Context& context, std::string ollama_url, std::string model,
                    double timeout_s, std::string mode, std::string camera_topic,
                    bool include_image)
     : Node(context, "llm_input"),
       client_(std::make_unique<OllamaClient>(std::move(ollama_url), std::move(model),
                                              timeout_s)),
-      move_(std::make_unique<MoveClient>(context, srf_manipulation::MOVE_ACTION)),
+      move_(std::make_unique<MoveClient>(*this, srf_manipulation::MOVE_ACTION)),
       mode_(std::move(mode)),
       camera_topic_(std::move(camera_topic)),
       include_image_(include_image) {
@@ -276,7 +276,7 @@ LlmInput::LlmInput(srf_engine::Context& context, std::string ollama_url, std::st
   logger().info("LlmInput: ready (service=llm/command, topic=llm/status)");
 }
 
-LlmInput::~LlmInput() {
+LlmInputNode::~LlmInputNode() {
   stopping_.store(true);
   cancel_active_action();
   queue_cv_.notify_all();
@@ -293,12 +293,12 @@ LlmInput::~LlmInput() {
   shutdown();
 }
 
-void LlmInput::cancel_active_action() {
+void LlmInputNode::cancel_active_action() {
   action_cancel_.store(true);
   action_cv_.notify_all();
 }
 
-void LlmInput::emergency_stop() {
+void LlmInputNode::emergency_stop() {
   dance_cancel_.store(true);
   cancel_active_action();
   stop_drive();
@@ -317,7 +317,7 @@ void LlmInput::emergency_stop() {
   }
 }
 
-srf_engine::msgs::String LlmInput::handle_command(const srf_engine::msgs::String& request) {
+srf_engine::msgs::String LlmInputNode::handle_command(const srf_engine::msgs::String& request) {
   const std::string text = srf_engine::strings::trim(request.data);
   if (text.empty()) {
     return srf_engine::msgs::String{R"({"accepted":false,"error":"빈 명령"})"};
@@ -339,7 +339,7 @@ srf_engine::msgs::String LlmInput::handle_command(const srf_engine::msgs::String
                              std::to_string(queued.id) + "}"};
 }
 
-void LlmInput::worker_loop() {
+void LlmInputNode::worker_loop() {
   while (true) {
     Request request;
     {
@@ -358,7 +358,7 @@ void LlmInput::worker_loop() {
   }
 }
 
-void LlmInput::process(const Request& request) {
+void LlmInputNode::process(const Request& request) {
   action_cancel_.store(false);
   {
     std::lock_guard<std::mutex> lock(context_mutex_);
@@ -459,7 +459,7 @@ void LlmInput::process(const Request& request) {
            plan.preset, plan.melody, plan.question, plan.target, plan.style);
 }
 
-void LlmInput::dispatch(std::uint64_t id, const std::string& intent, double meters,
+void LlmInputNode::dispatch(std::uint64_t id, const std::string& intent, double meters,
                         double degrees, const std::string& direction,
                         const std::string& preset, const std::string& melody,
                         const std::string& question, const std::string& target,
@@ -590,7 +590,7 @@ void LlmInput::dispatch(std::uint64_t id, const std::string& intent, double mete
   publish_status(id, "done", fields({{"tool", "unsupported"}}));
 }
 
-void LlmInput::dance(std::uint64_t id, const std::string& style) {
+void LlmInputNode::dance(std::uint64_t id, const std::string& style) {
   dance_cancel_.store(false);
   stop_drive();
   const bool use_arm = style == "show" || style == "wave";
@@ -693,7 +693,7 @@ void LlmInput::dance(std::uint64_t id, const std::string& style) {
   publish_status(id, "done", fields({{"tool", "dance"}, {"style", style}, {"seconds", duration}}));
 }
 
-void LlmInput::start_drive(std::uint64_t id, double meters, double sign) {
+void LlmInputNode::start_drive(std::uint64_t id, double meters, double sign) {
   double x = 0.0;
   double y = 0.0;
   bool seen = false;
@@ -721,7 +721,7 @@ void LlmInput::start_drive(std::uint64_t id, double meters, double sign) {
   publish_status(id, "executing", fields({{"tool", "drive"}, {"direction", sign >= 0.0 ? "forward" : "backward"}, {"meters", meters}}));
 }
 
-void LlmInput::start_turn(std::uint64_t id, const std::string& direction,
+void LlmInputNode::start_turn(std::uint64_t id, const std::string& direction,
                           double degrees) {
   double yaw = 0.0;
   bool seen = false;
@@ -749,7 +749,7 @@ void LlmInput::start_turn(std::uint64_t id, const std::string& direction,
   publish_status(id, "executing", fields({{"tool", "turn"}, {"direction", direction}, {"degrees", angle}}));
 }
 
-void LlmInput::drive_tick() {
+void LlmInputNode::drive_tick() {
   if (!drive_active_.load()) {
     return;
   }
@@ -771,7 +771,7 @@ void LlmInput::drive_tick() {
   }
 }
 
-void LlmInput::drive_tick_linear() {
+void LlmInputNode::drive_tick_linear() {
   double x = 0.0;
   double y = 0.0;
   {
@@ -799,7 +799,7 @@ void LlmInput::drive_tick_linear() {
       srf_engine::msgs::Twist{{drive_speed_ * drive_sign_, 0.0, 0.0}, {0.0, 0.0, 0.0}});
 }
 
-void LlmInput::drive_tick_turn() {
+void LlmInputNode::drive_tick_turn() {
   double yaw = 0.0;
   {
     std::lock_guard<std::mutex> lock(odom_mutex_);
@@ -824,14 +824,14 @@ void LlmInput::drive_tick_turn() {
       srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, turn_angular_}});
 }
 
-void LlmInput::stop_drive() {
+void LlmInputNode::stop_drive() {
   if (drive_active_.exchange(false)) {
     publish<srf_engine::msgs::Twist>("cmd_vel_nav",
                                 srf_engine::msgs::Twist{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
   }
 }
 
-void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
+void LlmInputNode::send_arm_preset(std::uint64_t id, const std::string& preset) {
   if (!move_) {
     publish_status(id, "error", fields({{"error", "MoveIt client 없음"}}));
     return;
@@ -864,7 +864,7 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
       move_goal_id_ = handle->goal_id();
     }
     publish_status(id, "executing", fields({{"tool", "arm_preset"}, {"preset", preset}}));
-    // MoveGroup 결과가 올 때까지 워커에서 기다린다. 도중에 정지 요청이 오면
+    // MoveGroupNode 결과가 올 때까지 워커에서 기다린다. 도중에 정지 요청이 오면
     // handle_command의 fast-path가 goal을 취소하고, 여기서는 결과만 정리한다.
     const auto result = handle->result(60.0);
     {
@@ -894,7 +894,7 @@ void LlmInput::send_arm_preset(std::uint64_t id, const std::string& preset) {
   }
 }
 
-std::string LlmInput::play_melody(const std::string& name, std::string& error) {
+std::string LlmInputNode::play_melody(const std::string& name, std::string& error) {
   try {
     const auto response =
         context().services().call<srf_engine::msgs::String, srf_engine::msgs::TriggerResponse>(
@@ -910,7 +910,7 @@ std::string LlmInput::play_melody(const std::string& name, std::string& error) {
   }
 }
 
-std::string LlmInput::safety_stop_reason(const std::string& tool) const {
+std::string LlmInputNode::safety_stop_reason(const std::string& tool) const {
   std::string context;
   {
     std::lock_guard<std::mutex> lock(context_mutex_);
@@ -937,7 +937,7 @@ std::string LlmInput::safety_stop_reason(const std::string& tool) const {
   return {};
 }
 
-LlmInput::ActionResult LlmInput::wait_action(std::uint64_t command_id,
+LlmInputNode::ActionResult LlmInputNode::wait_action(std::uint64_t command_id,
                                              const std::string& tool,
                                              const std::string& topic,
                                              std::uint64_t action_id,
@@ -993,7 +993,7 @@ LlmInput::ActionResult LlmInput::wait_action(std::uint64_t command_id,
   return result;
 }
 
-std::string LlmInput::call_optional(const std::string& service,
+std::string LlmInputNode::call_optional(const std::string& service,
                                     const std::string& payload, std::string& error) {
   try {
     const auto response = context().services().call<srf_engine::msgs::String,
@@ -1006,7 +1006,7 @@ std::string LlmInput::call_optional(const std::string& service,
   }
 }
 
-void LlmInput::publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra) {
+void LlmInputNode::publish_status(std::uint64_t id, const std::string& stage, srf_engine::Json extra) {
   srf_engine::Json out = extra.is_object() ? std::move(extra) : srf_engine::Json::object();
   out["request_id"] = static_cast<std::int64_t>(id);
   out["stage"] = stage;

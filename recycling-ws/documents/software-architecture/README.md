@@ -26,7 +26,7 @@ flowchart LR
 ### One "sort the recycling" command
 
 1. viz calls RPC `recycle/start {text}`, and the viz-web server sends a goal to action `recycle` (`viz/web/main.cpp:184-197`).
-2. `mission_manager` maps the sentence to skill `recycle` and checks that no other skill is using the arm, wheels or gripper (`engine/nodes/mission/mission_manager.cpp:348-363`, `:483-533`).
+2. `mission_manager` maps the sentence to skill `recycle` and checks that no other skill is using the arm, wheels or gripper (`engine/nodes/mission/mission_manager_node.cpp:348-363`, `:483-533`).
 3. It reloads the policy YAML, arm poses and gripper aiming offset (`mission_manager.cpp:686-753`).
 4. It turns detection on (`object_detector/set_watch`). If the map already has a marker for a wanted type, it goes there first; otherwise it heads to search points.
 5. In front of the target it locks on with the wrist camera → picks (VLA, AI plan or script, whichever the policy chose) → confirms the grasp.
@@ -52,10 +52,10 @@ flowchart LR
 
 ## Following it in code
 
-- Mission: `engine/nodes/mission/mission_manager.hpp` · `mission_manager.cpp` · `mission_policy.hpp` · `skills/*.cpp`
-- Detection: `engine/nodes/detect/object_detector.hpp` · `perception.hpp` · `object_marks.hpp` · `gripper_mask.hpp` · `detect_ignore.hpp`
-- Navigation: `engine/nodes/nav/nav_cell_planner.hpp`
-- VLA: `engine/nodes/vla/vla_pilot.hpp`
+- Mission: `engine/nodes/mission/mission_manager_node.hpp` · `mission_manager.cpp` · `mission_policy.hpp` · `skills/*.cpp`
+- Detection: `engine/nodes/detect/object_detector_node.hpp` · `perception.hpp` · `object_marks.hpp` · `gripper_mask.hpp` · `detect_ignore.hpp`
+- Navigation: `engine/nodes/nav/nav_cell_planner_node.hpp`
+- VLA: `engine/nodes/vla/vla_pilot_node.hpp`
 - Where nodes are created: `engine/engine.cpp:126-146`, `:398`
 - Tests: `tests/test_mission_manager.cpp` and others ([06](06-safety-and-testing.md#tests))
 

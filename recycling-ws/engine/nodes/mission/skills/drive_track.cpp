@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 
 namespace srf_recycling_ws {
 
@@ -33,7 +33,7 @@ std::array<double, 2> joint1_follow(double q, double aim, double want, double de
   return {q + std::clamp(err - std::copysign(deadband, err), -max_step, max_step), aim};  // 데드밴드 밖으로 나간 만큼만 (멈췄다 튀지 않게), 속도 제한
 }
 
-srf_engine::msgs::String MissionManager::drive_track(Handle& handle, const srf_engine::Json& args) {
+srf_engine::msgs::String MissionManagerNode::drive_track(Handle& handle, const srf_engine::Json& args) {
   srf_engine::Json result = srf_engine::Json::object();
   result["command"] = "drive_track";
   if (const auto why = skills_.start("drive_track", now()); !why.empty()) {

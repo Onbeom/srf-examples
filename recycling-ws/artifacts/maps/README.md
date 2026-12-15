@@ -69,7 +69,7 @@ Map of the simulator maze (2.4 × 2.0 m, `RecyclingLayout` in `simulator/world/r
 
 | Name | kind | Position (m) | Meaning · used by |
 |---|---|---|---|
-| `robot_home` | `home` | (0.55, 0.55), 0° | Start position (`role: start`). Used as `initialpose` when the map opens, and the target of the "처음 위치로" (return to start) command (`engine/nodes/mission/mission_manager.cpp`) |
+| `robot_home` | `home` | (0.55, 0.55), 0° | Start position (`role: start`). Used as `initialpose` when the map opens, and the target of the "처음 위치로" (return to start) command (`engine/nodes/mission/mission_manager_node.cpp`) |
 | `search_1` ~ `search_13` | `search` | Throughout the maze | Spots visited when searching for items, in numeric order (`search_route` in `mission_manager.cpp`) |
 | `bin_30_approach` | `approach` | (1.85, 0.5), 0° | Where to stand in front of the can bin (`role: bin_approach`, `tag: 30`, `category: can`) |
 | `bin_31_approach` | `approach` | (1.85, 1.0), 0° | In front of the PET bin (`tag: 31`, `category: pet`) |
@@ -81,7 +81,7 @@ The mission finds `approach` markers by `role: bin_approach` and `category` when
 
 | Name | kind | Shape | Meaning · used by |
 |---|---|---|---|
-| `cell_1` ~ `cell_9` | `cell` | Box (splits the maze into 3 × 3 cells) | Path planning works cell by cell (`engine/nodes/nav/nav_cell_planner.cpp`). The detector treats objects that fall in no cell (including a 25 cm margin) as behind a wall and drops them (`engine/nodes/detect/object_detector.cpp`) |
+| `cell_1` ~ `cell_9` | `cell` | Box (splits the maze into 3 × 3 cells) | Path planning works cell by cell (`engine/nodes/nav/nav_cell_planner_node.cpp`). The detector treats objects that fall in no cell (including a 25 cm margin) as behind a wall and drops them (`engine/nodes/detect/object_detector_node.cpp`) |
 | `gate_1` ~ `gate_10` | `gate` | Line (two points) | Passage between neighboring cells; the line crossed when moving from one cell to the next (`nav_cell_planner.cpp`) |
 | `bin_30` · `bin_31` · `bin_32` | `bin` | Box 0.19 × 0.24 × 0.25 m, center (2.2, y, 0.125) | Bin positions (`tag`, `category`). The mission uses them for drop position and height (`deliver`); the detector uses them to recognize bins |
 

@@ -12,10 +12,10 @@
 #include <thread>
 #include <vector>
 
-#include "lds03_srf/nodes/lds03.hpp"
+#include "lds03_srf/nodes/lds03_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "srf_engine/app.hpp"
-#include "srf_nav/nodes/velocity_smoother.hpp"
+#include "srf_nav/nodes/velocity_smoother_node.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_tf/tf_topics.hpp"
 
@@ -53,9 +53,9 @@ class StandInLidar final : public lds03_srf::LdsDevice {
 
 // Your own node: a pretend wheel base. It drives from cmd_vel and publishes where it is
 // (odom topic + odom → base_footprint TF) 20 times a second.
-class Base final : public srf_engine::Node {
+class BaseNode final : public srf_engine::Node {
  public:
-  explicit Base(srf_engine::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
+  explicit BaseNode(srf_engine::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
     static_tf_.send_transform({{now(), "base_footprint"}, "base_scan", {{0.0, 0.0, 0.17}, {}}});
     cmd_vel_ = subscribe<srf_engine::msgs::Twist>("cmd_vel", [this](const srf_engine::msgs::Twist& twist) { command_ = twist; },
                                            srf_engine::QOS_COMMAND);
@@ -108,12 +108,12 @@ int main() {
         // driver (lds03-srf): publishes `scan`
         nodes.push_back(std::make_unique<lds03_srf::Lds03Node>(context, lidar));
         // library node (srf-nav): the viewer's teleop (cmd_vel_teleop) → acceleration limits → cmd_vel
-        nodes.push_back(std::make_unique<srf_nav::VelocitySmoother>(
+        nodes.push_back(std::make_unique<srf_nav::VelocitySmootherNode>(
             context, "velocity_smoother",
             std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_in_topic", std::string("cmd_vel_teleop")},
                                                    {"cmd_vel_out_topic", std::string("cmd_vel")}}));
         // your node
-        nodes.push_back(std::make_unique<Base>(context));
+        nodes.push_back(std::make_unique<BaseNode>(context));
         return nodes;
       },
       network);

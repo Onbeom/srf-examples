@@ -10,7 +10,7 @@
 | `default-ws/simulator/main.cpp` | `sim_graspable` Path 발행 |
 | `default-ws/simulator/hardwares/realsense/simulator_realsense.cpp` | D435에 로봇 팔/그리퍼 렌더 |
 | `srf-simulator/include/srf_simulator/world.hpp` | `graspable`, `held`, `on_robot`, `z` |
-| `default-ws/engine/nodes/llm_input/llm_input.cpp` | pick/place intent → `pick/command` |
+| `default-ws/engine/nodes/llm_input/llm_input_node.cpp` | pick/place intent → `pick/command` |
 
 ## 2. 그리퍼와 물체
 

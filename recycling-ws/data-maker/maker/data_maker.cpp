@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/control/controller_manager_node.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/math.hpp"

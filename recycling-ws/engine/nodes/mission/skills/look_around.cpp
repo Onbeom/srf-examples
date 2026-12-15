@@ -5,7 +5,7 @@
 #include <cmath>
 #include <thread>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 
 namespace srf_recycling_ws {
 
@@ -22,7 +22,7 @@ std::vector<srf_engine::msgs::MapMarker> new_markers(const srf_engine::msgs::Map
   return out;
 }
 
-MissionManager::SkillEnd MissionManager::skill_look_around(Handle& handle, int generation, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_look_around(Handle& handle, int generation, srf_engine::Json& result) {
   publish_status("running", "look_around", "제자리 둘러보기");
   set_phase("둘러보기");
   const auto snapshot = [&] {

@@ -11,7 +11,7 @@
 | `default-ws/tools/vla_server.py` | waffle-color policy HTTP sidecar `/plan` |
 | `default-ws/tools/learning/` | `policy.py`, `color_imitation.py`, `actions.py` |
 | `default-ws/artifacts/models/vla/` | `waffle-hf-vla.pt`, `waffle-color-73.npz` |
-| `default-ws/engine/nodes/llm_input/llm_input.cpp` | `vla_pick` → `vla/command` |
+| `default-ws/engine/nodes/llm_input/llm_input_node.cpp` | `vla_pick` → `vla/command` |
 
 ## 2. 경로
 

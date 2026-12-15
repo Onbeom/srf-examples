@@ -1,6 +1,6 @@
 // 스킬 틀: 자원 겹치면 거부 · 상태 전이 · 계속 도는 스킬 중지 · 팔 자세 파일
 #include "nodes/mission/skills/skills.hpp"
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "test_framework.hpp"
 
 #include <cmath>

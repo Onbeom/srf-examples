@@ -6,7 +6,7 @@
 #include <cmath>
 #include <random>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
@@ -15,7 +15,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 }
 
-MissionManager::SkillEnd MissionManager::skill_reorder_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_reorder_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "reorder_depth", "3D lockon 마커 재정렬 (depth)");
   shape_watch(true);  // 이 장의 덩어리 (지금 깊이) 가 나와야 한다
   const std::string wanted = args["target"].as_string();

@@ -6,12 +6,12 @@
 #include <cmath>
 #include <thread>
 
-#include "nodes/mission/mission_manager.hpp"
-#include "srf_map/nodes/map_marker.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 
 namespace srf_recycling_ws {
 
-srf_engine::msgs::String MissionManager::grip_check(Handle& handle) {
+srf_engine::msgs::String MissionManagerNode::grip_check(Handle& handle) {
   srf_engine::Json result = srf_engine::Json::object();
   result["command"] = "grip_check";
   if (const auto why = skills_.start("grip_check", now()); !why.empty()) {
@@ -56,7 +56,7 @@ srf_engine::msgs::String MissionManager::grip_check(Handle& handle) {
   return srf_engine::msgs::String{result.dump()};
 }
 
-MissionManager::SkillEnd MissionManager::skill_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   std::string category = args["category"].as_string();
   if (category.empty()) {
     std::lock_guard<std::mutex> lock(mutex_);

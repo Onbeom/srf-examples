@@ -15,7 +15,7 @@
 #include "render/gpu_renderer.hpp"
 #include "render/scene_renderer.hpp"
 #include "srf_map/map_io.hpp"
-#include "srf_map/nodes/map_marker.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/util/args.hpp"
 #include "world/recycling_world.hpp"
 

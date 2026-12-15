@@ -10,7 +10,7 @@ Analogy: the scripted pick is "reaching for a memorized spot with eyes closed"; 
 
 - We **fine-tune** the pretrained `lerobot/smolvla_base` on our demos (`ml/vla/train-smolvla.sh`).
 - It is **imitation learning**. No reward or RL; it learns to copy what the teacher in the simulator did → [teacher.md](teacher.md).
-- Each query returns an action chunk of **50 steps (5 s at 10 Hz)** (`engine/nodes/vla/vla_pilot.hpp`).
+- Each query returns an action chunk of **50 steps (5 s at 10 Hz)** (`engine/nodes/vla/vla_pilot_node.hpp`).
 
 ## 2. Inputs and outputs — two formats
 

@@ -9,7 +9,7 @@
 #include <chrono>
 #include <map>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "nodes/model_config.hpp"
 #include "srf_engine/math.hpp"
 
@@ -17,7 +17,7 @@ namespace srf_recycling_ws {
 
 // VLA 로 집기 (vla_pilot 의 vla_pick 액션 → SmolVLA 서버): 스크립트 집기와 같은 입력 — 대상 가운데 (base_link, 지금 깊이) · 종류.
 //   쥐었으면 (0.5 s 마다 두 번 잇달아) VLA 를 멈추고 조금 들어 올린다. 들고 가는 자세 · 쥠 확인은 부른 쪽 (skill_pick_depth) 이 스크립트와 같이 한다
-bool MissionManager::vla_pick(Handle& handle, int generation, const std::string& name, const std::string& category, const srf_engine::msgs::Point& at, std::string& error) {
+bool MissionManagerNode::vla_pick(Handle& handle, int generation, const std::string& name, const std::string& category, const srf_engine::msgs::Point& at, std::string& error) {
   // 학습 시범의 시작 자세 (manipulator.json vla_start = teacher.json ready_pose [0, −1.0, 0.3, 0.7]) · 그리퍼 연 채로 — 주행 자세 (cruise, 팔 접음) 에서
   //   넘겼더니 처음 보는 자세라 첫 묶음에 바로 done 을 냈다 (사용자 2026-12-14)
   const auto start = find_pose(poses_, "vla_start") ? pose("vla_start") : pose("cruise");
@@ -90,7 +90,7 @@ bool MissionManager::vla_pick(Handle& handle, int generation, const std::string&
   return false;
 }
 
-MissionManager::SkillEnd MissionManager::skill_pick_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "pick_depth", "3D lockon 마커 pick (depth)");
   shape_watch(true);  // 이 장의 덩어리 (지금 깊이) 가 나와야 한다
   sim_sleep(0.5);  // 깊이 몇 장으로 마커가 다시 재지게 (로봇 시간)

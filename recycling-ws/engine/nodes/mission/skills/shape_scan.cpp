@@ -3,11 +3,11 @@
 //   그동안 object_detector shape_loop 가 지도 격자에 깊이 점을 모아 shape_* 마커를 만든다. 끝나면 찍힌 형태 마커를 결과로. 형태 감지는 켠 채로 둔다 (마커가 남아 다음 단계가 쓴다)
 #include <cmath>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 
 namespace srf_recycling_ws {
 
-void MissionManager::shape_watch(bool on) {
+void MissionManagerNode::shape_watch(bool on) {
   try {
     (void)call_service<srf_engine::msgs::SetBoolRequest, srf_engine::msgs::SetBoolResponse>("object_detector/set_shape_watch", srf_engine::msgs::SetBoolRequest{on});
     shape_watch_on_ = on;
@@ -16,7 +16,7 @@ void MissionManager::shape_watch(bool on) {
   }
 }
 
-MissionManager::SkillEnd MissionManager::skill_shape_scan(Handle& handle, int generation, srf_engine::Json& result, const std::function<bool()>& stop) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_shape_scan(Handle& handle, int generation, srf_engine::Json& result, const std::function<bool()>& stop) {
   publish_status("running", "shape_scan", "오브젝트 형태 스캔");
   set_phase("형태 스캔");
   shape_watch(true);  // 끝나도 켠 채로 둔다 — 끄면 찍은 마커가 다 지워져 다음 접근이 대상을 못 찾았다 (사용자 2026-12-13)

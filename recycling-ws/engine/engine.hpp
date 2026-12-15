@@ -10,48 +10,49 @@
 
 namespace srf_engine::control {
 class ControlManager;
-class ControllerManager;
+class ControllerManagerNode;
 }
 namespace srf_engine::sensor {
 class SensorManager;
 }
 namespace srf_cartographer {
-class Cartographer;
+class CartographerNode;
 }
 namespace srf_system_agent {
-class SystemAgent;  // 장비 CPU·RAM·GPU → diagnostics, system/command · 터미널
+class SystemAgentNode;  // 장비 CPU·RAM·GPU → diagnostics, system/command · 터미널
 }
 namespace srf_map {
-class MapMarker;
+class MapMarkerNode;
 }
 namespace srf_engine::nodes {
-class TwistMux;
-class JointStateMux;
+class TwistMuxNode;
+class DiagnosticAggregatorNode;
+class JointStateMuxNode;
 }
 namespace srf_localization {
-class Ekf;
+class EkfNode;
 }
 namespace srf_tf {
-class RobotStatePublisher;
+class RobotStatePublisherNode;
 }
 namespace srf_manipulation {
-class ArmServo;
-class MoveGroup;
-class MoveItPlanner;
-class MoveItExecutor;
+class ArmServoNode;
+class MoveGroupNode;
+class MoveItPlannerNode;
+class MoveItExecutorNode;
 }
 namespace srf_nav {
-class BehaviorServer;
-class BtNavigator;
-class CollisionMonitor;
-class ControllerServer;
+class BehaviorServerNode;
+class BtNavigatorNode;
+class CollisionMonitorNode;
+class ControllerServerNode;
 class CostmapNode;
-class FrontierExplorer;
-class MapCatalog;
-class MapSaver;
-class MapServer;
-class PlannerServer;
-class VelocitySmoother;
+class FrontierExplorerNode;
+class MapCatalogNode;
+class MapSaverNode;
+class MapServerNode;
+class PlannerServerNode;
+class VelocitySmootherNode;
 }
 
 namespace opencr_srf {
@@ -70,11 +71,11 @@ class DepthProcessorNode;
 
 namespace srf_recycling_ws {
 
-class RobotStatus;
-class MissionManager;
-class ObjectDetector;
-class VlaPilot;
-class NavCellPlanner;
+class RobotStatusNode;
+class MissionManagerNode;
+class ObjectDetectorNode;
+class VlaPilotNode;
+class NavCellPlannerNode;
 
 struct EngineOptions {
   std::string urdf_path;
@@ -102,7 +103,7 @@ struct EngineOptions {
   // 검출기 서버 (tools/detect_server.py: 물체·회수통 bbox + AprilTag) — 미션 (2v) 이 쓴다
   std::string detect_url = "http://127.0.0.1:8768/detect";
   double detect_timeout = 5.0;
-  // 시뮬레이터가 실기 검출에 맞추려고 쓴다 (실기는 0 — ObjectDetector::Options 의 같은 이름 참고)
+  // 시뮬레이터가 실기 검출에 맞추려고 쓴다 (실기는 0 — ObjectDetectorNode::Options 의 같은 이름 참고)
   double detect_min_latency = 0.0;
   double detect_item_drop_rate = 0.0;
   double detect_item_flip_rate = 0.0;
@@ -175,38 +176,39 @@ class Engine {
   std::unique_ptr<opencr_srf::OpenCrNode> opencr_node_;  // 하드웨어 드라이버 노드 (장치 + Sensor · Control 을 매니저에 붙인다)
   std::unique_ptr<lds03_srf::Lds03Node> lds_node_;
   std::unique_ptr<realsense_srf::RealSenseNode> realsense_node_;
-  std::unique_ptr<RobotStatus> status_;
+  std::unique_ptr<RobotStatusNode> status_;
   std::unique_ptr<realsense_srf::DepthProcessorNode> depth_processor_;  // 손목 RealSense 깊이 가공 (realsense-srf, camera/depth/image_rect_raw/process)
-  std::unique_ptr<ObjectDetector> object_detector_;  // 카메라 영상 → 검출기 서버 → object_detector/seen
-  std::unique_ptr<NavCellPlanner> nav_cell_planner_;  // 셀·게이트 → 웨이포인트 → navigate_through_poses
-  std::unique_ptr<VlaPilot> vla_pilot_;  // VLA 집기 (action vla_pick — 정책 pick.vla.enabled 일 때 미션이 부른다)
-  std::unique_ptr<MissionManager> mission_manager_;  // 분리수거 미션 (viz 분리수거 탭 명령)
-  std::unique_ptr<srf_system_agent::SystemAgent> system_agent_;
-  std::unique_ptr<srf_engine::control::ControllerManager> controller_manager_;
-  std::unique_ptr<srf_localization::Ekf> ekf_;
-  std::unique_ptr<srf_manipulation::MoveItPlanner> moveit_planner_;
-  std::unique_ptr<srf_manipulation::MoveItExecutor> moveit_executor_;
-  std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
+  std::unique_ptr<ObjectDetectorNode> object_detector_;  // 카메라 영상 → 검출기 서버 → object_detector/seen
+  std::unique_ptr<NavCellPlannerNode> nav_cell_planner_;  // 셀·게이트 → 웨이포인트 → navigate_through_poses
+  std::unique_ptr<VlaPilotNode> vla_pilot_;  // VLA 집기 (action vla_pick — 정책 pick.vla.enabled 일 때 미션이 부른다)
+  std::unique_ptr<MissionManagerNode> mission_manager_;  // 분리수거 미션 (viz 분리수거 탭 명령)
+  std::unique_ptr<srf_system_agent::SystemAgentNode> system_agent_;
+  std::unique_ptr<srf_engine::control::ControllerManagerNode> controller_manager_;
+  std::unique_ptr<srf_localization::EkfNode> ekf_;
+  std::unique_ptr<srf_manipulation::MoveItPlannerNode> moveit_planner_;
+  std::unique_ptr<srf_manipulation::MoveItExecutorNode> moveit_executor_;
+  std::unique_ptr<srf_manipulation::MoveGroupNode> move_group_;
 
-  std::unique_ptr<srf_cartographer::Cartographer> cartographer_;
-  std::unique_ptr<srf_nav::MapServer> map_server_;
-  std::unique_ptr<srf_nav::MapSaver> map_saver_;
-  std::unique_ptr<srf_map::MapMarker> map_marker_;
-  std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
-  std::unique_ptr<srf_tf::RobotStatePublisher> robot_state_;
+  std::unique_ptr<srf_cartographer::CartographerNode> cartographer_;
+  std::unique_ptr<srf_nav::MapServerNode> map_server_;
+  std::unique_ptr<srf_nav::MapSaverNode> map_saver_;
+  std::unique_ptr<srf_map::MapMarkerNode> map_marker_;
+  std::unique_ptr<srf_nav::MapCatalogNode> map_catalog_;
+  std::unique_ptr<srf_tf::RobotStatePublisherNode> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
   std::unique_ptr<srf_nav::CostmapNode> local_costmap_;
-  std::unique_ptr<srf_nav::PlannerServer> planner_;
-  std::unique_ptr<srf_nav::ControllerServer> controller_;
-  std::unique_ptr<srf_nav::BehaviorServer> behavior_;
-  std::unique_ptr<srf_nav::BtNavigator> bt_navigator_;
-  std::unique_ptr<srf_nav::FrontierExplorer> explorer_;
-  std::unique_ptr<srf_engine::nodes::TwistMux> mux_;
-  std::unique_ptr<srf_engine::nodes::JointStateMux> joint_mux_;  // 팔 관절 명령: MoveIt (JTC 토픽) · 손 조작 → arm_joint_command
-  std::unique_ptr<srf_manipulation::ArmServo> arm_servo_;  // 바뀌는 목표를 부드럽게 따라간다 → joint_state_mux (40)
-  std::unique_ptr<srf_nav::VelocitySmoother> smoother_;
-  std::unique_ptr<srf_nav::CollisionMonitor> collision_;
+  std::unique_ptr<srf_nav::PlannerServerNode> planner_;
+  std::unique_ptr<srf_nav::ControllerServerNode> controller_;
+  std::unique_ptr<srf_nav::BehaviorServerNode> behavior_;
+  std::unique_ptr<srf_nav::BtNavigatorNode> bt_navigator_;
+  std::unique_ptr<srf_nav::FrontierExplorerNode> explorer_;
+  std::unique_ptr<srf_engine::nodes::TwistMuxNode> mux_;
+  std::unique_ptr<srf_engine::nodes::DiagnosticAggregatorNode> diagnostic_aggregator_;
+  std::unique_ptr<srf_engine::nodes::JointStateMuxNode> joint_mux_;  // 팔 관절 명령: MoveIt (JTC 토픽) · 손 조작 → arm_joint_command
+  std::unique_ptr<srf_manipulation::ArmServoNode> arm_servo_;  // 바뀌는 목표를 부드럽게 따라간다 → joint_state_mux (40)
+  std::unique_ptr<srf_nav::VelocitySmootherNode> smoother_;
+  std::unique_ptr<srf_nav::CollisionMonitorNode> collision_;
 
   bool started_ = false;
   std::chrono::steady_clock::time_point last_status_{};

@@ -35,7 +35,7 @@ So that wrong AI answers, map markers or detections never get the robot hurt or 
 | lock-on | 12 s (max 40 s, not counting approaching from afar or standing and watching) |
 | one VLA pick | 40 s (`pick.vla.timeout_s`); ends after 3 consecutive server failures |
 | AI plan response | 300 s (`pick.planner.timeout_s`) |
-| detection request | 5 s (`ObjectDetector::Options.detect_timeout`) |
+| detection request | 5 s (`ObjectDetectorNode::Options.detect_timeout`) |
 | re-checking the floor after a pick | 3 s (`pick.floor_check_s`) |
 
 ### Limits (what the code does not do)

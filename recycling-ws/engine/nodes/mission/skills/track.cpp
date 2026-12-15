@@ -8,7 +8,7 @@
 #include <cmath>
 #include <thread>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
@@ -91,7 +91,7 @@ std::array<double, 4> visual_servo_step(const std::array<double, 4>& q, const sr
   return next;
 }
 
-bool MissionManager::track_begin(Tracker& tr, std::string& error) {
+bool MissionManagerNode::track_begin(Tracker& tr, std::string& error) {
   try {
     tr.link5_camera = tf_buffer_.lookup_transform("link5", "camera_color_optical_frame").transform;
   } catch (const std::exception& e) {
@@ -134,15 +134,15 @@ bool MissionManager::track_begin(Tracker& tr, std::string& error) {
   return true;
 }
 
-void MissionManager::track_end(Tracker& tr) {
+void MissionManagerNode::track_end(Tracker& tr) {
   if (tr.track_id >= 0) publish<srf_engine::msgs::String>("object_detector/lock", srf_engine::msgs::String{""});
 }
 
-double MissionManager::track_lost_s(const Tracker& tr) const {
+double MissionManagerNode::track_lost_s(const Tracker& tr) const {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - (tr.confirmed ? tr.seen_at : tr.started)).count();
 }
 
-std::optional<srf_engine::msgs::Point> MissionManager::track_where(const Tracker& tr) {
+std::optional<srf_engine::msgs::Point> MissionManagerNode::track_where(const Tracker& tr) {
   if (!tr.has) return std::nullopt;
   try {
     return srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("odom", "base_link").transform), tr.odom);
@@ -151,13 +151,13 @@ std::optional<srf_engine::msgs::Point> MissionManager::track_where(const Tracker
   }
 }
 
-std::array<double, 2> MissionManager::track_ray(const std::array<double, 2>& px) const {
+std::array<double, 2> MissionManagerNode::track_ray(const std::array<double, 2>& px) const {
   const double tanh = std::tan(camera_.color_hfov_deg * kPi / 360.0);
   const double aspect = color_.width > 0 ? static_cast<double>(color_.height) / color_.width : 9.0 / 16.0;
   return {(px[0] - 500.0) / 500.0 * tanh, (px[1] - 500.0) / 500.0 * tanh * aspect};
 }
 
-void MissionManager::track_see(Tracker& tr) {
+void MissionManagerNode::track_see(Tracker& tr) {
   std::this_thread::sleep_for(std::chrono::milliseconds(50));
   const auto now = std::chrono::steady_clock::now();
   const auto& tp = pol_.track;
@@ -290,7 +290,7 @@ void MissionManager::track_see(Tracker& tr) {
   }
 }
 
-bool MissionManager::track_tick(Tracker& tr) {
+bool MissionManagerNode::track_tick(Tracker& tr) {
   track_see(tr);
   if (tr.joint1_only) {  // 주행 자세 (joint2~4) 그대로 joint1 만 — 주행 트래킹과 같은 흔들림 줄이기 (drive_track 정책)
     const auto& cruise = pose("cruise");
@@ -350,7 +350,7 @@ bool MissionManager::track_tick(Tracker& tr) {
   return tr.has;
 }
 
-srf_engine::Json MissionManager::track_stats(const Tracker& tr) {
+srf_engine::Json MissionManagerNode::track_stats(const Tracker& tr) {
   const auto r3 = [](double v) { return std::round(v * 1000.0) / 1000.0; };
   srf_engine::Json r = srf_engine::Json::object();
   r["target"] = tr.wanted;
@@ -373,12 +373,12 @@ srf_engine::Json MissionManager::track_stats(const Tracker& tr) {
   return r;
 }
 
-MissionManager::SkillEnd MissionManager::skill_track(Handle& handle, int generation, const std::string& target, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_track(Handle& handle, int generation, const std::string& target, srf_engine::Json& result) {
   publish_status("running", "track", target.empty() ? "매니퓰레이터 오브젝트 tracking" : "매니퓰레이터 오브젝트 tracking: " + target);
   set_phase("트래킹");
   set_watch(true);  // 검출기를 켠다 — 안 켜면 영상 검출이 오지 않는다
   struct Watch {
-    MissionManager& self;
+    MissionManagerNode& self;
     ~Watch() { self.set_watch(false); }
   } watch{*this};
   std::string error;

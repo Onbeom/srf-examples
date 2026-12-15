@@ -8,7 +8,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `default-ws/engine/nodes/llm_input/llm_input.cpp` | drive/turn intent, `cmd_vel_nav` |
+| `default-ws/engine/nodes/llm_input/llm_input_node.cpp` | drive/turn intent, `cmd_vel_nav` |
 | `default-ws/engine/nodes/nav_behavior/nav_behavior_node.cpp` | `nav/hide`, `nav/approach`, `nav/status` |
 | `default-ws/engine/nodes/llm_input/command_rules.cpp` | 20개 주행 문장 파싱 |
 | `default-ws/engine/engine.cpp` | twist_mux → velocity_smoother → collision_monitor |

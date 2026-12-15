@@ -12,7 +12,7 @@
 #include <thread>
 #include <utility>
 
-#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/control/controller_manager_node.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/math.hpp"
 
@@ -61,9 +61,9 @@ PickPlaceNode::PickPlaceNode(srf_engine::Context& context, std::string objects_t
     : Node(context, "pick_place"),
       objects_topic_(std::move(objects_topic)),
       info_topic_(std::move(info_topic)),
-      move_(std::make_unique<MoveClient>(context,
+      move_(std::make_unique<MoveClient>(*this,
                                          srf_manipulation::MOVE_ACTION)),
-      nav_(std::make_unique<NavClient>(context,
+      nav_(std::make_unique<NavClient>(*this,
                                        srf_nav::NAVIGATE_TO_POSE_ACTION)) {
   objects_subscription_ = subscribe<srf_engine::msgs::Path>(
       objects_topic_, [this](const srf_engine::msgs::Path& message) {

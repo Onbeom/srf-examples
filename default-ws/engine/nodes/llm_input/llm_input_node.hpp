@@ -23,16 +23,16 @@ namespace srf_default_ws {
 // 평문 명령을 Ollama /api/chat으로 보내 intent를 뽑고, srf 도구로 라우팅한다.
 // service: llm/command (String -> JSON String)
 // topic:   llm/status  (String JSON), 진행 상황/에러
-class LlmInput final : public srf_engine::Node {
+class LlmInputNode final : public srf_engine::Node {
  public:
-  LlmInput(srf_engine::Context& context, std::string ollama_url, std::string model,
+  LlmInputNode(srf_engine::Context& context, std::string ollama_url, std::string model,
            double timeout_s, std::string mode = "llm",
            std::string camera_topic = "camera/color/image_raw",
            bool include_image = true);
-  ~LlmInput() override;
+  ~LlmInputNode() override;
 
-  LlmInput(const LlmInput&) = delete;
-  LlmInput& operator=(const LlmInput&) = delete;
+  LlmInputNode(const LlmInputNode&) = delete;
+  LlmInputNode& operator=(const LlmInputNode&) = delete;
 
   // 엔진 정지 시 진행 중인 주행을 즉시 멈춘다.
   void emergency_stop();

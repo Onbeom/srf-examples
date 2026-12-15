@@ -241,7 +241,7 @@ class MyPlugin final : public srf_viz::qt::VizPlugin {
 
 ```cpp
 srf_viz::qt::VizPluginRegistry registry;
-srf_viz::qt::register_core_plugins(registry, {"teleop", "resources"});
+srf_viz::qt::register_qt_plugins(registry, {"teleop", "resources"});
 srf_nav::viz::register_qt_plugins(registry, {"slam", "navigation"});  // srf-nav viz/qt (srf_nav::viz_qt)
 registry.add("my_plugin", [] { return std::make_unique<MyPlugin>(); });
 
@@ -312,7 +312,7 @@ teleop   priority 100   cmd_vel_teleop
 nav      priority  10   cmd_vel_nav (bt_navigator → controller_server → RL 또는 fallback)
 ```
 
-RL 플러그인은 `ControllerServer` 안에서 돈다. `cmd_vel_rl`/twist_mux rl 레인은 없어졌다.
+RL 플러그인은 `ControllerServerNode` 안에서 돈다. `cmd_vel_rl`/twist_mux rl 레인은 없어졌다.
 
 fallback (`FollowPath.fallback_controller` 또는 Viz의 `rl_nav_fallback`):
 
@@ -440,7 +440,7 @@ MoveIt 뷰:
 
 Viz의 **MoveIt** 도킹 패널/탭은 `default-ws/viz/qt/plugins/moveit_plugin.cpp` 플러그인이다.
 코어 `srf_viz::qt`에는 MoveIt이 없고, 프로젝트 Viz 앱에서만 로드한다.
-계산은 Pi의 `srf_manipulation::MoveGroup` 노드가 하고, Viz는 `move_action` 액션/서비스
+계산은 Pi의 `srf_manipulation::MoveGroupNode` 노드가 하고, Viz는 `move_action` 액션/서비스
 클라이언트로 명령하고 `moveit_*` 상태 토픽을 구독한다.
 내부는 ROS 2처럼 플러그인으로 나뉜다:
 

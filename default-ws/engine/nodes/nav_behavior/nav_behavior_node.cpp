@@ -45,7 +45,7 @@ NavBehaviorNode::NavBehaviorNode(srf_engine::Context& context, std::string costm
     : Node(context, "nav_behavior"),
       costmap_topic_(std::move(costmap_topic)),
       scan_topic_(std::move(scan_topic)),
-      nav_(std::make_unique<NavClient>(context,
+      nav_(std::make_unique<NavClient>(*this,
                                        srf_nav::NAVIGATE_TO_POSE_ACTION)) {
   tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   grid_subscription_ = subscribe<srf_engine::msgs::OccupancyGrid>(

@@ -11,13 +11,13 @@
 #include <map>
 #include <set>
 
-#include "nodes/mission/mission_manager.hpp"
-#include "srf_map/nodes/map_marker.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
 
-MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int generation, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, int generation, srf_engine::Json& result) {
   std::set<std::string> wanted{"can", "pet", "paper"};
   std::vector<srf_engine::msgs::Point> skip;  // 건너뛸 물체 자리 (map) — 상자 · 이미 넣은 종류 · 여러 번 실패
   // 실패 횟수는 자리로 센다 (12 cm 안 = 같은 물체) — 이름으로 세면 마커가 지워졌다 새 번호로 생길 때마다 0 부터 다시 세서, 회수통 앞 헛것에
@@ -52,7 +52,7 @@ MissionManager::SkillEnd MissionManager::skill_recycle(Handle& handle, int gener
   // YOLO 는 처음부터 켜 둔다 (사용자 2026-12-14): 검출기가 형태 마커 곁 검출만 표로 모아 마커에 종류를 적는다 — 상자 · 넣은 종류는 다가가기 전에 뺀다
   set_watch(true);
   struct WatchOff {
-    MissionManager& self;
+    MissionManagerNode& self;
     ~WatchOff() { self.recycle_ending_ = true, self.set_watch(false), self.recycle_ending_ = false; }
   } watch_off{*this};
   beep("mission_start");

@@ -2,11 +2,11 @@
 //   켜질 때 · OpenCR 가 다시 켜질 때 수납 (boot_) 도 이 스킬로
 #include <cmath>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 
 namespace srf_recycling_ws {
 
-MissionManager::SkillEnd MissionManager::skill_pose(Handle& handle, int generation, const std::string& name, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_pose(Handle& handle, int generation, const std::string& name, srf_engine::Json& result) {
   const ArmPose* p = find_pose(poses_, name);
   if (!p) return {"failed", pose_missing(poses_, name)};
   publish_status("running", "pose", p->title + " (" + name + ") 자세로");

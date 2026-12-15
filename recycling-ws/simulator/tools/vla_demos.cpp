@@ -41,7 +41,7 @@
 #include "realsense_srf/align_depth.hpp"
 #include "hardwares/realsense/simulator_realsense.hpp"
 #include "nodes/mission/grasp.hpp"  // --pick-only: 미션 MoveIt 집기와 같은 계산 (쥘 높이 · 손목 각 차례)
-#include "nodes/vla/vla_pilot.hpp"  // --vla: 엔진 vla_pilot 과 같은 요청 (vla_request · parse_vla_reply)
+#include "nodes/vla/vla_pilot_node.hpp"  // --vla: 엔진 vla_pilot 과 같은 요청 (vla_request · parse_vla_reply)
 #include "srf_engine/util/http.hpp"
 #include "robot/arm_collision.hpp"
 #include "robot/waffle_pi_arm.hpp"

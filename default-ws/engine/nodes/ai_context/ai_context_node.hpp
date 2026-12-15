@@ -43,7 +43,7 @@ struct AiServerHealth {
 };
 
 // LLM/VLA/VLM이 행동 전에 참고할 AI 상태 스냅샷.
-// 소유권: 하드웨어 상태/진단은 RobotStatus, 자세/속도는 센서/컨트롤러,
+// 소유권: 하드웨어 상태/진단은 RobotStatusNode, 자세/속도는 센서/컨트롤러,
 // TF는 robot_state_publisher가 소유한다. 이 노드는 그 canonical 토픽들을
 // 읽어 하나의 JSON으로 조합만 하며 OpenCR/LDS/카메라를 직접 제어하지 않는다.
 // topic: robot_context (String JSON, 5Hz)

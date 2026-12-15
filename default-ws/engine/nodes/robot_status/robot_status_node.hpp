@@ -18,15 +18,15 @@ namespace lds03_srf {
 class LdsDevice;
 }  // namespace lds03_srf
 
-namespace srf_recycling_ws {
+namespace srf_default_ws {
 
 
 // OpenCR/LDS-03의 논리 상태/서비스 노드.
 // 센서 데이터는 HardwareManager가 발행하고, 여기서는 arm_status/diagnostics와
 // 팔 토크/정지/리셋/부저 서비스를 담당한다.
-class RobotStatus final : public srf_engine::Node {
+class RobotStatusNode final : public srf_engine::Node {
  public:
-  RobotStatus(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar);
+  RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar);
 
   void poll();
 
@@ -52,7 +52,6 @@ class RobotStatus final : public srf_engine::Node {
   double melody_next_ = 0.0;
   bool melody_active_ = false;
   srf_engine::Timer melody_timer_;
-  srf_engine::Subscription<srf_engine::msgs::String> play_subscription_;  // buzzer/play (멜로디 이름) — 미션이 단계마다 소리 낸다
 };
 
-}  // namespace srf_recycling_ws
+}  // namespace srf_default_ws

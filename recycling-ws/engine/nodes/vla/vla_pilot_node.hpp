@@ -46,14 +46,14 @@ std::optional<std::vector<VlaAction>> parse_vla_reply(const std::string& body, s
 // 앞 ±20° 라이다 최소 거리 (3 m 까지 — 학습 데이터와 같게). 점이 없으면 3
 double vla_front_m(const srf_engine::msgs::LaserScan& scan);
 
-class VlaPilot final : public srf_engine::Node {
+class VlaPilotNode final : public srf_engine::Node {
  public:
   // offset_path: artifacts/configs/offset/<real|sim>_vla_gripper_offset.json — vla_joint_offset_rad (집기마다 다시 읽는다)
-  explicit VlaPilot(srf_engine::Context& context, std::string offset_path = "");
-  ~VlaPilot() override;
+  explicit VlaPilotNode(srf_engine::Context& context, std::string offset_path = "");
+  ~VlaPilotNode() override;
 
-  VlaPilot(const VlaPilot&) = delete;
-  VlaPilot& operator=(const VlaPilot&) = delete;
+  VlaPilotNode(const VlaPilotNode&) = delete;
+  VlaPilotNode& operator=(const VlaPilotNode&) = delete;
 
  private:
   using Server = srf_engine::ActionServer<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>;

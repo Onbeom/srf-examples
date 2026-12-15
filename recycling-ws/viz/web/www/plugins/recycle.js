@@ -7,7 +7,78 @@ import { vlaRows } from './vla.js';
 
 const STATE = { idle: ['대기', ''], running: ['진행 중', 'warn'], done: ['끝', 'ok'], failed: ['실패', 'bad'], stopped: ['중지됨', 'warn'] };
 
+// 시뮬레이터가 알려 주는 집을 물체 (sim_graspable) 를 3D 에 표시 (srf-viz 코어에서 옮겨 왔다)
+// ---- srf-viz 코어 app.js 에서 옮긴 그리기 함수가 그대로 돌게, 코어의 전역 이름을 host 로 잇는다 ----
+let host = null;
+let context3d = null, project3d = null;
+const topic = (name) => host.latest(name);
+const frameTransform = (...args) => host.frameTransform(...args);
+function bindHost(viewerHost) {
+  host = viewerHost;
+}
+const in3d = (draw) => (ctx, info) => {
+  context3d = ctx;
+  project3d = info.project3d;
+  draw();
+};
+
+function draw3dGraspTarget() {
+  const path = topic('sim_graspable');
+  if (!path || !path.poses || path.poses.length === 0) return;
+  const pose = path.poses[0].pose;
+  if (!pose || !pose.position) return;
+  const frame = frameTransform(path.header.frame);
+  if (!frame) return;
+  const c = Math.cos(frame.yaw);
+  const s = Math.sin(frame.yaw);
+  const wx = frame.x + c * pose.position.x - s * pose.position.y;
+  const wy = frame.y + s * pose.position.x + c * pose.position.y;
+  const wz = pose.position.z;
+  const center = project3d(wx, wy, Math.max(0.008, wz));
+  if (!center) return;
+  const ring = [];
+  const r = 0.028;
+  for (let i = 0; i <= 24; ++i) {
+    const a = (i / 24) * Math.PI * 2;
+    const p = project3d(wx + Math.cos(a) * r, wy + Math.sin(a) * r,
+                        Math.max(0.008, wz));
+    if (!p) return;
+    ring.push(p);
+  }
+  context3d.beginPath();
+  context3d.moveTo(ring[0].x, ring[0].y);
+  for (const p of ring.slice(1)) context3d.lineTo(p.x, p.y);
+  context3d.closePath();
+  context3d.fillStyle = 'rgba(255, 220, 90, 0.18)';
+  context3d.fill();
+  context3d.strokeStyle = 'rgba(255, 220, 90, 0.95)';
+  context3d.lineWidth = 2;
+  context3d.stroke();
+  const base = project3d(wx, wy, 0.008);
+  if (base) {
+    context3d.strokeStyle = 'rgba(255, 220, 90, 0.55)';
+    context3d.lineWidth = 1;
+    context3d.beginPath();
+    context3d.moveTo(base.x, base.y);
+    context3d.lineTo(center.x, center.y);
+    context3d.stroke();
+  }
+  context3d.fillStyle = '#ffe178';
+  context3d.beginPath();
+  context3d.arc(center.x, center.y, 3, 0, Math.PI * 2);
+  context3d.fill();
+  context3d.fillStyle = '#ffe178';
+  context3d.font = '11px system-ui';
+  context3d.fillText('grasp', center.x + 6, center.y - 6);
+}
+
+function addGraspTargetDisplay(viewerHost) {
+  bindHost(viewerHost);
+  host.addOverlay({ order3d: 25, draw3d: in3d(draw3dGraspTarget) });
+}
+
 export function init(host) {
+  addGraspTargetDisplay(host);
   const body = host.addPanel('분리수거');
   const tidy = (node) => { node.style.whiteSpace = 'nowrap'; node.style.flex = '1 0 auto'; return node; };
   const controls = buttonRow(body);

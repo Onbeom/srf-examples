@@ -25,7 +25,7 @@
 #include "realsense_srf/align_depth.hpp"
 #include "hardwares/realsense/d435_depth.hpp"
 #include "render/scene_renderer.hpp"
-#include "srf_map/nodes/map_marker.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/util/args.hpp"
 #include "robot/arm_ik.hpp"
 #include "world/recycling_world.hpp"

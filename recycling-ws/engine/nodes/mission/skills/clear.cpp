@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
@@ -12,7 +12,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 }  // namespace
 
-MissionManager::SkillEnd MissionManager::skill_clear(Handle& handle, int generation) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_clear(Handle& handle, int generation) {
   publish_status("running", "clear", "앞 막은 것 치우기");
   set_phase("치우기");
   const auto blocked = blocker(pol_.clear.skill_range_m);  // 단독이라 주행 중 문턱 (drive.stop_x_m) 보다 멀리까지 본다
@@ -26,7 +26,7 @@ MissionManager::SkillEnd MissionManager::skill_clear(Handle& handle, int generat
   return {"done", "앞 막은 것을 치웠다"};
 }
 
-bool MissionManager::clear_aside(Handle& handle, int generation, const Blocker& b, std::string& error) {
+bool MissionManagerNode::clear_aside(Handle& handle, int generation, const Blocker& b, std::string& error) {
   holding_base_ = true;
   struct Release {
     std::atomic<bool>& flag;

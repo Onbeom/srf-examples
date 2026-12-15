@@ -34,8 +34,8 @@ find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
 set(SRF_DEFAULT_WS_REAL_SOURCES
   engine/main.cpp
   engine/engine.cpp
-  engine/nodes/robot_status/robot_status.cpp
-  engine/nodes/llm_input/llm_input.cpp
+  engine/nodes/robot_status/robot_status_node.cpp
+  engine/nodes/llm_input/llm_input_node.cpp
   engine/nodes/llm_input/llm_client.cpp
   engine/nodes/llm_input/llm_plan.cpp
   engine/nodes/llm_input/command_rules.cpp
@@ -170,8 +170,8 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     simulator/panels/arm_panel.cpp
     simulator/panels/camera_panel.cpp
     engine/engine.cpp
-    engine/nodes/robot_status/robot_status.cpp
-    engine/nodes/llm_input/llm_input.cpp
+    engine/nodes/robot_status/robot_status_node.cpp
+    engine/nodes/llm_input/llm_input_node.cpp
     engine/nodes/llm_input/llm_client.cpp
     engine/nodes/llm_input/llm_plan.cpp
     engine/nodes/llm_input/command_rules.cpp

@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "srf_engine/control/controller_manager.hpp"
+#include "srf_engine/control/controller_manager_node.hpp"
 #include "srf_engine/msgs.hpp"
 
 #include "srf_engine/util/base64.hpp"

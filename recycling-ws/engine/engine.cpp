@@ -21,48 +21,49 @@
 #ifndef SRF_RECYCLING_WS_CALIBRATION_DIR
 #define SRF_RECYCLING_WS_CALIBRATION_DIR "artifacts/configs"
 #endif
-#include "srf_engine/control/controller_manager.hpp"
-#include "srf_cartographer/nodes/cartographer.hpp"
-#include "srf_nav/nodes/collision_monitor.hpp"
-#include "srf_localization/nodes/ekf.hpp"
-#include "srf_nav/nodes/map_catalog.hpp"
-#include "srf_nav/nodes/map_saver.hpp"
-#include "srf_nav/nodes/frontier_explorer.hpp"
-#include "srf_map/nodes/map_marker.hpp"
-#include "srf_nav/nodes/map_server.hpp"
-#include "srf_manipulation/nodes/move_group.hpp"
-#include "srf_manipulation/nodes/moveit_executor.hpp"
-#include "srf_manipulation/nodes/moveit_planner.hpp"
-#include "srf_nav/nodes/behavior_server.hpp"
-#include "srf_nav/nodes/bt_navigator.hpp"
-#include "srf_nav/nodes/controller_server.hpp"
-#include "srf_nav/nodes/costmap.hpp"
-#include "srf_nav/nodes/planner_server.hpp"
-#include "srf_tf/nodes/robot_state_publisher.hpp"
-#include "srf_engine/nodes/twist_mux.hpp"
-#include "srf_engine/nodes/joint_state_mux.hpp"
-#include "srf_manipulation/nodes/arm_servo.hpp"
-#include "srf_nav/nodes/velocity_smoother.hpp"
+#include "srf_engine/control/controller_manager_node.hpp"
+#include "srf_cartographer/nodes/cartographer_node.hpp"
+#include "srf_nav/nodes/collision_monitor_node.hpp"
+#include "srf_localization/nodes/ekf_node.hpp"
+#include "srf_nav/nodes/map_catalog_node.hpp"
+#include "srf_nav/nodes/map_saver_node.hpp"
+#include "srf_nav/nodes/frontier_explorer_node.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
+#include "srf_nav/nodes/map_server_node.hpp"
+#include "srf_manipulation/nodes/move_group_node.hpp"
+#include "srf_manipulation/nodes/moveit_executor_node.hpp"
+#include "srf_manipulation/nodes/moveit_planner_node.hpp"
+#include "srf_nav/nodes/behavior_server_node.hpp"
+#include "srf_nav/nodes/bt_navigator_node.hpp"
+#include "srf_nav/nodes/controller_server_node.hpp"
+#include "srf_nav/nodes/costmap_node.hpp"
+#include "srf_nav/nodes/planner_server_node.hpp"
+#include "srf_tf/nodes/robot_state_publisher_node.hpp"
+#include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
+#include "srf_engine/nodes/twist_mux_node.hpp"
+#include "srf_engine/nodes/joint_state_mux_node.hpp"
+#include "srf_manipulation/nodes/arm_servo_node.hpp"
+#include "srf_nav/nodes/velocity_smoother_node.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_engine/urdf.hpp"
 
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/nodes/opencr.hpp"
+#include "opencr_srf/nodes/opencr_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
-#include "nodes/status/robot_status.hpp"
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/status/robot_status_node.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "nodes/detect/detect_ignore.hpp"
 #include "nodes/detect/gripper_mask.hpp"
-#include "realsense_srf/nodes/depth_processor.hpp"
-#include "nodes/detect/object_detector.hpp"
-#include "nodes/nav/nav_cell_planner.hpp"
-#include "nodes/vla/vla_pilot.hpp"
-#include "srf_system_agent/nodes/system_agent.hpp"
-#include "lds03_srf/nodes/lds03.hpp"
-#include "realsense_srf/nodes/realsense.hpp"
+#include "realsense_srf/nodes/depth_processor_node.hpp"
+#include "nodes/detect/object_detector_node.hpp"
+#include "nodes/nav/nav_cell_planner_node.hpp"
+#include "nodes/vla/vla_pilot_node.hpp"
+#include "srf_system_agent/nodes/system_agent_node.hpp"
+#include "lds03_srf/nodes/lds03_node.hpp"
+#include "realsense_srf/nodes/realsense_node.hpp"
 
 #include "realsense_srf/realsense_camera.hpp"
 
@@ -131,10 +132,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
                                                {"depth_period", options_.camera_depth_period}});
   }
   if (options_.enable_status) {
-    status_ = std::make_unique<RobotStatus>(context_, opencr_, lidar_);
+    status_ = std::make_unique<RobotStatusNode>(context_, opencr_, lidar_);
   }
   if (options_.enable_system_agent) {
-    system_agent_ = std::make_unique<srf_system_agent::SystemAgent>(context_, "diagnostics", options_.resource_period);
+    system_agent_ = std::make_unique<srf_system_agent::SystemAgentNode>(context_, "diagnostics", options_.resource_period);
   }
   // 가공 깊이 (depth_processor) 는 컬러 크기 · 컬러 화각 — 받는 쪽 카메라 모델의 깊이 화각 = 컬러 화각 (세로는 16:9 에서), 깊이 · 컬러 자세 = 고친 프레임
   const double vfov_color = 2.0 * std::atan(std::tan(options_.camera_color_hfov_deg * M_PI / 360.0) * 9.0 / 16.0) * 360.0 / (2.0 * M_PI);
@@ -165,7 +166,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           return mask->depth_at(grip);
         });
     }
-    ObjectDetector::Options detector;
+    ObjectDetectorNode::Options detector;
     detector.detect_url = options_.detect_url;
     detector.detect_timeout = options_.detect_timeout;
     detector.min_latency = options_.detect_min_latency;
@@ -180,10 +181,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
     detector.gripper_mask_path = (calibration / options_.gripper_mask).string();
     detector.ignore_path_realsense = (calibration / options_.detect_ignore_realsense).string();
     detector.camera = processed;
-    object_detector_ = std::make_unique<ObjectDetector>(context_, std::move(detector));
-    vla_pilot_ = std::make_unique<VlaPilot>(context_, (std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR)) / options_.aim_offset).string());  // 영상만 들고 있다가 미션이 vla_pick 을 부를 때만 서버에 묻는다
+    object_detector_ = std::make_unique<ObjectDetectorNode>(context_, std::move(detector));
+    vla_pilot_ = std::make_unique<VlaPilotNode>(context_, (std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR)) / options_.aim_offset).string());  // 영상만 들고 있다가 미션이 vla_pick 을 부를 때만 서버에 묻는다
   }
-  mission_manager_ = std::make_unique<MissionManager>(context_, options_.aim_offset,
+  mission_manager_ = std::make_unique<MissionManagerNode>(context_, options_.aim_offset,
                                                      processed);  // 분리수거 미션 (documents/strategy-2v.md)
 
   std::vector<std::string> controller_plugins{"joint_state_broadcaster", "diff_drive_controller"};
@@ -234,15 +235,15 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   const std::vector<double> arm_lower_limits(kArmLower.begin(), kArmLower.end());  // 네 관절 모두 ±180° (mission_policy.hpp — ROBOTIS ±0.57π 등 → 사용자 2026-12-10 "다 풀어봐")
   const std::vector<double> arm_upper_limits(kArmUpper.begin(), kArmUpper.end());
   if (options_.enable_arm) {
-    joint_mux_ = std::make_unique<srf_engine::nodes::JointStateMux>(context_, "joint_state_mux");  // 기본: moveit 10 · servo 40 · mission 50 · teleop 100 → arm_joint_command
-    arm_servo_ = std::make_unique<srf_manipulation::ArmServo>(
+    joint_mux_ = std::make_unique<srf_engine::nodes::JointStateMuxNode>(context_, "joint_state_mux");  // 기본: moveit 10 · servo 40 · mission 50 · teleop 100 → arm_joint_command
+    arm_servo_ = std::make_unique<srf_manipulation::ArmServoNode>(
         context_, "arm_servo",
         std::map<std::string, srf_engine::ParamValue>{{"lower_limits", arm_lower_limits}, {"upper_limits", arm_upper_limits}});
   }
-  controller_manager_ = std::make_unique<srf_engine::control::ControllerManager>(
+  controller_manager_ = std::make_unique<srf_engine::control::ControllerManagerNode>(
       context_, "controller_manager", controller_params, opencr_node_->control());
 
-  ekf_ = std::make_unique<srf_localization::Ekf>(
+  ekf_ = std::make_unique<srf_localization::EkfNode>(
       context_, "ekf_filter_node",
       std::map<std::string, srf_engine::ParamValue>{
           // robot_localization 표준: 바퀴는 직진·회전 속도, IMU 는 회전 속도 (자이로).
@@ -255,7 +256,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"publish_tf", true}});
 
   if (options_.enable_robot_state_publisher) {
-    robot_state_ = std::make_unique<srf_tf::RobotStatePublisher>(
+    robot_state_ = std::make_unique<srf_tf::RobotStatePublisherNode>(
         context_, "robot_state_publisher",
         std::map<std::string, srf_engine::ParamValue>{{"robot_description", urdf_}});
   }
@@ -291,16 +292,16 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
       moveit_parameters["pose_names"] = names;
     }
     // nav2처럼 planning(planner)과 실행(executor)을 별도 노드로 나눈다.
-    moveit_planner_ = std::make_unique<srf_manipulation::MoveItPlanner>(
+    moveit_planner_ = std::make_unique<srf_manipulation::MoveItPlannerNode>(
         context_, "moveit_planner", moveit_parameters);
-    moveit_executor_ = std::make_unique<srf_manipulation::MoveItExecutor>(
+    moveit_executor_ = std::make_unique<srf_manipulation::MoveItExecutorNode>(
         context_, "moveit_executor", moveit_parameters);
-    move_group_ = std::make_unique<srf_manipulation::MoveGroup>(
+    move_group_ = std::make_unique<srf_manipulation::MoveGroupNode>(
         context_, "move_group", moveit_parameters);
   }
 
   if (options_.enable_map) {
-    cartographer_ = std::make_unique<srf_cartographer::Cartographer>(
+    cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
         context_, "cartographer_node",
         std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
@@ -315,15 +316,15 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
             {"map_publish_period_sec", 2.0},
             {"tf_publish_period_sec", 0.02},
             {"tf_smoothing", 0.35}});
-    map_server_ = std::make_unique<srf_nav::MapServer>(
+    map_server_ = std::make_unique<srf_nav::MapServerNode>(
         context_, "map_server",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
-    map_saver_ = std::make_unique<srf_nav::MapSaver>(
+    map_saver_ = std::make_unique<srf_nav::MapSaverNode>(
         context_, "map_saver",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
-    map_marker_ = std::make_unique<srf_map::MapMarker>(context_, "map_marker");
-    map_catalog_ = std::make_unique<srf_nav::MapCatalog>(
+    map_marker_ = std::make_unique<srf_map::MapMarkerNode>(context_, "map_marker");
+    map_catalog_ = std::make_unique<srf_nav::MapCatalogNode>(
         context_, "map_catalog",
         std::map<std::string, srf_engine::ParamValue>{
             {"maps_directory", options_.maps_dir},
@@ -381,7 +382,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"inflation_radius", 0.1},  // 최소값으로 (사용자 지시 2026-12-06)
           {"cost_scaling_factor", 1.0}});
 
-  planner_ = std::make_unique<srf_nav::PlannerServer>(
+  planner_ = std::make_unique<srf_nav::PlannerServerNode>(
       context_, *global_costmap_, "planner_server",
       std::map<std::string, srf_engine::ParamValue>{
           {"planner_plugins", std::vector<std::string>{"GridBased", "Theta", "Smac2D",
@@ -397,7 +398,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   // RPP (2026-12-08 실기): MPPI 로 두 판 돌려 보니 제자리 한 바퀴 넘게 5번 (RPP 판 0번) · 넣은 수도 같거나 적어 되돌렸다
   std::string follow_plugin =
       "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController";
-  controller_ = std::make_unique<srf_nav::ControllerServer>(
+  controller_ = std::make_unique<srf_nav::ControllerServerNode>(
       context_, *local_costmap_, "controller_server",
       std::map<std::string, srf_engine::ParamValue>{
           {"controller_plugins", std::vector<std::string>{"FollowPath"}},
@@ -425,23 +426,25 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"max_angular_accel", 0.0}},
       controller_registry);
   // local_costmap 을 주면 spin·backup 도 footprint 로 돌/물러날 자리를 보고, 닿으면 멈추고 실패한다
-  behavior_ = std::make_unique<srf_nav::BehaviorServer>(
+  behavior_ = std::make_unique<srf_nav::BehaviorServerNode>(
       context_, *local_costmap_, "behavior_server", std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_topic", std::string("cmd_vel_nav")}});
-  bt_navigator_ = std::make_unique<srf_nav::BtNavigator>(
+  bt_navigator_ = std::make_unique<srf_nav::BtNavigatorNode>(
       context_, "bt_navigator",
       std::map<std::string, srf_engine::ParamValue>{{"replanning_period", 1.0},
                                                {"number_of_recoveries", std::int64_t{3}},
                                                {"recovery_backup", true}});
   // 탐사: SLAM 지도의 프론티어를 따라 돈다 (viz 등에서 부른다)
-  explorer_ = std::make_unique<srf_nav::FrontierExplorer>(
+  explorer_ = std::make_unique<srf_nav::FrontierExplorerNode>(
       context_, "explore", std::map<std::string, srf_engine::ParamValue>{{"robot_base_frame", std::string("base_footprint")}});
-  nav_cell_planner_ = std::make_unique<NavCellPlanner>(context_);  // 셀 사이 이동 (bt_navigator 의 navigate_through_poses)
+  nav_cell_planner_ = std::make_unique<NavCellPlannerNode>(context_);  // 셀 사이 이동 (bt_navigator 의 navigate_through_poses)
   }  // enable_nav2
 
   std::vector<std::string> mux_topics{"teleop"};
   if (options_.enable_nav2) mux_topics.push_back("navigation");
   if (mission_manager_) mux_topics.push_back("recycle");  // mission_manager 가 막은 물체에 붙는 걸음
-  mux_ = std::make_unique<srf_engine::nodes::TwistMux>(
+  // diagnostics (노드마다 · 드라이버) → diagnostics_agg · diagnostics_toplevel_state
+  diagnostic_aggregator_ = std::make_unique<srf_engine::nodes::DiagnosticAggregatorNode>(context_);
+  mux_ = std::make_unique<srf_engine::nodes::TwistMuxNode>(
       context_, "twist_mux",
       std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_out", std::string("cmd_vel_mux")},
@@ -455,7 +458,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"teleop.topic", std::string("cmd_vel_teleop")},
           {"teleop.priority", std::int64_t{100}},
           {"teleop.timeout", 0.5}});
-  smoother_ = std::make_unique<srf_nav::VelocitySmoother>(
+  smoother_ = std::make_unique<srf_nav::VelocitySmootherNode>(
       context_, "velocity_smoother",
       std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_mux")},
@@ -468,7 +471,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"frequency", 100.0},
           {"input_timeout", 0.5}});
   if (options_.enable_collision_monitor) {
-  collision_ = std::make_unique<srf_nav::CollisionMonitor>(
+  collision_ = std::make_unique<srf_nav::CollisionMonitorNode>(
       context_, "collision_monitor",
       std::map<std::string, srf_engine::ParamValue>{
           {"cmd_vel_in_topic", std::string("cmd_vel_smoothed")},
@@ -512,7 +515,7 @@ bool Engine::start() {
   }
   started_ = true;
   // 연결은 reader 스레드가 비동기로 연다. 시작 시 한 번 상태를 찍어 두고,
-  // 이후에는 RobotStatus diagnostics가 1초마다 갱신한다.
+  // 이후에는 RobotStatusNode diagnostics가 1초마다 갱신한다.
   const bool opencr_ok = opencr_.is_connected();
   const char* lidar_state = lidar_ == nullptr ? "off" : (lidar_->is_connected() ? "yes" : "no");
   const char* camera_state = camera_ == nullptr ? "off"

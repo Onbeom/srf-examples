@@ -10,40 +10,41 @@
 
 namespace srf_engine::control {
 class ControlManager;
-class ControllerManager;
+class ControllerManagerNode;
 }
 namespace srf_engine::sensor {
 class SensorManager;
 }
 namespace srf_cartographer {
-class Cartographer;
+class CartographerNode;
 }
 namespace srf_map {
-class MapMarker;
+class MapMarkerNode;
 }
 namespace srf_engine::nodes {
-class TwistMux;
+class TwistMuxNode;
+class DiagnosticAggregatorNode;
 }
 namespace srf_localization {
-class Ekf;
+class EkfNode;
 }
 namespace srf_tf {
-class RobotStatePublisher;
+class RobotStatePublisherNode;
 }
 namespace srf_manipulation {
-class MoveGroup;
+class MoveGroupNode;
 }
 namespace srf_nav {
-class BehaviorServer;
-class BtNavigator;
-class CollisionMonitor;
-class ControllerServer;
+class BehaviorServerNode;
+class BtNavigatorNode;
+class CollisionMonitorNode;
+class ControllerServerNode;
 class CostmapNode;
-class MapCatalog;
-class MapSaver;
-class MapServer;
-class PlannerServer;
-class VelocitySmoother;
+class MapCatalogNode;
+class MapSaverNode;
+class MapServerNode;
+class PlannerServerNode;
+class VelocitySmootherNode;
 }
 
 namespace opencr_srf {
@@ -61,8 +62,8 @@ class RealSenseNode;
 
 namespace srf_default_ws {
 
-class RobotStatus;
-class LlmInput;
+class RobotStatusNode;
+class LlmInputNode;
 class VlaNode;
 class VlmNode;
 class PickPlaceNode;
@@ -99,7 +100,7 @@ struct EngineOptions {
   // 실기 D435 color/depth에서 물체를 찾아 pick_objects_topic으로 발행한다.
   // 시뮬레이터는 자체 world publisher가 있으므로 false로 둔다.
   bool enable_grasp_detector = false;
-  // LLM/VLA/VLM이 행동 전에 참고할 현재 상태 스냅샷 (RobotStatus의 canonical 토픽 조합).
+  // LLM/VLA/VLM이 행동 전에 참고할 현재 상태 스냅샷 (RobotStatusNode의 canonical 토픽 조합).
   bool enable_ai_context = true;
   std::string vla_url = "http://127.0.0.1:8765/plan";
   std::string vlm_url = "http://127.0.0.1:8766/query";
@@ -175,34 +176,35 @@ class Engine {
   std::unique_ptr<opencr_srf::OpenCrNode> opencr_node_;  // 하드웨어 드라이버 노드 (장치 + Sensor · Control 을 매니저에 붙인다)
   std::unique_ptr<lds03_srf::Lds03Node> lds_node_;
   std::unique_ptr<realsense_srf::RealSenseNode> realsense_node_;
-  std::unique_ptr<RobotStatus> status_;
-  std::unique_ptr<LlmInput> llm_;
+  std::unique_ptr<RobotStatusNode> status_;
+  std::unique_ptr<LlmInputNode> llm_;
   std::unique_ptr<VlaNode> vla_;
   std::unique_ptr<VlmNode> vlm_;
   std::unique_ptr<PickPlaceNode> pick_;
   std::unique_ptr<NavBehaviorNode> nav_behavior_;
   std::unique_ptr<GraspDetectorNode> grasp_detector_;
   std::unique_ptr<AiContextNode> ai_context_;
-  std::unique_ptr<srf_engine::control::ControllerManager> controller_manager_;
-  std::unique_ptr<srf_localization::Ekf> ekf_;
-  std::unique_ptr<srf_manipulation::MoveGroup> move_group_;
+  std::unique_ptr<srf_engine::control::ControllerManagerNode> controller_manager_;
+  std::unique_ptr<srf_localization::EkfNode> ekf_;
+  std::unique_ptr<srf_manipulation::MoveGroupNode> move_group_;
 
-  std::unique_ptr<srf_cartographer::Cartographer> cartographer_;
-  std::unique_ptr<srf_nav::MapServer> map_server_;
-  std::unique_ptr<srf_nav::MapSaver> map_saver_;
-  std::unique_ptr<srf_map::MapMarker> map_marker_;
-  std::unique_ptr<srf_nav::MapCatalog> map_catalog_;
-  std::unique_ptr<srf_tf::RobotStatePublisher> robot_state_;
+  std::unique_ptr<srf_cartographer::CartographerNode> cartographer_;
+  std::unique_ptr<srf_nav::MapServerNode> map_server_;
+  std::unique_ptr<srf_nav::MapSaverNode> map_saver_;
+  std::unique_ptr<srf_map::MapMarkerNode> map_marker_;
+  std::unique_ptr<srf_nav::MapCatalogNode> map_catalog_;
+  std::unique_ptr<srf_tf::RobotStatePublisherNode> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
   std::unique_ptr<srf_nav::CostmapNode> local_costmap_;
-  std::unique_ptr<srf_nav::PlannerServer> planner_;
-  std::unique_ptr<srf_nav::ControllerServer> controller_;
-  std::unique_ptr<srf_nav::BehaviorServer> behavior_;
-  std::unique_ptr<srf_nav::BtNavigator> bt_navigator_;
-  std::unique_ptr<srf_engine::nodes::TwistMux> mux_;
-  std::unique_ptr<srf_nav::VelocitySmoother> smoother_;
-  std::unique_ptr<srf_nav::CollisionMonitor> collision_;
+  std::unique_ptr<srf_nav::PlannerServerNode> planner_;
+  std::unique_ptr<srf_nav::ControllerServerNode> controller_;
+  std::unique_ptr<srf_nav::BehaviorServerNode> behavior_;
+  std::unique_ptr<srf_nav::BtNavigatorNode> bt_navigator_;
+  std::unique_ptr<srf_engine::nodes::TwistMuxNode> mux_;
+  std::unique_ptr<srf_engine::nodes::DiagnosticAggregatorNode> diagnostic_aggregator_;
+  std::unique_ptr<srf_nav::VelocitySmootherNode> smoother_;
+  std::unique_ptr<srf_nav::CollisionMonitorNode> collision_;
 
   bool started_ = false;
   std::chrono::steady_clock::time_point last_status_{};

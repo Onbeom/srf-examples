@@ -45,7 +45,7 @@
 //   lock on: set_lock(트랙 id) — 그 트랙 물체에 "locked" (미션 트래킹이 쥔 것 — viz LOCK)
 namespace srf_recycling_ws {
 
-class ObjectDetector final : public srf_engine::Node {
+class ObjectDetectorNode final : public srf_engine::Node {
  public:
   struct Options {
     std::string detect_url = "http://127.0.0.1:8768/detect";  // 끝에 /<모델> (예: …/detect/sim_v3) — 없으면 viz 에서 고를 때까지 검출 안 됨
@@ -66,11 +66,11 @@ class ObjectDetector final : public srf_engine::Node {
     detector::TrackRules track;  // 트랙 (지도 마커) 확정 · 삭제 규칙 (object_marks.hpp)
   };
 
-  ObjectDetector(srf_engine::Context& context, Options options);
-  ~ObjectDetector() override;
+  ObjectDetectorNode(srf_engine::Context& context, Options options);
+  ~ObjectDetectorNode() override;
 
-  ObjectDetector(const ObjectDetector&) = delete;
-  ObjectDetector& operator=(const ObjectDetector&) = delete;
+  ObjectDetectorNode(const ObjectDetectorNode&) = delete;
+  ObjectDetectorNode& operator=(const ObjectDetectorNode&) = delete;
 
   void set_lock(std::optional<std::string> category);
   srf_engine::Json tracks();  // 지금 트랙 (지도 마커) 전부 — detector::tracks_json

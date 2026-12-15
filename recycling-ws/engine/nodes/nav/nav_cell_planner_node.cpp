@@ -1,11 +1,11 @@
-#include "nav_cell_planner.hpp"
+#include "nav_cell_planner_node.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
 
-#include "srf_map/nodes/map_marker.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/util/json.hpp"
@@ -175,7 +175,7 @@ srf_nav::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const
   return nav;
 }
 
-NavCellPlanner::NavCellPlanner(srf_engine::Context& context) : Node(context, "nav_cell_planner") {
+NavCellPlannerNode::NavCellPlannerNode(srf_engine::Context& context) : Node(context, "nav_cell_planner") {
   tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   through_ = std::make_unique<ThroughClient>(context, srf_nav::NAVIGATE_THROUGH_POSES_ACTION);
   compute_ = std::make_unique<ComputeClient>(context, srf_nav::COMPUTE_PATH_THROUGH_POSES_ACTION);
@@ -200,7 +200,7 @@ NavCellPlanner::NavCellPlanner(srf_engine::Context& context) : Node(context, "na
   logger().info("NavCellPlanner: ready (service=nav_cell/plan|goto|preview|cancel)");
 }
 
-srf_engine::msgs::String NavCellPlanner::handle(const srf_engine::msgs::String& request, Mode mode) {
+srf_engine::msgs::String NavCellPlannerNode::handle(const srf_engine::msgs::String& request, Mode mode) {
   const bool go = mode == Mode::Go;
   srf_engine::Json out = srf_engine::Json::object();
   const auto fail = [&](const std::string& error) {

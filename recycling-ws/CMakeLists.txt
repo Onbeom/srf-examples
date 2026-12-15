@@ -34,8 +34,8 @@ set(SRF_RECYCLING_WS_REAL_SOURCES
   engine/main.cpp
   engine/run.cpp
   engine/engine.cpp
-  engine/nodes/status/robot_status.cpp
-  engine/nodes/mission/mission_manager.cpp
+  engine/nodes/status/robot_status_node.cpp
+  engine/nodes/mission/mission_manager_node.cpp
   engine/nodes/mission/skills/skills.cpp
   engine/nodes/mission/skills/track.cpp
   engine/nodes/mission/skills/clear.cpp
@@ -51,12 +51,12 @@ set(SRF_RECYCLING_WS_REAL_SOURCES
   engine/nodes/mission/skills/drive_track.cpp
   engine/nodes/mission/skills/grip.cpp
   engine/nodes/mission/mission_policy.cpp
-  engine/nodes/vla/vla_pilot.cpp
-  engine/nodes/detect/object_detector.cpp
+  engine/nodes/vla/vla_pilot_node.cpp
+  engine/nodes/detect/object_detector_node.cpp
     engine/nodes/detect/object_marks.cpp
   engine/nodes/detect/perception.cpp
   engine/nodes/detect/gripper_mask.cpp
-  engine/nodes/nav/nav_cell_planner.cpp
+  engine/nodes/nav/nav_cell_planner_node.cpp
 )
 
 add_executable(srf_recycling_ws_real ${SRF_RECYCLING_WS_REAL_SOURCES})
@@ -189,7 +189,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     simulator/hardwares/opencr/simulator_opencr.cpp
     simulator/hardwares/opencr/simulator_buzzer.cpp
     simulator/hardwares/realsense/simulator_realsense.cpp
-    engine/nodes/vla/vla_pilot.cpp  # --vla: 엔진과 같은 요청 (vla_request · parse_vla_reply)
+    engine/nodes/vla/vla_pilot_node.cpp  # --vla: 엔진과 같은 요청 (vla_request · parse_vla_reply)
     engine/nodes/mission/mission_policy.cpp)
   target_link_libraries(srf_recycling_ws_vla_demos PRIVATE opencr_srf::opencr_srf realsense_srf::realsense_srf)
   target_include_directories(srf_recycling_ws_vla_demos PRIVATE
@@ -213,8 +213,8 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     simulator/view/recycling_view.cpp
     simulator/view/gpu_recycling_view.cpp
     engine/engine.cpp
-    engine/nodes/status/robot_status.cpp
-    engine/nodes/mission/mission_manager.cpp
+    engine/nodes/status/robot_status_node.cpp
+    engine/nodes/mission/mission_manager_node.cpp
     engine/nodes/mission/skills/skills.cpp
     engine/nodes/mission/skills/track.cpp
     engine/nodes/mission/skills/clear.cpp
@@ -230,12 +230,12 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     engine/nodes/mission/skills/drive_track.cpp
     engine/nodes/mission/skills/grip.cpp
     engine/nodes/mission/mission_policy.cpp
-    engine/nodes/vla/vla_pilot.cpp
-    engine/nodes/detect/object_detector.cpp
+    engine/nodes/vla/vla_pilot_node.cpp
+    engine/nodes/detect/object_detector_node.cpp
     engine/nodes/detect/object_marks.cpp
     engine/nodes/detect/perception.cpp
   engine/nodes/detect/gripper_mask.cpp
-    engine/nodes/nav/nav_cell_planner.cpp
+    engine/nodes/nav/nav_cell_planner_node.cpp
     simulator/hardwares/realsense/simulator_realsense.cpp
   )
   # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (simulator/hardwares) 를 끼운다
@@ -284,7 +284,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
   enable_testing()
   add_executable(srf_recycling_ws_tests
     tests/test_nav_cell_planner.cpp
-    engine/nodes/nav/nav_cell_planner.cpp
+    engine/nodes/nav/nav_cell_planner_node.cpp
     tests/test_mission_manager.cpp
     tests/test_object_marks.cpp
     tests/test_mission_policy.cpp
@@ -293,7 +293,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     engine/nodes/detect/perception.cpp
     engine/nodes/detect/object_marks.cpp
     engine/nodes/detect/gripper_mask.cpp
-    engine/nodes/mission/mission_manager.cpp
+    engine/nodes/mission/mission_manager_node.cpp
     engine/nodes/mission/skills/skills.cpp
     engine/nodes/mission/skills/track.cpp
     engine/nodes/mission/skills/clear.cpp
@@ -309,7 +309,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     engine/nodes/mission/skills/drive_track.cpp
     engine/nodes/mission/skills/grip.cpp
     engine/nodes/mission/mission_policy.cpp
-    engine/nodes/vla/vla_pilot.cpp
+    engine/nodes/vla/vla_pilot_node.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests/test_main.cpp
   )
   target_include_directories(srf_recycling_ws_tests PRIVATE

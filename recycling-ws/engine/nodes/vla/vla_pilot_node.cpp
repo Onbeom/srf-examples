@@ -1,4 +1,4 @@
-#include "nodes/vla/vla_pilot.hpp"
+#include "nodes/vla/vla_pilot_node.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -94,7 +94,7 @@ double vla_front_m(const srf_engine::msgs::LaserScan& scan) {
   return best;
 }
 
-VlaPilot::VlaPilot(srf_engine::Context& context, std::string offset_path) : Node(context, "vla_pilot"), offset_path_(std::move(offset_path)) {
+VlaPilotNode::VlaPilotNode(srf_engine::Context& context, std::string offset_path) : Node(context, "vla_pilot"), offset_path_(std::move(offset_path)) {
   const auto keep = [this](std::shared_ptr<const srf_engine::msgs::Image>& slot) {
     return [this, &slot](const srf_engine::msgs::Image& m) {
       auto copy = std::make_shared<const srf_engine::msgs::Image>(m);
@@ -249,7 +249,7 @@ VlaPilot::VlaPilot(srf_engine::Context& context, std::string offset_path) : Node
   logger().info("VlaPilot: ready (action=vla_pick)");
 }
 
-VlaPilot::~VlaPilot() {
+VlaPilotNode::~VlaPilotNode() {
   server_.reset();
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -260,7 +260,7 @@ VlaPilot::~VlaPilot() {
   if (health_.joinable()) health_.join();
 }
 
-bool VlaPilot::ask(const std::string& url, const std::string& task, const std::array<double, 3>& target, std::string& error) {
+bool VlaPilotNode::ask(const std::string& url, const std::string& task, const std::array<double, 3>& target, std::string& error) {
   std::shared_ptr<const srf_engine::msgs::Image> color, depth;
   std::vector<double> state;
   {
@@ -285,7 +285,7 @@ bool VlaPilot::ask(const std::string& url, const std::string& task, const std::a
   return true;
 }
 
-void VlaPilot::send(const VlaAction& a) {
+void VlaPilotNode::send(const VlaAction& a) {
   srf_engine::msgs::Twist twist;
   twist.linear.x = std::clamp(a[0], -kMaxV, kMaxV);
   twist.angular.z = std::clamp(a[1], -kMaxW, kMaxW);
@@ -298,7 +298,7 @@ void VlaPilot::send(const VlaAction& a) {
   publish<srf_engine::msgs::JointState>("arm_joint_command_mission", arm);
 }
 
-void VlaPilot::progress(const std::string& state, const std::string& task, const std::string& url, int steps, int requests, double mean_ms) {
+void VlaPilotNode::progress(const std::string& state, const std::string& task, const std::string& url, int steps, int requests, double mean_ms) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     progress_["state"] = state;
@@ -311,7 +311,7 @@ void VlaPilot::progress(const std::string& state, const std::string& task, const
   publish_status();
 }
 
-void VlaPilot::publish_status() {
+void VlaPilotNode::publish_status() {
   srf_engine::Json out;
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -338,9 +338,9 @@ void VlaPilot::publish_status() {
   publish<srf_engine::msgs::String>("vla_pilot/status", srf_engine::msgs::String{out.dump()}, srf_engine::QOS_LATCHED);
 }
 
-void VlaPilot::stop_base() { publish<srf_engine::msgs::Twist>("cmd_vel_recycle", srf_engine::msgs::Twist{}, srf_engine::QOS_COMMAND); }
+void VlaPilotNode::stop_base() { publish<srf_engine::msgs::Twist>("cmd_vel_recycle", srf_engine::msgs::Twist{}, srf_engine::QOS_COMMAND); }
 
-srf_engine::msgs::String VlaPilot::run(Handle& handle) {
+srf_engine::msgs::String VlaPilotNode::run(Handle& handle) {
   const auto goal = srf_engine::Json::parse(handle.goal().data).value_or(srf_engine::Json::object());
   const std::string task = goal["task"].as_string("pick up the can");
   const std::string url = goal["url"].as_string("http://pa200.local:8766/act");

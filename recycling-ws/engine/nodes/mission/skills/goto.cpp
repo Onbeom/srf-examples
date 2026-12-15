@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <thread>
 
-#include "nodes/mission/mission_manager.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "srf_engine/math.hpp"
 
 namespace srf_recycling_ws {
@@ -33,7 +33,7 @@ std::optional<srf_engine::msgs::Pose2D> goto_goal(const srf_engine::Json& args, 
   return goal;
 }
 
-MissionManager::SkillEnd MissionManager::skill_goto(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+MissionManagerNode::SkillEnd MissionManagerNode::skill_goto(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   const auto here = [&]() -> std::optional<srf_engine::msgs::Pose2D> {
     try {
       const auto t = tf_buffer_.lookup_transform("map", "base_link").transform;

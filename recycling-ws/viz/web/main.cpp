@@ -7,8 +7,12 @@
 #include <thread>
 #include <utility>
 
+#include "srf_localization_web_plugins.hpp"
+#include "srf_map_web_plugins.hpp"
+#include "srf_scheduler_web_plugins.hpp"
 #include "srf_system_agent_web_plugins.hpp"
-#include "nodes/mission/mission_manager.hpp"
+#include "srf_tf_web_plugins.hpp"
+#include "nodes/mission/mission_manager_node.hpp"
 #include "srf_engine/action.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/math.hpp"
@@ -187,7 +191,7 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
           });
 }
 
-// 분리수거 탭: mission_manager 노드 (engine/nodes/mission/mission_manager.hpp).
+// 분리수거 탭: mission_manager 노드 (engine/nodes/mission/mission_manager_node.hpp).
 //   recycle/start {text} | {skill, …}  명령 문장 또는 스킬 → action recycle 에 goal (진행·결과는 recycle/status · skills/status 토픽)
 //   recycle/stop          하던 미션 (스킬 전부) 중지 · skills/stop {skill} 그 스킬만
 using RecycleClient = srf_engine::ActionClient<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>;
@@ -257,9 +261,15 @@ int main(int argc, char** argv) {
 
   // 코어 플러그인 + srf_recycling_ws 프로젝트 플러그인.
   srf_viz::web::VizWebPluginRegistry registry;
-  // 주행·지도 패널 (slam · navigation · mapeditor) 은 srf-nav 의 viz/web 이 준다
+  // 지도 · TF · 로봇 모델 · odom 표시: 각 라이브러리의 viz/web (패널 없이 지도 위에 그린다)
+  srf_map::viz::register_web_plugins(registry, {"map"});
+  srf_tf::viz::register_web_plugins(registry, {"tf"});
+  srf_localization::viz::register_web_plugins(registry, {"odometry"});
+  // 주행·지도 패널 (slam · navigation · mapeditor) 은 srf-nav 의 viz/web 이 준다 (costmap · 경로 · 목표 표시도)
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  srf_viz::web::register_core_web_plugins(registry, {"teleop", "diagnostics", "markers", "scheduler"});
+  srf_viz::web::register_web_plugins(registry, {"teleop", "diagnostics"});
+  srf_map::viz::register_web_plugins(registry, {"markers"});
+  srf_scheduler::viz::register_web_plugins(registry, {"scheduler"});
   srf_system_agent::viz::register_web_plugins(registry, {"resources"});
   srf_nav::viz::register_web_plugins(registry, {"mapeditor"});
   // 하드웨어 드라이버 패널: 드라이버 저장소의 viz/web (플러그인이 configure() 에서 자기 www 폴더를 더한다)

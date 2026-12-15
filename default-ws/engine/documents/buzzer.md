@@ -1,13 +1,13 @@
 # Buzzer: OpenCR beep / melody
 
 > 버저는 **소리만** 낸다. 제어와 분리되어 있고, LLM은 `buzzer` intent + `melody`만 고른다.
-> 실제 재생은 `RobotStatus`의 20ms 시퀀서 → OpenCR `B,<Hz>,<ms>` → `tone()`이다.
+> 실제 재생은 `RobotStatusNode`의 20ms 시퀀서 → OpenCR `B,<Hz>,<ms>` → `tone()`이다.
 
 ## 1. 소스
 
 | 파일 | 역할 |
 |---|---|
-| `default-ws/engine/nodes/robot_status/robot_status.cpp` | `buzzer`, `buzzer/melody`, 멜로디 시퀀서 |
+| `default-ws/engine/nodes/robot_status/robot_status_node.cpp` | `buzzer`, `buzzer/melody`, 멜로디 시퀀서 |
 | `default-ws/engine/nodes/llm_input/command_rules.cpp` | 20개 비프 문장 → melody |
 | `opencr-srf/src/opencr_serial.cpp` | `B,<Hz>,<ms>` 전송 |
 | `opencr-srf/firmware/turtlebot_opencr/turtlebot_opencr.ino` | `tone(BDPIN_BUZZER, hz, ms)` |
@@ -22,7 +22,7 @@ buzzer/melody  : String {mario_death|success|alarm|beep} → TriggerResponse
 ```
 
 - `buzzer`는 단일 톤. `B,<Hz>,<ms>` (100~8000Hz, 10~2000ms clamp).
-- `buzzer/melody`는 `RobotStatus`가 20ms 타이머로 음을 순서대로 보낸다.
+- `buzzer/melody`는 `RobotStatusNode`가 20ms 타이머로 음을 순서대로 보낸다.
 - 단일 `buzzer`가 오면 진행 중 멜로디를 취소한다.
 
 ## 3. 멜로디

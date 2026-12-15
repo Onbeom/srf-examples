@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
-  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai";
+  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai,diagnostics";
   defaults.usage_extra = "[--moveit|--no-moveit]";
 
   srf_viz::qt::VizOptions options;
@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
   }
 
   srf_viz::qt::VizPluginRegistry registry;
-  srf_viz::qt::register_core_plugins(registry, options.plugins);
+  srf_viz::qt::register_qt_plugins(registry, options.plugins);
   srf_system_agent::viz::register_qt_plugins(registry, options.plugins);
   // 주행·지도 패널 (slam · navigation) 은 srf-nav, 팔 패널 (manipulator) 은 srf-manipulation 의 viz/qt
   srf_nav::viz::register_qt_plugins(registry, options.plugins);

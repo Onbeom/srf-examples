@@ -21,7 +21,7 @@ namespace srf_default_ws {
 
 // nav2 controller 플러그인: ONNX 정책이 가능하면 cmd_vel_nav를 RL로 내고,
 // 꺼져 있거나 정책/스캔이 없으면 inner fallback(mppi/dwb/rpp)에 위임한다.
-// ROS 2/Python 예제의 rl_nav_controller와 같은 위치(ControllerServer 플러그인)다.
+// ROS 2/Python 예제의 rl_nav_controller와 같은 위치(ControllerServerNode 플러그인)다.
 class RlNavController final : public srf_nav::NavControllerPlugin {
  public:
   using Pose2 = srf_nav::Pose2;

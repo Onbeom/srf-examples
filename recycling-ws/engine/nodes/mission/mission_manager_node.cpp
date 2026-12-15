@@ -1,4 +1,4 @@
-#include "mission_manager.hpp"
+#include "mission_manager_node.hpp"
 #include "nodes/model_config.hpp"
 
 #include <algorithm>
@@ -269,7 +269,7 @@ const srf_engine::msgs::MapMarker* object_at(const srf_engine::msgs::MapMarkers&
   return best;
 }
 
-MissionManager::MissionManager(srf_engine::Context& context, std::string aim_offset, detector::CameraModel camera)
+MissionManagerNode::MissionManagerNode(srf_engine::Context& context, std::string aim_offset, detector::CameraModel camera)
     : Node(context, "mission_manager"), camera_(camera), aim_offset_file_(std::move(aim_offset)) {
   register_recycle_action_codec();
   publish_status("idle", "", "");
@@ -465,13 +465,13 @@ MissionManager::MissionManager(srf_engine::Context& context, std::string aim_off
   logger().info("MissionManager: ready (action=recycle, service=recycle/stop, topic=recycle/status)");
 }
 
-MissionManager::~MissionManager() {
+MissionManagerNode::~MissionManagerNode() {
   closing_ = true;
   ++generation_;  // 수납 중이면 멈춘다
   if (boot_.joinable()) boot_.join();
 }
 
-bool MissionManager::arm_pose(Handle& handle, int generation, const std::array<double, 4>& q, const std::string& preset, std::string& error) {
+bool MissionManagerNode::arm_pose(Handle& handle, int generation, const std::array<double, 4>& q, const std::string& preset, std::string& error) {
   srf_manipulation::MoveGroupGoal goal;
   if (preset.empty()) {
     goal.joint_goal = {q[0], q[1], q[2], q[3]};
@@ -489,7 +489,7 @@ bool MissionManager::arm_pose(Handle& handle, int generation, const std::array<d
   return arm(handle, generation, goal, error);
 }
 
-srf_engine::msgs::String MissionManager::run(Handle& handle) {
+srf_engine::msgs::String MissionManagerNode::run(Handle& handle) {
   const std::string text = handle.goal().data;
   srf_engine::Json args;
   const std::string name = skill_of(text, args);
@@ -542,7 +542,7 @@ srf_engine::msgs::String MissionManager::run(Handle& handle) {
 }
 
 
-srf_engine::msgs::String MissionManager::shape_detect(Handle& handle) {
+srf_engine::msgs::String MissionManagerNode::shape_detect(Handle& handle) {
   srf_engine::Json result = srf_engine::Json::object();
   result["command"] = "shape_detect";
   if (const auto why = skills_.start("shape_detect", now()); !why.empty()) {
@@ -569,7 +569,7 @@ srf_engine::msgs::String MissionManager::shape_detect(Handle& handle) {
   return srf_engine::msgs::String{result.dump()};
 }
 
-srf_engine::msgs::String MissionManager::remember(const srf_engine::Json& args) {
+srf_engine::msgs::String MissionManagerNode::remember(const srf_engine::Json& args) {
   // 기억 스킬 (끝이 있는 것, 자원 없음): {"skill":"remember", "name", "x"?, "y"?, "yaw"?, "category"?} — x · y 가 없으면 지금 로봇 자리 (map)
   //   {"skill":"remember", "name", "forget": true} 는 지운다. 결과 = 기억 목록 (object_detector 의 기억 마커)
   srf_engine::Json result = srf_engine::Json::object();
@@ -621,12 +621,12 @@ srf_engine::msgs::String MissionManager::remember(const srf_engine::Json& args) 
   return srf_engine::msgs::String{result.dump()};
 }
 
-const std::array<double, 4>& MissionManager::pose(const std::string& name) const {
+const std::array<double, 4>& MissionManagerNode::pose(const std::string& name) const {
   if (const ArmPose* p = find_pose(poses_, name)) return p->joints;
   throw std::runtime_error(pose_missing(poses_, name));
 }
 
-void MissionManager::publish_skills() {
+void MissionManagerNode::publish_skills() {
   auto out = skills_.json(now());
   auto list = srf_engine::Json::array();  // 팔 자세 (viz Manipulator 버튼 · 미션 패널 자세 스킬)
   {
@@ -653,7 +653,7 @@ void MissionManager::publish_skills() {
   publish<srf_engine::msgs::String>("skills/status", srf_engine::msgs::String{out.dump()}, srf_engine::QOS_LATCHED);
 }
 
-srf_engine::msgs::String MissionManager::run_skill(Handle& handle, const std::string& command, const std::string& text, const srf_engine::Json& args) {
+srf_engine::msgs::String MissionManagerNode::run_skill(Handle& handle, const std::string& command, const std::string& text, const srf_engine::Json& args) {
   srf_engine::Json result = srf_engine::Json::object();
   result["command"] = command;
   const auto finish = [&](const std::string& state, const std::string& detail) {
@@ -829,7 +829,7 @@ srf_engine::msgs::String MissionManager::run_skill(Handle& handle, const std::st
   return finish("failed", "모르는 스킬: " + command);
 }
 
-MissionManager::Drive MissionManager::drive(Handle& handle, int generation, const std::vector<srf_engine::msgs::Pose2D>& goals, bool look,
+MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generation, const std::vector<srf_engine::msgs::Pose2D>& goals, bool look,
                                       std::string& error, const srf_engine::msgs::Point* aim) {
   for (int attempt = 0;; ++attempt) {
     const Drive d = drive_once(handle, generation, goals, look, error, aim);
@@ -884,7 +884,7 @@ MissionManager::Drive MissionManager::drive(Handle& handle, int generation, cons
   }
 }
 
-MissionManager::Drive MissionManager::drive_once(Handle& handle, int generation, const std::vector<srf_engine::msgs::Pose2D>& goals, bool look,
+MissionManagerNode::Drive MissionManagerNode::drive_once(Handle& handle, int generation, const std::vector<srf_engine::msgs::Pose2D>& goals, bool look,
                                            std::string& error, const srf_engine::msgs::Point* aim) {
   double empty_since = -1.0;  // 들고 가는 중 빈손으로 잰 첫 시각
   srf_engine::msgs::Pose2D start;
@@ -1168,7 +1168,7 @@ MissionManager::Drive MissionManager::drive_once(Handle& handle, int generation,
   }
 }
 
-MissionManager::Drive MissionManager::look_around(Handle& handle, int generation, std::string& error, const std::function<bool()>& stop) {
+MissionManagerNode::Drive MissionManagerNode::look_around(Handle& handle, int generation, std::string& error, const std::function<bool()>& stop) {
   const auto seen = [&] {
     if (stop) return stop();
     auto t = visible_target();
@@ -1231,7 +1231,7 @@ MissionManager::Drive MissionManager::look_around(Handle& handle, int generation
   return Drive::Arrived;
 }
 
-bool MissionManager::turn(Handle& handle, int generation, double radians, double speed) {
+bool MissionManagerNode::turn(Handle& handle, int generation, double radians, double speed) {
   double last = 0.0, turned = 0.0;
   try {
     last = srf_engine::math::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
@@ -1264,7 +1264,7 @@ bool MissionManager::turn(Handle& handle, int generation, double radians, double
   return ok;
 }
 
-std::optional<MissionManager::Target> MissionManager::visible_target() {
+std::optional<MissionManagerNode::Target> MissionManagerNode::visible_target() {
   srf_engine::msgs::Point at;
   srf_engine::msgs::Transform base_tf;
   try {
@@ -1306,7 +1306,7 @@ std::optional<MissionManager::Target> MissionManager::visible_target() {
   return Target{m->name, prop(*m, "category"), m->pose.position, srf_engine::math::yaw_of(m->pose.orientation), m->scale};
 }
 
-std::optional<MissionManager::Target> MissionManager::refresh(const Target& t, double radius) {
+std::optional<MissionManagerNode::Target> MissionManagerNode::refresh(const Target& t, double radius) {
   std::lock_guard<std::mutex> lock(mutex_);
   for (const auto& m : markers_.markers) {
     if (m.name == t.name) return Target{m.name, t.category, m.pose.position, srf_engine::math::yaw_of(m.pose.orientation), m.scale};
@@ -1323,7 +1323,7 @@ std::optional<MissionManager::Target> MissionManager::refresh(const Target& t, d
   return Target{best->name, t.category, best->pose.position, srf_engine::math::yaw_of(best->pose.orientation), best->scale};
 }
 
-std::optional<bool> MissionManager::holding(std::string& why) {
+std::optional<bool> MissionManagerNode::holding(std::string& why) {
   double grip = 0.0, current = std::numeric_limits<double>::quiet_NaN();
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1351,7 +1351,7 @@ std::optional<bool> MissionManager::holding(std::string& why) {
   return true;
 }
 
-bool MissionManager::still_on_floor(const std::string& category, const srf_engine::msgs::Point& spot) {
+bool MissionManagerNode::still_on_floor(const std::string& category, const srf_engine::msgs::Point& spot) {
   // 집은 자리 (map) 의 트랙 (object_detector/tracks) 으로 본다: 집은 뒤에 다시 보였으면 (검출 · depth 덩어리 — 검출이 깜빡여도) 아직 있다.
   //   그 자리 트랙이 지워졌거나 (depth 로 빈 바닥) floor_check_s 동안 다시 안 보이면 없다 (쥐었다). 예전: 새 영상 두 장에 검출이 없으면 없다 — 깜빡임에 속았다
   //   물품 트랙은 종류가 섞일 수 있어 (object_marks: 캔 · 페트 헛갈림) 물품이면 다 본다
@@ -1380,7 +1380,7 @@ bool MissionManager::still_on_floor(const std::string& category, const srf_engin
   return false;
 }
 
-void MissionManager::skip_ghosts() {
+void MissionManagerNode::skip_ghosts() {
   for (const auto& m : markers_.markers) {
     if (m.owner != "object_detector" || skipped_.count(m.name)) continue;
     const auto category = prop(m, "category");
@@ -1399,7 +1399,7 @@ void MissionManager::skip_ghosts() {
 }
 
 // 떨어뜨린 물체가 차체 위에 얹혔을 수 있다: 라이다 (x -0.024) 뒤 차체 윗면 (base_link z 0.094) 을 가운데 → 바깥으로 좌우 두 줄씩 그어 바닥으로 쳐낸다
-void MissionManager::clear_deck(Handle& handle, int generation) {
+void MissionManagerNode::clear_deck(Handle& handle, int generation) {
   constexpr double kDeckZ = 0.094 + 0.035;
   int done = 0;
   for (const double x : {-0.10, -0.16}) {
@@ -1421,7 +1421,7 @@ void MissionManager::clear_deck(Handle& handle, int generation) {
 }
 
 // 회수통 칸에서 나올 때도 직각으로: 칸 앞 빈 자리 (kSquareBack) 만큼 똑바로 뒤로 (9 cm 만 물러나 칸 안에서 돌다가 칸막이에 걸려 바퀴가 헛돌고 방향 추정이 43° 틀어졌다)
-void MissionManager::back_out(Handle& handle, int generation, double meters) {
+void MissionManagerNode::back_out(Handle& handle, int generation, double meters) {
   for (int k = 0; alive(handle, generation) && k < static_cast<int>(meters / 0.006); ++k) {  // 0.06 m/s × 0.1 s
     double rear = 10.0;
     {
@@ -1443,7 +1443,7 @@ void MissionManager::back_out(Handle& handle, int generation, double meters) {
   base(0.0);
 }
 
-bool MissionManager::deliver(Handle& handle, int generation, const std::string& category, std::string& error) {
+bool MissionManagerNode::deliver(Handle& handle, int generation, const std::string& category, std::string& error) {
   // 1) 그 종류 회수통 approach 마커 (role=bin_approach, category) 로 셀 이동 — 가는 길에 막은 물체는 쓸어 치운다
   std::optional<srf_engine::msgs::Pose2D> approach;
   std::string approach_name;
@@ -1585,7 +1585,7 @@ bool MissionManager::deliver(Handle& handle, int generation, const std::string& 
   return true;
 }
 
-bool MissionManager::release(Handle& handle, int generation, std::string& error) {
+bool MissionManagerNode::release(Handle& handle, int generation, std::string& error) {
   std::optional<std::array<double, 5>> q;
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1607,7 +1607,7 @@ bool MissionManager::release(Handle& handle, int generation, std::string& error)
   return arm(handle, generation, up, error);
 }
 
-std::optional<srf_engine::msgs::Point> MissionManager::front() {
+std::optional<srf_engine::msgs::Point> MissionManagerNode::front() {
   std::optional<srf_engine::msgs::LaserScan> scan;
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1621,7 +1621,7 @@ std::optional<srf_engine::msgs::Point> MissionManager::front() {
   }
 }
 
-std::optional<MissionManager::Blocker> MissionManager::blocker(double stop_x) {
+std::optional<MissionManagerNode::Blocker> MissionManagerNode::blocker(double stop_x) {
   const auto f = front();
   if (!f || f->x > stop_x) return std::nullopt;
   try {
@@ -1649,7 +1649,7 @@ std::optional<MissionManager::Blocker> MissionManager::blocker(double stop_x) {
   }
 }
 
-bool MissionManager::fit_reach(Handle& handle, int generation, srf_engine::msgs::Point& tcp, const std::vector<double>& heights, std::string& error) {
+bool MissionManagerNode::fit_reach(Handle& handle, int generation, srf_engine::msgs::Point& tcp, const std::vector<double>& heights, std::string& error) {
   double floor_z = 0.0;
   try {
     floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
@@ -1711,7 +1711,7 @@ bool MissionManager::fit_reach(Handle& handle, int generation, srf_engine::msgs:
   return true;
 }
 
-bool MissionManager::grab_frame(Handle& handle, int generation, detector::Frame& frame, std::string& why) {
+bool MissionManagerNode::grab_frame(Handle& handle, int generation, detector::Frame& frame, std::string& why) {
   const double still = now();  // 팔이 선 뒤 찍은 color · depth 한 쌍 (3 s 까지 기다린다)
   for (int k = 0; k < 30 && frame.color.width == 0 && alive(handle, generation); ++k) {
     {
@@ -1740,7 +1740,7 @@ bool MissionManager::grab_frame(Handle& handle, int generation, detector::Frame&
   return true;
 }
 
-bool MissionManager::arm(Handle& handle, int generation, srf_manipulation::MoveGroupGoal goal, std::string& error, const std::function<bool()>& stop) {
+bool MissionManagerNode::arm(Handle& handle, int generation, srf_manipulation::MoveGroupGoal goal, std::string& error, const std::function<bool()>& stop) {
   // 관절 목표는 한계 안으로 (재 둔 관절 값이 한계를 조금 넘으면 MoveIt 이 거부했다 — 집기 닫기)
   for (std::size_t i = 0; i < goal.joint_goal.size() && i < 4; ++i) goal.joint_goal[i] = std::clamp(goal.joint_goal[i], kArmLower[i] + 1e-4, kArmUpper[i] - 1e-4);
   // 들고 가는 중 (carrying_) 의 팔 동작 — 밀쳐내기 등 — 은 그리퍼를 닫힘으로 고정하고 느리게: 그리퍼 목표 없음 (-1) 이면 풀려 쥔 캔이 빠졌다 (넣으러 가다 쳐내기, 사용자 2026-12-13)
@@ -1801,7 +1801,7 @@ bool MissionManager::arm(Handle& handle, int generation, srf_manipulation::MoveG
   return false;
 }
 
-bool MissionManager::arm_to(Handle& handle, int generation, const srf_engine::msgs::Point& tcp, double grip, double speed, std::string& error, double prefer) {
+bool MissionManagerNode::arm_to(Handle& handle, int generation, const srf_engine::msgs::Point& tcp, double grip, double speed, std::string& error, double prefer) {
   double footprint_z = 0.0;
   try {
     footprint_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
@@ -1826,7 +1826,7 @@ bool MissionManager::arm_to(Handle& handle, int generation, const srf_engine::ms
   return false;
 }
 
-double MissionManager::turn_room(double* angle_out) {
+double MissionManagerNode::turn_room(double* angle_out) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!scan_ || scan_->angle_increment == 0.0) return 10.0;
   double best = 10.0;
@@ -1842,7 +1842,7 @@ double MissionManager::turn_room(double* angle_out) {
   return best;
 }
 
-double MissionManager::side_room(bool left) {
+double MissionManagerNode::side_room(bool left) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!scan_ || scan_->angle_increment == 0.0) return 0.0;
   double best = 10.0;
@@ -1855,19 +1855,19 @@ double MissionManager::side_room(bool left) {
   return best;
 }
 
-void MissionManager::sim_sleep(double seconds) {
+void MissionManagerNode::sim_sleep(double seconds) {
   const double until = now() + seconds;  // 로봇 시간 (시뮬레이터 30배속이면 벽시계로는 1/30)
   while (now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(2));
 }
 
-void MissionManager::base(double vx, double wz) {
+void MissionManagerNode::base(double vx, double wz) {
   srf_engine::msgs::Twist twist;
   twist.linear.x = vx;
   twist.angular.z = wz;
   publish<srf_engine::msgs::Twist>("cmd_vel_recycle", twist, srf_engine::QOS_COMMAND);
 }
 
-void MissionManager::set_watch(bool on) {
+void MissionManagerNode::set_watch(bool on) {
   if (!on && skills_.running("drive_track")) return;  // 주행 트래킹이 켜 둔 것은 끄지 않는다
   if (!on && skills_.running("recycle") && !recycle_ending_) return;  // 분리수거가 처음부터 켜 둔 것도 (단계 스킬이 끝나며 끄지 않게, 사용자 2026-12-14)
   try {
@@ -1877,7 +1877,7 @@ void MissionManager::set_watch(bool on) {
   }
 }
 
-bool MissionManager::wall_between(const srf_engine::msgs::Point& at) {
+bool MissionManagerNode::wall_between(const srf_engine::msgs::Point& at) {
   srf_engine::msgs::Point from;
   try {
     const auto p = tf_buffer_.lookup_transform("map", "base_link").transform.translation;
@@ -1896,7 +1896,7 @@ bool MissionManager::wall_between(const srf_engine::msgs::Point& at) {
   return false;
 }
 
-double MissionManager::update_interest() {
+double MissionManagerNode::update_interest() {
   // 화면 (D435 color 가로 69° · 세로 42°) 을 5x4 광선으로 나눠 바닥 (map z 0) 과 만나는 칸 = 지금 본 칸 (2.5 m 안)
   constexpr double kHalfH = 69.4 / 2.0 * kPi / 180.0, kHalfV = 42.5 / 2.0 * kPi / 180.0, kCell = 0.10;
   srf_engine::msgs::Transform cam, base;
@@ -1935,7 +1935,7 @@ double MissionManager::update_interest() {
   return viewed.empty() ? 0.0 : best;
 }
 
-void MissionManager::show_target(const std::optional<srf_engine::msgs::Point>& at, const std::string& name) {
+void MissionManagerNode::show_target(const std::optional<srf_engine::msgs::Point>& at, const std::string& name) {
   if (!at) {
     (void)call_service<srf_engine::msgs::String, srf_engine::msgs::Bool>("map_marker/remove", srf_engine::msgs::String{"target_object"});
     return;
@@ -1955,7 +1955,7 @@ void MissionManager::show_target(const std::optional<srf_engine::msgs::Point>& a
   (void)call_service<srf_engine::msgs::MapMarkers, srf_engine::msgs::Bool>("map_marker/upsert", out);
 }
 
-void MissionManager::set_phase(const std::string& phase, const std::string& target) {
+void MissionManagerNode::set_phase(const std::string& phase, const std::string& target) {
   if (phase == phase_ && target == phase_target_) return;
   logger().info("MissionManager: [상태] %s%s%s → %s%s%s", phase_.empty() ? "-" : phase_.c_str(), phase_target_.empty() ? "" : " ", phase_target_.c_str(),
                 phase.empty() ? "-" : phase.c_str(), target.empty() ? "" : " ", target.c_str());
@@ -1967,12 +1967,12 @@ void MissionManager::set_phase(const std::string& phase, const std::string& targ
   if (const auto it = kSound.find(phase); it != kSound.end()) beep(it->second);
 }
 
-void MissionManager::beep(const std::string& sound) {
+void MissionManagerNode::beep(const std::string& sound) {
   logger().info("MissionManager: [소리] %s", sound.c_str());
   publish<srf_engine::msgs::String>("buzzer/play", srf_engine::msgs::String{sound});
 }
 
-void MissionManager::publish_status(const std::string& state, const std::string& command, const std::string& detail) {
+void MissionManagerNode::publish_status(const std::string& state, const std::string& command, const std::string& detail) {
   srf_engine::Json out = srf_engine::Json::object();
   out["state"] = state;
   out["command"] = command;
