@@ -47,7 +47,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 |---|---|---|
 | Map · 3D | srf core (`app.js`) | 2D map · 3D scene (robot · laser · path …) |
 | Map Editor | srf-nav `mapeditor` | Paint map cells · save |
-| **Camera** | `camera.js` | Wrist D435 color · depth images, detection boxes overlaid (`object_detector/seen`), field of view (`camera/fov`) |
+| **Camera** | (realsense-srf) | Wrist D435 color · depth · point cloud — the [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) web plugin's Camera tab |
 | **MoveIt** | `moveit.js` | Set the arm target pose by dragging |
 | **미션-마커** (Mission markers) | `mission.js` | Place bin areas, approach spots, start point (`robot_home`), cells, gates and search points on the map and save them to the map's `markers`; cell path planning, preview and move |
 
@@ -69,7 +69,6 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | **Manipulator** | `manipulator.js` | Joint sliders (joint1–4 · gripper), torque for all or per joint, E-STOP, pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
 | **분리수거** (Recycling) | `recycle.js` | Recycle · stop · stop and return to start, mission policy selection (`recycle/policies`), handling of VLA failures, detection view, status (`recycle/status`), detection and VLA lines |
 | **미션** (Mission) | `mission.js` | Skill list, status and resources in use (`skills/status`), run a single skill (`recycle/start {skill}`) · stop (`skills/stop`) |
-| **Object Detector** | `object_detector.js` | Detection view on/off, detection server and model selection (`object_detector/model`), requests · stats · last response |
 | **VLA** | `vla.js` | Grasp method (script · VLA server · cloude-ai) · server and model selection (`vla_pilot/model`), last result · requests · stats |
 
 Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_web_plugins` enables the 5 core plugins above; `slam`, `navigation` and `mapeditor` (and their `nav/*` · `map/*` RPCs) come from `../libs/srf-nav/viz/web` (`srf_nav::viz::register_web_plugins`, see the srf-nav README "Viewer plugins").
@@ -77,7 +76,7 @@ Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* 
 ## What the gateway does (`main.cpp`)
 
 Relayed topics (in addition to the core default topics): `arm_status` · `map_name` · `moveit_status` · `moveit_state` · `moveit_target_pose` · `moveit_arm` · `moveit_path` ·
-`recycle/status` · `object_detector/seen` · `object_detector/status` · `vla_pilot/status` · `recycling/truth` (simulator ground truth) · `camera/color/image_raw` · `camera/depth/image_rect_raw`.
+`recycle/status` · `object_detector/seen` · `vla_pilot/status` · `recycling/truth` (simulator ground truth) · `camera/color/image_raw` · `camera/depth/image_rect_raw`.
 
 RPCs (browser → gateway → robot service or action):
 
@@ -86,7 +85,7 @@ RPCs (browser → gateway → robot service or action):
 | `moveit/send_goal` · `moveit/cancel` · `moveit/scrub` | MoveIt action · `move_group/scrub` service |
 | `arm/set_torque` · `arm/set_torque_joints` · `arm/stop` · `arm/reset` · `buzzer` | Services of the same name |
 | `recycle/start` | Goal to the `recycle` action (command sentence or `{skill, …}`) |
-| `recycle/stop` · `object_detector/watch` | Trigger services |
-| `nav_cell/plan` · `nav_cell/goto` · `nav_cell/preview` · `nav_cell/cancel` · `recycle/policies` · `skills/stop` · `object_detector/model` · `vla_pilot/model` | Services exchanging JSON text |
+| `recycle/stop` | Trigger service |
+| `nav_cell/plan` · `nav_cell/goto` · `nav_cell/preview` · `nav_cell/cancel` · `recycle/policies` · `skills/stop` · `vla_pilot/model` | Services exchanging JSON text |
 
 The web Viz never connects to the AI servers (detector · VLA) directly. Robot nodes measure server status and stats and publish them on `*/status` topics.

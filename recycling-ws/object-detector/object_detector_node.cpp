@@ -84,9 +84,20 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
     std::lock_guard<std::mutex> lock(mutex_);
     map_ = m;
   }, srf_engine::QOS_LATCHED);
+  // 3D 재구성 (srf-point-cloud-reconstruction, 같은 PC) 의 바닥 위 물체 — 형태 마커의 재료
+  objects_subscription_ = subscribe<srf_engine::msgs::MapMarkers>(options_.objects_topic, [this](const srf_engine::msgs::MapMarkers& m) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    objects_ = m;
+    ++objects_seq_;
+  });
   markers_subscription_ = subscribe<srf_engine::msgs::MapMarkers>("map_markers", [this](const srf_engine::msgs::MapMarkers& m) {
     std::lock_guard<std::mutex> lock(mutex_);
     markers_ = m;
+    if (!stale_checked_) {  // 처음 받은 목록: 앞서 돌던 object_detector 가 남긴 마커 (죽어서 못 지웠다) — 같은 물체가 두 번 찍혔다 (사용자 2026-12-15)
+      stale_checked_ = true;
+      for (const auto& marker : m.markers)
+        if (marker.owner == "object_detector") stale_.push_back(marker.name);
+    }
   }, srf_engine::QOS_LATCHED);
   color_subscription_ = subscribe<srf_engine::msgs::Image>(options_.color_topic, keep(color_, color_seen_));
   depth_subscription_ = subscribe<srf_engine::msgs::Image>(options_.depth_topic, [this](const srf_engine::msgs::Image& m) {
@@ -103,10 +114,6 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
   create_service<srf_engine::msgs::SetBoolRequest, srf_engine::msgs::SetBoolResponse>("object_detector/set_watch", [this](const srf_engine::msgs::SetBoolRequest& r) {
     set_watch(r.data);
     return srf_engine::msgs::SetBoolResponse{true, r.data ? "검출 보기 켬" : "검출 보기 끔"};
-  });
-  create_service<srf_engine::msgs::SetBoolRequest, srf_engine::msgs::SetBoolResponse>("object_detector/set_shape_watch", [this](const srf_engine::msgs::SetBoolRequest& r) {
-    set_shape_watch(r.data);
-    return srf_engine::msgs::SetBoolResponse{true, r.data ? "형태 감지 켬" : "형태 감지 끔"};
   });
   // 형태 마커에 종류 적기 (미션이 접근해서 검출기에 여러 번 물어 정한다): {"name": "shape_3", "class": "can"} — class "" 이면 지운다
   // 형태 마커 새로 재기 (미션이 팔로 밀거나 휘저어 물체가 움직였다): {"name": "shape_3"} — 모은 점을 비우고 지금 보이는 깊이로 다시 쌓는다 (이름은 그대로)
@@ -226,8 +233,25 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
   });
   publish<srf_engine::msgs::String>("object_detector/tracks", srf_engine::msgs::String{"[]"}, srf_engine::QOS_LATCHED);
   publish_status("");
+  shape_thread_ = std::thread([this] { shape_loop(); });  // 형태 마커: 늘 (3D 재구성이 물체를 내는 동안)
+  for (int i = 0; i < kInFlight; ++i) watchers_.emplace_back([this] { watch_loop(); });  // YOLO: 미션이 켜거나 (set_watch) 화면에 형태 마커가 있을 때
   health_ = std::thread([this] {
     while (!closing_.load()) {
+      std::vector<std::string> stale;  // 남은 마커 지우기 — 서비스 부르기는 구독 콜백 밖 (이 스레드) 에서
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stale.swap(stale_);
+      }
+      if (!stale.empty()) {
+        std::string names;
+        for (const auto& n : stale) names += (names.empty() ? "" : ",") + n;
+        try {
+          (void)call_service<srf_engine::msgs::String, srf_engine::msgs::Bool>("map_marker/remove", srf_engine::msgs::String{names});
+          logger().info("ObjectDetector: 앞서 돌던 검출기가 남긴 마커 %zu 개를 지웠다 (%s)", stale.size(), names.c_str());
+        } catch (const std::exception& e) {
+          logger().warn("ObjectDetector: 남은 마커를 못 지웠다: %s", e.what());
+        }
+      }
       // 고를 수 있는 서버: 실행 옵션의 서버 · 이 PC (시뮬레이터와 서버를 한 PC 에서) · 지금 쓰는 서버
       const std::string current = server_base(detect_url());
       std::set<std::string> bases{default_base_, "http://127.0.0.1:8768", current};
@@ -273,83 +297,40 @@ ObjectDetectorNode::~ObjectDetectorNode() {
   if (health_.joinable()) health_.join();
   watching_.store(false);
   for (auto& t : watchers_) t.join();
-  shaping_.store(false);
   if (shape_thread_.joinable()) shape_thread_.join();
-}
-
-void ObjectDetectorNode::set_shape_watch(bool on) {
-  std::lock_guard<std::mutex> guard(shape_mutex_);
-  if (shaping_.load() == on) return;
-  shaping_.store(on);
-  if (shape_thread_.joinable()) shape_thread_.join();
-  if (on) shape_thread_ = std::thread([this] { shape_loop(); });
 }
 
 void ObjectDetectorNode::shape_loop() {
-  // 마커 하나 = 지도 좌표 3 cm 격자에 모은 덩어리 점들. 여러 방향에서 볼수록 면이 더해져 형태가 정확해진다 (장마다 평균 내지 않는다)
+  // 형태 마커 = 3D 재구성 (srf-point-cloud-reconstruction) 이 낸 바닥 위 물체 (<objects_topic>). 여러 장 · 여러 방향을 모으고 치운 물체를 지우는 일은
+  //   TSDF 가 한다 (사용자 2026-12-15) — 여기서는 장마다 바뀌는 물체 (object_<n>) 에 오래 가는 번호 (shape_<id>) 를 붙이고, 거르고, map_marker 에 올린다
   struct Shape {
     int id = 0;
-    std::set<std::tuple<int, int, int>> cells;
-    srf_engine::msgs::Vector3 at, scale;  // 지도 · (긴 축, 짧은 축, 높이)
-    double yaw = 0.0, last_seen = 0.0, floor_z = 0.0, height = 0.0;
-    int seen = 1;
-    std::set<std::tuple<int, int, int>> views;  // 본 자리 (카메라 높이 6 cm · 방위 22.5° · 거리 10 cm 칸) — 팔로 높이 · 각도를 바꿔 본 만큼 는다
-    bool top = false;                           // 윗면 위에서 본 적 있다
-    double fresh_until = -1.0;                  // 새로 재는 중 (이 시각까지는 비어도 안 지우고, 가까운 새 덩어리를 이어받는다)
+    srf_engine::msgs::Vector3 at, scale;  // 지도 · (바닥 긴 변, 바닥 짧은 변, 높이)
+    double yaw = 0.0, last_seen = 0.0;     // 바닥 긴 변 방향
+    int seen = 0;                          // 재구성이 이 물체를 낸 번 수
+    double fresh_until = -1.0;             // 새로 재는 중 (미션이 밀어 움직였다 — shape_reset): 이때까지 20 cm 안 새 물체가 이 이름을 이어받는다
   };
-  constexpr double kCell = 0.03;
-  const auto key = [](const srf_engine::msgs::Point& p) {
-    return std::make_tuple(static_cast<int>(std::floor(p.x / kCell)), static_cast<int>(std::floor(p.y / kCell)), static_cast<int>(std::floor(p.z / kCell)));
+  // 재구성 마커 (local x = 장축 · z = 짧은 축, scale 같은 순서) → 바닥 상자 (가장 위를 향한 축 = 높이, 남은 둘 중 긴 쪽 = 바닥 긴 변)
+  const auto floor_box = [](const srf_engine::msgs::MapMarker& m, Shape& s) {
+    const std::array<double, 3> len{m.scale.x, m.scale.y, m.scale.z};
+    std::array<srf_engine::msgs::Vector3, 3> dir;
+    for (int i = 0; i < 3; ++i) dir[i] = srf_engine::math::rotate(m.pose.orientation, {i == 0 ? 1.0 : 0.0, i == 1 ? 1.0 : 0.0, i == 2 ? 1.0 : 0.0});
+    int up = 0;
+    for (int i = 1; i < 3; ++i)
+      if (std::abs(dir[i].z) > std::abs(dir[up].z)) up = i;
+    const int a = (up + 1) % 3, b = (up + 2) % 3, lng = len[a] >= len[b] ? a : b, shrt = lng == a ? b : a;
+    s.at = {m.pose.position.x, m.pose.position.y, m.pose.position.z};
+    s.scale = {len[lng], len[shrt], len[up]};
+    s.yaw = std::atan2(dir[lng].y, dir[lng].x);
   };
-  // 모은 점 → 크기 · 방향 · 자리: 바닥 위 xy 주축을 잡고 그 축으로 끝에서 끝까지 (보이는 만큼)
-  const auto refit = [&](Shape& m) {
-    double mx = 0, my = 0;
-    for (const auto& c : m.cells) mx += std::get<0>(c) + 0.5, my += std::get<1>(c) + 0.5;
-    mx = mx / static_cast<double>(m.cells.size()) * kCell, my = my / static_cast<double>(m.cells.size()) * kCell;
-    double sxx = 0, syy = 0, sxy = 0;
-    for (const auto& c : m.cells) {
-      const double dx = (std::get<0>(c) + 0.5) * kCell - mx, dy = (std::get<1>(c) + 0.5) * kCell - my;
-      sxx += dx * dx, syy += dy * dy, sxy += dx * dy;
-    }
-    m.yaw = 0.5 * std::atan2(2 * sxy, sxx - syy);
-    const double cs = std::cos(m.yaw), sn = std::sin(m.yaw);
-    // 끝에서 끝이 아니라 2 ~ 98 백분위 — 튀는 점 몇 개가 크기를 키우지 않게
-    std::vector<double> as, bs;
-    for (const auto& c : m.cells) {
-      const double dx = (std::get<0>(c) + 0.5) * kCell - mx, dy = (std::get<1>(c) + 0.5) * kCell - my;
-      as.push_back(dx * cs + dy * sn), bs.push_back(-dx * sn + dy * cs);
-    }
-    std::sort(as.begin(), as.end()), std::sort(bs.begin(), bs.end());
-    const std::size_t lo_i = as.size() * 2 / 100, hi_i = as.size() - 1 - as.size() * 2 / 100;
-    const double lo_a = as[lo_i], hi_a = as[hi_i], lo_b = bs[lo_i], hi_b = bs[hi_i];
-    m.scale = {std::max(hi_a - lo_a, kCell), std::max(hi_b - lo_b, kCell), std::max(m.height, 0.02)};  // 격자 한 칸이 최소
-    const double ca = (lo_a + hi_a) / 2, cb = (lo_b + hi_b) / 2;
-    m.at = {mx + ca * cs - cb * sn, my + ca * sn + cb * cs, m.floor_z + m.scale.z / 2};
-  };
-  // 두 마커의 점이 (이웃 칸 포함) 겹치는 수
-  const auto overlap = [](const Shape& a, const Shape& b) {
-    const Shape& small = a.cells.size() <= b.cells.size() ? a : b;
-    const Shape& big = &small == &a ? b : a;
-    int hits = 0;
-    for (const auto& c : small.cells) {
-      bool hit = false;
-      for (int dx = -1; dx <= 1 && !hit; ++dx)
-        for (int dy = -1; dy <= 1 && !hit; ++dy)
-          for (int dz = -1; dz <= 1 && !hit; ++dz) hit = big.cells.count({std::get<0>(c) + dx, std::get<1>(c) + dy, std::get<2>(c) + dz}) > 0;
-      hits += hit;
-    }
-    // 작은 쪽 칸의 절반 넘게 겹쳐야 센다 — 닿기만 한 옆 물체 (가장자리 몇 칸) 는 합치지 않는다 (2026-12-14)
-    return hits * 2 >= static_cast<int>(small.cells.size()) ? hits : 0;
-  };
-  const auto center_inside = [&](const Shape& a, const Shape& b) {
-    const auto& small = a.scale.x * a.scale.y <= b.scale.x * b.scale.y ? a : b;
-    const auto& big = &small == &a ? b : a;
-    const double dx = small.at.x - big.at.x, dy = small.at.y - big.at.y, c = std::cos(big.yaw), s = std::sin(big.yaw);
-    return std::abs(c * dx + s * dy) <= big.scale.x / 2 + 0.02 && std::abs(-s * dx + c * dy) <= big.scale.y / 2 + 0.02;
+  const auto inside_of = [](const Shape& box, double x, double y, double margin) {
+    const double c = std::cos(box.yaw), sn = std::sin(box.yaw), dx = x - box.at.x, dy = y - box.at.y;
+    return std::abs(c * dx + sn * dy) <= box.scale.x / 2 + margin && std::abs(-sn * dx + c * dy) <= box.scale.y / 2 + margin;
   };
   std::vector<Shape> shapes;
   int next_id = 0;
   double claimed = 0.0;
+  std::uint64_t objects_seen = 0;
   const auto name_of = [](const Shape& m) { return "shape_" + std::to_string(m.id); };
   const auto remove = [this](const std::string& name) {
     try {
@@ -358,11 +339,13 @@ void ObjectDetectorNode::shape_loop() {
       logger().warn("ObjectDetector: map_marker 에서 못 지웠다: %s", e.what());
     }
   };
-  while (shaping_.load() && !closing_.load()) {
+  while (!closing_.load()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     detector::Frame frame;
     std::optional<srf_engine::msgs::OccupancyGrid> map;
-    std::vector<srf_engine::msgs::MapZone> bins;  // 회수통 구역 — 안의 덩어리는 회수통이라 뺀다
+    std::vector<srf_engine::msgs::MapZone> bins;  // 회수통 구역 — 안의 물체는 회수통이라 뺀다
+    srf_engine::msgs::MapMarkers objects;
+    bool fresh = false;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       if (!(color_seen_ && depth_seen_) || color_.header.stamp <= claimed) continue;
@@ -372,9 +355,11 @@ void ObjectDetectorNode::shape_loop() {
         return std::abs(a.header.stamp - color_.header.stamp) < std::abs(b.header.stamp - color_.header.stamp);
       });
       map = map_;
-      bins.clear();
       for (const auto& z : markers_.zones)
         if (z.kind == "bin") bins.push_back(z);
+      fresh = objects_seq_ > objects_seen;
+      objects_seen = objects_seq_;
+      objects = objects_;
     }
     frame.model = options_.camera;
     const double stamp = frame.color.header.stamp;
@@ -388,248 +373,182 @@ void ObjectDetectorNode::shape_loop() {
       continue;  // 영상 시각 TF 가 아직 없다 — 다음 장에
     }
     const auto& map_from_base = *frame.map_from_base;
-    const auto cam = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{frame.base_from_camera.translation.x, frame.base_from_camera.translation.y, frame.base_from_camera.translation.z});
-    {  // 새로 잴 마커: 모은 점을 비운다 (자리는 둔다 — 가까운 새 덩어리를 이어받을 기준)
+    const auto base_from_map = srf_engine::math::inverse(map_from_base);
+    {  // 새로 잴 마커 (shape_reset): 자리는 둔다 — 가까운 새 물체가 이어받을 기준
       std::lock_guard<std::mutex> lock(shape_class_mutex_);
       for (auto& m : shapes)
         if (shape_reset_.erase(name_of(m)) > 0) {
-          m.cells.clear(), m.views.clear(), m.seen = 0, m.height = 0.0, m.fresh_until = stamp + 3.0;
-          logger().info("ObjectDetector: [형태] %s 를 새로 잰다 (모은 점을 비웠다)", name_of(m).c_str());
+          m.fresh_until = stamp + 3.0, m.seen = 0;
+          logger().info("ObjectDetector: [형태] %s 를 새로 잰다", name_of(m).c_str());
         }
     }
-    std::vector<char> matched(shapes.size(), 0);
-    // 거르기 (*_realsense_ignore.json 의 depth 항목): 자기 그리퍼 마스크 · 벽 · 긴 것
+    if (frame.tcp) {  // 손끝 둘레 5 cm 의 깊이 점 수 — 미션이 쥐고 있나 계속 본다 (그리퍼 사이에 든 것은 손가락 마스크 밖에 점으로 보인다)
+      const int n = detector::points_near(frame, {}, *frame.tcp, 0.05);
+      publish<srf_engine::msgs::String>("object_detector/held", srf_engine::msgs::String{"{\"stamp\":" + std::to_string(stamp) + ",\"points\":" + std::to_string(n) + "}"});
+    }
     const auto& cfg = ignore_realsense_.depth;
-    // 깊이 거르기 (그리퍼 마스크 · 로봇 몸 · 범위 밖) · 바닥 맞춤 · 컬러 정렬은 depth_processor 가 했다 (camera/depth/image_rect_raw/process, 사용자 2026-12-14) —
-    //   이 장 깊이는 컬러 크기 · 컬러 화각, 자세는 그 frame_id (camera_color_optical_frame_fitted) 의 TF
-    const std::vector<detector::Polygon> gripper;
-    // 이 장의 덩어리 상자 (depth 영상 0~1000) — object_detector/shapes 로 낸다 (viz Camera 탭이 depth 위에 그린다). 거른 것은 까닭과 함께
+    // 이 회의 물체 (base_link — 미션이 lock on 한 것을 지금 자리로 쓴다). 거른 것은 까닭과 함께
     srf_engine::Json boxes = srf_engine::Json::array();
-    const double dw = std::max<double>(1.0, frame.depth.width), dh = std::max<double>(1.0, frame.depth.height);
-    const auto note = [&](const detector::FoundObject& f, const std::string& why, int id) {
+    const auto note = [&](const Shape& f, const std::string& why, int id) {
       srf_engine::Json one = srf_engine::Json::object();
-      one["box"] = numbers({f.box[0] / dw * 1000.0, f.box[1] / dh * 1000.0, f.box[2] / dw * 1000.0, f.box[3] / dh * 1000.0}, 0);
-      one["size"] = numbers({f.footprint[1], f.footprint[0], f.height}, 3);
-      // 이 장에서 잰 그대로 (마커는 여러 장을 모은 것): 가운데 (base_link — 이 영상 시각) · 긴 축 (base_link) · 길쭉함 — 미션이 lock on 한 것을 지금 깊이로 쓴다
-      one["base"] = numbers({f.center.x, f.center.y, f.center.z}, 4);
-      one["axis"] = std::round(f.axis_yaw * 1e4) / 1e4;
-      one["elongation"] = std::round(f.elongation * 100) / 100;
+      const auto b = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{f.at.x, f.at.y, f.at.z});
+      one["size"] = numbers({f.scale.x, f.scale.y, f.scale.z}, 3);  // 바닥 긴 변 · 짧은 변 · 높이
+      one["base"] = numbers({b.x, b.y, b.z}, 4);
+      const double axis = std::remainder(f.yaw - srf_engine::math::yaw_of(map_from_base.rotation), 2.0 * M_PI);
+      one["axis"] = std::round(axis * 1e4) / 1e4;
+      one["elongation"] = std::round(f.scale.x / std::max(f.scale.y, 0.01) * 100) / 100;
       if (!why.empty()) one["rejected"] = why;
       else one["id"] = static_cast<std::int64_t>(id);
       boxes.push(std::move(one));
     };
-    if (frame.tcp) {  // 손끝 둘레 5 cm 의 깊이 점 수 — 미션이 쥐고 있나 계속 본다 (그리퍼 사이에 든 것은 손가락 마스크 밖에 점으로 보인다)
-      const int n = detector::points_near(frame, gripper, *frame.tcp, 0.05);
-      publish<srf_engine::msgs::String>("object_detector/held", srf_engine::msgs::String{"{\"stamp\":" + std::to_string(stamp) + ",\"points\":" + std::to_string(n) + "}"});
-    }
-    const auto found = detector::locate_shapes(frame, cfg.max_height, cfg.min_pixels, gripper, {cfg.body_x_min, cfg.body_x_max, cfg.body_y_abs});
-    for (const auto& f : found) {
-      if (cfg.max_footprint > 0.0 && f.footprint[1] > cfg.max_footprint) {  // 벽 같은 긴 것
-        note(f, "긴 것 (벽?)", -1);
-        continue;
-      }
-      // 손에 든 것 (손끝 10 cm 안 덩어리) 은 바닥 물체가 아니다 — 든 종이팩이 옆 상자 마커에 붙어 상자가 로봇만큼 커졌다 (사용자 2026-12-14). YOLO 도 같은 10 cm 로 거른다
-      if (frame.tcp && std::hypot(f.center.x - frame.tcp->x, f.center.y - frame.tcp->y, f.center.z - frame.tcp->z) < 0.10) {
-        note(f, "손에 든 것", -1);
-        continue;
-      }
-      const auto center = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{f.center.x, f.center.y, f.center.z});
-      if (map && !detector::on_floor(*map, center.x, center.y)) {  // 벽 속
-        note(f, "벽 속", -1);
-        continue;
-      }
-      // 회수통 구역 + 8 cm (회수통 테두리 · 바깥 벽은 구역 밖에 걸친다)
-      if (std::any_of(bins.begin(), bins.end(), [&](const auto& z) {
-            const double yaw = srf_engine::math::yaw_of(z.pose.orientation), dx = center.x - z.pose.position.x, dy = center.y - z.pose.position.y;
-            return std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) <= z.size.x / 2.0 + 0.08 && std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) <= z.size.y / 2.0 + 0.08;
-          })) {
-        note(f, "회수통 둘레", -1);
-        continue;
-      }
-      std::vector<std::tuple<int, int, int>> keys;
-      int walls = 0;
-      for (const auto& p : f.points) {
-        const auto q = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{p.x, p.y, p.z});
-        walls += map && detector::near_blocked(*map, q.x, q.y, cfg.wall_margin_m);
-        keys.push_back(key(q));
-      }
-      if (cfg.wall_ratio > 0.0 && map && static_cast<double>(walls) > cfg.wall_ratio * static_cast<double>(f.points.size())) {  // 벽에 붙은 덩어리
-        note(f, "벽에 붙음", -1);
-        continue;
-      }
-      // 같은 물체: 이 덩어리 칸의 절반 넘게가 모은 점과 (이웃 칸 포함) 겹치거나, 이 덩어리 가운데가 그 마커 상자 안 (2 cm 여유 — 다른 면을 본 것).
-      //   겹친 칸 수로만 세면 닿기만 한 옆 물체 (상자 옆 캔 · 페트 — 가장자리 몇 칸만 겹친다) 가 상자 마커에 붙어 캔은 마커가 안 생기고 상자는 엄청 커졌다.
-      //   같은 칸만 세면 다가가 1~2 cm 어긋나 보인 같은 캔이 새 마커가 되어 lock on 이 풀렸다 (사용자 2026-12-14)
-      std::size_t best = shapes.size();
-      int most = 1;
-      for (std::size_t k = 0; k < shapes.size(); ++k) {
-        int hits = 0;
-        for (const auto& c : keys) {
-          bool hit = false;
-          for (int dx = -1; dx <= 1 && !hit; ++dx)
-            for (int dy = -1; dy <= 1 && !hit; ++dy)
-              for (int dz = -1; dz <= 1 && !hit; ++dz) hit = shapes[k].cells.count({std::get<0>(c) + dx, std::get<1>(c) + dy, std::get<2>(c) + dz}) > 0;
-          hits += hit;
-        }
-        if (hits * 2 < static_cast<int>(keys.size())) hits = 0;  // 절반이 안 겹친다 — 옆 물체
-        const double c = std::cos(shapes[k].yaw), s = std::sin(shapes[k].yaw), dx = center.x - shapes[k].at.x, dy = center.y - shapes[k].at.y;
-        const bool inside = !shapes[k].cells.empty() && std::abs(c * dx + s * dy) <= shapes[k].scale.x / 2 + 0.02 && std::abs(-s * dx + c * dy) <= shapes[k].scale.y / 2 + 0.02;
-        if (inside) hits += 1000;  // 상자 안이 겹침보다 앞선다
-        // 높이가 두 배 넘게 다르면 다른 물체 — 상자 안이어도 (상자 21 cm 옆에 누운 투명 페트 6 cm: 조각이 상자에 붙어 상자가 커지고, 그 뒤로는 페트가 "상자 안" 이 돼
-        //   페트 마커가 영영 안 생겼다). 비슷한 크기끼리만 뭉친다 (사용자 2026-12-14)
-        //   예외: 낮은 덩어리 가운데가 높은 마커 바닥 상자 안쪽 (여유 없이) 이면 그 물체의 일부 (상자를 일부만 본 조각 8 ~ 10 cm — 따로 마커가 됐다, 사용자 2026-12-14)
-        if (const double a = std::max(f.height, 0.01), b = std::max(shapes[k].height, 0.01); std::max(a, b) > 2.0 * std::min(a, b)) {
-          const bool part = f.height < shapes[k].height && !shapes[k].cells.empty() && std::abs(c * dx + s * dy) <= shapes[k].scale.x / 2 && std::abs(-s * dx + c * dy) <= shapes[k].scale.y / 2;
-          if (!part) hits = 0;
-        }
-        if (hits > most) most = hits, best = k;
-      }
-      if (best == shapes.size()) {  // 겹친 곳이 없으면 새로 재는 마커 중 가까운 것 (20 cm 안) 이 이어받는다
-        double near = 0.20;
-        for (std::size_t k = 0; k < shapes.size(); ++k)
-          if (const double d = std::hypot(shapes[k].at.x - center.x, shapes[k].at.y - center.y); shapes[k].cells.empty() && stamp < shapes[k].fresh_until && d < near) near = d, best = k;
-      }
-      if (best == shapes.size()) {
-        Shape s;
-        s.id = next_id++;
-        s.floor_z = center.z - f.height / 2;
-        {  // lock on 마커가 지워진 뒤 그 자리 (15 cm 안) 에 새로 생기면 lock on 을 이어받는다 — 다가가 서면 가까워 지워졌다 새로 생겨 lock on 이 풀렸다
-          std::lock_guard<std::mutex> lock(shape_class_mutex_);
-          const bool lost = !shape_lock_.empty() && std::none_of(shapes.begin(), shapes.end(), [&](const Shape& o) { return name_of(o) == shape_lock_; });
-          // 예전 lock on 상자 (긴 축 방향, 여유 3 cm) 와 겹치거나 가운데가 15 cm 안이면 같은 물체
-          const double ly = srf_engine::math::yaw_of(shape_lock_at_.orientation), dx = center.x - shape_lock_at_.position.x, dy = center.y - shape_lock_at_.position.y;
-          const bool inside = std::abs(std::cos(ly) * dx + std::sin(ly) * dy) <= shape_lock_size_.x / 2 + 0.03 + f.footprint[1] / 2 &&
-                              std::abs(-std::sin(ly) * dx + std::cos(ly) * dy) <= shape_lock_size_.y / 2 + 0.03 + f.footprint[0] / 2;
-          if (lost && (inside || std::hypot(dx, dy) < 0.15)) {
-            logger().info("ObjectDetector: [형태] lock on 한 %s 가 없어졌다 → 같은 자리의 shape_%d 가 이어받는다", shape_lock_.c_str(), s.id);
-            if (const auto it = shape_class_.find(shape_lock_); it != shape_class_.end()) shape_class_["shape_" + std::to_string(s.id)] = it->second;  // 적어 둔 종류도
-            shape_lock_ = "shape_" + std::to_string(s.id);
-          }
-        }
-        shapes.push_back(std::move(s));
-        matched.push_back(0);
-      }
-      Shape& m = shapes[best];
-      matched[best] = 1;
-      note(f, "", m.id);
-      m.cells.insert(keys.begin(), keys.end());
-      m.height = std::max(m.height, f.height);
-      m.last_seen = stamp;
-      m.top = m.top || cam.z > m.floor_z + m.height + 0.03;
-      refit(m);
-      const double bearing = std::atan2(cam.y - m.at.y, cam.x - m.at.x), away = std::hypot(cam.x - m.at.x, cam.y - m.at.y);
-      m.views.insert({static_cast<int>(std::floor(cam.z / 0.06)), static_cast<int>(std::floor(bearing / (3.14159265358979 / 8))), static_cast<int>(std::floor(away / 0.10))});
-      ++m.seen;
-    }
-    // 지운 칸 (움직인 물체가 떠난 자리 — 안 지우면 지나간 길만큼 마커가 길게 번진다): 지금 깊이가 그 칸 뒤까지 비어 보이면 뺀다
-    {
-      const auto base_from_map = srf_engine::math::inverse(map_from_base);
-      for (std::size_t k = 0; k < shapes.size(); ++k) {
-        std::vector<std::tuple<int, int, int>> ks(shapes[k].cells.begin(), shapes[k].cells.end());
-        std::vector<srf_engine::msgs::Vector3> pts;
-        for (const auto& c : ks) {
-          const auto q = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{(std::get<0>(c) + 0.5) * kCell, (std::get<1>(c) + 0.5) * kCell, (std::get<2>(c) + 0.5) * kCell});
-          pts.push_back({q.x, q.y, q.z});
-        }
-        const auto free = detector::seen_through(frame, pts, 0.06);
-        std::size_t carved = 0;
-        for (std::size_t i = 0; i < ks.size(); ++i)
-          if (free[i]) shapes[k].cells.erase(ks[i]), ++carved;
-        if (carved == 0) continue;
-        if (carved * 4 >= ks.size())  // 4 분의 1 넘게 지웠을 때만 (움직인 물체) — 프레임마다 몇 칸씩은 잡음
-          logger().info("ObjectDetector: [형태] %s 칸 %zu 개를 지웠다 (깊이로 비어 보인다) → 남은 %zu", name_of(shapes[k]).c_str(), carved, shapes[k].cells.size());
-        if (shapes[k].cells.size() >= 3) refit(shapes[k]);
-        else shapes[k].cells.clear();  // 남은 게 거의 없다 — 아래에서 지운다
-      }
-    }
-    // 못 본 마커: 지금 화면 안이고 1.5 s 넘게 못 봤으면 지운다 (화면 밖은 둔다)
-    std::vector<std::string> gone;
-    // 몸 안 마커: 상자 네 모서리가 다 로봇 몸 (Nav2 footprint, base_link xy = base_footprint xy) 안에 들면 지운다 — 몸 아래 물체는 없다.
-    //   카메라 40 cm 안 · 깊이 0 (손가락 그림자) 이라 위 두 규칙이 못 지운 몸 위 마커 (사용자 2026-12-14). 몸에 붙은 물체는 상자가 몸 밖으로 나와 남는다
-    const auto base_from_map_now = srf_engine::math::inverse(map_from_base);
-    const auto inside_body = [&](const Shape& s) {
-      // engine.cpp footprint 그대로 — 3 cm 줄였더니 몸 위 마커 (앞 끝 5.9 cm · 옆 12.6 cm) 가 안 걸렸다 (2026-12-14). 몸에 붙은 진짜 물체는 몸보다 커서 통째로 들 수 없다
+    // 몸 위: 상자 가운데가 로봇 몸 (engine.cpp footprint 그대로, base_link) 안 — 진짜 물체의 가운데는 몸 안에 있을 수 없다.
+    //   포인트 클라우드는 그리퍼만 가리고 몸 (차체 윗판) 은 그대로라 TSDF 에 21 × 16 cm 판으로 쌓였다 (2026-12-15). 몸에 붙은 물체는 가운데가 몸 밖이라 남는다
+    const auto inside_body = [&](const Shape& sh) {
       constexpr double kFront = 0.069, kBack = -0.197, kSide = 0.133;
-      const double c = std::cos(s.yaw), sn = std::sin(s.yaw);
-      for (const auto& [u, v] : {std::pair{1, 1}, std::pair{1, -1}, std::pair{-1, -1}, std::pair{-1, 1}}) {
-        const double dx = u * s.scale.x / 2, dy = v * s.scale.y / 2;
-        const auto q = srf_engine::math::apply(base_from_map_now, srf_engine::msgs::Point{s.at.x + dx * c - dy * sn, s.at.y + dx * sn + dy * c, s.at.z});
-        if (q.x > kFront || q.x < kBack || std::abs(q.y) > kSide) return false;
-      }
-      return true;
+      const auto q = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{sh.at.x, sh.at.y, sh.at.z});
+      return q.x <= kFront && q.x >= kBack && std::abs(q.y) <= kSide;
     };
-    for (std::size_t k = shapes.size(); k-- > 0;) {
-      if (inside_body(shapes[k])) {  // 이번 장에 보였어도 (몸 · 손가락을 본 것) — 다시 생겨도 min_seen 전에는 안 낸다
-        logger().info("ObjectDetector: [형태] %s 가 통째로 로봇 몸 안이다 → 지운다", name_of(shapes[k]).c_str());
-        gone.push_back(name_of(shapes[k]));
-        shapes.erase(shapes.begin() + static_cast<std::ptrdiff_t>(k));
-        continue;
-      }
-      if (k < matched.size() && matched[k] && !shapes[k].cells.empty()) continue;
-      const auto base = srf_engine::math::apply(srf_engine::math::inverse(map_from_base), srf_engine::msgs::Point{shapes[k].at.x, shapes[k].at.y, shapes[k].at.z});
-      const auto uv = detector::project(frame, srf_engine::msgs::Vector3{base.x, base.y, base.z});
-      // 카메라 40 cm 안은 "못 봤다" 로 지우지 않는다 — 다가가 선 물체 (22 cm) 는 그리퍼 마스크 · 화각에 깊이가 가려 1.5 s 만에 지워졌고,
-      //   바로 다음 종류 확인이 "형태 마커가 없다" 로 4 번 실패했다 (seed 42, 2026-12-13). 떠난 물체는 깊이로 비어 보이는 칸 지우기가 맡는다
-      const bool near_camera = std::hypot(shapes[k].at.x - cam.x, shapes[k].at.y - cam.y, shapes[k].at.z - cam.z) < 0.40;
-      const bool in_view = !near_camera && uv && (*uv)[0] > 50 && (*uv)[0] < 950 && (*uv)[1] > 50 && (*uv)[1] < 950;
-      if (shapes[k].cells.empty() && stamp < shapes[k].fresh_until) continue;  // 새로 재는 중 — 아직 안 보였을 뿐
-      if (shapes[k].cells.empty() || (in_view && stamp - shapes[k].last_seen > 1.5)) {
-        gone.push_back(name_of(shapes[k]));
-        shapes.erase(shapes.begin() + static_cast<std::ptrdiff_t>(k));
-      }
-    }
-    // 겹친 마커는 하나로 — 처음 한 면만 보고 만든 마커와 나중에 여러 면이 모인 마커가 같은 물체일 때. 번호가 작은 쪽에 합친다
-    for (std::size_t i = 0; cfg.merge_overlap && i < shapes.size(); ++i) {  // depth 설정 merge_overlap
-      for (std::size_t j = shapes.size(); j-- > i + 1;) {
-        // 바닥에서 본 상자 (긴 축 방향 사각형) 가 겹치거나, 모은 점이 3 칸 넘게 겹치면 같은 물체 — 다른 면을 따로 본 마커는 칸은 안 겹쳐도 상자는 겹친다
-        // 닿기만 한 이웃 (종이 옆 상자) 을 합치지 않는다 — 작은 쪽 가운데가 큰 쪽 상자 안 (2 cm 여유) 에 들거나, 모은 점이 3 칸 넘게 겹쳐야 같은 물체
-        if (!center_inside(shapes[i], shapes[j]) && overlap(shapes[i], shapes[j]) < 3) continue;
-        // 높이가 두 배 넘게 다르면 합치지 않는다 — 상자 안이어도 (상자 옆 누운 페트, 사용자 2026-12-14: 비슷한 크기끼리만)
-        if (const double ha = std::max(shapes[i].height, 0.01), hb = std::max(shapes[j].height, 0.01); std::max(ha, hb) > 2.0 * std::min(ha, hb)) {
-          // 예외: 낮은 쪽 가운데가 높은 쪽 바닥 상자 안쪽 (여유 없이) 이면 같은 물체 (상자 조각, 사용자 2026-12-14)
-          const auto& lo = ha < hb ? shapes[i] : shapes[j];
-          const auto& hi = &lo == &shapes[i] ? shapes[j] : shapes[i];
-          const double dx = lo.at.x - hi.at.x, dy = lo.at.y - hi.at.y, cc = std::cos(hi.yaw), ss = std::sin(hi.yaw);
-          if (std::abs(cc * dx + ss * dy) > hi.scale.x / 2 || std::abs(-ss * dx + cc * dy) > hi.scale.y / 2) continue;
+    std::vector<std::string> gone;
+    if (fresh) {
+      std::vector<char> matched(shapes.size(), 0);
+      for (const auto& o : objects.markers) {
+        Shape f;
+        floor_box(o, f);
+        const auto b = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{f.at.x, f.at.y, f.at.z});
+        const double longest = f.scale.x;
+        const auto cm = [](double v) { return std::to_string(static_cast<int>(std::round(v * 100))); };
+        std::string why;
+        // 손에 든 것 (손끝 10 cm 안 · 바닥에서 들렸다) 은 바닥 물체가 아니다 (사용자 2026-12-14). 바닥에 닿은 것 (아래 끝이 바닥 위 3 cm 안) 은 손끝이 가까워도 바닥 물체다 —
+        //   내려다보는 주행 자세로 최근접 접근하면 손끝이 바닥 물체 10 cm 안에 와 lock on 물체를 걸러 마커가 지워졌다 (사용자 2026-12-15)
+        const bool lifted = f.at.z - f.scale.z / 2.0 > 0.03;
+        if (frame.tcp && lifted && std::hypot(b.x - frame.tcp->x, b.y - frame.tcp->y, b.z - frame.tcp->z) < 0.10) why = "손에 든 것";
+        else if (map && !detector::on_floor(*map, f.at.x, f.at.y)) why = "벽 속";
+        else if (std::any_of(bins.begin(), bins.end(), [&](const auto& z) {  // 회수통 구역 + 8 cm (테두리 · 바깥 벽은 구역 밖에 걸친다)
+                   const double yaw = srf_engine::math::yaw_of(z.pose.orientation), dx = f.at.x - z.pose.position.x, dy = f.at.y - z.pose.position.y;
+                   return std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) <= z.size.x / 2.0 + 0.08 && std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) <= z.size.y / 2.0 + 0.08;
+                 }))
+          why = "회수통 둘레";
+        else if (inside_body(f)) why = "로봇 몸 안";
+        else if (longest < cfg.min_footprint) why = "작음 (긴 변 " + cm(longest) + " cm)";
+        else if (cfg.max_footprint > 0.0 && longest > cfg.max_footprint) why = "큼 (긴 변 " + cm(longest) + " cm)";
+        else if (f.scale.z < cfg.min_height) why = "낮음 (" + cm(f.scale.z) + " cm)";
+        else if (cfg.max_marker_height > 0.0 && f.scale.z > cfg.max_marker_height) why = "높음 (" + cm(f.scale.z) + " cm)";
+        if (!why.empty() && std::hypot(f.at.x - shape_lock_at_.position.x, f.at.y - shape_lock_at_.position.y) < 0.15)  // lock on 자리 둘레를 거르면 까닭을 남긴다
+          logger().info("ObjectDetector: [형태] lock on 자리 둘레 물체를 거른다: %s (%.2f, %.2f)", why.c_str(), f.at.x, f.at.y);
+        if (!why.empty()) {
+          note(f, why, -1);
+          continue;
         }
-        auto& a = shapes[i];
-        const auto& b = shapes[j];
-        a.cells.insert(b.cells.begin(), b.cells.end());
-        a.views.insert(b.views.begin(), b.views.end());
-        a.height = std::max(a.height, b.height);
-        a.seen += b.seen;
-        a.last_seen = std::max(a.last_seen, b.last_seen);
-        a.top = a.top || b.top;
-        refit(a);
-        {  // lock on 한 마커가 합쳐지면 합친 쪽이 넘겨받는다 — 크기가 조금씩 바뀌어 겹쳐도 같은 물체로 계속 lock on
+        // 같은 물체: 가운데가 서로의 바닥 상자 안 (2 cm 여유) 이거나 10 cm 안 (lock on 한 것은 15 cm — 다가가 서거나 팔로 돌리면 상자가 크게 바뀐다),
+        //   높이가 두 배 넘게 다르지 않다 — 가장 가까운 것
+        std::string locked_name;
+        {
           std::lock_guard<std::mutex> lock(shape_class_mutex_);
-          if (shape_lock_ == name_of(b)) shape_lock_ = name_of(a);
-          // YOLO 표 · 종류도 넘겨받는다 — 안 넘기면 표 받은 조각이 합쳐질 때 표가 지워져 require_yolo 가 진짜 물체를 숨겼다 (pet 표 받은 shape_229, 2026-12-14)
-          if (const auto it = shape_votes_.find(name_of(b)); it != shape_votes_.end())
-            for (const auto& [k, n] : it->second) shape_votes_[name_of(a)][k] += n;
-          if (const auto it = shape_class_.find(name_of(b)); it != shape_class_.end()) shape_class_.emplace(name_of(a), it->second);
+          locked_name = shape_lock_;
         }
-        gone.push_back(name_of(b));
-        shapes.erase(shapes.begin() + static_cast<std::ptrdiff_t>(j));
+        std::size_t best = shapes.size();
+        double best_d = 1e9;
+        for (std::size_t k = 0; k < shapes.size(); ++k) {
+          if (matched[k]) continue;
+          const double d = std::hypot(shapes[k].at.x - f.at.x, shapes[k].at.y - f.at.y);
+          const double near = name_of(shapes[k]) == locked_name ? 0.15 : 0.10;
+          const bool same = d < near || inside_of(shapes[k], f.at.x, f.at.y, 0.02) || inside_of(f, shapes[k].at.x, shapes[k].at.y, 0.02);
+          const double ha = std::max(f.scale.z, 0.01), hb = std::max(shapes[k].scale.z, 0.01);
+          if (same && std::max(ha, hb) <= 2.0 * std::min(ha, hb) && d < best_d) best_d = d, best = k;
+        }
+        if (best == shapes.size()) {  // 겹친 곳이 없으면 새로 재는 마커 중 가까운 것 (20 cm 안) 이 이어받는다
+          double near = 0.20;
+          for (std::size_t k = 0; k < shapes.size(); ++k)
+            if (const double d = std::hypot(shapes[k].at.x - f.at.x, shapes[k].at.y - f.at.y); !matched[k] && stamp < shapes[k].fresh_until && d < near) near = d, best = k;
+        }
+        if (best == shapes.size()) {
+          f.id = next_id++;
+          {  // lock on 마커가 지워진 뒤 그 자리 (예전 상자 + 3 cm, 또는 15 cm 안) 에 새로 생기면 lock on 과 적어 둔 종류를 이어받는다
+            std::lock_guard<std::mutex> lock(shape_class_mutex_);
+            const bool lost = !shape_lock_.empty() && std::none_of(shapes.begin(), shapes.end(), [&](const Shape& s) { return name_of(s) == shape_lock_; });
+            const double ly = srf_engine::math::yaw_of(shape_lock_at_.orientation), dx = f.at.x - shape_lock_at_.position.x, dy = f.at.y - shape_lock_at_.position.y;
+            const bool inside = std::abs(std::cos(ly) * dx + std::sin(ly) * dy) <= shape_lock_size_.x / 2 + 0.03 + f.scale.x / 2 &&
+                                std::abs(-std::sin(ly) * dx + std::cos(ly) * dy) <= shape_lock_size_.y / 2 + 0.03 + f.scale.y / 2;
+            if (lost && (inside || std::hypot(dx, dy) < 0.15)) {
+              logger().info("ObjectDetector: [형태] lock on 한 %s 가 없어졌다 → 같은 자리의 shape_%d 가 이어받는다", shape_lock_.c_str(), f.id);
+              if (const auto it = shape_class_.find(shape_lock_); it != shape_class_.end()) shape_class_[name_of(f)] = it->second;
+              shape_lock_ = name_of(f);
+            }
+          }
+          logger().info("ObjectDetector: [형태] %s 새로 (%.2f, %.2f) %.0f×%.0f×%.0f cm", name_of(f).c_str(), f.at.x, f.at.y, f.scale.x * 100, f.scale.y * 100, f.scale.z * 100);
+          shapes.push_back(f);
+          matched.push_back(0);
+        } else {
+          const int id = shapes[best].id, seen = shapes[best].seen;
+          shapes[best] = f;  // 자리 · 크기는 재구성이 지금 낸 그대로 (TSDF 가 여러 장을 모았다)
+          shapes[best].id = id, shapes[best].seen = seen;
+        }
+        Shape& m = shapes[best];
+        matched[best] = 1;
+        m.last_seen = stamp;
+        ++m.seen;
+        note(m, "", m.id);
       }
+      {  // 원인 찾기: lock on 한 물체가 이번에 안 맞았으면 재구성이 낸 것 중 그 자리에 가장 가까운 것을 남긴다 (1 s 에 한 번)
+        std::string ln;
+        srf_engine::msgs::Point lat;
+        {
+          std::lock_guard<std::mutex> lock(shape_class_mutex_);
+          ln = shape_lock_, lat = shape_lock_at_.position;
+        }
+        const auto it = std::find_if(shapes.begin(), shapes.end(), [&](const Shape& sh) { return name_of(sh) == ln; });
+        if (!ln.empty() && it != shapes.end() && it->last_seen < stamp && stamp - lock_debug_at_ > 1.0) {
+          lock_debug_at_ = stamp;
+          double best = 1e9;
+          const srf_engine::msgs::MapMarker* near = nullptr;
+          for (const auto& o : objects.markers)
+            if (const double d = std::hypot(o.pose.position.x - lat.x, o.pose.position.y - lat.y); d < best) best = d, near = &o;
+          if (near)
+            logger().info("ObjectDetector: [형태] lock on %s 이 이번 재구성에 없다 — 가장 가까운 물체 %.0f cm 떨어짐 (%.2f, %.2f) %.0f×%.0f×%.0f cm (재구성 물체 %zu 개)", ln.c_str(),
+                          best * 100, near->pose.position.x, near->pose.position.y, near->scale.x * 100, near->scale.y * 100, near->scale.z * 100, objects.markers.size());
+          else
+            logger().info("ObjectDetector: [형태] lock on %s 이 이번 재구성에 없다 — 재구성 물체가 하나도 없다", ln.c_str());
+        }
+      }
+      // 재구성이 1 s 넘게 안 낸 물체는 지운다 (TSDF 가 잊었다 — 치웠다 · 몸 안 · 걸렀다). lock on 한 것은 5 s 까지 둔다 —
+      //   물체 바로 앞에 서면 잠깐 빠졌다 새 번호로 생겨 미션이 lock on 마커를 놓쳤다 (shape_24 → 27 → 30, 사용자 2026-12-15)
+      std::string locked_now;
+      {
+        std::lock_guard<std::mutex> lock(shape_class_mutex_);
+        locked_now = shape_lock_;
+      }
+      for (std::size_t k = shapes.size(); k-- > 0;)
+        if (stamp - shapes[k].last_seen > (name_of(shapes[k]) == locked_now ? 5.0 : 1.0) && stamp >= shapes[k].fresh_until) {
+          logger().info("ObjectDetector: [형태] %s 지운다%s — 재구성이 %.1f s 안 냈다 (%.2f, %.2f)", name_of(shapes[k]).c_str(), name_of(shapes[k]) == locked_now ? " (lock on)" : "",
+                        stamp - shapes[k].last_seen, shapes[k].at.x, shapes[k].at.y);
+          gone.push_back(name_of(shapes[k]));
+          shapes.erase(shapes.begin() + static_cast<std::ptrdiff_t>(k));
+        }
+    }
+    {  // 화면 (3 m 안) 에 형태 마커가 있으면 YOLO 를 부른다 — 그 마커의 종류를 표로 모은다 (사용자 2026-12-15)
+      const auto cam_map = srf_engine::math::apply(map_from_base, srf_engine::msgs::Point{frame.base_from_camera.translation.x, frame.base_from_camera.translation.y,
+                                                                                         frame.base_from_camera.translation.z});
+      shapes_in_view_ = std::any_of(shapes.begin(), shapes.end(), [&](const Shape& sh) {
+        if (std::hypot(sh.at.x - cam_map.x, sh.at.y - cam_map.y, sh.at.z - cam_map.z) > 3.0) return false;
+        const auto b = srf_engine::math::apply(base_from_map, srf_engine::msgs::Point{sh.at.x, sh.at.y, sh.at.z});
+        const auto uv = detector::project(frame, srf_engine::msgs::Vector3{b.x, b.y, b.z});
+        return uv && (*uv)[0] >= 0 && (*uv)[0] <= 1000 && (*uv)[1] >= 0 && (*uv)[1] <= 1000;
+      });
     }
     srf_engine::msgs::MapMarkers out;
-    std::map<int, std::string> hidden;  // 작아서 마커로 안 낸 것 — 이 장의 상자도 "제외" 로 (viz 가 회색으로, 미션은 안 쓴다)
+    std::map<int, std::string> hidden;  // 마커로 안 낸 것 — 이 회의 물체에도 "rejected" 로 (미션은 안 쓴다)
     for (const auto& m : shapes) {
-      // 작은 것은 마커로 내지 않는다 (합친 뒤의 크기 · 본 장 수 — depth 설정 min_*). shortcut: 이미 낸 마커가 작아져도 지우지 않는다 — 그런 일이 보이면 remove 로
-      const double longest = std::max(m.scale.x, m.scale.y);
-      const auto cm = [](double v) { return std::to_string(static_cast<int>(std::round(v * 100))); };
-      if (longest < cfg.min_footprint) hidden[m.id] = "작음 (긴 변 " + cm(longest) + " cm)";
-      else if (cfg.max_footprint > 0.0 && longest > cfg.max_footprint) hidden[m.id] = "큼 (긴 변 " + cm(longest) + " cm)";
-      else if (m.scale.z < cfg.min_height) hidden[m.id] = "낮음 (" + cm(m.scale.z) + " cm)";
-      else if (cfg.max_marker_height > 0.0 && m.scale.z > cfg.max_marker_height) hidden[m.id] = "높음 (" + cm(m.scale.z) + " cm)";
-      else if (m.seen < cfg.min_seen) hidden[m.id] = "덜 봄 (" + std::to_string(m.seen) + " 장)";
-      if (hidden.count(m.id)) continue;
-      if (cfg.require_yolo) {  // YOLO 표는 shape_at_ (바닥 상자) 로 센다 — 안 낸 마커도 자리를 적어 둬야 표가 모인다
+      bool is_locked = false;
+      {
         std::lock_guard<std::mutex> lock(shape_class_mutex_);
-        srf_engine::msgs::Pose at;
-        at.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
-        at.orientation = srf_engine::math::from_yaw(m.yaw);
+        is_locked = name_of(m) == shape_lock_;
+      }
+      if (m.seen < cfg.min_seen && !is_locked) hidden[m.id] = "덜 봄 (" + std::to_string(m.seen) + " 번)";  // lock on 을 이어받은 것은 숨기지 않는다
+      srf_engine::msgs::Pose at;
+      at.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
+      at.orientation = srf_engine::math::from_yaw(m.yaw);
+      if (!hidden.count(m.id) && cfg.require_yolo) {  // YOLO 표는 shape_at_ (바닥 상자) 로 센다 — 안 낸 마커도 자리를 적어 둬야 표가 모인다
+        std::lock_guard<std::mutex> lock(shape_class_mutex_);
         shape_at_[name_of(m)] = {at, m.scale};
         if (!shape_votes_.count(name_of(m)) && name_of(m) != shape_lock_) hidden[m.id] = "YOLO 안 겹침";
       }
@@ -639,13 +558,12 @@ void ObjectDetectorNode::shape_loop() {
       marker.kind = "dynamic";
       marker.owner = "object_detector";
       marker.persistent = false;
-      marker.pose.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
-      marker.pose.orientation = srf_engine::math::from_yaw(m.yaw);
+      marker.lifetime = 3.0;  // 회마다 다시 올린다 (0.2 s) — 검출기가 죽으면 3 s 뒤 map_marker 가 지운다
+      marker.pose = at;
       marker.scale = m.scale;
       const auto mm = [](double v) { return std::to_string(std::round(v * 1000.0) / 1000.0).substr(0, 5); };
-      const std::size_t views = m.views.size();
       marker.properties = {{"color", "#7cff7c"}, {"category", "shape"}, {"pose", m.scale.z > m.scale.x && m.scale.z > 0.08 ? "standing" : "lying"}, {"height", mm(m.scale.z)},
-                           {"seen", std::to_string(m.seen)}, {"views", std::to_string(views)}, {"top", m.top ? "yes" : "no"}};
+                           {"seen", std::to_string(m.seen)}};
       {
         std::lock_guard<std::mutex> lock(shape_class_mutex_);
         if (const auto it = shape_class_.find(marker.name); it != shape_class_.end()) marker.properties.push_back({"class", it->second});  // 종류 (YOLO 표 · 미션이 정했다)
@@ -666,45 +584,27 @@ void ObjectDetectorNode::shape_loop() {
         if (shape_at_.erase(name), shape_votes_.erase(name), name != shape_lock_) shape_class_.erase(name);  // lock on 한 것의 종류는 남긴다 — 같은 자리에 새로 생기는 마커가 이어받는다
     }
     for (const auto& name : gone) remove(name);
-    srf_engine::Json report = srf_engine::Json::object(), mask = srf_engine::Json::array();
-    for (const auto& poly : gripper) {
-      srf_engine::Json one = srf_engine::Json::array();
-      for (const auto& q : poly) one.push(numbers({q[0], q[1]}, 0));
-      mask.push(std::move(one));
-    }
+    if (!fresh) continue;  // object_detector/shapes 는 재구성이 새로 냈을 때만
+    srf_engine::Json report = srf_engine::Json::object();
     report["stamp"] = stamp;
-    if (frame.tcp)  // 손끝 사이가 깊이 영상에 비치는 자리 — 정렬 (미션) 과 십자 표시 (viz) 가 쓴다
+    if (frame.tcp)  // 손끝 사이가 깊이 영상에 비치는 자리 — 정렬 (미션) 이 쓴다
       if (const auto at = detector::project_depth(frame, *frame.tcp)) report["gripper"] = numbers({(*at)[0], (*at)[1]}, 0);
-    {  // 이 장의 상자도: 마커를 안 낸 것 · 이 장에서 긴 변이 min_footprint 보다 작은 조각 — 마커에는 그대로 모은다 (사용자 2026-12-14: 4×1×3 cm 가 초록으로 보였다)
-      srf_engine::Json kept = srf_engine::Json::array();
-      for (auto one : boxes.as_array()) {  // size 는 as_array()[0] — Json["size"][0] 은 0 이 const char* (null) 로 읽혀 엔진이 죽었다 (54b7069)
-        if (one["id"].is_number() && !one["rejected"].is_string()) {
-          if (const auto it = hidden.find(static_cast<int>(one["id"].as_int())); it != hidden.end()) one["rejected"] = it->second;
-          else if (const double longest = one["size"].as_array()[0].as_double(); longest < cfg.min_footprint)
-            one["rejected"] = "작음 (이 장 긴 변 " + std::to_string(static_cast<int>(std::round(longest * 100))) + " cm)";
-        }
-        kept.push(std::move(one));
-      }
-      boxes = std::move(kept);
+    srf_engine::Json kept = srf_engine::Json::array();
+    for (auto one : boxes.as_array()) {
+      if (one["id"].is_number() && !one["rejected"].is_string())
+        if (const auto it = hidden.find(static_cast<int>(one["id"].as_int())); it != hidden.end()) one["rejected"] = it->second;
+      kept.push(std::move(one));
     }
-    report["shapes"] = std::move(boxes);
-    report["ignore_mask"] = std::move(mask);  // depth 영상 좌표 — 이 안의 깊이는 지웠다
+    report["shapes"] = std::move(kept);
     publish<srf_engine::msgs::String>("object_detector/shapes", srf_engine::msgs::String{report.dump()});
   }
-  for (const auto& m : shapes) remove(name_of(m));  // 휘발성: 끄면 같이 지운다
+  // 끝날 때 지우지 않는다 — 마커 수명 (3 s) 이 지나면 map_marker 가 지운다 (닫는 중에 서비스를 부르지 않게)
 }
 
 void ObjectDetectorNode::set_watch(bool on) {
   std::lock_guard<std::mutex> guard(watch_mutex_);
   if (watching_.load() == on) return;
-  watching_.store(on);
-  for (auto& t : watchers_) t.join();
-  watchers_.clear();
-  if (on) {
-    for (int i = 0; i < kInFlight; ++i) {
-      watchers_.emplace_back([this] { watch_loop(); });
-    }
-  }
+  watching_.store(on);  // 보내는 스레드 (watchers_) 는 늘 떠 있다 — 켜져 있거나 화면에 형태 마커가 있을 때 보낸다
   publish_status("");
 }
 
@@ -756,7 +656,11 @@ void ObjectDetectorNode::publish_status(std::optional<std::string> error) {
 
 void ObjectDetectorNode::watch_loop() {
   std::string last_error;
-  while (watching_.load()) {
+  while (!closing_.load()) {
+    if (!watching_.load() && !shapes_in_view_.load()) {  // 미션이 켠 것도 없고 화면에 형태 마커도 없다 — 검출기를 안 부른다
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      continue;
+    }
     std::string error;
     const auto t0 = std::chrono::steady_clock::now();
     const bool done = look(error);
@@ -1146,7 +1050,8 @@ ObjectDetectorNode::MarkUpdate ObjectDetectorNode::update_marks(const detector::
     keep.push_back(s);
   }
   {  // YOLO 종류를 형태 마커에 표로 (사용자 2026-12-14): 검출 가운데가 그 마커 바닥 상자 (3 cm 여유) 안일 때만, 한 장에 마커마다 한 표 — 형태 마커 곁이 아닌 검출은 버린다.
-    //   20 cm 안 가장 가까운 것으로 세면 상자 바로 옆 페트에 상자 표가 섞여 pet ↔ box 로 뒤집혔다 (217 : 216 표). 2 표 이상 · 2 등보다 많으면 그 마커의 종류 (상자는 box).
+    //   20 cm 안 가장 가까운 것으로 세면 상자 바로 옆 페트에 상자 표가 섞여 pet ↔ box 로 뒤집혔다 (217 : 216 표).
+    //   한 번이라도 걸리면 그 종류, 여러 번이면 가장 많이 나온 종류 (사용자 2026-12-15). 같은 표면 지금 종류를 둔다 (상자는 box)
     //   lock on 한 것은 미션 (접근(depth)) 이 가까이서 센다 — 건드리지 않는다
     std::lock_guard<std::mutex> lock(shape_class_mutex_);
     std::set<std::string> voted;
@@ -1162,23 +1067,16 @@ ObjectDetectorNode::MarkUpdate ObjectDetectorNode::update_marks(const detector::
       if (best == nullptr || *best == shape_lock_ || !voted.insert(*best).second) continue;
       auto& v = shape_votes_[*best];
       ++v[s.category == "obstacle" ? "box" : s.category];
-      std::string top;
-      int first = 0, second = 0;
-      for (const auto& [k, n] : v) {
-        if (n > first) second = first, first = n, top = k;
-        else if (n > second) second = n;
-      }
-      // 1 등이 2 등의 1.5 배 넘을 때만 그 종류, 비슷하면 모른다 (종류를 비운다 — 대상에서 빠지지 않고 다가가 접근(depth) 이 가까이서 센다).
-      //   pet 82 : box 81 표로 뒤집히다 box 로 적힌 순간 분리수거가 상자로 보고 안 갔다 (사용자 2026-12-14)
       const auto it = shape_class_.find(*best);
-      if (first >= 2 && first * 2 > second * 3) {
-        if (it == shape_class_.end() || it->second != top) {
-          shape_class_[*best] = top;
-          logger().info("ObjectDetector: [형태] %s 종류 = %s (YOLO %d 표 · 2 등 %d 표)", best->c_str(), top.c_str(), first, second);
-        }
-      } else if (it != shape_class_.end() && first >= 2) {
-        logger().info("ObjectDetector: [형태] %s 종류를 모른다로 (YOLO 1 등 %s %d 표 · 2 등 %d 표 — 비슷하다)", best->c_str(), top.c_str(), first, second);
-        shape_class_.erase(it);
+      std::string top = it != shape_class_.end() && v.count(it->second) ? it->second : std::string();  // 같은 표면 지금 종류
+      for (const auto& [k, n] : v)
+        if (top.empty() || n > v[top]) top = k;
+      if (it == shape_class_.end() || it->second != top) {
+        int second = 0;
+        for (const auto& [k, n] : v)
+          if (k != top) second = std::max(second, n);
+        shape_class_[*best] = top;
+        logger().info("ObjectDetector: [형태] %s 종류 = %s (YOLO %d 표 · 2 등 %d 표)", best->c_str(), top.c_str(), v[top], second);
       }
     }
   }

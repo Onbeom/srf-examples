@@ -12,7 +12,6 @@
 #include <set>
 
 #include "realsense_srf/align_depth.hpp"
-#include "nodes/detect/perception.hpp"
 #include "nodes/mission/mission_policy.hpp"
 #include "srf_engine/math.hpp"
 #include "nodes/model_config.hpp"

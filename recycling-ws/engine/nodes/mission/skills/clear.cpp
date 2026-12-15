@@ -127,12 +127,12 @@ bool MissionManagerNode::clear_aside(Handle& handle, int generation, const Block
     } catch (const std::exception&) {
     }
   }
-  // 붙은 뒤 쓸기 직전 손목 카메라 depth 로 한 번 잰다 (사용자 2026-12-10): 높이 · 몸 옆 양 끝 · 방향.
-  //   팔을 앞면 위를 내려다보는 자세 (트래킹과 같은 aim_joints) 로 두고, 라이다로 잰 상자 (앞 x ~ +15 cm, y_lo ~ y_hi, 바닥 ~ 0.45 m) 를 화면 bbox 로 project 해
-  //   object_detector 와 같은 locate_shape 로 덩어리를 잡는다. 못 재면 (점 부족 · 너무 가깝다 · 화면 밖) 위 라이다 값 (front_extent + box_height_m) 그대로
+  // 붙은 뒤 쓸기 직전 한 번 잰다 (사용자 2026-12-10): 높이 · 몸 옆 양 끝 · 방향.
+  //   팔을 앞면 위를 내려다보는 자세 (트래킹과 같은 aim_joints) 로 두고, PC object-detector 가 낸 지금 물체 (object_detector/shapes) 중
+  //   라이다로 잰 앞 가운데에 가장 가까운 것을 쓴다 — 로봇은 depth 로 직접 재지 않는다 (사용자 2026-12-15). 못 재면 위 라이다 값 (front_extent + box_height_m) 그대로
   std::string measured_by = "라이다", why;
   bool looked = false;  // 팔을 내려다보는 자세로 옮겼다 — 잰 뒤 쓸기 전 자세 (before) 로 되돌린다 (쓸기 시작 길은 그대로)
-  const auto depth_measure = [&]() -> std::optional<detector::FoundObject> {
+  const auto depth_measure = [&]() -> std::optional<LiveShape> {
     double footprint_z = 0.0;
     srf_engine::msgs::Point cam;
     try {
@@ -156,24 +156,15 @@ bool MissionManagerNode::clear_aside(Handle& handle, int generation, const Block
     look.cartesian = false;
     if (!arm(handle, generation, look, why)) return std::nullopt;
     looked = true;
-    detector::Frame frame;
-    if (!grab_frame(handle, generation, frame, why)) return std::nullopt;
-    std::array<double, 4> bbox{1e9, 1e9, -1e9, -1e9};
-    for (const double x : {front_at.x, front_at.x + 0.15})
-      for (const double y : {y_lo, y_hi})
-        for (const double z : {footprint_z, 0.45})
-          if (const auto p = detector::project(frame, srf_engine::msgs::Vector3{x, y, z}))
-            bbox = {std::min(bbox[0], (*p)[0]), std::min(bbox[1], (*p)[1]), std::max(bbox[2], (*p)[0]), std::max(bbox[3], (*p)[1])};
-    for (auto& v : bbox) v = std::clamp(v, 0.0, 1000.0);
-    if (bbox[2] - bbox[0] < 5.0 || bbox[3] - bbox[1] < 5.0) {
-      why = "라이다 상자가 화면 밖";
+    srf_engine::msgs::Point near;
+    try {  // 라이다로 잰 앞 가운데 (base_link) → map
+      near = srf_engine::math::apply(tf_buffer_.lookup_transform("map", "base_link").transform, srf_engine::msgs::Point{at.x, at.y, at.z});
+    } catch (const std::exception& e) {
+      why = std::string("TF: ") + e.what();
       return std::nullopt;
     }
-    auto found = detector::locate_shape(frame, bbox, 0.0, 0.45);
-    if (!found || found->pixels < 100) {  // pixels 0 = 덩어리를 못 잡고 가까운 면만 (크기 없음)
-      why = found ? "depth 점 부족 (" + std::to_string(found->pixels) + " 화소)" : "depth 없음 (너무 가깝다 · 화면 밖)";
-      return std::nullopt;
-    }
+    auto found = live_shape(handle, generation, near, false);  // lock on 대상이 아니라 앞의 장애물
+    if (!found) why = "PC object-detector 가 그 자리 물체를 안 냈다 (object_detector/shapes)";
     return found;
   };
   const auto m = depth_measure();
@@ -188,8 +179,8 @@ bool MissionManagerNode::clear_aside(Handle& handle, int generation, const Block
     const double dh = 2.0 * (m->center.z - floor_z);
     const double dw = std::abs(m->footprint[1] * std::sin(m->axis_yaw)) + std::abs(m->footprint[0] * std::cos(m->axis_yaw));  // 몸 옆 (y) 으로 본 폭
     const double lidar_mid = (y_lo + y_hi) / 2.0;
-    logger().info("MissionManager: [치우기] depth 로 잰 것: 가운데 (%.3f, %.3f) · 높이 %.3f · 발자국 %.3f x %.3f · 옆 폭 %.3f · 긴 축 %.0f° (길쭉함 %.1f) · %d 화소 | 라이다 y %.3f ~ %.3f",
-                  m->center.x, m->center.y, dh, m->footprint[0], m->footprint[1], dw, m->axis_yaw * 180.0 / kPi, m->elongation, m->pixels, y_lo, y_hi);
+    logger().info("MissionManager: [치우기] depth 로 잰 것 (PC object-detector): 가운데 (%.3f, %.3f) · 높이 %.3f · 발자국 %.3f x %.3f · 옆 폭 %.3f · 긴 축 %.0f° (길쭉함 %.1f) | 라이다 y %.3f ~ %.3f",
+                  m->center.x, m->center.y, dh, m->footprint[0], m->footprint[1], dw, m->axis_yaw * 180.0 / kPi, m->elongation, y_lo, y_hi);
     if (dh > 0.02 && dh <= 0.45 && dw > 0.02 && dw < 0.6 && std::abs(m->center.y - lidar_mid) < 0.15) {
       // 옆 끝: depth 발자국 폭은 보이는 면만이라 비스듬하면 좁게 나온다 (시뮬 45° 박스 0.14 vs 진실 0.19) — 라이다로 잰 끝이 더 바깥이면 그쪽 (손이 물체 위로 들어가지 않게)
       const double lo = m->center.y - dw / 2.0, hi = m->center.y + dw / 2.0;
@@ -261,13 +252,13 @@ bool MissionManagerNode::clear_aside(Handle& handle, int generation, const Block
   sweep.joint_goal = {to, (*low)[1] - 0.4, (*low)[2], (*low)[3]};  // 든다 (어깨를 뒤로)
   sweep.speed = pol_.pick.arm_fast;
   if (!arm(handle, generation, sweep, error)) return false;
-  // 3) 팔을 쓸기 전 자세로 (모르면 home)
+  // 3) 팔을 쓸기 전 자세로 (모르면 주행 자세)
   srf_manipulation::MoveGroupGoal back;
   if (before) {
     back.joint_goal = {(*before)[0], (*before)[1], (*before)[2], (*before)[3]};
     back.grip = std::max((*before)[4], 0.0);
   } else {
-    back.preset = "home";
+    back.preset = "cruise";
     back.grip = pol_.pick.grip_open;
   }
   if (carrying_) back.grip = pol_.pick.grip_closed;  // 들고 있는 것을 쓸고 나서 놓지 않게

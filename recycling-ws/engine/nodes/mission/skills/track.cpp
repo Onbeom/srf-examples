@@ -107,7 +107,7 @@ bool MissionManagerNode::track_begin(Tracker& tr, std::string& error) {
     const auto tip = tf_buffer_.lookup_transform("link5", "end_effector_link").transform.translation;
     const auto& c = tr.link5_camera.translation;
     const auto o = srf_engine::math::rotate(srf_engine::math::conjugate(tr.link5_camera.rotation), srf_engine::msgs::Vector3{tip.x - c.x, tip.y - c.y, tip.z - c.z});
-    const double tanh = std::tan(camera_.color_hfov_deg * kPi / 360.0);
+    const double tanh = std::tan(camera_hfov_deg_ * kPi / 360.0);
     const double aspect = color_.width > 0 ? static_cast<double>(color_.height) / color_.width : 9.0 / 16.0;
     tr.cross = {500.0 + 500.0 * o.x / o.z / tanh + aim_offset_px_[0], 500.0 + 500.0 * o.y / o.z / (tanh * aspect) + aim_offset_px_[1]};
   } catch (const std::exception& e) {
@@ -152,7 +152,7 @@ std::optional<srf_engine::msgs::Point> MissionManagerNode::track_where(const Tra
 }
 
 std::array<double, 2> MissionManagerNode::track_ray(const std::array<double, 2>& px) const {
-  const double tanh = std::tan(camera_.color_hfov_deg * kPi / 360.0);
+  const double tanh = std::tan(camera_hfov_deg_ * kPi / 360.0);
   const double aspect = color_.width > 0 ? static_cast<double>(color_.height) / color_.width : 9.0 / 16.0;
   return {(px[0] - 500.0) / 500.0 * tanh, (px[1] - 500.0) / 500.0 * tanh * aspect};
 }
@@ -316,7 +316,7 @@ bool MissionManagerNode::track_tick(Tracker& tr) {
   // 관절 한 걸음: 물체 (지금 base_link) 를 + 시선 위 standoff 에. 없으면 주행 자세 쪽으로
   const auto prev = tr.q;
   if (const auto where = track_where(tr)) {
-    const double tanh = std::tan(camera_.color_hfov_deg * kPi / 360.0);
+    const double tanh = std::tan(camera_hfov_deg_ * kPi / 360.0);
     const double aspect = color_.width > 0 ? static_cast<double>(color_.height) / color_.width : 9.0 / 16.0;
     // 겨눌 화면 자리 = + − bias. bias: 본 상자 가운데가 3D (깊이 덩어리 가운데) 를 투영한 자리와 다른 만큼 (선 캔은 상자 가운데가 ~120 px 위) —
     //   팔이 맞춰 선 동안 본 장마다 10 % 씩 따라간다 (화면 오차 비례 보정, ±250 px)

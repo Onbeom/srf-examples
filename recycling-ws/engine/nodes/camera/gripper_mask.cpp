@@ -1,4 +1,4 @@
-#include "nodes/detect/gripper_mask.hpp"
+#include "nodes/camera/gripper_mask.hpp"
 
 #include <algorithm>
 #include <cmath>

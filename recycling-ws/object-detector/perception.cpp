@@ -439,14 +439,6 @@ std::optional<FoundObject> locate_shape(const Frame& frame, const std::array<dou
   return fallback;
 }
 
-std::vector<FoundObject> locate_shapes(const Frame& frame, double max_height, int min_pixels, const std::vector<Polygon>& mask, const std::array<double, 3>& body) {
-  const auto p = pinhole(frame);
-  if (!p) return {};
-  auto mm = depth_mm_of(frame, *p);
-  mask_out(mm, *p, mask);
-  return find_shapes(mm, depth_camera_of(*p), frame.base_from_depth.value_or(frame.base_from_camera), kFloorZ, frame.gripper_z - 0.035, max_height, min_pixels, body);
-}
-
 std::optional<srf_engine::msgs::Vector3> locate_point(const Frame& frame, const std::array<double, 4>& bbox, double percentile) {
   const auto p = pinhole(frame);
   if (!p) return std::nullopt;
@@ -491,23 +483,6 @@ int points_near(const Frame& frame, const std::vector<Polygon>& mask, const srf_
       n += std::hypot(q.x - center.x, q.y - center.y, q.z - center.z) <= radius;
     }
   return n;
-}
-
-std::vector<bool> seen_through(const Frame& frame, const std::vector<srf_engine::msgs::Vector3>& base_points, double margin_m) {
-  std::vector<bool> out(base_points.size(), false);
-  const auto p = pinhole(frame);
-  if (!p) return out;
-  const auto mm = depth_mm_of(frame, *p);
-  const auto optical_from_base = srf_engine::math::inverse(frame.base_from_depth.value_or(frame.base_from_camera));
-  for (std::size_t i = 0; i < base_points.size(); ++i) {
-    const auto o = srf_engine::math::apply(optical_from_base, base_points[i]);
-    if (o.z < 0.15) continue;  // 카메라 뒤 · 너무 가깝다
-    const int x = static_cast<int>(std::lround(p->dw * 0.5 + p->d_fx * o.x / o.z - 0.5)), y = static_cast<int>(std::lround(p->dh * 0.5 + p->d_fy * o.y / o.z - 0.5));
-    if (x < 2 || y < 2 || x >= p->dw - 2 || y >= p->dh - 2) continue;
-    const double d = mm[static_cast<std::size_t>(y) * static_cast<std::size_t>(p->dw) + static_cast<std::size_t>(x)] * 0.001;
-    out[i] = d > 0.0 && d > o.z + margin_m;
-  }
-  return out;
 }
 
 std::optional<srf_engine::msgs::Vector3> floor_point(const Frame& frame, double u, double v, double height) {

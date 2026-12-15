@@ -308,15 +308,7 @@ int main(int argc, char** argv) {
   options.enable_arm = true;
   options.enable_status = true;
   // 시뮬 카메라 화각: 엔진 기본값 (실기 D435 공장 보정값 color 70.36° · depth 89.90° × 58.63°) 그대로 — 렌더도 같은 값 (d435_depth.hpp)
-  // 검출기 서버 (tools/detect_server.py): 실기 엔진과 같은 환경 변수
-  options.detect_url = srf_engine::env::get("SRF_RECYCLING_WS_DETECT_URL", options.detect_url);
-  // 실기 검출에 맞춘다 (2026-12-08 실기 lock on 54번 vs 시뮬 87번): 실기는 WiFi 왕복 550 ms, lock on 중 대상을 본 장 43% (시뮬 61%),
-  //   본 것 중 다른 물품 종류로 부른 장 14% (시뮬 6%) → 시뮬 검출 답을 0.55 s 늦추고 물품 30% 를 버리고 8% 를 다른 물품으로 바꾼다 (--no-noise 면 끔)
-  if (noisy) {
-    options.detect_min_latency = std::stod(srf_engine::env::get("SRF_SIM_DETECT_LATENCY", "0.55"));
-    options.detect_item_drop_rate = std::stod(srf_engine::env::get("SRF_SIM_DETECT_DROP", "0.30"));
-    options.detect_item_flip_rate = std::stod(srf_engine::env::get("SRF_SIM_DETECT_FLIP", "0.08"));
-  }
+  // 물체 검출은 PC 의 object-detector 가 한다 — 시뮬레이터에 붙일 때는 srf_recycling_ws_object_detector --sim (실기 검출에 맞춘 늦춤 · 버림도 거기)
   options.enable_robot_state_publisher = true;
   options.enable_camera = true;
   options.wheel_radius = srf_recycling_ws::sim::WafflePiArm::kWheelRadius;

@@ -56,6 +56,69 @@ srf_engine::msgs::String MissionManagerNode::grip_check(Handle& handle) {
   return srf_engine::msgs::String{result.dump()};
 }
 
+MissionManagerNode::SkillEnd MissionManagerNode::skill_bin_approach(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+  std::string category = args["category"].as_string();
+  if (category.empty()) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    category = held_category_;
+  }
+  if (category.empty()) return {"failed", "무엇을 쥐었는지 모른다 — category (can · pet · paper) 를 주거나 pick 으로 먼저 집는다"};
+  set_phase("회수통 approach", category);
+  result["category"] = category;
+  const bool was = carrying_.exchange(true);  // 쥔 채로 가니 그리퍼는 닫힘
+  std::string error, approach;
+  const bool ok = drive_to_bin(handle, generation, category, error, &approach);
+  carrying_ = was;
+  result["approach"] = approach;
+  if (!ok) return {alive(handle, generation) ? "failed" : "stopped", error};
+  return {"done", category + " 회수통 앞 (" + approach + ") 에 왔다"};
+}
+
+MissionManagerNode::SkillEnd MissionManagerNode::skill_bin_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+  std::string category = args["category"].as_string();
+  if (category.empty()) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    category = held_category_;
+  }
+  if (category.empty()) return {"failed", "무엇을 쥐었는지 모른다 — category (can · pet · paper) 를 주거나 pick 으로 먼저 집는다"};
+  const auto bin = find_bin(category);
+  const auto f = bin_front(bin);
+  if (!f || f->x > pol_.deliver.bin_stop_m + 0.08)  // 통 앞이 아니다 — 회수통으로 approach 를 먼저
+    return {"failed", category + " 회수통 앞이 아니다" + (f ? " (앞면 " + std::to_string(static_cast<int>(std::round(f->x * 100))) + " cm)" : std::string()) +
+                          " — 먼저 회수통으로 approach"};
+  set_phase("회수통에 place", category);
+  result["category"] = category;
+  const bool was = carrying_.exchange(true), held = holding_base_.exchange(true);
+  std::string error;
+  const bool ok = put_in_bin(handle, generation, category, bin, *f, error);
+  carrying_ = was, holding_base_ = held;
+  if (!ok) return {alive(handle, generation) ? "failed" : "stopped", error};
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    held_category_.clear();
+  }
+  return {"done", category + " 를 회수통에 넣었다"};
+}
+
+MissionManagerNode::SkillEnd MissionManagerNode::skill_bin_close(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
+  std::string category = args["category"].as_string();
+  if (category.empty()) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    category = held_category_;
+  }
+  if (category.empty()) return {"failed", "무엇을 쥐었는지 모른다 — category (can · pet · paper) 를 주거나 pick 으로 먼저 집는다"};
+  const auto bin = find_bin(category);
+  set_phase("회수통 접근", category);
+  result["category"] = category;
+  const bool was = carrying_.exchange(true), held = holding_base_.exchange(true);
+  std::string error;
+  const auto f = close_to_bin(handle, generation, category, bin, error);
+  carrying_ = was, holding_base_ = held;
+  if (!f) return {alive(handle, generation) ? "failed" : "stopped", error};
+  result["front_m"] = std::round(f->x * 1000.0) / 1000.0;
+  return {"done", category + " 회수통 앞면 " + std::to_string(static_cast<int>(std::round(f->x * 100))) + " cm 에 붙었다"};
+}
+
 MissionManagerNode::SkillEnd MissionManagerNode::skill_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   std::string category = args["category"].as_string();
   if (category.empty()) {
@@ -70,7 +133,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_place(Handle& handle, int
   std::string error;
   const bool ok = deliver(handle, generation, category, error);
   result["took_s"] = std::round((now() - t0) * 10.0) / 10.0;
-  // 들고 가다 떨어뜨렸으면 형태 스캔을 하지 않는다 — 분리수거가 바로 가장 가까운 3D 마커로 간다 (사용자 2026-12-14). 형태 감지는 켜 둔 채라 떨어진 것도 보이면 마커가 된다
+  // 들고 가다 떨어뜨렸으면 — 분리수거가 바로 가장 가까운 3D 마커로 간다 (사용자 2026-12-14). 형태 감지는 켜 둔 채라 떨어진 것도 보이면 마커가 된다
   if (!ok) return {alive(handle, generation) ? "failed" : "stopped", error};
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -84,7 +147,6 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_place(Handle& handle, int
     for (const auto& m : markers_.markers)
       if (m.name.rfind("shape_", 0) == 0) before.insert(m.name);
   }
-  shape_watch(true);
   sim_sleep(1.0);
   {
     std::lock_guard<std::mutex> lock(mutex_);

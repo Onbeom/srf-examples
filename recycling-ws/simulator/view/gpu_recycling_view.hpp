@@ -60,6 +60,11 @@ class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions 
     int vertices = 0;
     std::shared_ptr<const render::Mesh> keep;
   };
+  struct GpuPoints {
+    unsigned vbo = 0;
+    int count = 0;
+    std::shared_ptr<const render::PointSet> keep;
+  };
   struct GpuTexture {
     unsigned id = 0;
     std::shared_ptr<const render::Texture> keep;
@@ -68,6 +73,7 @@ class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions 
   unsigned mesh_buffer(const std::shared_ptr<const render::Mesh>& mesh);
   unsigned texture_id(const std::shared_ptr<const render::Texture>& texture, bool decal);
   void draw_instance(const render::Instance& instance);
+  void draw_points(const render::Instance& instance, const QMatrix4x4& view_projection);
   void publish_teleop();
   [[nodiscard]] render::Camera make_camera(int width, int height) const;
   [[nodiscard]] QMatrix4x4 view_projection(const render::Camera& camera, int width, int height) const;
@@ -104,7 +110,9 @@ class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions 
   double real_speed_ = 1.0;
 
   std::unique_ptr<QOpenGLShaderProgram> program_;
+  std::unique_ptr<QOpenGLShaderProgram> point_program_;  // 점 묶음 (render::PointSet): 점마다 색, 거리에 맞춘 크기
   std::unordered_map<const render::Mesh*, GpuMesh> meshes_;
+  std::unordered_map<const render::PointSet*, GpuPoints> points_;
   std::unordered_map<const render::Texture*, GpuTexture> textures_;
   std::unordered_map<const render::Texture*, GpuTexture> decal_textures_;
   int u_view_projection_ = -1;

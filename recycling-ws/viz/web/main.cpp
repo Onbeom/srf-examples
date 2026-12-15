@@ -213,7 +213,7 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
     return result;
   });
   // 셀 이동 (nav_cell_planner): {x, y, yaw?} → {ok, cells, gates, waypoints, accepted?} · 미션 정책 목록 (recycle/policies)
-  for (const char* service : {"nav_cell/plan", "nav_cell/goto", "nav_cell/preview", "nav_cell/cancel", "recycle/policies", "skills/stop", "object_detector/model", "vla_pilot/model"}) {
+  for (const char* service : {"nav_cell/plan", "nav_cell/goto", "nav_cell/preview", "nav_cell/cancel", "recycle/policies", "skills/stop", "vla_pilot/model"}) {
     rpc.add(service, [&context, service](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
       try {
         const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::String>(service, srf_engine::msgs::String{params.dump()});
@@ -226,7 +226,7 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
       }
     });
   }
-  for (const char* service : {"recycle/stop", "object_detector/watch"}) {  // watch: 검출 보기 켜기/끄기 (object_detector)
+  for (const char* service : {"recycle/stop"}) {
   rpc.add(service, [&context, service](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
     srf_engine::Json result = srf_engine::Json::object();
     try {
@@ -278,10 +278,8 @@ int main(int argc, char** argv) {
   realsense_srf::viz::register_web_plugin(registry);
   registry.add("moveit", "MoveIt", "/plugins/moveit.js");
   registry.add("manipulator", "Manipulator", "/plugins/manipulator.js");
-  registry.add("camera", "Camera", "/plugins/camera.js");
   registry.add("recycle", "분리수거", "/plugins/recycle.js");
   registry.add("mission", "미션", "/plugins/mission.js");
-  registry.add("object_detector", "Object Detector", "/plugins/object_detector.js");
   registry.add("vla", "VLA", "/plugins/vla.js");
 
   // 프로젝트 플러그인이 쓰는 토픽. 코어 웹 게이트웨이는 기본 토픽만 안다.
@@ -295,13 +293,9 @@ int main(int argc, char** argv) {
       {"moveit_path", srf_engine::net::Kind::Path, srf_engine::QOS_DEFAULT},
       {"recycle/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},  // mission: 상태
       {"object_detector/seen", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},     // 영상마다 검출 상자 · 기울기 · 3D · lock on (카메라)
-      {"object_detector/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},  // 검출 보기 켜짐 · 검출기 오류 · 서버 /health · 요청 통계
       {"vla_pilot/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},        // VLA 집는 중 · 마지막 결과 · 서버 /health · 요청 통계
       {"recycling/truth", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT},  // 시뮬레이터 진실 판정
-      {"camera/color/image_raw", srf_engine::net::Kind::Image, srf_engine::QOS_SENSOR_DATA},
-      {"camera/depth/image_rect_raw", srf_engine::net::Kind::Image, srf_engine::QOS_SENSOR_DATA},
-      {"camera/depth/image_rect_raw/process", srf_engine::net::Kind::Image, srf_engine::QOS_SENSOR_DATA},  // 가공 깊이 (depth_processor — 컬러에 정렬 · 거름 · 바닥 맞춤)
-      // …/process/pose (그 장의 고친 카메라 · 단계 상태) 는 realsense-srf 웹 플러그인이 넘긴다 · 원본 424x240 30 Hz (사용자 2026-12-09) — 선 위에서는 zlib
+      // 카메라 영상 · 포인트 클라우드는 realsense-srf 웹 플러그인 (Camera 탭) 이 넘긴다
   };
 
   srf_engine::net::PeerNetworkOptions network;

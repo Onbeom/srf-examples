@@ -136,7 +136,6 @@ If it enters at an angle and catches on the divider, it backs off 30 cm and trie
 | `pose` | 자세 (Pose) | arm · gripper | | `{name}` — a `manipulator.json` pose (stow · cruise · carry · home · pick_lying_ready · pick_standing_ready) | `skills/pose.cpp` |
 | `action` | 행동 (Action) | arm · gripper | | `{name}` — a `manipulator.json` actions pose sequence (push/pull/knock_…) | `skills/action.cpp` |
 | `shape_detect` | 오브젝트 형태 감지 (Object shape detection — depth, 3D marking of what is visible) | none | yes | Uses depth alone to turn the 3D boxes of blobs above the floor into `shape_*` markers (no detection server, `object_detector/set_shape_watch`) | `mission_manager.cpp` · `object_detector.cpp shape_loop` |
-| `shape_scan` | 오브젝트 형태 스캔 (Object shape scan — sweep with the arm to confirm shape) | arm · camera | no | For each shape marker (`shape_*`), aims the arm and sweeps three heights × five left-right angles, accumulating depth; ends in the driving pose (turns shape detection on by itself) | `skills/shape_scan.cpp` |
 | `grip_check` | 잡기 확인 (Grip check) | none | yes | Every 1 s: grasped / empty / unknown + gripper mm + held type | `skills/grip.cpp` |
 | `remember` | 기억 (Remember) | none | | `{name, x?, y?, yaw?, category?, forget?}` adds or removes a memory marker | `mission_manager.cpp:583-633` |
 

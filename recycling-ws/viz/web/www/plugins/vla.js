@@ -1,5 +1,5 @@
 import { row, select, setLevel } from './util.js';
-import { ago, pretty, showServer, stats, textArea } from './object_detector.js';
+import { ago, pretty, showServer, stats, textArea } from './rows.js';
 
 // VLA 패널: vla_pilot 노드 (engine/nodes/vla/vla_pilot.hpp · 서버 ml/vla/serve_smolvla.py)
 //   집는 중 · VLA 서버 (노드가 정책 파일의 서버마다 3 s 마다 /health 로 잰 것) · 모델 · 마지막 · 요청 · 통계 · 응답 (vlaRows — 분리수거 탭도 같은 것을 쓴다)

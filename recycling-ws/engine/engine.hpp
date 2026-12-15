@@ -73,7 +73,6 @@ namespace srf_recycling_ws {
 
 class RobotStatusNode;
 class MissionManagerNode;
-class ObjectDetectorNode;
 class VlaPilotNode;
 class NavCellPlannerNode;
 
@@ -101,12 +100,6 @@ struct EngineOptions {
   bool enable_robot_state_publisher = true;
   bool enable_camera = true;
   // 검출기 서버 (tools/detect_server.py: 물체·회수통 bbox + AprilTag) — 미션 (2v) 이 쓴다
-  std::string detect_url = "http://127.0.0.1:8768/detect";
-  double detect_timeout = 5.0;
-  // 시뮬레이터가 실기 검출에 맞추려고 쓴다 (실기는 0 — ObjectDetectorNode::Options 의 같은 이름 참고)
-  double detect_min_latency = 0.0;
-  double detect_item_drop_rate = 0.0;
-  double detect_item_flip_rate = 0.0;
   double wheel_radius = 0.033;
   double wheel_separation = 0.287;
 
@@ -124,7 +117,7 @@ struct EngineOptions {
   std::string camera_color_frame = "camera_color_optical_frame";
   std::string camera_depth_frame = "camera_depth_optical_frame";
   // 픽셀 → 3D. 실기 D435 기본, 시뮬레이터는 렌더 화각을 넣는다.
-  double camera_color_hfov_deg = 70.36;  // 실기 D435 공장 보정값 (detector::CameraModel 과 같다)
+  double camera_color_hfov_deg = 70.36;  // 실기 D435 공장 보정값 (object-detector 의 detector::CameraModel 과 같다)
   double camera_depth_hfov_deg = 89.90;
   double camera_depth_vfov_deg = 58.63;
   double camera_period = 1.0 / 60.0;        // 새 프레임 확인 주기 — 스트림 (기본 30 fps) 보다 빨라야 프레임을 안 놓친다. 발행은 새 프레임마다
@@ -178,7 +171,6 @@ class Engine {
   std::unique_ptr<realsense_srf::RealSenseNode> realsense_node_;
   std::unique_ptr<RobotStatusNode> status_;
   std::unique_ptr<realsense_srf::DepthProcessorNode> depth_processor_;  // 손목 RealSense 깊이 가공 (realsense-srf, camera/depth/image_rect_raw/process)
-  std::unique_ptr<ObjectDetectorNode> object_detector_;  // 카메라 영상 → 검출기 서버 → object_detector/seen
   std::unique_ptr<NavCellPlannerNode> nav_cell_planner_;  // 셀·게이트 → 웨이포인트 → navigate_through_poses
   std::unique_ptr<VlaPilotNode> vla_pilot_;  // VLA 집기 (action vla_pick — 정책 pick.vla.enabled 일 때 미션이 부른다)
   std::unique_ptr<MissionManagerNode> mission_manager_;  // 분리수거 미션 (viz 분리수거 탭 명령)

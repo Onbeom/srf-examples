@@ -768,6 +768,29 @@ void render(const Camera& base_camera, const std::vector<Instance>& instances, c
     }
   };
   run(false);
+  // 점 묶음: 화면에 정사각형으로 찍는다 (z 비교, 조명 없음) — 불투명 다음, 투명 전
+  for (const auto& instance : instances) {
+    if (!instance.points) continue;
+    const PointSet& set = *instance.points;
+    const Pose optical_from_points = optical_from_world * instance.pose;
+    for (std::size_t i = 0; i < set.positions.size(); ++i) {
+      const auto& p = set.positions[i];
+      const Vec3 q = optical_from_points.apply({p.x, p.y, p.z});
+      if (q.z < camera.near || q.z > camera.far) continue;
+      const double u = camera.fx * q.x / q.z + camera.cx, v = camera.fy * q.y / q.z + camera.cy;
+      const int half = std::max(0, static_cast<int>(set.size * camera.fx / q.z * 0.5));
+      const int x0 = std::max(0, static_cast<int>(u) - half), x1 = std::min(width - 1, static_cast<int>(u) + half);
+      const int y0 = std::max(0, static_cast<int>(v) - half), y1 = std::min(height - 1, static_cast<int>(v) + half);
+      const auto c = i < set.colors.size() ? set.colors[i] : std::array<std::uint8_t, 3>{160, 160, 160};
+      for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+          const std::size_t at = static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x);
+          if (static_cast<float>(q.z) >= zbuf[at]) continue;
+          zbuf[at] = static_cast<float>(q.z);
+          for (int k = 0; k < 3; ++k) color[at * 3 + static_cast<std::size_t>(k)] = c[static_cast<std::size_t>(k)] / 255.0F;
+        }
+    }
+  }
   run(true);
 
   // 3) 슈퍼샘플 평균 → 출력
@@ -776,15 +799,24 @@ void render(const Camera& base_camera, const std::vector<Instance>& instances, c
 
 // ---- URDF 로봇 ----
 
-RobotMesh::RobotMesh(const std::string& urdf_path) {
+namespace {
+std::string read_urdf(const std::string& urdf_path) {
   std::ifstream file(urdf_path);
   if (!file) {
     throw std::runtime_error("URDF를 열 수 없다: " + urdf_path);
   }
   std::stringstream text;
   text << file.rdbuf();
-  robot_ = srf_engine::parse_urdf(text.str());
-  urdf_dir_ = std::filesystem::path(urdf_path).parent_path().string();
+  return text.str();
+}
+}  // namespace
+
+RobotMesh::RobotMesh(const std::string& urdf_path)
+    : RobotMesh(read_urdf(urdf_path), std::filesystem::path(urdf_path).parent_path().string()) {}
+
+RobotMesh::RobotMesh(const std::string& urdf_text, const std::string& urdf_dir) {
+  robot_ = srf_engine::parse_urdf(urdf_text);
+  urdf_dir_ = urdf_dir;
   std::map<std::string, std::shared_ptr<const Mesh>> cache;
   for (const auto& link : robot_.links) {
     for (const auto& visual : link.visuals) {

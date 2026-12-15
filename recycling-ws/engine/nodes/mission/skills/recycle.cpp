@@ -1,15 +1,17 @@
 // 분리수거 (사용자 2026-12-13 — 버튼으로 하나씩 확인한 스킬을 잇는다). 종류 (캔 · 페트 · 종이) 마다 하나씩 회수통에 넣으면 끝.
-//   스캔 자리마다 (지금 자리 → 3D 마커가 없으면 search_11 → search_12 → search_13, 사이는 nav_cell):
-//     1) 오브젝트 형태 스캔 → 2) 형태 마커 중 가장 가까운 것: 3D 마커 중 가까운 곳으로 접근 → 3D lockon 마커 접근(depth) (YOLO 로 종류를 마커에)
+//   탐색 자리마다 (지금 자리 → 3D 마커가 없으면 search_11 → search_12 → search_13, 사이는 nav_cell):
+//     1) 선 자리에서 잠깐 본다 (형태 스캔 · 팔 훑기 없이, 사용자 2026-12-15) → 2) 형태 마커 중 가장 가까운 것: 3D 마커 중 가까운 곳으로 접근 → 3D lockon 마커 접근(depth) (YOLO 로 종류를 마커에)
 //     → 3) 상자 · 이미 넣은 종류면 건너뛰고, 아니면 3D lockon 마커 pick(depth) → 넣기 (그 종류 회수통)
 //   다시 하기: 접근은 두 번, 집기는 세 번까지 (그 물체를 건너뛴다). 들고 가다 떨어뜨리면 가장 가까운 3D 마커로 바로 간다.
-//   스캔 중 대상 마커 (YOLO 종류가 나왔고 5 장 · 2 방향 넘게 본 것, 상자 · 넣은 종류 빼고) 가 찍히면 그 자리에서 멈추고 간다.
-//   넣은 뒤 남은 마커 중 가까운 것으로 — 없으면 다음 탐색 지점 (search_11 → 12 → 13) 에서 형태 스캔 (스캔 중 찍히면 바로 따라간다).
+//   보는 동안 대상 마커 (YOLO 종류가 나왔고 5 장 · 2 방향 넘게 본 것, 상자 · 넣은 종류 빼고) 가 찍히면 바로 간다.
+//   넣은 뒤 남은 마커 중 가까운 것으로 — 없으면 다음 탐색 지점 (search_11 → 12 → 13).
 //   더 없으면 다음 탐색 지점. 다 돌면 처음 자리로
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <set>
+#include <thread>
 
 #include "nodes/mission/mission_manager_node.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
@@ -47,7 +49,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
     std::lock_guard<std::mutex> lock(mutex_);
     markers = markers_;
   }
-  // 스캔할 자리: 지금 자리 → 3D 마커가 없으면 search_11 → search_12 → search_13 차례로 가서 형태 스캔 (사용자 2026-12-13)
+  // 탐색할 자리: 지금 자리 → 3D 마커가 없으면 search_11 → search_12 → search_13 차례로 (사용자 2026-12-13)
   static const char* kSpots[] = {"", "search_11", "search_12", "search_13"};  // "" = 지금 자리
   // YOLO 는 처음부터 켜 둔다 (사용자 2026-12-14): 검출기가 형태 마커 곁 검출만 표로 모아 마커에 종류를 적는다 — 상자 · 넣은 종류는 다가가기 전에 뺀다
   set_watch(true);
@@ -101,9 +103,9 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
       }
       return target;
     };
-    // 스캔하다 대상이 찍히면 그 자리에서 멈추고 간다 (사용자 2026-12-14 — 한 바퀴를 다 기다리지 않는다)
-    {  // 이 탐색 지점 스캔은 한 번 — 남은 마커가 없으면 다음 탐색 지점 (사용자 2026-12-14)
-      (void)step("형태 스캔", spot, [&](srf_engine::Json& r) { return skill_shape_scan(handle, generation, r, [&] { return pick_target(true).has_value(); }); });
+    {  // 이 탐색 지점은 한 번 — 선 자리에서 2 초까지 본다 (형태 마커는 PC 검출기가 늘 낸다) (팔 훑기 없이, 사용자 2026-12-15). 대상이 찍히면 바로 간다
+      set_phase("보기", spot);
+      for (int i = 0; i < 20 && alive(handle, generation) && !pick_target(true); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     while (!wanted.empty() && alive(handle, generation)) {
       const auto target = pick_target(false);
       if (!target) break;  // 더 없다 → 다음 탐색 지점
@@ -121,9 +123,11 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
         if (++fails(target->pose.position) >= 2) give_up("두 번 못 다가갔다");
         continue;
       }
+      // 선 자리에서 한 번만 잰다 (moves 0) — 다가가기가 이미 갈 수 있는 가장 좋은 자리 (누운 것은 장축 끝) 에 섰다.
+      //   쥘 수 없으면 (장축이 그리퍼 방향이 아니다 · IK 안 됨) 몸을 옮기지 않고 바로 팔로 정렬하고 다시 한 번 잰다 (사용자 2026-12-15)
+      args["moves"] = 0;
       auto fine = step("접근 (depth)", name, [&](srf_engine::Json& r) { return skill_approach_fine(handle, generation, args, r); });
-      if (fine.state != "done" && alive(handle, generation) && fine.detail.find("IK") != std::string::npos) {
-        // 쥘 자리가 안 나온다 (벽 · 모서리에 붙었다) → 팔로 끌어내고 다시 접근 (depth) (사용자 2026-12-14)
+      if (fine.state != "done" && alive(handle, generation) && fine.detail.find("쥘 수 없다") != std::string::npos) {
         if (step("재정렬 (depth)", name, [&](srf_engine::Json& r) { return skill_reorder_depth(handle, generation, args, r); }).state == "done")
           fine = step("접근 (depth)", name, [&](srf_engine::Json& r) { return skill_approach_fine(handle, generation, args, r); });
       }
@@ -186,7 +190,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
       logger().info("MissionManager: [분리수거] %s 를 %s 회수통에 넣었다 — 남은 종류 %zu", name.c_str(), klass.c_str(), wanted.size());
       // 회수통에서 바로 다음 루프 — 남은 3D 마커 중 가까운 것으로 간다 (스캔 자리로 돌아가지 않는다, 사용자 2026-12-14)
     }
-      if (!wanted.empty() && alive(handle, generation)) logger().info("MissionManager: [분리수거] 남은 마커가 없다 → 다음 탐색 지점에서 형태 스캔");
+      if (!wanted.empty() && alive(handle, generation)) logger().info("MissionManager: [분리수거] 남은 마커가 없다 → 다음 탐색 지점");
     }
   }
   std::string left;

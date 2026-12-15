@@ -154,7 +154,6 @@ struct MissionPolicy {
     int hold_points_min = 25;            // 쥠 판단 깊이: 손끝 둘레 5 cm 의 깊이 점이 이만큼 이상 (object_detector/held — 형태 감지가 켜져 있을 때)
     double grip_open = 0.0175, grip_closed = -0.010;  // 열림 17.5 mm 가 끝 (사용자 2026-12-11) — 19 mm 는 끝에 걸려 전류 0.3~0.4 A 로 버티다 과부하 (err 32) · 46 °C
     double arm_fast = 3.0, arm_sweep = 2.0;
-    double scan_speed = 0.7;        // 행동 걸음 speed "scan" (형태 스캔 한 바퀴) — 느릴수록 YOLO 가 형태 마커와 많이 겹친다 (require_yolo)
     double unfold_wrist_rad = 0.6;  // 접힌 주행 자세 (joint2 < -1.7) 에서 다른 자세로 갈 때 먼저 joint4 만 이 각까지 든다 (작을수록 위). 0.0 이면 접힌 채 손목을 들다 걸려 과부하 — 주행 자세 (0.64) 면 안 든다
     double lying_height_m = 0.08, lying_elongation = 1.6;
     double max_top_m = 0.13, max_top_pet_m = 0.19;  // 이보다 높으면 벽이 섞였다
@@ -202,7 +201,7 @@ struct MissionPolicy {
     double square_back_m = 0.30;
     double over_margin_m = 0.06;
     double inside_margin_m = 0.01;
-    double backoff_m = 0.30;
+    double backoff_m = 0.05;  // 넣은 뒤 몸 방향 그대로 물러나기 — 턱에서 손만 뺀다. 나가는 건 진입점까지 경로 후진 (30 cm 는 bin_30 뒤 칸막이에 부딪혔다, 사용자 2026-12-16)
     double default_bin_height_m = 0.25;
   } deliver;
 };
@@ -336,7 +335,6 @@ void visit_policy(P& p, F&& f) {
   f("pick.arm_fast", p.pick.arm_fast);
   f("pick.arm_sweep", p.pick.arm_sweep);
   f("pick.unfold_wrist_rad", p.pick.unfold_wrist_rad);
-  f("pick.scan_speed", p.pick.scan_speed);
   f("pick.lying_height_m", p.pick.lying_height_m);
   f("pick.lying_elongation", p.pick.lying_elongation);
   f("pick.max_top_m", p.pick.max_top_m);

@@ -22,8 +22,11 @@ const std::vector<Skill>& skill_table() {
       {"grip_check", "잡기 확인", {}, true},  // 그리퍼로 쥐었나 계속 본다 — 자원 없음 (skills/grip.cpp)
       {"reorder_depth", "3D lockon 마커 재정렬(depth)", {"팔", "그리퍼"}, false},  // 벽 · 모서리에 붙어 쥘 자리가 안 나오는 물체를 팔로 끌어낸다 (지금 깊이로 보며)
       {"pick_depth", "3D lockon 마커 pick(depth)", {"팔", "그리퍼"}, false},
+      {"bin_place", "회수통에 place", {"팔", "바퀴", "그리퍼"}, false},  // 회수통 앞 (회수통으로 approach 뒤) 에서 쥔 것을 통 위로 뻗어 놓는다 — 놓은 뒤 조금 물러난다
       {"pick_vla", "3D lockon 마커 pick(VLA)", {"팔", "그리퍼"}, false},  // IK 나오는 자리면 VLA 로 집기만 (안 나오면 그렇다고)  // lock on 마커를 깊이로 본 그대로 MoveIt 로 집는다 (몸은 안 움직인다)
       {"approach_fine", "3D lockon 마커 접근(depth)", {"팔", "바퀴", "카메라"}, false},  // 다가간 뒤 lock on 마커를 깊이로 보며 쥘 자리 (IK) 가 나올 때까지 몸을 옮긴다
+      {"bin_approach", "pick 한 것의 회수통 approach 로 이동", {"팔", "바퀴", "그리퍼"}, false},  // 쥔 종류 (또는 category) 의 회수통 approach 마커로 셀 이동만 — 넣지 않는다
+      {"bin_close", "회수통으로 approach (앞면까지)", {"팔", "바퀴", "그리퍼"}, false},  // 회수통 approach 자리에서 통 앞면까지 붙기만 — 넣지 않는다
       {"approach", "3D 마커 중 가까운 곳으로 접근", {"팔", "바퀴", "카메라"}, false},  // 긴 축 끝 (둘레 넓은 쪽) 을 바라보게 nav_cell 로, 가는 동안 고개는 그 마커 쪽
       {"place", "넣기", {"팔", "바퀴", "그리퍼", "카메라"}, false},  // 쥔 것을 그 종류 회수통에 (deliver)  // 팔 · 바퀴를 안 쥔다 — 주행 (goto · home · 조이스틱) 과 같이 돌고, 팔이 실제로 움직이면 비켜 준다 (skills/drive_track.cpp)
       {"clear", "치우기", {"팔", "바퀴", "그리퍼", "카메라"}, false},
@@ -32,8 +35,6 @@ const std::vector<Skill>& skill_table() {
       {"goto", "이동", {"팔", "바퀴", "그리퍼"}, false},  // drive() 가 길 막은 것을 팔로 치운다 — 그래서 팔 · 그리퍼도
       {"look_around", "둘러보기", {"팔", "바퀴", "그리퍼", "카메라"}, false},
       {"action", "행동", {"팔", "그리퍼"}, false},  // 팔 행동 (manipulator.json actions) — 바퀴 안 씀
-      {"shape_detect", "오브젝트 형태 감지 (깊이 · 보이는 대로 3D 마킹)", {}, true},  // 깊이만으로 바닥 위 덩어리의 3D 상자를 마커 (shape_*) 로 — 검출기 서버를 안 쓰므로 카메라 자원도 안 쥔다 (정보 감지와 같이 돈다)
-      {"shape_scan", "오브젝트 형태 스캔 (joint1 한 바퀴 × 손목 두 각)", {"팔", "카메라"}, false},  // 스캔 자세에서 joint1 을 한 바퀴씩 두 번 (손목 90° · 117°) — 팔 행동 shape_scan, 형태 감지를 알아서 켠다
       {"remember", "기억", {}, false},
   };
   return table;

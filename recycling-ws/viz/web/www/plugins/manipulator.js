@@ -89,7 +89,10 @@ export function init(host) {
   host.onTopic('skills/status', (message) => {
     let s;
     try { s = JSON.parse(message.data); } catch { return; }
-    for (const p of Array.isArray(s.poses) ? s.poses : []) {
+    const poses = Array.isArray(s.poses) ? s.poses : [];
+    for (const [name, b] of poseButtons)  // 엔진 목록에서 빠진 자세는 버튼도 뺀다
+      if (!poses.some((p) => p.name === name)) { b.remove(); poseButtons.delete(name); }
+    for (const p of poses) {
       if (poseButtons.has(p.name)) continue;
       const b = button(actions, p.title || p.name, () => preset(p.name), poseButtons.size === 0 ? 'primary' : '');
       b.title = `${p.name} 자세 (MoveIt preset)`;

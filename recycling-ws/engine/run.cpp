@@ -388,8 +388,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   engine_options.enable_camera = enable_camera;
   engine_options.camera_period = 1.0 / camera_rate;
   engine_options.camera_depth_period = 1.0 / camera_depth_rate;
-  // 검출기 서버는 Pi 밖(PC)에서 돌릴 수 있다.
-  engine_options.detect_url = srf_engine::env::get("SRF_RECYCLING_WS_DETECT_URL", engine_options.detect_url);
+  // 물체 검출 (검출기 서버 호출 · 마커) 은 PC 의 object-detector 가 한다 (srf_recycling_ws_object_detector --robot <이 로봇>)
   if (data_maker) {
     // data-maker/engines/engine-pi: 엔진 라이브러리의 노드 조합만 바꾼다.
     engine_options.enable_moveit = false;

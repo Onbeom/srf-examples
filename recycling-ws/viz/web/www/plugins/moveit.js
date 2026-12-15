@@ -941,7 +941,7 @@ export function init(host) {
     host.setArmTorque(true);
     sendGoal(false, mode);  // 컨트롤러 전환 없음 — joint_state_mux 가 MoveIt · 손 조작을 고른다
   };
-  button(presetRow, 'HOME', () => preset('home'));
+  button(presetRow, '주행 자세', () => preset('cruise'));
   button(presetRow, 'STOW', () => preset('stow'), 'primary');
 
   const actionRow = buttonRow(body);

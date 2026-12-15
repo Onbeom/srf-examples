@@ -98,11 +98,19 @@ struct Mesh {
   [[nodiscard]] std::size_t triangle_count() const { return positions.size(); }
 };
 
+// 점 묶음 (포인트 클라우드 · 복셀 지도): 점마다 위치와 색, 조명 없이 그 색 그대로. size = 점 한 변의 실제 크기 (m) — 가까우면 크게 보인다
+struct PointSet {
+  std::vector<F3> positions;
+  std::vector<std::array<std::uint8_t, 3>> colors;  // 비면 회색
+  float size = 0.01F;
+};
+
 struct Instance {
   std::shared_ptr<const Mesh> mesh;
   Pose pose;  // world_from_mesh
   Material material;
   int id = -1;  // 물체 번호 (RenderOptions::ids면 Frame::ids에 픽셀마다 남는다, -1 = 배경·시설)
+  std::shared_ptr<const PointSet> points;  // 있으면 (mesh 대신) 점으로 그린다. pose = world_from_points (맨 뒤: {mesh, pose, material} 초기화가 그대로)
 };
 
 // 기본 도형 (원점 중심; 원기둥·원뿔대는 z축 방향). UV: 상자 면마다 0..1, 원기둥 옆면 u=각도·v=위→아래.
@@ -185,6 +193,8 @@ void render(const Camera& camera, const std::vector<Instance>& instances, const 
 class RobotMesh {
  public:
   explicit RobotMesh(const std::string& urdf_path);
+  // URDF 글 (robot_description 토픽 등) 로 — package:// 메시는 urdf_dir (그 패키지의 urdf/ 폴더) 기준으로 찾는다
+  RobotMesh(const std::string& urdf_text, const std::string& urdf_dir);
 
   // base_footprint를 base(2D 자세)에 두고 joints로 FK를 풀어 시각 메시를 out에 더한다.
   void add_instances(const srf_engine::msgs::Pose2D& base, const std::map<std::string, double>& joints,

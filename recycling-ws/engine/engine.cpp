@@ -55,10 +55,9 @@
 #include "opencr_srf/opencr_device.hpp"
 #include "nodes/status/robot_status_node.hpp"
 #include "nodes/mission/mission_manager_node.hpp"
-#include "nodes/detect/detect_ignore.hpp"
-#include "nodes/detect/gripper_mask.hpp"
+#include "nodes/camera/detect_ignore.hpp"
+#include "nodes/camera/gripper_mask.hpp"
 #include "realsense_srf/nodes/depth_processor_node.hpp"
-#include "nodes/detect/object_detector_node.hpp"
 #include "nodes/nav/nav_cell_planner_node.hpp"
 #include "nodes/vla/vla_pilot_node.hpp"
 #include "srf_system_agent/nodes/system_agent_node.hpp"
@@ -129,7 +128,12 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
                                                {"color_frame", options_.camera_color_frame},
                                                {"depth_frame", options_.camera_depth_frame},
                                                {"period", options_.camera_period},
-                                               {"depth_period", options_.camera_depth_period}});
+                                               {"depth_period", options_.camera_depth_period},
+                                               // 컬러 포인트 클라우드 camera/depth/color/points (ROS realsense2_camera 와 같은 이름). 실행 중에 파라미터로 끌 수 있다
+                                               {"pointcloud", true},
+                                               {"color_hfov_deg", options_.camera_color_hfov_deg},
+                                               {"depth_hfov_deg", options_.camera_depth_hfov_deg},
+                                               {"depth_vfov_deg", options_.camera_depth_vfov_deg}});
   }
   if (options_.enable_status) {
     status_ = std::make_unique<RobotStatusNode>(context_, opencr_, lidar_);
@@ -137,9 +141,6 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   if (options_.enable_system_agent) {
     system_agent_ = std::make_unique<srf_system_agent::SystemAgentNode>(context_, "diagnostics", options_.resource_period);
   }
-  // 가공 깊이 (depth_processor) 는 컬러 크기 · 컬러 화각 — 받는 쪽 카메라 모델의 깊이 화각 = 컬러 화각 (세로는 16:9 에서), 깊이 · 컬러 자세 = 고친 프레임
-  const double vfov_color = 2.0 * std::atan(std::tan(options_.camera_color_hfov_deg * M_PI / 360.0) * 9.0 / 16.0) * 360.0 / (2.0 * M_PI);
-  const detector::CameraModel processed{options_.camera_color_hfov_deg, options_.camera_color_hfov_deg, vfov_color};
   if (options_.enable_camera) {
     {  // 손목 RealSense 깊이 가공 (realsense-srf DepthProcessorNode, 사용자 2026-12-14) — 로봇 고유값만 여기서 넘긴다:
        //   바닥 맞춤 · 몸 상자는 거르기 설정 (*_realsense_ignore.json depth: …), 그리퍼 마스크는 그리퍼 벌림에 따라 장마다
@@ -160,32 +161,25 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"body_filter", cfg.body_x_max > cfg.body_x_min},
           {"body_box", std::vector<double>{cfg.body_x_min, cfg.body_x_max, cfg.body_y_abs}}});
       auto mask = std::make_shared<detector::GripperMask>((calibration / options_.gripper_mask).string());
-      if (!mask->empty())
+      if (!mask->empty()) {
         depth_processor_->set_mask_provider([mask](const srf_tf::Buffer& tf, double stamp) {  // 그 시각 그리퍼 벌림 → 손목 카메라에 비친 손가락
           const double grip = tf.lookup_transform("link5", "gripper_left_link", stamp).transform.translation.y - 0.021;
           return mask->depth_at(grip);
         });
+        // 포인트 클라우드: 같은 그리퍼를 컬러 영상 좌표로 — 그리퍼는 depth 최소 거리보다 가까워 점이 없어서, 그 뒤 점에 그리퍼 색이 칠해지지 않게 버린다
+        if (realsense_node_)
+          realsense_node_->set_mask_provider([mask](const srf_tf::Buffer& tf, double stamp) {
+            const double grip = tf.lookup_transform("link5", "gripper_left_link", stamp).transform.translation.y - 0.021;
+            return mask->at(grip);
+          });
+      }
     }
-    ObjectDetectorNode::Options detector;
-    detector.detect_url = options_.detect_url;
-    detector.detect_timeout = options_.detect_timeout;
-    detector.min_latency = options_.detect_min_latency;
-    detector.item_drop_rate = options_.detect_item_drop_rate;
-    detector.item_flip_rate = options_.detect_item_flip_rate;
-    detector.color_topic = options_.camera_color_topic;
-    detector.depth_topic = depth_processor_->output_topic();
-    detector.camera_frame = depth_processor_->output_frame();
-    detector.depth_frame = depth_processor_->output_frame();
-    detector.camera.color_hfov_deg = options_.camera_color_hfov_deg;
-    const std::filesystem::path calibration = srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR);
-    detector.gripper_mask_path = (calibration / options_.gripper_mask).string();
-    detector.ignore_path_realsense = (calibration / options_.detect_ignore_realsense).string();
-    detector.camera = processed;
-    object_detector_ = std::make_unique<ObjectDetectorNode>(context_, std::move(detector));
+    // 물체 검출 (object_detector — YOLO 종류 · TSDF 3D 마커) 은 로봇 밖 PC 의 object-detector 프로그램이 한다 (사용자 2026-12-15).
+    //   같은 노드 이름 · 서비스 · 토픽이라 미션은 그대로 — PC 가 로봇에 붙어 있어야 물체가 나온다
     vla_pilot_ = std::make_unique<VlaPilotNode>(context_, (std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR)) / options_.aim_offset).string());  // 영상만 들고 있다가 미션이 vla_pick 을 부를 때만 서버에 묻는다
   }
   mission_manager_ = std::make_unique<MissionManagerNode>(context_, options_.aim_offset,
-                                                     processed);  // 분리수거 미션 (documents/strategy-2v.md)
+                                                     options_.camera_color_hfov_deg);  // 분리수거 미션 (documents/strategy-2v.md)
 
   std::vector<std::string> controller_plugins{"joint_state_broadcaster", "diff_drive_controller"};
   if (options_.enable_arm) {
@@ -281,7 +275,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
         {"controller_manager.action",
          std::string("joint_trajectory_controller/follow_joint_trajectory")},
         {"controller_manager.manual_controller", std::string("")}};  // 손 조작 컨트롤러를 끄지 않는다 (joint_state_mux 가 고른다)
-    {  // 이름 붙은 팔 자세 (stow · cruise · home …) — artifacts/configs/poses/manipulator.json 을 moveit_planner 에 (preset 이름으로 찾는다)
+    {  // 이름 붙은 팔 자세 (stow · cruise …) — artifacts/configs/poses/manipulator.json 을 moveit_planner 에 (preset 이름으로 찾는다)
       std::string error;
       std::vector<std::string> names;
       for (const auto& pose : load_arm_poses(error)) {
@@ -406,6 +400,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"FollowPath.desired_linear_vel", 0.26},  // 로봇 최대 선속도(0.26)까지 — 1배속에서 너무 느리다는 사용자 지시 (2026-12-06)
           {"FollowPath.lookahead_dist", 0.35},
           {"FollowPath.use_collision_detection", true},
+          // 후진 (nav2 allow_reversing): 평소엔 끄고 제자리 회전 출발 — 2D planner 경로엔 후진 표시 (cusp) 가 없어 켜 두면 갈 곳이 뒤일 때마다 후진해 벽에 걸렸다.
+          //   회수통에서 나갈 때만 미션이 controller_server/set_parameters_atomically 로 켠다 (사용자 2026-12-16)
+          {"FollowPath.allow_reversing", false},
+          {"FollowPath.use_rotate_to_heading", true},
           {"FollowPath.rotate_to_heading_min_angle", 0.35},
           // 제자리 회전은 천천히 (기본 1.8 rad/s): 실기 (2026-12-08) 빠르게 돌면 카펫에서 바퀴가 미끄러지고 스캔 매칭이 따라가지 못해
           //   위치가 틀어지고 → 틀어진 위치로 또 돌아 gate 둘레에서 26 바퀴를 돌았다 (사용자: "localization 의 쥐약은 회전")

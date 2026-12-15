@@ -62,3 +62,7 @@
 	path = libs/srf-localization
 	url = https://github.com/dooboostore-robotics/srf-localization.git
 	branch = main
+[submodule "libs/srf-point-cloud-reconstruction"]
+	path = libs/srf-point-cloud-reconstruction
+	url = https://github.com/dooboostore-robotics/srf-point-cloud-reconstruction.git
+	branch = main

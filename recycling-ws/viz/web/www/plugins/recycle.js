@@ -1,9 +1,8 @@
 import { button, buttonRow, row, select, setLevel } from './util.js';
-import { detectRows, textArea, watchToggle } from './object_detector.js';
 import { vlaRows } from './vla.js';
 
 // 분리수거 탭: mission_manager 노드 (engine/nodes/mission/mission_manager.hpp, documents/strategy-2v.md)
-//   명령 셋: 분리수거 · 중지 · 중지하고 처음 위치로 (+ 검출 보기, object_detector). 브라우저는 srf action 을 직접 못 부르므로 viz-web RPC (recycle/start|stop) 를 거친다.
+//   명령 셋: 분리수거 · 중지 · 중지하고 처음 위치로. 물체 검출 (object_detector) 은 PC 의 object-detector 가 한다. 브라우저는 srf action 을 직접 못 부르므로 viz-web RPC (recycle/start|stop) 를 거친다.
 
 const STATE = { idle: ['대기', ''], running: ['진행 중', 'warn'], done: ['끝', 'ok'], failed: ['실패', 'bad'], stopped: ['중지됨', 'warn'] };
 
@@ -91,9 +90,6 @@ export function init(host) {
     }
   }, 'danger')).title = '하던 미션 중지 (그 자리에 선다)';
   tidy(button(controls, '중지하고 처음 위치로', () => start('중지하고 처음위치로'))).title = '하던 미션을 멈추고 출발 자리 (robot_home) 로';
-  const tools = buttonRow(body);
-  tools.style.marginTop = '6px';
-  const watchButton = tidy(watchToggle(host, tools, () => reply));
 
   // 미션 정책 (artifacts/configs/policy/mission/*.yaml — 로봇이 recycle/policies 로 알려 준다) · VLA 실패 시 (pick.vla.fallback 덮어쓰기)
   //   명령 문장에 " policy=이름 fallback=on|off" 를 붙인다 (mission_manager run)
@@ -120,7 +116,6 @@ export function init(host) {
   const reply = row(body, '응답');
   const stateRow = row(body, '상태');
   const detailRow = row(body, '설명');
-  detectRows(host, body);  // 검출 · Detect 서버 · 모델 · 요청 · 통계 · 응답 (Object Detector 패널과 같은 것)
 
   // VLA (vla.js vlaRows — VLA 패널과 같은 것): 고른 정책이 VLA 를 쓰나 · 그 정책의 서버 · 모델 · 마지막 · 요청 · 통계 · 응답
   const vla = vlaRows(host, body, {

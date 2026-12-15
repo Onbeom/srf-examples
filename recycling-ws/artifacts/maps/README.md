@@ -71,9 +71,9 @@ Map of the simulator maze (2.4 × 2.0 m, `RecyclingLayout` in `simulator/world/r
 |---|---|---|---|
 | `robot_home` | `home` | (0.55, 0.55), 0° | Start position (`role: start`). Used as `initialpose` when the map opens, and the target of the "처음 위치로" (return to start) command (`engine/nodes/mission/mission_manager_node.cpp`) |
 | `search_1` ~ `search_13` | `search` | Throughout the maze | Spots visited when searching for items, in numeric order (`search_route` in `mission_manager.cpp`) |
-| `bin_30_approach` | `approach` | (1.85, 0.5), 0° | Where to stand in front of the can bin (`role: bin_approach`, `tag: 30`, `category: can`) |
-| `bin_31_approach` | `approach` | (1.85, 1.0), 0° | In front of the PET bin (`tag: 31`, `category: pet`) |
-| `bin_32_approach` | `approach` | (1.85, 1.5), 0° | In front of the paper bin (`tag: 32`, `category: paper`) |
+| `bin_30_approach` | `approach` | (1.85, 0.5), −90° | Where to stand in front of the can bin (`role: bin_approach`, `tag: 30`, `category: can`) |
+| `bin_31_approach` | `approach` | (1.85, 1.0), 180° | In front of the PET bin (`tag: 31`, `category: pet`) |
+| `bin_32_approach` | `approach` | (1.85, 1.5), 180° | In front of the paper bin (`tag: 32`, `category: paper`) |
 
 The mission finds `approach` markers by `role: bin_approach` and `category` when it goes to drop an item (`deliver` in `mission_manager.cpp`).
 
@@ -93,7 +93,7 @@ markers:
     kind: approach
     frame_id: map
     position: [1.85, 0.5, 0]
-    orientation: [0, 0, 0, 1]          # quaternion x, y, z, w
+    orientation: [0, 0, -0.70710678, 0.70710678]   # quaternion x, y, z, w (yaw −90°)
     properties: {role: bin_approach, tag: 30, category: can}
 zones:
   - name: cell_1

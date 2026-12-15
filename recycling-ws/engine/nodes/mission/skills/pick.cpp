@@ -18,9 +18,9 @@ namespace srf_recycling_ws {
 // VLA 로 집기 (vla_pilot 의 vla_pick 액션 → SmolVLA 서버): 스크립트 집기와 같은 입력 — 대상 가운데 (base_link, 지금 깊이) · 종류.
 //   쥐었으면 (0.5 s 마다 두 번 잇달아) VLA 를 멈추고 조금 들어 올린다. 들고 가는 자세 · 쥠 확인은 부른 쪽 (skill_pick_depth) 이 스크립트와 같이 한다
 bool MissionManagerNode::vla_pick(Handle& handle, int generation, const std::string& name, const std::string& category, const srf_engine::msgs::Point& at, std::string& error) {
-  // 학습 시범의 시작 자세 (manipulator.json vla_start = teacher.json ready_pose [0, −1.0, 0.3, 0.7]) · 그리퍼 연 채로 — 주행 자세 (cruise, 팔 접음) 에서
-  //   넘겼더니 처음 보는 자세라 첫 묶음에 바로 done 을 냈다 (사용자 2026-12-14)
-  const auto start = find_pose(poses_, "vla_start") ? pose("vla_start") : pose("cruise");
+  // 시작 자세 = 주행 자세 · 그리퍼 연 채로 (VLA 집기 시작 자세 vla_start 는 지웠다, 사용자 2026-12-15 —
+  //   학습 시범의 준비 자세 teacher.json ready_pose [0, −1.0, 0.3, 0.7] 와 다르다: 처음 보는 자세면 첫 묶음에 바로 done 을 낸 적이 있다, 2026-12-14)
+  const auto start = pose("cruise");
   srf_manipulation::MoveGroupGoal ready;
   ready.joint_goal = {start[0], start[1], start[2], start[3]};
   ready.grip = pol_.pick.grip_open;
@@ -92,9 +92,8 @@ bool MissionManagerNode::vla_pick(Handle& handle, int generation, const std::str
 
 MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result) {
   publish_status("running", "pick_depth", "3D lockon 마커 pick (depth)");
-  shape_watch(true);  // 이 장의 덩어리 (지금 깊이) 가 나와야 한다
   sim_sleep(0.5);  // 깊이 몇 장으로 마커가 다시 재지게 (로봇 시간)
-  const auto m = lock_target(args["target"].as_string());
+  const auto m = target_at_ ? target_near(*target_at_, 0.15) : lock_target(args["target"].as_string());  // 대상은 자리로 이어 간다
   if (!m) return {"failed", "lock on 한 형태 마커가 없다 (먼저 '3D 마커 중 가까운 곳으로 접근')"};
   const std::string name = m->name;
   set_phase("줍기", name);
@@ -166,14 +165,14 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle
         (void)release(handle, generation, ignore);
         error.clear();
         // 다시 하기 전에 지금 깊이로 다시 잰다 — 앞 시도에서 손이 물체를 쳐 옮겼는데 처음 잰 자리를 그대로 줘 8 cm 옆을 짚었다 (사용자 2026-12-14)
-        {  // 형태 보기 자세로 물체 쪽을 본다 (놓기는 팔을 주행 자세로 접어 카메라에 물체가 안 든다)
+        {  // 내려다보기 자세로 물체 쪽을 본다 (놓기는 팔을 주행 자세로 접어 카메라에 물체가 안 든다)
           srf_manipulation::MoveGroupGoal look;
-          look.joint_goal = {std::clamp(std::atan2(p.y, p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("shape_look")[1], pose("shape_look")[2], pose("shape_look")[3]};
+          look.joint_goal = {std::clamp(std::atan2(p.y, p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("cruise")[1], pose("cruise")[2], pose("cruise")[3]};
           look.grip = k.grip_open;
           look.speed = pol_.search.look_speed;
           look.cartesian = false;
           std::string why;
-          if (!arm(handle, generation, look, why)) logger().warn("MissionManager: [VLA] 형태 보기 자세로 못 갔다: %s", why.c_str());
+          if (!arm(handle, generation, look, why)) logger().warn("MissionManager: [VLA] 내려다보기 자세로 못 갔다: %s", why.c_str());
           sim_sleep(0.5);
         }
         if (const auto live = live_shape(handle, generation, m->pose.position)) {
@@ -223,7 +222,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle
     if (!arm_to(handle, generation, above, -1.0, k.arm_sweep * 0.5, error, prefer)) return fail(error);
   }
   srf_manipulation::MoveGroupGoal carry;
-  carry.joint_goal = {pose("carry")[0], pose("carry")[1], pose("carry")[2], pose("carry")[3]};
+  carry.joint_goal = {pose("cruise")[0], pose("cruise")[1], pose("cruise")[2], pose("cruise")[3]};  // 들고 가는 것도 주행 자세 (그리퍼만 닫힘)
   carry.grip = k.grip_closed;
   carry.speed = k.arm_sweep * 0.5;
   carry.cartesian = false;

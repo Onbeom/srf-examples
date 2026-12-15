@@ -14,33 +14,6 @@ double gate_of(const std::string& category) { return category == "obstacle" ? 0.
 
 }  // namespace
 
-bool on_floor(const srf_engine::msgs::OccupancyGrid& map, double x, double y) {
-  const auto& info = map.info;
-  if (info.resolution <= 0.0 || info.width == 0 || info.height == 0) return true;  // 지도가 없으면 거르지 않는다
-  // 가운데 칸이 빈 칸이어야 한다 — 벽 칸에 겹친 것은 버린다 (예전엔 옆 칸만 비어도 통과해 벽 속 · 벽 너머 마커가 남았다)
-  const int u = static_cast<int>(std::floor((x - info.origin.position.x) / info.resolution));
-  const int v = static_cast<int>(std::floor((y - info.origin.position.y) / info.resolution));
-  if (u < 0 || v < 0 || u >= static_cast<int>(info.width) || v >= static_cast<int>(info.height)) return false;
-  const auto value = map.data[static_cast<std::size_t>(v) * info.width + static_cast<std::size_t>(u)];
-  return value >= 0 && value < 50;
-}
-
-bool near_blocked(const srf_engine::msgs::OccupancyGrid& map, double x, double y, double margin_m) {
-  const auto& info = map.info;
-  if (info.resolution <= 0.0 || info.width == 0 || info.height == 0) return false;
-  const int reach = static_cast<int>(std::ceil(margin_m / info.resolution));
-  const int u0 = static_cast<int>(std::floor((x - info.origin.position.x) / info.resolution));
-  const int v0 = static_cast<int>(std::floor((y - info.origin.position.y) / info.resolution));
-  for (int dv = -reach; dv <= reach; ++dv)
-    for (int du = -reach; du <= reach; ++du) {
-      const int u = u0 + du, v = v0 + dv;
-      if (u < 0 || v < 0 || u >= static_cast<int>(info.width) || v >= static_cast<int>(info.height)) return true;
-      const auto value = map.data[static_cast<std::size_t>(v) * info.width + static_cast<std::size_t>(u)];
-      if (value < 0 || value >= 50) return true;
-    }
-  return false;
-}
-
 srf_engine::Json tracks_json(const std::vector<Mark>& marks) {
   srf_engine::Json out = srf_engine::Json::array();
   for (const auto& m : marks) {

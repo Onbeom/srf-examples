@@ -94,6 +94,28 @@ void main() {
 }
 )GLSL";
 
+// 점 묶음: 점 하나 = 화면 정사각형, 크기는 실제 크기 (m) × 초점 거리 / 깊이
+const char* kPointVertexShader = R"GLSL(
+#version 120
+attribute vec3 a_position;
+attribute vec3 a_color;
+uniform mat4 u_view_projection;
+uniform mat4 u_model;
+uniform float u_point_scale;
+varying vec3 v_color;
+void main() {
+  gl_Position = u_view_projection * (u_model * vec4(a_position, 1.0));
+  gl_PointSize = max(1.0, u_point_scale / max(gl_Position.w, 0.01));
+  v_color = a_color;
+}
+)GLSL";
+
+const char* kPointFragmentShader = R"GLSL(
+#version 120
+varying vec3 v_color;
+void main() { gl_FragColor = vec4(v_color, 1.0); }
+)GLSL";
+
 }  // namespace
 
 GpuRecyclingView::GpuRecyclingView(SharedScene& scene, srf_simulator::SnapshotStore& snapshots, srf_engine::Node& node,
@@ -129,6 +151,10 @@ GpuRecyclingView::~GpuRecyclingView() {
     if (buffer.vbo != 0) {
       glDeleteBuffers(1, &buffer.vbo);
     }
+  }
+  for (const auto& [set, gpu] : points_) {
+    (void)set;
+    if (gpu.vbo != 0) glDeleteBuffers(1, &gpu.vbo);
   }
   for (const auto& [texture, gpu] : textures_) {
     (void)texture;
@@ -192,6 +218,57 @@ void GpuRecyclingView::initializeGL() {
   u_fill_direction_ = program_->uniformLocation("u_fill_direction");
   u_key_ = program_->uniformLocation("u_key");
   u_fill_ = program_->uniformLocation("u_fill");
+
+  point_program_ = std::make_unique<QOpenGLShaderProgram>();
+  point_program_->addShaderFromSourceCode(QOpenGLShader::Vertex, kPointVertexShader);
+  point_program_->addShaderFromSourceCode(QOpenGLShader::Fragment, kPointFragmentShader);
+  point_program_->bindAttributeLocation("a_position", 0);
+  point_program_->bindAttributeLocation("a_color", 1);
+  if (!point_program_->link()) {
+    std::fprintf(stderr, "[gpu view] point shader link 실패: %s\n", point_program_->log().toUtf8().constData());
+    point_program_.reset();
+  }
+}
+
+void GpuRecyclingView::draw_points(const render::Instance& instance, const QMatrix4x4& view_projection) {
+  const render::PointSet& set = *instance.points;
+  auto found = points_.find(&set);
+  if (found == points_.end()) {  // 첫 사용: 위치 · 색을 GPU 버퍼로 (점마다 float 6 개)
+    std::vector<float> data;
+    data.reserve(set.positions.size() * 6);
+    for (std::size_t i = 0; i < set.positions.size(); ++i) {
+      const auto& p = set.positions[i];
+      const auto c = i < set.colors.size() ? set.colors[i] : std::array<std::uint8_t, 3>{160, 160, 160};
+      data.insert(data.end(), {p.x, p.y, p.z, c[0] / 255.0F, c[1] / 255.0F, c[2] / 255.0F});
+    }
+    GpuPoints gpu;
+    gpu.keep = instance.points;
+    gpu.count = static_cast<int>(set.positions.size());
+    glGenBuffers(1, &gpu.vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(data.size() * sizeof(float)), data.data(), GL_STATIC_DRAW);
+    found = points_.emplace(&set, gpu).first;
+  }
+  if (found->second.vbo == 0 || found->second.count <= 0) return;
+  QMatrix4x4 model;
+  for (int r = 0; r < 3; ++r) {
+    for (int c = 0; c < 3; ++c) model(r, c) = static_cast<float>(instance.pose.r[r][c]);
+  }
+  model(0, 3) = static_cast<float>(instance.pose.t.x);
+  model(1, 3) = static_cast<float>(instance.pose.t.y);
+  model(2, 3) = static_cast<float>(instance.pose.t.z);
+  point_program_->setUniformValue("u_view_projection", view_projection);
+  point_program_->setUniformValue("u_model", model);
+  point_program_->setUniformValue("u_point_scale", static_cast<float>(set.size * camera_.fy * devicePixelRatioF()));
+  glBindBuffer(GL_ARRAY_BUFFER, found->second.vbo);
+  glEnableVertexAttribArray(0);
+  glEnableVertexAttribArray(1);
+  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
+  glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<const void*>(3 * sizeof(float)));
+  glDrawArrays(GL_POINTS, 0, found->second.count);
+  glDisableVertexAttribArray(0);
+  glDisableVertexAttribArray(1);
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 render::Camera GpuRecyclingView::make_camera(int width, int height) const {
@@ -372,6 +449,34 @@ void GpuRecyclingView::paintGL() {
     std::lock_guard<std::mutex> lock(scene_.mutex);
     instances_ = scene_.instances;
   }
+  // 장면에서 빠진 형상 · 텍스처의 GPU 버퍼를 놓는다: 캐시만 붙들고 있으면 (use_count 1) 이제 아무도 안 쓴다.
+  //   계속 새로 만드는 장면 (다시 놓은 물품, object-detector 의 복셀) 이 GPU 메모리를 끝없이 늘리지 않게. 놓은 뒤엔 주소가 재사용돼도 옛 버퍼가 나오지 않는다
+  for (auto it = meshes_.begin(); it != meshes_.end();) {
+    if (it->second.keep.use_count() == 1) {
+      if (it->second.vbo != 0) glDeleteBuffers(1, &it->second.vbo);
+      it = meshes_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto it = points_.begin(); it != points_.end();) {
+    if (it->second.keep.use_count() == 1) {
+      if (it->second.vbo != 0) glDeleteBuffers(1, &it->second.vbo);
+      it = points_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto* cache : {&textures_, &decal_textures_}) {
+    for (auto it = cache->begin(); it != cache->end();) {
+      if (it->second.keep.use_count() == 1) {
+        if (it->second.id != 0) glDeleteTextures(1, &it->second.id);
+        it = cache->erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
   const int w = std::max(1, width());
   const int h = std::max(1, height());
   camera_ = make_camera(w, h);
@@ -437,6 +542,14 @@ void GpuRecyclingView::paintGL() {
       glDisable(GL_BLEND);
     }
     program_->release();
+    if (point_program_) {  // 점 묶음 (불투명, 깊이 비교는 메시와 같이)
+      point_program_->bind();
+      glEnable(0x8642);  // GL_VERTEX_PROGRAM_POINT_SIZE: 셰이더가 정한 점 크기
+      for (const auto& instance : instances_)
+        if (instance.points) draw_points(instance, vp);
+      glDisable(0x8642);
+      point_program_->release();
+    }
   }
   painter.endNativePainting();
 

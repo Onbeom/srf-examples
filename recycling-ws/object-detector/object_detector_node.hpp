@@ -11,8 +11,8 @@
 #include <thread>
 #include <vector>
 
-#include "detect_ignore.hpp"
-#include "gripper_mask.hpp"
+#include "nodes/camera/detect_ignore.hpp"  // 거르기 · 그리퍼 · 트랙 · depth 기하는 엔진 (미션) 과 같이 쓴다
+#include "nodes/camera/gripper_mask.hpp"
 #include "object_marks.hpp"
 #include "perception.hpp"
 #include "srf_engine/msgs.hpp"
@@ -21,6 +21,7 @@
 #include "srf_tf/tf_topics.hpp"
 
 // 물체 검출 노드: 손목 RealSense 영상을 검출기 서버 (tools/detect_server.py, pa200) 에 보내고 결과를 낸다.
+//   YOLO 는 켜져 있거나 (아래 watch · set_watch) 화면 (3 m 안) 에 형태 마커가 있을 때 부른다 — 형태 마커의 종류는 YOLO 표: 한 번이라도 걸리면 그 종류, 여러 번이면 가장 많이 나온 것
 //   service object_detector/watch (Trigger): 검출 보기 켜기/끄기 토글 (viz 분리수거 탭)
 //           object_detector/set_watch (SetBool): 켜기/끄기를 정해서 (mission)
 //   topic   object_detector/seen (String JSON): 영상마다
@@ -40,8 +41,10 @@
 //   지도 마커: 물품 (item_<종류>_<번호>) · 박스 (box_<번호>) 를 map_marker 에 바로 올린다 (휘발성, kind=dynamic, owner=object_detector).
 //           마커 = 트랙: 다시 보이면 자리 평균, 후보 → 확정 → 유지, 보일 자리에서 depth 로 빈 자리이거나 오래 못 보면 지운다 (object_marks.hpp).
 //           seen 의 물체마다 "track": {"id", "state" (tentative|confirmed|coasting), "confidence"} — 마커 속성 track · state · confidence 도. 회수통 구역 안 · 몸 위 · 그리퍼 둘레는 뺀다
-//   service object_detector/set_shape_watch (SetBool): 형태 감지 켜기/끄기 — 깊이만으로 마커 shape_<번호> (속성 pose · height · seen). 검출기 서버를 쓰지 않는다 (미션 "오브젝트 형태 감지")
-//   topic   object_detector/shapes (String JSON): 형태 감지가 켜져 있으면 장마다 {"stamp", "shapes": [{"box": [x0,y0,x1,y1] (depth 영상 0~1000), "size": [긴 변, 짧은 변, 높이] m, "id" (마커 shape_<id>) | "rejected" (거른 까닭)}], "ignore_mask": depth 영상 좌표 다각형}
+//   형태 마커 (늘 켜져 있다): 3D 재구성 (srf-point-cloud-reconstruction 의 objects_topic) 의 바닥 위 물체를 마커 shape_<번호> (속성 pose · height · seen,
+//           수명 3 s — 회마다 다시 올린다) 로. 장마다 바뀌는 재구성 물체에 오래 가는 번호를 붙인다. 검출기 서버를 쓰지 않는다
+//   topic   object_detector/shapes (String JSON): 재구성이 새로 냈을 때 {"stamp", "gripper"?, "shapes": [{"base": [x,y,z] (base_link), "axis" (base_link yaw),
+//             "elongation", "size": [바닥 긴 변, 짧은 변, 높이] m, "id" (마커 shape_<id>) | "rejected" (거른 까닭)}]}
 //   lock on: set_lock(트랙 id) — 그 트랙 물체에 "locked" (미션 트래킹이 쥔 것 — viz LOCK)
 namespace srf_recycling_ws {
 
@@ -58,6 +61,7 @@ class ObjectDetectorNode final : public srf_engine::Node {
     std::string depth_topic = "camera/depth/image_rect_raw";
     std::string camera_frame = "camera_color_optical_frame";
     std::string depth_frame = "camera_depth_optical_frame";  // D435 depth = 왼쪽 IR (RGB 에서 15 mm 옆)
+    std::string objects_topic = "point_cloud_reconstruction/objects";  // 3D 재구성이 낸 바닥 위 물체 (MapMarkers) — 형태 마커의 재료
     // 거르기 (artifacts/configs/detector/<real|sim>_realsense_ignore.json, detect_ignore.hpp) — 없으면 거르지 않는다 (마스크 덮임만 0.6)
     std::string ignore_path_realsense;
     std::string gripper_mask_path;  // 손목 RealSense 그리퍼 무시 영역 (gripper_mask.hpp) — 비면 거르지 않는다
@@ -77,8 +81,7 @@ class ObjectDetectorNode final : public srf_engine::Node {
 
  private:
   void set_watch(bool on);
-  // 형태 감지: 검출기 없이 깊이만으로 바닥 위 덩어리의 3D 상자를 shape_<번호> 마커로 올린다 (휘발성) — 끄면 마커도 지운다
-  void set_shape_watch(bool on);
+  // 형태 마커: 3D 재구성 (objects_topic) 의 바닥 위 물체를 shape_<번호> 마커로 올린다 (휘발성, 늘) — 닫힐 때까지 도는 스레드
   void shape_loop();
   // kInFlight 개가 겹쳐 보낸다 (WiFi 왕복이 길어 하나씩이면 3~5 장/s) — 영상 시각의 TF 를 같이 잡으므로 답이 늦어도 3D 는 맞다
   void watch_loop();
@@ -126,11 +129,10 @@ class ObjectDetectorNode final : public srf_engine::Node {
   std::optional<std::string> lock_;
   detector::GripperMask gripper_mask_;
   detector::DetectIgnore ignore_realsense_;  // ignore_path_realsense 에서 (클래스별 넓이 · 버림, 마스크 덮임)
-  std::atomic<bool> watching_{false};
+  std::atomic<bool> watching_{false};       // 미션이 켰다 (set_watch)
+  std::atomic<bool> shapes_in_view_{false};  // 화면 (3 m 안) 에 형태 마커가 있다 — 이때도 YOLO 를 부른다 (shape_loop 가 정한다)
   std::vector<std::thread> watchers_;
-  std::mutex shape_mutex_;
   std::thread shape_thread_;
-  std::atomic<bool> shaping_{false};
   std::thread health_;                 // 3 s 마다 검출기 서버 /health → status "server"
   std::atomic<bool> closing_{false};
   std::string status_error_;           // mutex_
@@ -140,10 +142,16 @@ class ObjectDetectorNode final : public srf_engine::Node {
   Rate rate_rs_;  // mutex_ 로 지킨다
   std::mutex watch_mutex_;
   srf_engine::Subscription<srf_engine::msgs::MapMarkers> markers_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::MapMarkers> objects_subscription_;
+  srf_engine::msgs::MapMarkers objects_;  // 재구성이 마지막으로 낸 물체 (mutex_)
+  std::uint64_t objects_seq_ = 0;          // 받은 번 수 (mutex_)
+  double lock_debug_at_ = -1e9;            // lock on 물체가 안 맞았을 때 남긴 마지막 로그 시각 (shape_loop 스레드만)
   srf_engine::Subscription<srf_engine::msgs::OccupancyGrid> map_subscription_;
   srf_engine::Subscription<srf_engine::msgs::String> lock_subscription_;  // object_detector/lock (String: 트랙 id, 빈 문자열 = 끔) — 미션 트래킹이 쥔 것
   std::optional<srf_engine::msgs::OccupancyGrid> map_;  // 지도 밖 · 벽 속 검출은 버린다 (mutex_)
   srf_engine::msgs::MapMarkers markers_;  // 회수통 구역 (mutex_)
+  bool stale_checked_ = false;            // 처음 받은 map_markers 를 봤다 (mutex_)
+  std::vector<std::string> stale_;        // 앞서 돌던 검출기가 남긴 마커 — health_ 스레드가 지운다 (mutex_)
   std::mutex marks_mutex_;
   std::mutex shape_class_mutex_;
   std::map<std::string, std::string> shape_class_;

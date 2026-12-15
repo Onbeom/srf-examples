@@ -118,7 +118,7 @@ export function init(host) {
     return null;
   };
   // 실행 버튼 묶음 (사용자 2026-12-10 "카테고리 좀 나눠라") — 스킬 이름 → 묶음. 표에 없는 새 스킬은 "기타"
-  const GROUPS = [['작업', ['recycle', 'clear']], ['분리수거 단계', ['place']], ['팔', ['track', 'drive_track', 'grip_check']], ['manipulator 자세', ['pose']], ['manipulator 행동', ['look_around', 'action', 'reorder_depth', 'pick_depth', 'pick_vla']], ['wheel 이동', ['goto', 'home', 'approach', 'approach_fine']], ['인식', ['shape_detect', 'shape_scan', 'remember']], ['기타', []]];
+  const GROUPS = [['작업', ['recycle', 'clear']], ['분리수거 단계', ['place']], ['팔', ['track', 'drive_track', 'grip_check']], ['manipulator 자세', ['pose']], ['manipulator 행동', ['look_around', 'action', 'reorder_depth', 'pick_depth', 'pick_vla', 'bin_place']], ['wheel 이동', ['goto', 'home', 'approach', 'approach_fine', 'bin_approach', 'bin_close']], ['인식', ['remember']], ['기타', []]];
   const groupBoxes = new Map();
   const groupOf = (skill) => {
     const name = (GROUPS.find(([, names]) => names.includes(skill)) || GROUPS[GROUPS.length - 1])[0];
@@ -147,8 +147,6 @@ export function init(host) {
   };
   // 버튼에 마우스를 올리면 보이는 한 줄 설명 (헷갈리기 쉬운 인식 스킬)
   const HINT = {
-    shape_detect: '검출기 없이 깊이만으로, 카메라에 보이는 덩어리를 shape_* 마커 (3D 상자) 로 올린다. 팔은 안 움직인다 — 보이는 만큼만',
-    shape_scan: '형태 감지가 잡은 곳마다 팔을 움직여 여러 높이 · 각도에서 보고 형태를 확정한다 (형태 감지를 알아서 켠다). 시작할 때 보이는 shape_* 마커가 있어야 한다',
   };
   const render = (s) => {
     skills = new Map((s.skills || []).map((k) => [k.name, k]));
@@ -168,6 +166,9 @@ export function init(host) {
         : k.name === 'action'
           ? (s.actions || []).map((a) => [`action:${a.name}`, a.title, { skill: 'action', name: a.name }])  // 팔 행동 (manipulator.json actions)
           : [[k.name, k.title, k.name === 'goto' ? gotoGoal : { skill: k.name }],];
+      if (k.name === 'pose' || k.name === 'action')  // 엔진 목록 (manipulator.json) 에서 빠진 자세 · 행동은 버튼도 뺀다
+        for (const [key, b] of buttons)
+          if (key.startsWith(`${k.name}:`) && !goals.some(([g]) => g === key)) { b.remove(); buttons.delete(key); }
       for (const [key, label, goal] of goals) {
         const b = runButton(key, label, goal);
         const busy = k.state === '사용중';

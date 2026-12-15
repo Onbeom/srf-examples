@@ -16,6 +16,7 @@ add_subdirectory(../libs/srf-engine engine_build)
 add_subdirectory(../libs/srf-tf srf_tf_build)
 add_subdirectory(../libs/srf-localization srf_localization_build)
 add_subdirectory(../libs/srf-map srf_map_build)
+add_subdirectory(../libs/srf-point-cloud-reconstruction srf_point_cloud_reconstruction_build)
 add_subdirectory(../libs/srf-nav srf_nav_build)
 add_subdirectory(../libs/srf-cartographer srf_cartographer_build)
 add_subdirectory(../libs/srf-system-agent srf_system_agent_build)
@@ -42,7 +43,6 @@ set(SRF_RECYCLING_WS_REAL_SOURCES
   engine/nodes/mission/skills/pose.cpp
   engine/nodes/mission/skills/goto.cpp
   engine/nodes/mission/skills/look_around.cpp
-  engine/nodes/mission/skills/shape_scan.cpp
     engine/nodes/mission/skills/approach.cpp
     engine/nodes/mission/skills/pick.cpp
     engine/nodes/mission/skills/reorder.cpp
@@ -52,10 +52,7 @@ set(SRF_RECYCLING_WS_REAL_SOURCES
   engine/nodes/mission/skills/grip.cpp
   engine/nodes/mission/mission_policy.cpp
   engine/nodes/vla/vla_pilot_node.cpp
-  engine/nodes/detect/object_detector_node.cpp
-    engine/nodes/detect/object_marks.cpp
-  engine/nodes/detect/perception.cpp
-  engine/nodes/detect/gripper_mask.cpp
+    engine/nodes/camera/gripper_mask.cpp
   engine/nodes/nav/nav_cell_planner_node.cpp
 )
 
@@ -221,7 +218,6 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     engine/nodes/mission/skills/pose.cpp
     engine/nodes/mission/skills/goto.cpp
     engine/nodes/mission/skills/look_around.cpp
-    engine/nodes/mission/skills/shape_scan.cpp
     engine/nodes/mission/skills/approach.cpp
     engine/nodes/mission/skills/pick.cpp
     engine/nodes/mission/skills/reorder.cpp
@@ -231,10 +227,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     engine/nodes/mission/skills/grip.cpp
     engine/nodes/mission/mission_policy.cpp
     engine/nodes/vla/vla_pilot_node.cpp
-    engine/nodes/detect/object_detector_node.cpp
-    engine/nodes/detect/object_marks.cpp
-    engine/nodes/detect/perception.cpp
-  engine/nodes/detect/gripper_mask.cpp
+    engine/nodes/camera/gripper_mask.cpp
     engine/nodes/nav/nav_cell_planner_node.cpp
     simulator/hardwares/realsense/simulator_realsense.cpp
   )
@@ -273,6 +266,29 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     SRF_RECYCLING_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/models")
   target_compile_options(srf_recycling_ws_simulator PRIVATE -Wall -Wextra -Wpedantic)
 
+  # object-detector: 로봇에 PeerNetwork 로 붙어 토픽만으로 세계를 다시 만든다 (시뮬 ↔ 실기 괴리). PC 전용, 시뮬레이터와 같은 렌더러 · 뷰
+  add_executable(srf_recycling_ws_object_detector
+    object-detector/main.cpp
+    object-detector/scene_view_node.cpp
+    object-detector/object_detector_node.cpp
+    object-detector/object_marks.cpp
+    object-detector/perception.cpp
+    engine/nodes/camera/gripper_mask.cpp
+    simulator/view/recycling_view.cpp
+    simulator/view/gpu_recycling_view.cpp)
+  target_include_directories(srf_recycling_ws_object_detector PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/object-detector ${CMAKE_CURRENT_SOURCE_DIR}/simulator ${CMAKE_CURRENT_SOURCE_DIR}/engine)
+  target_link_libraries(srf_recycling_ws_object_detector PRIVATE
+    srf_recycling_ws_sim_world srf_tf::srf_tf srf_map::srf_map srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_simulator::srf_simulator Qt6::Widgets)
+  if(TARGET Qt6::OpenGLWidgets)
+    target_link_libraries(srf_recycling_ws_object_detector PRIVATE Qt6::OpenGLWidgets)
+    target_compile_definitions(srf_recycling_ws_object_detector PRIVATE SRF_RECYCLING_WS_HAS_OPENGL=1)
+  endif()
+  target_compile_definitions(srf_recycling_ws_object_detector PRIVATE
+    SRF_RECYCLING_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
+    SRF_RECYCLING_WS_CALIBRATION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs")
+  target_compile_options(srf_recycling_ws_object_detector PRIVATE -Wall -Wextra -Wpedantic)
+
 
   # 데이터 수집기 (Qt): 로봇을 스텝으로 움직이며 D435 color/depth + Pi color 저장.
   add_subdirectory(data-maker data_maker_build)
@@ -286,13 +302,9 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     tests/test_nav_cell_planner.cpp
     engine/nodes/nav/nav_cell_planner_node.cpp
     tests/test_mission_manager.cpp
-    tests/test_object_marks.cpp
     tests/test_mission_policy.cpp
     tests/test_skills.cpp
     tests/test_vla_pilot.cpp
-    engine/nodes/detect/perception.cpp
-    engine/nodes/detect/object_marks.cpp
-    engine/nodes/detect/gripper_mask.cpp
     engine/nodes/mission/mission_manager_node.cpp
     engine/nodes/mission/skills/skills.cpp
     engine/nodes/mission/skills/track.cpp
@@ -300,7 +312,6 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     engine/nodes/mission/skills/pose.cpp
     engine/nodes/mission/skills/goto.cpp
     engine/nodes/mission/skills/look_around.cpp
-    engine/nodes/mission/skills/shape_scan.cpp
     engine/nodes/mission/skills/approach.cpp
     engine/nodes/mission/skills/pick.cpp
     engine/nodes/mission/skills/reorder.cpp
@@ -319,8 +330,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
   )
   target_link_libraries(srf_recycling_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation realsense_srf::realsense_srf)
   target_compile_definitions(srf_recycling_ws_tests PRIVATE SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
-    SRF_RECYCLING_WS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs"
-    SRF_RECYCLING_WS_GRIPPER_MASK="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/detector/real_realsense_gripper_ignore_mask.json")
+    SRF_RECYCLING_WS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs")
   target_compile_options(srf_recycling_ws_tests PRIVATE -Wall -Wextra -Wpedantic)
   add_test(NAME srf_recycling_ws_tests COMMAND srf_recycling_ws_tests)
 endif()

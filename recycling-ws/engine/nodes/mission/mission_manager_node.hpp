@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-#include "nodes/detect/perception.hpp"
+#include "nodes/map_cells.hpp"
 #include "nodes/nav/nav_cell_planner_node.hpp"
 #include "nodes/mission/grasp.hpp"
 #include "nodes/mission/mission_policy.hpp"
@@ -137,7 +137,8 @@ class MissionManagerNode final : public srf_engine::Node {
  public:
   // aim_offset: artifacts/configs/ 아래 그리퍼 조준 offset 파일 (시뮬레이터는 sim_ 것)
   // camera: 손목 RealSense 화각 (object_detector 와 같은 값 — 치우기 전 depth 로 크기를 잰다)
-  explicit MissionManagerNode(srf_engine::Context& context, std::string aim_offset = "offset/real_vla_gripper_offset.json", detector::CameraModel camera = {});
+  // camera_hfov_deg: 손목 RealSense 컬러 수평 화각 (트래킹이 화면 자리를 각도로 바꾼다)
+  explicit MissionManagerNode(srf_engine::Context& context, std::string aim_offset = "offset/real_vla_gripper_offset.json", double camera_hfov_deg = 70.36);
   ~MissionManagerNode() override;
 
   MissionManagerNode(const MissionManagerNode&) = delete;
@@ -172,10 +173,8 @@ class MissionManagerNode final : public srf_engine::Node {
   };
   srf_engine::msgs::String run(Handle& handle);  // 스킬 하나: 자원을 쥐고 → run_skill → 상태판에 끝
   srf_engine::msgs::String run_skill(Handle& handle, const std::string& command, const std::string& text, const srf_engine::Json& args);
-  srf_engine::msgs::String shape_detect(Handle& handle);  // 형태 감지: 깊이만으로 3D 마킹 (shape_* 마커) — 중지할 때까지
   srf_engine::msgs::String remember(const srf_engine::Json& args);  // 기억: 이름 붙인 위치 마커 넣기 · 지우기 (object_detector/remember · forget)
   SkillEnd skill_track(Handle& handle, int generation, const std::string& target, srf_engine::Json& result);  // skills/track.cpp — target: 트랙 id · 마커 이름 ("" = + 에 가장 가까운 것)
-  void shape_watch(bool on);  // object_detector/set_shape_watch
   // 화면 서보 상태 (skills/track.cpp): 물체 자리는 odom 에 (검출 사이는 TF 로 예측), 틱마다 arm_servo/joint_target
   struct Tracker {
     std::string wanted;                     // 트랙 id (숫자) · 마커 이름 · "" (+ 에 가장 가까운 것)
@@ -211,7 +210,10 @@ class MissionManagerNode final : public srf_engine::Node {
   std::array<double, 2> track_ray(const std::array<double, 2>& px) const;  // 화면 자리 (0~1000) → 광학 시선 (x/z, y/z)
   srf_engine::msgs::String drive_track(Handle& handle, const srf_engine::Json& args);
   srf_engine::msgs::String grip_check(Handle& handle);  // skills/grip.cpp — 잡기 확인 (계속, 자원 없음)
-  SkillEnd skill_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/grip.cpp — 넣기  // skills/drive_track.cpp — 주행 트래킹 (계속, 감지처럼 run_skill 밖: goto 와 같이 돈다)
+  SkillEnd skill_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);
+  SkillEnd skill_bin_approach(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/grip.cpp — 쥔 것 종류의 회수통 approach 로 이동만
+  SkillEnd skill_bin_place(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/grip.cpp — 회수통 앞에서 팔로 넣기만 (바퀴는 물러날 때만)
+  SkillEnd skill_bin_close(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/grip.cpp — 회수통 앞면까지 붙기만 (넣지 않는다)  // skills/grip.cpp — 넣기  // skills/drive_track.cpp — 주행 트래킹 (계속, 감지처럼 run_skill 밖: goto 와 같이 돈다)
   void track_end(Tracker& tr);
   double track_lost_s(const Tracker& tr) const;  // 마지막 본 뒤 (못 봤으면 시작 뒤) 초
   std::optional<srf_engine::msgs::Point> track_where(const Tracker& tr);  // 지금 base_link 자리 (예측)
@@ -219,41 +221,72 @@ class MissionManagerNode final : public srf_engine::Node {
   SkillEnd skill_clear(Handle& handle, int generation);  // skills/clear.cpp
   SkillEnd skill_pose(Handle& handle, int generation, const std::string& name, srf_engine::Json& result);  // skills/pose.cpp
   SkillEnd skill_goto(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/goto.cpp
-  SkillEnd skill_shape_scan(Handle& handle, int generation, srf_engine::Json& result, const std::function<bool()>& stop = {});  // stop: 참이 되면 스캔을 그 자리에서 멈춘다 (result.cut)
   SkillEnd skill_approach(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);
   std::optional<srf_engine::msgs::MapMarker> lock_target(const std::string& wanted);
-  // 지금 깊이 한 장 (grab_frame — 팔이 선 뒤 · 그 영상 시각의 TF) 에서 near (map) 15 cm 안의 덩어리 — lock on 마커는 어느 물체인지 정하는 데만, 쥘 자리는 이 값으로 (사용자 2026-12-13)
+  // 그 자리 (map) radius 안 가장 가까운 형태 마커 — 대상은 이름이 아니라 자리로 이어 간다. 번호가 바뀌었으면 검출기 lock on 도 옮긴다
+  std::optional<srf_engine::msgs::MapMarker> target_near(const srf_engine::msgs::Point& at, double radius);
+  std::optional<srf_engine::msgs::Point> target_at_;  // 지금 대상의 마지막 자리 (map) — 다가가기 · 접근 · 재정렬이 고치고, 접근 · 재정렬 · 집기가 이 자리로 대상을 찾는다
   std::optional<srf_engine::msgs::Point> pet_center(const srf_engine::msgs::Point& near);  // skills/approach.cpp — YOLO 상자로 본 투명 페트 가운데 (base_link)
-  std::optional<detector::FoundObject> live_shape(Handle& handle, int generation, const srf_engine::msgs::Point& near);  // lock on 한 형태 마커 (없으면 이름 · 가장 가까운 것)
+  // 지금 본 물체 하나 (PC object-detector 의 object_detector/shapes — 로봇은 depth 로 직접 재지 않는다, 사용자 2026-12-15)
+  struct LiveShape {
+    srf_engine::msgs::Vector3 center;   // base_link (m): x 앞 · z 중심 높이
+    double axis_yaw = 0.0;              // 바닥 위 긴 축 방향 (base_link yaw, rad)
+    double elongation = 1.0;            // 긴 축 / 짧은 축
+    std::array<double, 2> footprint{};  // 바닥 위 짧은 변 · 긴 변 (m)
+    double height = 0.0;                // 바닥 위 윗면 높이 (m)
+  };
+  // use_lock: lock on 한 형태 마커 번호의 것부터 (없으면 near (map) 30 cm 안 가장 가까운 것). false 면 near 만 본다 (치우기 — 앞의 장애물)
+  std::optional<LiveShape> live_shape(Handle& handle, int generation, const srf_engine::msgs::Point& near, bool use_lock = true);
   SkillEnd skill_recycle(Handle& handle, int generation, srf_engine::Json& result);  // skills/recycle.cpp — 셀마다 스캔 → 접근 → 접근(depth) · 종류 → pick(depth) → 넣기
   SkillEnd skill_reorder_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/reorder.cpp — 벽 · 모서리의 lock on 물체를 팔로 끌어내 쥘 수 있게
   bool vla_pick(Handle& handle, int generation, const std::string& name, const std::string& category, const srf_engine::msgs::Point& at, std::string& error);  // skills/pick.cpp — 집기 방식 vla
   SkillEnd skill_pick_depth(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/pick.cpp — lock on 마커를 깊이로 본 그대로 집는다
-  SkillEnd skill_approach_fine(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/approach.cpp — lock on 마커를 깊이로 보며 IK 가 나올 때까지 몸을 옮긴다  // skills/approach.cpp — 가장 가까운 형태 마커의 긴 축 끝 (둘레 넓은 쪽) 으로  // skills/shape_scan.cpp
+  SkillEnd skill_approach_fine(Handle& handle, int generation, const srf_engine::Json& args, srf_engine::Json& result);  // skills/approach.cpp — lock on 마커를 깊이로 보며 IK 가 나올 때까지 몸을 옮긴다  // skills/approach.cpp — 가장 가까운 형태 마커의 긴 축 끝 (둘레 넓은 쪽) 으로
   SkillEnd skill_look_around(Handle& handle, int generation, srf_engine::Json& result);  // skills/look_around.cpp
   SkillEnd skill_action(Handle& handle, int generation, const std::string& name, srf_engine::Json& result, const std::function<bool()>& stop = {});  // skills/action.cpp — 팔 행동 (actions_)
   const std::array<double, 4>& pose(const std::string& name) const;  // poses_ 의 관절 — 없으면 예외 "자세 없음: …"
   void publish_skills();
   // 셀 이동: 지금 자리 → 자리들 (goals) 을 차례로. look 이면 가는 동안 wanted 가 보이면 멈춘다 (Found, found_ 에 종류)
   // aim (map): 가는 동안 고개를 그 마커 쪽으로 (1.5 m 안). look: 탐색 — 고개를 천천히 위아래로 (발밑까지)
+  // axis (map yaw): 갈 곳이 바닥에 누운 물체면 그 장축 — 설 자리는 장축 두 끝 중 가까운 곳이 먼저 (stand_point)
+  // heading (map yaw): 회수통 approach 마커 방향 — 설 자리는 그 방향을 보고 서는 곳 (갈 곳 뒤쪽) 이 가장 먼저 (stand_point)
   Drive drive(Handle& handle, int generation, const std::vector<srf_engine::msgs::Pose2D>& goals, bool look, std::string& error,
-              const srf_engine::msgs::Point* aim = nullptr);  // 갇히면 뒤로 빼고 다시 (2번)
-  void back_out(Handle& handle, int generation, double meters);  // 똑바로 뒤로 (뒤 라이다를 보며)
+              const srf_engine::msgs::Point* aim = nullptr, std::optional<double> axis = std::nullopt, std::optional<double> heading = std::nullopt);  // 갇히면 뒤로 빼고 다시 (2번)
+  void back_out(Handle& handle, int generation, double meters);
+  void settle(Handle& handle, int generation, const srf_engine::msgs::Pose2D& goal);
+  void set_reversing(bool on);  // controller_server 의 FollowPath.allow_reversing (켜면 use_rotate_to_heading 끔) — set_parameters_atomically  // nav2 도착 뒤 설 자리까지 곧게 마저 (돌기 → 직진 → 방향 맞추기)
+  std::optional<srf_engine::msgs::Pose2D> last_entry_;  // 마지막 drive 의 (마지막 목표) 원 위 진입점
+  std::optional<srf_engine::msgs::Pose2D> exit_via_;    // 회수통 approach 에 들어간 진입점 — 다음 drive 가 먼저 지나 나간다 (한 번)
+  std::optional<srf_engine::msgs::Pose2D> last_stand_;  // 마지막 drive 의 설 자리 (stand_point)
+  // 갈 곳 둘레 30 cm 원 위 설 자리 (갈 곳을 바라본다) — 원 · 고른 자리를 지도 마커로도.
+  //   axis 가 있으면 (누운 물체의 장축) 1 순위: 장축 두 끝 중 지금 자리에서 가까운 곳 (몸 사각형이 다 빈 칸이면), 아니면 다른 끝.
+  //   heading 이 있으면 (회수통 approach) 가장 먼저: 마커 방향을 보고 서는 곳 (몸 사각형이 다 빈 칸이면).
+  //   둘 다 안 되면 (또는 axis 없음): 5° 씩 72 곳 중 몸 사각형 (footprint) 안 빈 칸이 가장 많은 곳들 중 지금 자리에서 가장 가까운 곳
+  std::optional<srf_engine::msgs::Pose2D> stand_point(const srf_engine::msgs::Point& target, const std::string& label, std::optional<double> axis = std::nullopt, std::optional<double> heading = std::nullopt);
   void clear_deck(Handle& handle, int generation);  // 차체 위에 떨어진 것을 팔로 쳐내 바닥에 떨군다
   Drive drive_once(Handle& handle, int generation, const std::vector<srf_engine::msgs::Pose2D>& goals, bool look, std::string& error,
-                   const srf_engine::msgs::Point* aim = nullptr);
+                   const srf_engine::msgs::Point* aim = nullptr, std::optional<double> axis = std::nullopt, std::optional<double> heading = std::nullopt);
   bool alive(Handle& handle, int generation) const { return generation_.load() == generation && !handle.is_cancel_requested(); }
   void set_watch(bool on);
   std::optional<Target> visible_target();                  // 로봇 둘레 (kSeeRange) 에 찾는 물체가 있으면
   std::optional<Target> refresh(const Target& t, double radius = 0.15);
   std::optional<bool> holding(std::string& why);  // 쥐고 있나: 전류 (있으면) · 그리퍼 위치. 모르면 nullopt (끝까지 닫혔는데 전류가 없다)
   bool still_on_floor(const std::string& category, const srf_engine::msgs::Point& spot);  // 그 자리 (map, floor_match_m) 트랙이 집은 뒤에 다시 보였나 (object_detector/tracks)          // 같은 이름 마커의 새 자리 (없으면 nullopt)
-  // 팔이 선 뒤의 손목 color · depth 한 쌍 + 그 시각 TF (locate_shape 에 넣는 꼴)
-  bool grab_frame(Handle& handle, int generation, detector::Frame& frame, std::string& why);
   // tcp (base_link) 가 heights 높이마다 팔이 닿게: 안 닿으면 몸을 앞뒤로 (15 cm 까지) 옮기고 tcp 를 다시 잰다
   bool fit_reach(Handle& handle, int generation, srf_engine::msgs::Point& tcp, const std::vector<double>& heights, std::string& error);
   // 그리퍼 사이 시야로 맞춘다: 손 위 (height) 에서 손목 카메라 화면의 물체 상자 가운데를 손끝이 비치는 화면 자리로 오게 p (base_link) 를 고친다
   bool deliver(Handle& handle, int generation, const std::string& category, std::string& error);
+  // 그 종류 회수통 approach 마커로 셀 이동 (deliver 의 1 단계 · 회수통 approach 스킬). approach_out · bin_out: 찾은 approach 마커 이름 · 회수통 구역
+  bool drive_to_bin(Handle& handle, int generation, const std::string& category, std::string& error, std::string* approach_out = nullptr,
+                    std::optional<srf_engine::msgs::MapZone>* bin_out = nullptr);
+  std::optional<srf_engine::msgs::MapZone> find_bin(const std::string& category);  // 그 종류 회수통 구역 (zone kind=bin)
+  std::optional<srf_engine::msgs::Point> bin_front(const std::optional<srf_engine::msgs::MapZone>& bin);  // 통 앞면 (몸 기준) — 라이다, 가렸으면 구역 · TF
+  // 통 위로 팔을 뻗어 놓고 든 뒤 조금 물러난다 (deliver 의 3 단계 · 회수통에 place 스킬). front_at: 통 앞면 (몸 기준)
+  bool put_in_bin(Handle& handle, int generation, const std::string& category, const std::optional<srf_engine::msgs::MapZone>& bin,
+                  const srf_engine::msgs::Point& front_at, std::string& error);
+  // approach 에서 통 앞면까지 붙는다 (deliver 의 2 단계 · 회수통 접근 스킬) — 몸 기준 앞면. 몸 잡아 두기 (holding_base_) 는 부른 쪽이
+  std::optional<srf_engine::msgs::Point> close_to_bin(Handle& handle, int generation, const std::string& category,
+                                                      const std::optional<srf_engine::msgs::MapZone>& bin, std::string& error);
   bool release(Handle& handle, int generation, std::string& error);  // 그리퍼를 연다 (쥔 것을 놓는다)
   // stop: 이게 true 를 내면 (걸음마다 본다) Found 로 멈춘다 — 없으면 찾는 종류 (wanted_) 가 눈에 보일 때
   Drive look_around(Handle& handle, int generation, std::string& error, const std::function<bool()>& stop = {});  // 선 자리에서 고개·몸을 돌려 본다 (Found · Arrived = 다 봤다)
@@ -279,9 +312,9 @@ class MissionManagerNode final : public srf_engine::Node {
   srf_engine::Subscription<srf_engine::msgs::OccupancyGrid> map_subscription_;
   std::optional<srf_engine::msgs::OccupancyGrid> map_;  // 정적 지도 (벽 · 회수통) — 라이다로 막은 것이 지도에 없으면 치울 물체
   std::optional<srf_engine::msgs::LaserScan> scan_;
-  srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_, depth_subscription_;
-  srf_engine::msgs::Image color_, depth_;  // 손목 RealSense 마지막 영상 (mutex_) — 치우기 전 크기 재기
-  detector::CameraModel camera_;
+  srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_;
+  srf_engine::msgs::Image color_;  // 손목 RealSense 마지막 컬러 (mutex_) — 트래킹이 화면 비율을 본다
+  double camera_hfov_deg_ = 70.36;
   srf_engine::Subscription<srf_engine::msgs::JointState> joint_subscription_;
   std::optional<std::array<double, 5>> joints_;
   double grip_current_ = 0.0 / 0.0;  // 그리퍼 모터 전류 (A, joint_states effort) — 없으면 NaN
@@ -296,8 +329,6 @@ class MissionManagerNode final : public srf_engine::Node {
   std::vector<ArmAction> actions_;  // 팔 행동 (같은 파일의 actions — 자세를 차례로)
   SkillBoard skills_;
   srf_engine::Timer skills_timer_;            // skills/status 1 초마다
-  std::atomic<bool> shape_detect_stop_{false};
-  std::atomic<bool> shape_watch_on_{false};  // 형태 감지 (object_detector) 가 켜져 있나 — 끄면 형태 마커가 다 지워진다
   std::atomic<bool> drive_track_stop_{false};
   std::atomic<bool> grip_check_stop_{false};
   std::string held_category_;  // 지금 쥔 것의 종류 (줍기 · 분리수거가 쥐면, 넣으면 비운다) — mutex_

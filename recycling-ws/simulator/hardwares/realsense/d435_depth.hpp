@@ -14,7 +14,7 @@ namespace srf_recycling_ws::sim::d435 {
 
 constexpr double kPi = 3.14159265358979323846;
 // 실기 pak D435 (serial 261822074109) 640x360 공장 보정값 — rs2 get_intrinsics (2026-12-14). color 70.4° × 43.3° · depth 89.9° × 58.6°.
-//   중심점도 화면 가운데가 아니다 (color +5.5 px 오른쪽). 엔진 CameraModel 의 화각 (engine/nodes/detect/perception.hpp) 과 같은 값이다
+//   중심점도 화면 가운데가 아니다 (color +5.5 px 오른쪽). 엔진 CameraModel 의 화각 (object-detector/perception.hpp) 과 같은 값이다
 struct Intrinsics {
   double fx, fy, cx, cy;
 };

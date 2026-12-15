@@ -100,7 +100,7 @@ build_simulator() {
   require_qt
   echo "[build] srf_recycling_ws: srf_recycling_ws_simulator"
   configure_ws
-  cmake --build "$SRF_RECYCLING_WS_BUILD_DIR" -j"$jobs" --target srf_recycling_ws_simulator srf_recycling_ws_snapshot srf_recycling_ws_dataset srf_recycling_ws_vla_demos srf_recycling_ws_data_maker
+  cmake --build "$SRF_RECYCLING_WS_BUILD_DIR" -j"$jobs" --target srf_recycling_ws_simulator srf_recycling_ws_object_detector srf_recycling_ws_snapshot srf_recycling_ws_dataset srf_recycling_ws_vla_demos srf_recycling_ws_data_maker
 }
 
 build_data_maker() {
