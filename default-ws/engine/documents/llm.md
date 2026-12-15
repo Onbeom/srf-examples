@@ -12,9 +12,9 @@
 |---|---|
 | `default-ws/engine/nodes/llm_input/command_rules.cpp` | 90개 자연어 규칙, 결정적 파서 |
 | `default-ws/engine/nodes/llm_input/llm_input.cpp` | 규칙→Ollama 폴백, worker, dispatch, drive/turn/dance |
-| `default-ws/engine/nodes/llm_input/llm_plan.cpp` | Ollama 응답 content·plan 파서 (`srf::Json`) |
+| `default-ws/engine/nodes/llm_input/llm_plan.cpp` | Ollama 응답 content·plan 파서 (`srf_engine::Json`) |
 | `default-ws/engine/nodes/llm_input/llm_client.cpp` | `/api/chat` 요청 본문 + 응답 content |
-| `srf/engine/include/srf/util/http.hpp` | 의존성 없는 HTTP/1.1 POST/GET (srf 공통 유틸) |
+| `../libs/srf-engine/include/srf_engine/util/http.hpp` | 의존성 없는 HTTP/1.1 POST/GET (srf 공통 유틸) |
 | `default-ws/viz/web/main.cpp` | `llm/command` RPC 브리지 |
 | `default-ws/viz/web/www/plugins/ai.js` | AI 패널, 버튼, `llm/status` 표시 |
 | `default-ws/engine/documents/commands.md` | 90개 명령 표 |

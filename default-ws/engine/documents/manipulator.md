@@ -9,7 +9,7 @@
 | `default-ws/simulator/worlds/maze_world.cpp` | 노란 graspable 퍽 (r=0.02, h=0.12) |
 | `default-ws/simulator/main.cpp` | `sim_graspable` Path 발행 |
 | `default-ws/simulator/hardwares/realsense/simulator_realsense.cpp` | D435에 로봇 팔/그리퍼 렌더 |
-| `srf-simulator/include/srf/simulator/world.hpp` | `graspable`, `held`, `on_robot`, `z` |
+| `srf-simulator/include/srf_simulator/world.hpp` | `graspable`, `held`, `on_robot`, `z` |
 | `default-ws/engine/nodes/llm_input/llm_input.cpp` | pick/place intent → `pick/command` |
 
 ## 2. 그리퍼와 물체
@@ -37,7 +37,7 @@ graspable_ = static_cast<Puck*>(add(std::move(graspable),
 `sim main`이 4 Hz로 `sim_graspable` Path를 발행한다:
 
 ```cpp
-srf::msgs::Path path;
+srf_engine::msgs::Path path;
 path.header = {context.now(), "odom"};
 pose.pose.position = {object->pose.x, object->pose.y,
                       object->z + object->height/2.0};
@@ -141,7 +141,7 @@ base_footprint -> base_link(0.010) -> arm_base(-0.092,0,0.091)
 로봇 자신의 `RobotState.visuals`도 같은 2.5D 레이로 넣는다.
 
 ```cpp
-const srf::simulator::RobotState robot_state = robot_.state();
+const srf_simulator::RobotState robot_state = robot_.state();
 for (const auto& visual : robot_state.visuals) {
   // Cylinder: ray_hit_circle, Box: ray_box_2d(yaw)
   // z = camera_z + t*tan_v 가 visual의 z 범위 안이면 hit

@@ -8,7 +8,7 @@ browser ──HTTP/WebSocket (:8080, /ws)── srf_recycling_ws_viz_web (PC) �
 ```
 
 Why: robot topics are SRF binary frames that a browser cannot read directly. The gateway relays topics (frames passed through unchanged over WebSocket),
-and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf::viz_web` (`../libs/srf-viz/web/`);
+and its RPCs handle the srf service and action calls the browser cannot make. The gateway core is srf's `srf_viz::web` (`../libs/srf-viz/web/`);
 this folder only adds the **plugins and RPCs** specific to the recycling robot.
 
 ## Running
@@ -72,7 +72,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | **Object Detector** | `object_detector.js` | Detection view on/off, detection server and model selection (`object_detector/model`), requests · stats · last response |
 | **VLA** | `vla.js` | Grasp method (script · VLA server · cloude-ai) · server and model selection (`vla_pilot/model`), last result · requests · stats |
 
-Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 5 core plugins above; `slam`, `navigation` and `mapeditor` (and their `nav/*` · `map/*` RPCs) come from `../libs/srf-nav/viz/web` (`srf::nav::viz::register_web_plugins`, see the srf-nav README "Viewer plugins").
+Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). `register_core_web_plugins` enables the 5 core plugins above; `slam`, `navigation` and `mapeditor` (and their `nav/*` · `map/*` RPCs) come from `../libs/srf-nav/viz/web` (`srf_nav::viz::register_web_plugins`, see the srf-nav README "Viewer plugins").
 
 ## What the gateway does (`main.cpp`)
 

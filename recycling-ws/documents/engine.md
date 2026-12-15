@@ -68,13 +68,13 @@ flowchart TB
 | `./build.sh robot` | `srf_recycling_ws_real` (real-robot engine) | all |
 | `./build.sh data-engine` | Same as `robot` — data collection uses the same binary with `--profile data-maker` | all |
 | `./build.sh simulator` | `srf_recycling_ws_simulator` · `_snapshot` · `_dataset` · `_vla_demos` · `_data_maker` | PC · Mac (needs Qt6) |
-| `./build.sh tests` | `srf_core_tests` · `srf_simulator_tests` · `srf_bag_tests` · `srf_recycling_ws_tests` | all |
+| `./build.sh tests` | `srf_engine_tests` · `srf_simulator_tests` · `srf_bag_tests` · `srf_recycling_ws_tests` | all |
 | `./build.sh viz-web` | `srf_recycling_ws_viz_web` | PC · Mac |
 | `./build.sh tools` | `srf` command (`srf bag` · `srf topic`) | all |
 
 - Environment variables: `SRF_RECYCLING_WS_JOBS` (parallel jobs, Pi default 2), `SRF_RECYCLING_WS_PULL=1` (`git pull --ff-only` before building), `SRF_RECYCLING_WS_REALSENSE_ROOT` (librealsense2 install location).
 - With CMake 4.x, `build.sh` adds `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` (so old dependencies' `cmake_minimum_required` doesn't fail).
-- `CMakeLists.txt` pulls in `../libs/srf-engine` as a subproject to build `srf::core`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
+- `CMakeLists.txt` pulls in `../libs/srf-engine` as a subproject to build `srf_engine::srf_engine`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
 - The **ROS 2 bridge** is optional: `--ros2` works only when built with `-DSRF_RECYCLING_WS_WITH_ROS2=ON`.
 - Default paths are baked into the binary (`target_compile_definitions` in `CMakeLists.txt`): URDF · SRDF · `artifacts/maps` · `artifacts/configs/policy/mission` · `artifacts/configs` · `artifacts/models`.
 - Simulator and data-tool targets are not built on Linux ARM (Pi).
@@ -101,7 +101,7 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 `engine/main.cpp` → `run_engine(argc, argv, "full")` (`engine/run.cpp`). Sequence:
 
 1. Read arguments and environment variables (argument > environment variable > default).
-2. Create the `srf::Context`: 10 executor threads, real clock (`SystemTimeSource`), peer network `0.0.0.0:9000`.
+2. Create the `srf_engine::Context`: 10 executor threads, real clock (`SystemTimeSource`), peer network `0.0.0.0:9000`.
 3. (Optional) Start the `--record` recorder and the `--ros2` bridge **before the nodes** — so latched topics published during construction (`map` · `tf_static`) are captured too.
 4. Create the devices: `OpenCrSerial` · `Lds03Device` · `RealSenseDevice`.
 5. Create the `Engine` and `start()` → until Ctrl+C (SIGINT/SIGTERM), call `log_status()` every 10 ms (prints SLAM · EKF status every 5 s).

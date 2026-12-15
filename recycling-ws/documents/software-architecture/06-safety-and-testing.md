@@ -59,7 +59,7 @@ Failing to pick or place one object during recycling is not a mission failure 鈥
 
 ```bash
 cd recycling-ws
-./run-tests.sh     # builds with build.sh tests, then runs srf_core_tests 路 srf_simulator_tests 路 srf_bag_tests 路 srf_recycling_ws_tests in order
+./run-tests.sh     # builds with build.sh tests, then runs srf_engine_tests 路 srf_simulator_tests 路 srf_bag_tests 路 srf_recycling_ws_tests in order
 ```
 
 Files in `srf_recycling_ws_tests` (`CMakeLists.txt:330-341`):

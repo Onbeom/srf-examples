@@ -122,7 +122,7 @@ OPENCR_PORT=/dev/opencr LIDAR_PORT=/dev/tb3_lidar ./default-ws/run.sh
 cd srf-examples/libs/srf
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build -j
+cmake --build build -j 4
 
 ./build/viz/qt/srf_viz_app --server pak.local:9000 --fixed-frame odom
 ```
@@ -191,7 +191,7 @@ cmake --build build -j
 ## Viz 플러그인 / 프로젝트 Viz main
 
 로봇 쪽 진입점이 `engine/main.cpp`라면, Viz 쪽 진입점은 `viz/qt/main.cpp`다.
-`viz/qt/main.cpp`는 **인자 파싱과 `Viz` 실행만** 하고, 앱 조립은 코어 `srf::viz::Viz`가 맡는다.
+`viz/qt/main.cpp`는 **인자 파싱과 `Viz` 실행만** 하고, 앱 조립은 코어 `srf_viz::qt::Viz`가 맡는다.
 
 ```text
 default-ws/
@@ -203,14 +203,14 @@ default-ws/
 │       ├── project_panel.cpp # 프로젝트 플러그인 예제 ("Project" 탭)
 │       └── moveit_plugin.cpp # MoveIt 도크 + MoveIt 탭
 
-srf/viz/qt/
-├── main.cpp                  # 공통/최소 Viz 앱 (파라미터 → Viz)
-├── core/
+../libs/srf-viz/
+├── apps/qt/main.cpp          # 공통/최소 Viz 앱 (파라미터 → Viz)
+├── src/qt/
 │   ├── viz.cpp               # 조립/수명주기: Context, Net Client, VizWindow, 플러그인, 타이머
 │   ├── viz_cli.cpp           # 공용 인자 파서 (VizOptions)
-│   └── VizWindow, SceneView, MapView2D, VizModel
-├── plugins/                  # 코어 플러그인 (SLAM/Nav/Teleop/...) + registry
-└── include/srf/viz/        # Viz, VizOptions, IVizPlugin, VizHost, VizPlugin, ...
+│   ├── VizWindow, SceneView, MapView2D, VizModel
+│   └── plugins/              # 코어 플러그인 (Teleop/Resources) + registry
+└── include/srf_viz/qt/      # Viz, VizOptions, IVizPlugin, VizHost, VizPlugin, ...
 ```
 
 `Viz`가 소유/처리하는 것:
@@ -222,13 +222,13 @@ srf/viz/qt/
 `Context`/`App`는 app main이 소유하고 `Viz`는 빌려 쓴다. 원격 연결은 `App`의 `PeerNetwork`가
 담당하며, 플러그인은 로컬 노드처럼 `context.topics()`/`Node`를 쓴다.
 
-코어 API는 `srf/viz/qt/include/srf/viz/viz_plugin.hpp`에 있다.
+코어 API는 `../libs/srf-viz/include/srf_viz/qt/viz_plugin.hpp`에 있다.
 
 ```cpp
-class MyPlugin final : public srf::viz::VizPlugin {
+class MyPlugin final : public srf_viz::qt::VizPlugin {
  public:
   MyPlugin() : VizPlugin({"my_plugin", "My Plugin", "1.0", {}}) {}
-  void initialize(srf::viz::VizHost& host) override {
+  void initialize(srf_viz::qt::VizHost& host) override {
     auto* page = new QWidget(&host.window());
     // ...
     host.add_tab(page, "My Plugin");
@@ -240,14 +240,14 @@ class MyPlugin final : public srf::viz::VizPlugin {
 레지스트리는 기본으로 비어 있고, main이 필요한 코어 플러그인만 등록한다:
 
 ```cpp
-srf::viz::VizPluginRegistry registry;
-srf::viz::register_core_plugins(registry, {"teleop", "resources"});
-srf::nav::viz::register_qt_plugins(registry, {"slam", "navigation"});  // srf-nav viz/qt (srf::nav_viz_qt)
+srf_viz::qt::VizPluginRegistry registry;
+srf_viz::qt::register_core_plugins(registry, {"teleop", "resources"});
+srf_nav::viz::register_qt_plugins(registry, {"slam", "navigation"});  // srf-nav viz/qt (srf_nav::viz_qt)
 registry.add("my_plugin", [] { return std::make_unique<MyPlugin>(); });
 
-srf::viz::VizOptions options;
+srf_viz::qt::VizOptions options;
 // parse_viz_options(argc, argv, defaults, options, help, error)로 채운다
-srf::viz::Viz viz(std::move(options), std::move(registry));
+srf_viz::qt::Viz viz(std::move(options), std::move(registry));
 return viz.run();
 ```
 
@@ -263,7 +263,7 @@ SRF_DEFAULT_WS_VIZ_PLUGINS=project_panel,my_plugin ./run-viz.sh
 
 ### 웹 Viz (default-ws/viz/web)
 
-`srf/viz/web` 코어를 링크하고 프로젝트 플러그인(`moveit`, `rl_nav`, `manipulator`, `camera`, `ai`)과
+`srf_viz::web` 코어를 링크하고 프로젝트 플러그인(`moveit`, `rl_nav`, `manipulator`, `camera`, `ai`)과
 하드웨어 드라이버 패널(`opencr`, `lds03`, `realsense` — 각 드라이버 저장소의 `viz/web`)을 추가한다.
 
 ```bash
@@ -271,10 +271,10 @@ SRF_DEFAULT_WS_VIZ_PLUGINS=project_panel,my_plugin ./run-viz.sh
 SRF_DEFAULT_WS_VIZ_HOST=10.2.150.138 ./run-viz-web.sh
 ```
 
-- 프레임 포맷은 코어 `srf::net`(`net_protocol.hpp`)을 그대로 쓴다.
+- 프레임 포맷은 코어 `srf_engine::net`(`net_protocol.hpp`)을 그대로 쓴다.
   브라우저 ↔ 로컬 토픽 브리지는 viz-web 전용 `ContextLink`가, 명령은 JSON RPC
   (`WebRpc`)가 맡는다. 둘 다 engine/core에는 없다.
-- `srf_default_ws_viz_web` = `srf::viz_web` 코어 + 프로젝트 레지스트리
+- `srf_default_ws_viz_web` = `srf_viz::web` 코어 + 프로젝트 레지스트리
 - 내보낼 토픽은 `VizWebOptions::forward_topics`로 정한다. 코어 기본 목록 +
   프로젝트 main이 추가한 `moveit_*`/`rl_nav_*` 토픽이 브라우저로 간다.
 - 프로젝트 JS: `default-ws/viz/web/www/plugins/{moveit,rl_nav,manipulator,camera,ai}.js`
@@ -328,7 +328,7 @@ RL이 켜져도 scan/odom/plan/TF가 없거나 추론이 실패하면 자동으�
 진단은 ROS 2처럼 `diagnostics`(`diagnostic_msgs/DiagnosticArray`)에 `controller_server: RL Navigation`
 상태를 낸다. 값: `onnxruntime`, `onnxruntime_version`, `provider`, `providers`,
 `model`, `policy`, `fallback`, `reason`, `infer_ms`, `scan_age`.
-Viz는 여러 노드의 diagnostics를 이름 기준으로 합쳐서 본다 (`srf/viz/qt/core/viz_model.cpp`).
+Viz는 여러 노드의 diagnostics를 이름 기준으로 합쳐서 본다 (`../libs/srf-viz/src/qt/viz_model.cpp`).
 
 ONNX Runtime은 `ONNXRUNTIME_ROOT` 환경변수, `~/opt/onnxruntime-gpu/<version>`,
 시스템 include/lib 순으로 찾는다. ROS 경로는 쓰지 않는다.
@@ -439,8 +439,8 @@ MoveIt 뷰:
 ## MoveIt / control
 
 Viz의 **MoveIt** 도킹 패널/탭은 `default-ws/viz/qt/plugins/moveit_plugin.cpp` 플러그인이다.
-코어 `srf/viz/qt`에는 MoveIt이 없고, 프로젝트 Viz 앱에서만 로드한다.
-계산은 Pi의 `srf::manipulation::MoveGroup` 노드가 하고, Viz는 `move_action` 액션/서비스
+코어 `srf_viz::qt`에는 MoveIt이 없고, 프로젝트 Viz 앱에서만 로드한다.
+계산은 Pi의 `srf_manipulation::MoveGroup` 노드가 하고, Viz는 `move_action` 액션/서비스
 클라이언트로 명령하고 `moveit_*` 상태 토픽을 구독한다.
 내부는 ROS 2처럼 플러그인으로 나뉜다:
 
@@ -504,7 +504,7 @@ ROS 2가 있는 환경에서 브리지를 넣어 빌드하면, 로봇 프로세�
 ```bash
 source /opt/ros/lyrical/setup.bash
 cmake -S default-ws -B default-ws/build -DSRF_DEFAULT_WS_WITH_ROS2=ON
-cmake --build default-ws/build --target srf_default_ws_real -j
+cmake --build default-ws/build --target srf_default_ws_real -j 4
 ./default-ws/build/srf_default_ws_real --ros2 --ros2-namespace /pak   # 또는 SRF_DEFAULT_WS_ROS2=1
 ```
 
@@ -524,8 +524,8 @@ cmake --build default-ws/build --target srf_default_ws_real -j
 - 상태: `moveit_status`, `moveit_state`, `moveit_target_pose`, `moveit_arm`, `moveit_path`
 
 핵심 계산은 `../libs/srf-manipulation/src/arm_chain.cpp`, MoveIt 플러그인/노드는
-`../libs/srf-manipulation/include/srf/manipulation/`와 `src/move_group.cpp`에 있다.
-control 레이어는 `srf/engine/include/srf/control/`, 실기 하드웨어 플러그인은
+`../libs/srf-manipulation/include/srf_manipulation/`와 `src/move_group.cpp`에 있다.
+control 레이어는 `../libs/srf-engine/include/srf_engine/control/`, 실기 하드웨어 플러그인은
 `../libs/opencr-srf` 의 `OpenCrControl`이고 `default-ws/engine/main.cpp`에서 조립한다.
 LDS-03은 `../libs/lds03-srf` 의 물리 장치 `Lds03Device`와
 scan을 발행하는 sensor 논리 레이어 `Lds03Sensor`로 나뉜다.
@@ -584,7 +584,7 @@ cd ~/ros2/opencr-srf/firmware
 ```bash
 cd ~/srf-examples/default-ws
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build -j
+cmake --build build -j 4
 ctest --test-dir build --output-on-failure
 ```
 

@@ -76,7 +76,7 @@ cd recycling-ws && ./build.sh
 ./run-tests.sh
 ```
 
-It runs `srf_core_tests`, `srf_simulator_tests`, `srf_bag_tests` and `srf_recycling_ws_tests`; each prints `all tests passed (N ran)`.
+It runs `srf_engine_tests`, `srf_simulator_tests`, `srf_bag_tests` and `srf_recycling_ws_tests`; each prints `all tests passed (N ran)`.
 
 ### 5. Run it in the simulator
 
@@ -130,11 +130,11 @@ Pick what your robot needs:
 
 | Library | Gives you | CMake target |
 |---|---|---|
-| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, built-in nodes (odometry, EKF, SLAM, maps, control) | `srf::core` |
-| [srf-nav](https://github.com/dooboostore-robotics/srf-nav) | Navigation: Nav2-style planners, controllers, costmaps, navigator, velocity smoother, collision monitor, map server | `srf::nav` |
-| [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) | Arm planning: MoveIt-style move_group, kinematics, arm servo | `srf::manipulation` |
-| [srf-viz](https://github.com/dooboostore-robotics/srf-viz) | Viewers: web (browser), terminal (SSH), Qt (needs Qt6) | `srf::viz_web` · `srf::viz_tui` · `srf::viz` |
-| [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) | MuJoCo simulator, worlds, a TurtleBot, truth view (Qt6) | `srf::simulator` · `srf::simulator_assets` · `srf::simulator_qt` |
+| [srf-engine](https://github.com/dooboostore-robotics/srf-engine) | **Always.** Nodes, topics, timers, parameters, services, actions, TF, PeerNetwork, built-in nodes (odometry, EKF, SLAM, maps, control) | `srf_engine::srf_engine` |
+| [srf-nav](https://github.com/dooboostore-robotics/srf-nav) | Navigation: Nav2-style planners, controllers, costmaps, navigator, velocity smoother, collision monitor, map server | `srf_nav::srf_nav` |
+| [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) | Arm planning: MoveIt-style move_group, kinematics, arm servo | `srf_manipulation::srf_manipulation` |
+| [srf-viz](https://github.com/dooboostore-robotics/srf-viz) | Viewers: web (browser), terminal (SSH), Qt (needs Qt6) | `srf_viz::web` · `srf_viz::tui` · `srf_viz::qt` |
+| [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) | MuJoCo simulator, worlds, a TurtleBot, truth view (Qt6) | `srf_simulator::srf_simulator` · `srf_simulator::assets` · `srf_simulator::qt` |
 | [srf](https://github.com/dooboostore-robotics/srf) | The `srf` command (topic · service · bag · discover) and in-process recording | `srf::bag` |
 | [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf) · [lds03-srf](https://github.com/dooboostore-robotics/lds03-srf) · [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) | Hardware drivers: ROBOTIS OpenCR board (wheels, arm, IMU), LDS-03 lidar, RealSense D400 camera (libjpeg; librealsense2 for the real camera) | `opencr_srf::opencr_srf` · `lds03_srf::lds03_srf` · `realsense_srf::realsense_srf` |
 
@@ -145,7 +145,7 @@ include(FetchContent)
 FetchContent_Declare(srf_engine GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-engine.git GIT_TAG main GIT_SHALLOW TRUE)
 FetchContent_Declare(srf_nav GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-nav.git GIT_TAG main GIT_SHALLOW TRUE)
 FetchContent_Declare(lds03_srf GIT_REPOSITORY https://github.com/dooboostore-robotics/lds03-srf.git GIT_TAG main GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(srf_engine srf_nav lds03_srf)   # engine first: the others use its srf::core
+FetchContent_MakeAvailable(srf_engine srf_nav lds03_srf)   # engine first: the others use its srf_engine::srf_engine
 ```
 
 ### 2. The build file
@@ -159,18 +159,18 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # srf libraries (git submodules under libs/). The engine goes first: every other library
-# then uses this srf::core instead of fetching its own.
+# then uses this srf_engine::srf_engine instead of fetching its own.
 set(SRF_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/srf-engine" CACHE PATH "srf-engine checkout")
 add_subdirectory(libs/srf-engine)
 add_subdirectory(libs/srf)             # the srf command (build/libs/srf/srf) and srf::bag
-add_subdirectory(libs/srf-nav)         # srf::nav
+add_subdirectory(libs/srf-nav)         # srf_nav::srf_nav
 add_subdirectory(libs/lds03-srf)       # lds03_srf::lds03_srf
 set(SRF_BUILD_VIZ OFF)                 # Qt viewer: turn on if Qt6 is installed
 set(SRF_BUILD_VIZ_TUI OFF)             # terminal viewer: turn on to get it (downloads FTXUI)
 add_subdirectory(libs/srf-viz)         # web viewer → build/libs/srf-viz/web/srf_viz_web
 
 add_executable(my_robot main.cpp)
-target_link_libraries(my_robot PRIVATE srf::nav lds03_srf::lds03_srf)   # srf::core comes with them
+target_link_libraries(my_robot PRIVATE srf_nav::srf_nav lds03_srf::lds03_srf)   # srf_engine::srf_engine comes with them
 CMAKE
 ```
 
@@ -196,10 +196,10 @@ cat > main.cpp <<'CPP'
 
 #include "lds03_srf/lds03_node.hpp"
 #include "lds03_srf/lds_device.hpp"
-#include "srf/app.hpp"
-#include "srf/nav/velocity_smoother.hpp"
-#include "srf/sensor/sensor_manager.hpp"
-#include "srf/tf/tf_ros.hpp"
+#include "srf_engine/app.hpp"
+#include "srf_nav/velocity_smoother.hpp"
+#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/tf/tf_ros.hpp"
 
 namespace {
 
@@ -212,8 +212,8 @@ class StandInLidar final : public lds03_srf::LdsDevice {
   void connect() override {}
   void disconnect() override {}
   [[nodiscard]] bool is_connected() const override { return true; }
-  std::optional<srf::msgs::LaserScan> take_scan(double stamp) override {
-    srf::msgs::LaserScan scan;
+  std::optional<srf_engine::msgs::LaserScan> take_scan(double stamp) override {
+    srf_engine::msgs::LaserScan scan;
     scan.header.stamp = stamp;
     scan.angle_increment = 2.0 * std::numbers::pi / 360.0;
     scan.angle_max = 2.0 * std::numbers::pi - scan.angle_increment;
@@ -235,13 +235,13 @@ class StandInLidar final : public lds03_srf::LdsDevice {
 
 // Your own node: a pretend wheel base. It drives from cmd_vel and publishes where it is
 // (odom topic + odom → base_footprint TF) 20 times a second.
-class Base final : public srf::Node {
+class Base final : public srf_engine::Node {
  public:
-  explicit Base(srf::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
+  explicit Base(srf_engine::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
     static_tf_.send_transform({{now(), "base_footprint"}, "base_scan", {{0.0, 0.0, 0.17}, {}}});
-    cmd_vel_ = subscribe<srf::msgs::Twist>("cmd_vel", [this](const srf::msgs::Twist& twist) { command_ = twist; },
-                                           srf::QOS_COMMAND);
-    odom_ = create_publisher<srf::msgs::Odometry>("odom");
+    cmd_vel_ = subscribe<srf_engine::msgs::Twist>("cmd_vel", [this](const srf_engine::msgs::Twist& twist) { command_ = twist; },
+                                           srf_engine::QOS_COMMAND);
+    odom_ = create_publisher<srf_engine::msgs::Odometry>("odom");
     timer_ = create_timer(0.05, [this] { step(0.05); });
   }
 
@@ -250,9 +250,9 @@ class Base final : public srf::Node {
     yaw_ += command_.angular.z * dt;
     x_ += command_.linear.x * std::cos(yaw_) * dt;
     y_ += command_.linear.x * std::sin(yaw_) * dt;
-    const srf::msgs::Quaternion q{0.0, 0.0, std::sin(yaw_ / 2.0), std::cos(yaw_ / 2.0)};
+    const srf_engine::msgs::Quaternion q{0.0, 0.0, std::sin(yaw_ / 2.0), std::cos(yaw_ / 2.0)};
     tf_.send_transform({{now(), "odom"}, "base_footprint", {{x_, y_, 0.0}, q}});
-    srf::msgs::Odometry odom;
+    srf_engine::msgs::Odometry odom;
     odom.header = {now(), "odom"};
     odom.child_frame_id = "base_footprint";
     odom.pose.pose = {{x_, y_, 0.0}, q};
@@ -260,12 +260,12 @@ class Base final : public srf::Node {
     odom_.publish(odom);
   }
 
-  srf::TransformBroadcaster tf_;
-  srf::StaticTransformBroadcaster static_tf_;
-  srf::Subscription<srf::msgs::Twist> cmd_vel_;
-  srf::Publisher<srf::msgs::Odometry> odom_;
-  srf::Timer timer_;
-  srf::msgs::Twist command_;  // callbacks of one node never run at the same time: no lock needed
+  srf_engine::TransformBroadcaster tf_;
+  srf_engine::StaticTransformBroadcaster static_tf_;
+  srf_engine::Subscription<srf_engine::msgs::Twist> cmd_vel_;
+  srf_engine::Publisher<srf_engine::msgs::Odometry> odom_;
+  srf_engine::Timer timer_;
+  srf_engine::msgs::Twist command_;  // callbacks of one node never run at the same time: no lock needed
   double x_ = 0.0, y_ = 0.0, yaw_ = 0.0;
 };
 
@@ -279,20 +279,20 @@ int main() {
 
   StandInLidar lidar;  // declared before the app: the lidar node borrows it
 
-  srf::net::PeerNetworkOptions network;
+  srf_engine::net::PeerNetworkOptions network;
   network.name = "my_robot";
   network.host = "0.0.0.0";  // listen here for viewers and the srf command
   network.port = 9000;
 
-  srf::App app(
-      [&lidar](srf::Context& context) {
-        std::vector<std::unique_ptr<srf::Node>> nodes;
+  srf_engine::App app(
+      [&lidar](srf_engine::Context& context) {
+        std::vector<std::unique_ptr<srf_engine::Node>> nodes;
         // driver (lds03-srf): publishes `scan`
         nodes.push_back(std::make_unique<lds03_srf::Lds03Node>(context, lidar));
         // library node (srf-nav): the viewer's teleop (cmd_vel_teleop) → acceleration limits → cmd_vel
-        nodes.push_back(std::make_unique<srf::nav::VelocitySmoother>(
+        nodes.push_back(std::make_unique<srf_nav::VelocitySmoother>(
             context, "velocity_smoother",
-            std::map<std::string, srf::ParamValue>{{"cmd_vel_in_topic", std::string("cmd_vel_teleop")},
+            std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_in_topic", std::string("cmd_vel_teleop")},
                                                    {"cmd_vel_out_topic", std::string("cmd_vel")}}));
         // your node
         nodes.push_back(std::make_unique<Base>(context));
@@ -317,7 +317,7 @@ CPP
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build -j 4
 ./build/my_robot
 ```
 

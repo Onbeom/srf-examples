@@ -5,7 +5,7 @@ The C++ vla_node posts one observation and receives the 92x7 joint/base plan.
 Run on the Mac (CPU/MPS) or the GPU PC with the learning repo on PYTHONPATH:
 
   default-ws/tools/vla-venv/bin/python default-ws/tools/vla_server.py \
-      --learning-dir /Users/hyunhakim/workspace/pa/source/waffle-mpx-lyrical/learning
+      --learning-dir ~/path/to/learning
 
 Endpoints:
   GET  /health
