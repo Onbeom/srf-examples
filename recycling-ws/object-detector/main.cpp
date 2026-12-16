@@ -5,7 +5,12 @@
 //   srf_recycling_ws_object_detector [--robot HOST:PORT] [--token TOKEN]
 //     --robot 기본: 환경 변수 SRF_ROBOT, 없으면 127.0.0.1:9000 (srf 명령과 같다)
 #include <QApplication>
+#include <QAbstractItemView>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QGridLayout>
+#include <QSpinBox>
 #include <QDockWidget>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -154,12 +159,55 @@ int main(int argc, char** argv) {
   auto* reset_button = new QPushButton("3D 재구성 (voxel) 초기화");
   QObject::connect(reset_button, &QPushButton::clicked, [&reconstruction] { reconstruction.reset(); });
   side_layout->addWidget(reset_button);
+  // 검출기 모델: 목록은 노드가 3 s 마다 읽는 서버 /health 의 "models", 고르면 select_model (model.json 에 남는다)
+  auto* model_box = new QComboBox;
+  model_box->setToolTip("검출 서버 (detect_server) 의 모델 — 고르면 artifacts/configs/ml/model.json 에 남는다");
+  QObject::connect(model_box, &QComboBox::activated, [detector_ptr, model_box](int index) {
+    const auto name = model_box->itemData(index).toString().toStdString();
+    if (!name.empty()) (void)detector_ptr->select_model(name);
+  });
+  side_layout->addWidget(new QLabel("검출기 모델"));
+  side_layout->addWidget(model_box);
+  // 3D 재구성 설정: 재구성 노드의 진짜 매개변수를 바꾼다 (파라미터 서비스와 같다) — 칸을 바꾸면 지도 · 물체 상자 · 바닥이 그 칸으로 처음부터 다시 쌓인다
+  {
+    auto* grid = new QGridLayout;
+    int row = 0;
+    const auto add_double = [&](const char* label, const char* parameter, double low, double high, double step, int decimals, const char* tip) {
+      auto* box = new QDoubleSpinBox;
+      box->setRange(low, high), box->setSingleStep(step), box->setDecimals(decimals), box->setKeyboardTracking(false), box->setToolTip(tip);
+      box->setValue(reconstruction.get_parameter_as<double>(parameter));
+      const std::string name = parameter;
+      QObject::connect(box, &QDoubleSpinBox::valueChanged, [&reconstruction, name, box](double v) {
+        try {
+          if (name == "voxel_size")  // truncation 은 칸의 4 배로 따라간다 (기본 1 cm · 4 cm 와 같은 비) — 칸만 키우면 표면이 끊긴다
+            reconstruction.set_parameter("truncation", 4.0 * v);
+          reconstruction.set_parameter(name, v);
+        } catch (const std::exception& e) {
+          std::fprintf(stderr, "[object-detector] %s = %g 못 바꿨다: %s\n", name.c_str(), v, e.what());
+          const QSignalBlocker block(box);
+          box->setValue(reconstruction.get_parameter_as<double>(name));
+        }
+      });
+      grid->addWidget(new QLabel(label), row, 0), grid->addWidget(box, row++, 1);
+    };
+    add_double("칸 크기 voxel_size (m)", "voxel_size", 0.005, 0.10, 0.005, 3, "TSDF 칸 = 메시 격자 간격. 물체 상자도 이 칸으로 찾는다 — 바꾸면 지도를 다시 쌓는다");
+    {
+      auto* box = new QSpinBox;
+      box->setRange(0, 100), box->setKeyboardTracking(false), box->setToolTip("표면을 Taubin 으로 다듬는 번 수 (0 = 칸 그대로) — 바닥 높이 · 기울기, 물체 상자 높이, 메시가 다듬은 표면으로 나온다");
+      box->setValue(static_cast<int>(reconstruction.get_parameter_as<std::int64_t>("smooth")));
+      QObject::connect(box, &QSpinBox::valueChanged, [&reconstruction](int v) { reconstruction.set_parameter("smooth", v); });
+      grid->addWidget(new QLabel("다듬는 횟수 smooth (번)"), row, 0), grid->addWidget(box, row++, 1);
+    }
+    side_layout->addWidget(new QLabel("<b>3D 재구성 설정</b>"));
+    side_layout->addLayout(grid);
+  }
   // 3D 화면 보기 토글
   for (const auto& [label, parameter, on] : std::vector<std::tuple<const char*, const char*, bool>>{
            {"RGB (카메라 지금 장 · 색 그대로)", "show_live", true},
            {"Depth (카메라 지금 장 · 가까움 빨강 → 멂 파랑)", "show_depth", false},  // 그 장의 2 ~ 98 % 거리로 펼친다
            {"3D 마커 (물체 상자 · 종류)", "show_markers", true},
            {"메시 면 (카메라 색)", "show_mesh", true},
+           {"메시 면 (바닥에서 높이 색)", "show_mesh_height", false},
            {"메시 이음선 (바닥에서 높이 색)", "show_mesh_edges", false},
            {"표면 점 (메시 전 · 칸마다 점 하나)", "show_surface_points", false}}) {
     auto* box = new QCheckBox(QString::fromUtf8(label));
@@ -181,9 +229,29 @@ int main(int argc, char** argv) {
   dock->setWidget(side);
   window.addDockWidget(Qt::RightDockWidgetArea, dock);
   QTimer yolo_timer;
-  QObject::connect(&yolo_timer, &QTimer::timeout, yolo, [detector_ptr, yolo] {
+  QObject::connect(&yolo_timer, &QTimer::timeout, yolo, [detector_ptr, yolo, model_box] {
     const auto p = detector_ptr->panel();
     const std::string& url = p.detect_url;
+    {  // 모델 콤보: 서버 목록 + 지금 고른 것 (목록에 없으면 "(서버에 없음)")
+      const auto chosen_at = url.find("/detect/");
+      const QString chosen = chosen_at == std::string::npos ? QString() : QString::fromStdString(url.substr(chosen_at + 8));
+      QStringList names;
+      const auto health = srf_engine::Json::parse(p.server).value_or(srf_engine::Json::object());
+      if (health["models"].is_array())
+        for (const auto& m : health["models"].as_array()) names << QString::fromStdString(m.as_string());
+      QStringList items = names;
+      if (chosen.isEmpty()) items.prepend("");
+      else if (!names.contains(chosen)) items.prepend(chosen);
+      QStringList current;
+      for (int i = 0; i < model_box->count(); ++i) current << model_box->itemData(i).toString();
+      if (current != items) {
+        const QSignalBlocker block(model_box);
+        model_box->clear();
+        for (const auto& n : items)
+          model_box->addItem(n.isEmpty() ? "(안 고름)" : names.contains(n) ? n : n + " (서버에 없음)", n);
+      }
+      if (!model_box->view()->isVisible()) model_box->setCurrentIndex(std::max(0, static_cast<int>(items.indexOf(chosen))));
+    }
     const auto at = url.find("/detect");
     const std::string server = at == std::string::npos ? url : url.substr(0, at);
     const auto slash = url.find("/detect/");

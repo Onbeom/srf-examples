@@ -265,7 +265,7 @@ void GpuRecyclingView::draw_points(const render::Instance& instance, const QMatr
   glEnableVertexAttribArray(1);
   glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
   glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<const void*>(3 * sizeof(float)));
-  glDrawArrays(GL_POINTS, 0, found->second.count);
+  glDrawArrays(set.lines ? GL_LINES : GL_POINTS, 0, found->second.count);
   glDisableVertexAttribArray(0);
   glDisableVertexAttribArray(1);
   glBindBuffer(GL_ARRAY_BUFFER, 0);

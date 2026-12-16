@@ -164,6 +164,7 @@ SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir,
   max_range_m_ = declare_parameter<double>("max_range_m", 3.0, positive);
   live_period_ = declare_parameter<double>("live_period", 0.2, positive);
   show_mesh_ = declare_parameter<bool>("show_mesh", true);
+  show_mesh_height_ = declare_parameter<bool>("show_mesh_height", false);
   show_mesh_edges_ = declare_parameter<bool>("show_mesh_edges", false);
   show_surface_points_ = declare_parameter<bool>("show_surface_points", false);
   show_live_ = declare_parameter<bool>("show_live", true);
@@ -306,8 +307,7 @@ void SceneViewNode::on_cloud(const srf_engine::msgs::PointCloud2& cloud) {
 }
 
 void SceneViewNode::set_mesh(const std::shared_ptr<const srf_point_cloud_reconstruction::TsdfMesh>& mesh) {
-  auto instance = mesh ? surface_instance(*mesh) : std::nullopt;
-  // 이음선 (삼각형 모서리): 면보다 법선 쪽으로 1.5 mm 띄워 (가려지지 않게). 모서리는 한 번씩, 1.5 mm 간격 점으로 (칸이 1 cm 라 선이 촘촘하다).
+  // 이음선 (삼각형 모서리): 면보다 법선 쪽으로 1.5 mm 띄워 (가려지지 않게). 모서리는 한 번씩, 1 픽셀 선분으로 (점으로 찍으면 가까이서 굵은 점선이 된다).
   //   점 색 = 그 자리 바닥 (재구성이 칸마다 잰 바닥, 없으면 지도 바닥 0) 에서 높이 — 바닥 · 물체를 같은 메시가 감싸고 높이가 색으로 보인다
   std::map<std::pair<int, int>, double> floor_z;
   double cell = 0.2;
@@ -319,8 +319,16 @@ void SceneViewNode::set_mesh(const std::shared_ptr<const srf_point_cloud_reconst
     const auto it = floor_z.find({static_cast<int>(std::floor(x / cell)), static_cast<int>(std::floor(y / cell))});
     return it == floor_z.end() ? 0.0 : it->second;
   };
+  auto instance = mesh ? surface_instance(*mesh) : std::nullopt;
+  std::optional<render::Instance> height_instance;  // 같은 면을 바닥에서 높이 색으로 (이음선과 같은 색)
+  if (mesh) {
+    auto colored = *mesh;
+    for (std::size_t i = 0; i < colored.positions.size(); ++i)
+      colored.colors[i] = height_color(colored.positions[i][2] - floor_at(colored.positions[i][0], colored.positions[i][1]));
+    height_instance = surface_instance(colored);
+  }
   auto edges = std::make_shared<render::PointSet>();
-  edges->size = 0.0012F;
+  edges->lines = true;
   if (mesh) {
     const auto lifted = [&](std::uint32_t i) {
       const auto& p = mesh->positions[i];
@@ -333,19 +341,15 @@ void SceneViewNode::set_mesh(const std::shared_ptr<const srf_point_cloud_reconst
         auto a = t[static_cast<std::size_t>(k)], b = t[static_cast<std::size_t>((k + 1) % 3)];
         if (b < a) std::swap(a, b);
         if (!seen.insert({a, b}).second) continue;
-        const auto pa = lifted(a), pb = lifted(b);
-        const float length = std::sqrt((pb[0] - pa[0]) * (pb[0] - pa[0]) + (pb[1] - pa[1]) * (pb[1] - pa[1]) + (pb[2] - pa[2]) * (pb[2] - pa[2]));
-        const int n = std::max(1, static_cast<int>(length / 0.0015F));
-        for (int s = 0; s <= n; ++s) {
-          const float u = static_cast<float>(s) / static_cast<float>(n);
-          edges->positions.push_back({pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u, pa[2] + (pb[2] - pa[2]) * u});
-          const auto& q = edges->positions.back();
-          edges->colors.push_back(height_color(q.z - floor_at(q.x, q.y)));
+        for (const auto& p : {lifted(a), lifted(b)}) {
+          edges->positions.push_back({p[0], p[1], p[2]});
+          edges->colors.push_back(height_color(p[2] - floor_at(p[0], p[1])));
         }
       }
   }
   std::lock_guard<std::mutex> lock(mutex_);
   surface_mesh_ = std::move(instance);
+  surface_mesh_height_ = std::move(height_instance);
   mesh_edges_ = std::move(edges);
 }
 
@@ -401,6 +405,7 @@ void SceneViewNode::update_scene() {
     std::lock_guard<std::mutex> lock(mutex_);
     instances = floor_;
     if (surface_mesh_ && show_mesh_.value()) instances.push_back(*surface_mesh_);
+    if (surface_mesh_height_ && show_mesh_height_.value()) instances.push_back(*surface_mesh_height_);
     for (const auto& points : {show_mesh_edges_.value() ? mesh_edges_ : nullptr, show_surface_points_.value() ? surface_points_ : nullptr,
                                show_live_.value() ? live_points_ : nullptr, show_depth_.value() ? depth_points_ : nullptr, fov_points_,
                                show_markers_.value() ? object_points_ : nullptr}) {

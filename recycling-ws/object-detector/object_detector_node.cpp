@@ -44,6 +44,26 @@ srf_engine::Json box_json(const std::array<double, 4>& b) { return numbers({b[0]
 
 }  // namespace
 
+srf_engine::Json ObjectDetectorNode::select_model(const std::string& name) {
+  srf_engine::Json out = srf_engine::Json::object();
+  const bool valid = !name.empty() && std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-' || c == '.'; });
+  out["ok"] = valid;
+  if (!valid) {
+    out["error"] = "모델 이름이 틀렸다: " + name;
+    return out;
+  }
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    options_.detect_url = server_base(options_.detect_url) + "/detect/" + name;
+  }
+  std::string error;
+  if (!set_configured_model("detector", name, error)) logger().warn("ObjectDetector: model.json: %s", error.c_str());  // 이번 실행에는 바뀌었다
+  logger().info("ObjectDetector: 검출기 모델 → %s", name.c_str());
+  out["name"] = name;
+  publish_status(std::nullopt);
+  return out;
+}
+
 ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options options)
     : Node(context, "object_detector"), options_(std::move(options)), gripper_mask_(options_.gripper_mask_path) {
   tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
@@ -159,22 +179,7 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
       publish_status(std::nullopt);
       return srf_engine::msgs::String{out.dump()};
     }
-    const std::string name = req.contains("name") ? req["name"].as_string() : "";
-    const bool valid = !name.empty() && std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-' || c == '.'; });
-    out["ok"] = valid;
-    if (!valid) {
-      out["error"] = "모델 이름이 틀렸다: " + name;
-      return srf_engine::msgs::String{out.dump()};
-    }
-    {
-      std::lock_guard<std::mutex> lock(mutex_);
-      options_.detect_url = server_base(options_.detect_url) + "/detect/" + name;
-    }
-    std::string error;
-    if (!set_configured_model("detector", name, error)) logger().warn("ObjectDetector: model.json: %s", error.c_str());  // 이번 실행에는 바뀌었다
-    out["name"] = name;
-    publish_status(std::nullopt);
-    return srf_engine::msgs::String{out.dump()};
+    return srf_engine::msgs::String{select_model(req.contains("name") ? req["name"].as_string() : "").dump()};
   });
   // 기억 마커 (미션 "기억" 스킬): 트랙과 같은 목록 · 같은 발행 길 (map_marker), 자동으로 지우지 않는다
   const auto memory_reply = [this](bool ok, const std::string& error) {
@@ -330,6 +335,16 @@ void ObjectDetectorNode::shape_loop() {
     return std::abs(c * dx + sn * dy) <= box.scale.x / 2 + margin && std::abs(-sn * dx + c * dy) <= box.scale.y / 2 + margin;
   };
   std::vector<Shape> shapes;
+  // 지운 마커 (사용자 2026-12-16 "한번이라도 마커가 있으면 그걸 존중"): 같은 자리 (10 cm 안) 에 다시 나오면 번호 · 본 번 수 · YOLO 표 · 종류를 이어받는다 —
+  //   재구성이 잠깐 빠뜨릴 때마다 새 번호가 되어 표가 처음부터 (콜라 shape_1 → 4 → 7 → 8, 1 표로 paper)
+  struct Retired {
+    Shape shape;
+    double at = 0.0;  // 지운 시각
+    std::map<std::string, int> votes;
+    std::string klass;
+  };
+  std::vector<Retired> retired;
+  constexpr double kRetiredKeep = 120.0;
   int next_id = 0;
   double claimed = 0.0;
   std::uint64_t objects_seen = 0;
@@ -432,6 +447,7 @@ void ObjectDetectorNode::shape_loop() {
       return q.x <= kFront && q.x >= kBack && std::abs(q.y) <= kSide;
     };
     std::vector<std::string> gone;
+    std::erase_if(retired, [&](const Retired& r) { return stamp - r.at > kRetiredKeep; });
     if (fresh) {
       std::vector<char> matched(shapes.size(), 0);
       for (const auto& o : objects.markers) {
@@ -467,6 +483,16 @@ void ObjectDetectorNode::shape_loop() {
           logger().info("ObjectDetector: [형태] lock on 자리 둘레 물체를 거른다: %s (%.2f, %.2f)", why.c_str(), f.at.x, f.at.y);
         if (!why.empty()) {
           note(f, why, -1);
+          // 이미 있는 마커 자리면 (판정이 흔들리는 까닭 — 몸 안 · 얇음 · 작음 · 낮음 …) 그 마커는 산 것으로 둔다: 자리 · 크기는 예전 그대로, 본 시각만.
+          //   손에 든 것 (집었다) · 벽 속 · 회수통 둘레 는 그 물체가 아니다
+          const bool hard = why == "손에 든 것" || why == "벽 속" || why == "회수통 둘레";
+          if (!hard)
+            for (std::size_t k = 0; k < shapes.size(); ++k)
+              if (!matched[k] && (std::hypot(shapes[k].at.x - f.at.x, shapes[k].at.y - f.at.y) < 0.10 || inside_of(shapes[k], f.at.x, f.at.y, 0.02))) {
+                matched[k] = 1;
+                shapes[k].last_seen = stamp;
+                break;
+              }
           continue;
         }
         // 같은 물체: 가운데가 서로의 바닥 상자 안 (2 cm 여유) 이거나 10 cm 안 (lock on 한 것은 15 cm — 다가가 서거나 팔로 돌리면 상자가 크게 바뀐다),
@@ -492,7 +518,28 @@ void ObjectDetectorNode::shape_loop() {
             if (const double d = std::hypot(shapes[k].at.x - f.at.x, shapes[k].at.y - f.at.y); !matched[k] && stamp < shapes[k].fresh_until && d < near) near = d, best = k;
         }
         if (best == shapes.size()) {
-          f.id = next_id++;
+          f.id = -1;
+          {  // 지운 마커 자리면 되살린다 (가장 가까운 것, 높이 두 배 안)
+            std::size_t found = retired.size();
+            double near = 1e9;
+            for (std::size_t r = 0; r < retired.size(); ++r) {
+              const auto& old = retired[r].shape;
+              const double d = std::hypot(old.at.x - f.at.x, old.at.y - f.at.y);
+              const double ha = std::max(f.scale.z, 0.01), hb = std::max(old.scale.z, 0.01);
+              if ((d < 0.10 || inside_of(old, f.at.x, f.at.y, 0.02)) && std::max(ha, hb) <= 2.0 * std::min(ha, hb) && d < near) near = d, found = r;
+            }
+            if (found < retired.size()) {
+              auto& old = retired[found];
+              f.id = old.shape.id, f.seen = old.shape.seen;
+              std::lock_guard<std::mutex> lock(shape_class_mutex_);
+              if (!old.votes.empty()) shape_votes_[name_of(f)] = old.votes;
+              if (!old.klass.empty() && !shape_class_.count(name_of(f))) shape_class_[name_of(f)] = old.klass;
+              logger().info("ObjectDetector: [형태] %s 되살린다 (%.2f, %.2f) — %.0f s 전에 지운 같은 자리, 본 번 수 %d · 종류 %s", name_of(f).c_str(), f.at.x, f.at.y,
+                            stamp - old.at, f.seen, old.klass.empty() ? "-" : old.klass.c_str());
+              retired.erase(retired.begin() + static_cast<std::ptrdiff_t>(found));
+            }
+          }
+          if (f.id < 0) f.id = next_id++;
           {  // lock on 마커가 지워진 뒤 그 자리 (예전 상자 + 3 cm, 또는 15 cm 안) 에 새로 생기면 lock on 과 적어 둔 종류를 이어받는다
             std::lock_guard<std::mutex> lock(shape_class_mutex_);
             const bool lost = !shape_lock_.empty() && std::none_of(shapes.begin(), shapes.end(), [&](const Shape& s) { return name_of(s) == shape_lock_; });
@@ -505,7 +552,8 @@ void ObjectDetectorNode::shape_loop() {
               shape_lock_ = name_of(f);
             }
           }
-          logger().info("ObjectDetector: [형태] %s 새로 (%.2f, %.2f) %.0f×%.0f×%.0f cm", name_of(f).c_str(), f.at.x, f.at.y, f.scale.x * 100, f.scale.y * 100, f.scale.z * 100);
+          if (f.seen == 0)
+            logger().info("ObjectDetector: [형태] %s 새로 (%.2f, %.2f) %.0f×%.0f×%.0f cm", name_of(f).c_str(), f.at.x, f.at.y, f.scale.x * 100, f.scale.y * 100, f.scale.z * 100);
           shapes.push_back(f);
           matched.push_back(0);
         } else {
@@ -552,6 +600,13 @@ void ObjectDetectorNode::shape_loop() {
           logger().info("ObjectDetector: [형태] %s 지운다%s — 재구성이 %.1f s 안 냈다 (%.2f, %.2f)", name_of(shapes[k]).c_str(), name_of(shapes[k]) == locked_now ? " (lock on)" : "",
                         stamp - shapes[k].last_seen, shapes[k].at.x, shapes[k].at.y);
           gone.push_back(name_of(shapes[k]));
+          {
+            Retired r{shapes[k], stamp, {}, {}};
+            std::lock_guard<std::mutex> lock(shape_class_mutex_);
+            if (const auto v = shape_votes_.find(name_of(shapes[k])); v != shape_votes_.end()) r.votes = v->second;
+            if (const auto c = shape_class_.find(name_of(shapes[k])); c != shape_class_.end()) r.klass = c->second;
+            retired.push_back(std::move(r));
+          }
           shapes.erase(shapes.begin() + static_cast<std::ptrdiff_t>(k));
         }
     }

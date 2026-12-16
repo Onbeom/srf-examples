@@ -103,6 +103,7 @@ struct PointSet {
   std::vector<F3> positions;
   std::vector<std::array<std::uint8_t, 3>> colors;  // 비면 회색
   float size = 0.01F;
+  bool lines = false;  // positions 를 둘씩 이은 선분 (1 픽셀, GPU 창) — 메시 이음선. CPU 렌더러는 끝점만 찍는다
 };
 
 struct Instance {

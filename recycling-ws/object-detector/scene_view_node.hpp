@@ -15,7 +15,7 @@
 //
 // Parameters (defaults): description_topic, joint_states_topic, map_topic "map", cloud_topic "camera/depth/color/points",
 //   surface_topic "point_cloud_reconstruction/surface", objects_topic "point_cloud_reconstruction/objects", scan_topic "scan",
-//   floor_topic "point_cloud_reconstruction/floor", show_mesh true (표면 메시 면), show_mesh_edges false (이음선 높이 색),
+//   floor_topic "point_cloud_reconstruction/floor", show_mesh true (표면 메시 면 · 카메라 색), show_mesh_height false (같은 면 · 바닥에서 높이 색), show_mesh_edges false (이음선 높이 색),
 //   show_surface_points false (표면 점), show_live true (지금 장 RGB), show_depth false (지금 장 깊이 색), show_markers true (3D 상자 · 종류),
 //   map_frame "map", base_frame "base_footprint", scan_frame "base_scan", max_range_m 3.0 (지금 장 · 시야), live_period 0.2 (s),
 //   scene_period 0.05 (s)
@@ -73,7 +73,7 @@ class SceneViewNode final : public srf_engine::Node {
   std::string urdf_dir_;
   std::string map_frame_, base_frame_, scan_frame_;
   srf_engine::Parameter<double> max_range_m_, live_period_;
-  srf_engine::Parameter<bool> show_mesh_, show_mesh_edges_, show_surface_points_, show_live_, show_depth_, show_markers_;
+  srf_engine::Parameter<bool> show_mesh_, show_mesh_height_, show_mesh_edges_, show_surface_points_, show_live_, show_depth_, show_markers_;
   srf_tf::Buffer tf_buffer_;
   std::unique_ptr<srf_tf::TransformListener> tf_listener_;
 
@@ -82,7 +82,8 @@ class SceneViewNode final : public srf_engine::Node {
   std::map<std::string, double> joints_;
   std::vector<float> scan_ranges_;
   std::vector<render::Instance> floor_;           // 2D 지도
-  std::optional<render::Instance> surface_mesh_;            // TSDF 표면 메시 (재구성 노드가 낸 것)
+  std::optional<render::Instance> surface_mesh_;            // TSDF 표면 메시 (재구성 노드가 낸 것, 카메라 색)
+  std::optional<render::Instance> surface_mesh_height_;     // 같은 메시, 바닥에서 높이 색
   std::shared_ptr<const render::PointSet> mesh_edges_;      // 그 이음선 (높이 색)
   std::shared_ptr<const render::PointSet> surface_points_;  // TSDF 표면 점 (비교용)
   std::shared_ptr<const render::PointSet> live_points_;     // 지금 들어온 한 장 (map 좌표, 픽셀 그대로)

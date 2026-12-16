@@ -93,6 +93,8 @@ class ObjectDetectorNode final : public srf_engine::Node {
             rate_rs_.responses ? rate_rs_.response_ms / static_cast<double>(rate_rs_.responses) : 0.0, rate_rs_.sent_bytes / 1024.0,
             rate_rs_.requests, rate_rs_.responses, rate_rs_.last_body};
   }
+  // 쓸 검출기 모델을 고른다 → 요청이 POST <서버>/detect/<name>, model.json detector.model 에 남긴다 (object_detector/model 서비스와 창 콤보가 부른다)
+  srf_engine::Json select_model(const std::string& name);
   // 창 오른쪽 패널: 마지막 컬러 영상 + 마지막 검출 (object_detector/seen JSON — bbox 0~1000)
   struct View {
     srf_engine::msgs::Image color;
