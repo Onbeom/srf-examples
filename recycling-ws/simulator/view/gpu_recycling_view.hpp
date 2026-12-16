@@ -84,6 +84,7 @@ class GpuRecyclingView final : public QOpenGLWidget, protected QOpenGLFunctions 
   std::string teleop_topic_;
 
   std::vector<render::Instance> instances_;
+  std::vector<SharedScene::Label> labels_;
   render::Lighting lighting_;
   render::Camera camera_;
 

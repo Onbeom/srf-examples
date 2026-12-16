@@ -5,11 +5,14 @@
 //   srf_recycling_ws_object_detector [--robot HOST:PORT] [--token TOKEN]
 //     --robot 기본: 환경 변수 SRF_ROBOT, 없으면 127.0.0.1:9000 (srf 명령과 같다)
 #include <QApplication>
+#include <QCheckBox>
 #include <QDockWidget>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QMainWindow>
+#include <QPainter>
+#include <QPixmap>
 #include <QStatusBar>
 #include <QTimer>
 
@@ -22,6 +25,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "object_detector_node.hpp"
@@ -129,6 +133,8 @@ int main(int argc, char** argv) {
       network);
   auto& node = *node_ptr;
   auto& reconstruction = *reconstruction_ptr;
+  // 표면은 점 대신 색 있는 메시로 (같은 프로세스 — 메시 메시지 타입이 아직 없다)
+  reconstruction.set_mesh_listener([&node](std::shared_ptr<const srf_point_cloud_reconstruction::TsdfMesh> mesh) { node.set_mesh(mesh); });
 
   QMainWindow window;
   window.setWindowTitle(QString("object-detector — 로봇 %1 이 본 세계 (TSDF · 물체)").arg(QString::fromStdString(robot)));
@@ -148,6 +154,29 @@ int main(int argc, char** argv) {
   auto* reset_button = new QPushButton("3D 재구성 (voxel) 초기화");
   QObject::connect(reset_button, &QPushButton::clicked, [&reconstruction] { reconstruction.reset(); });
   side_layout->addWidget(reset_button);
+  // 3D 화면 보기 토글
+  for (const auto& [label, parameter, on] : std::vector<std::tuple<const char*, const char*, bool>>{
+           {"RGB (카메라 지금 장 · 색 그대로)", "show_live", true},
+           {"Depth (카메라 지금 장 · 가까움 빨강 → 멂 파랑)", "show_depth", false},  // 그 장의 2 ~ 98 % 거리로 펼친다
+           {"3D 마커 (물체 상자 · 종류)", "show_markers", true},
+           {"메시 면 (카메라 색)", "show_mesh", true},
+           {"메시 이음선 (바닥에서 높이 색)", "show_mesh_edges", false},
+           {"표면 점 (메시 전 · 칸마다 점 하나)", "show_surface_points", false}}) {
+    auto* box = new QCheckBox(QString::fromUtf8(label));
+    box->setChecked(on);
+    const std::string name = parameter;
+    QObject::connect(box, &QCheckBox::toggled, [&node, name](bool checked) { node.set_parameter(name, checked); });
+    side_layout->addWidget(box);
+  }
+  // 손목 카메라 RGB 영상 + YOLO 가 찾은 상자 (object_detector/seen — 0~1000 좌표, OBB 면 네 꼭짓점)
+  auto* yolo_boxes = new QCheckBox("YOLO 상자 그리기");
+  yolo_boxes->setChecked(true);
+  side_layout->addWidget(yolo_boxes);
+  auto* video = new QLabel;
+  video->setMinimumSize(320, 180);
+  video->setAlignment(Qt::AlignCenter);
+  video->setStyleSheet("background:#111");
+  side_layout->addWidget(video);
   side_layout->addWidget(yolo, 1);
   dock->setWidget(side);
   window.addDockWidget(Qt::RightDockWidgetArea, dock);
@@ -173,19 +202,79 @@ int main(int argc, char** argv) {
     yolo->setMinimumWidth(240);
   });
   yolo_timer.start(500);
+  QTimer video_timer;
+  QObject::connect(&video_timer, &QTimer::timeout, video, [detector_ptr, video, yolo_boxes] {
+    const auto v = detector_ptr->view();
+    const auto& c = v.color;
+    QImage image;
+    if ((c.encoding == "rgb8" || c.encoding == "bgr8") && c.width > 0 && c.height > 0 && c.data.size() >= std::size_t{c.step} * c.height) {
+      image = QImage(c.data.data(), static_cast<int>(c.width), static_cast<int>(c.height), static_cast<int>(c.step), QImage::Format_RGB888).copy();
+      if (c.encoding == "bgr8") image = image.rgbSwapped();
+    } else if (!c.data.empty()) {
+      image.loadFromData(c.data.data(), static_cast<int>(c.data.size()));  // jpeg · png
+    }
+    if (image.isNull()) return;
+    if (yolo_boxes->isChecked() && !v.seen.empty()) {
+      QPainter painter(&image);
+      painter.setRenderHint(QPainter::Antialiasing);
+      QFont font = painter.font();
+      font.setPixelSize(std::max(12, image.height() / 22));
+      font.setBold(true);
+      painter.setFont(font);
+      const double sx = image.width() / 1000.0, sy = image.height() / 1000.0;
+      const auto seen = srf_engine::Json::parse(v.seen).value_or(srf_engine::Json::object());
+      if (seen["objects"].is_array())
+        for (const auto& o : seen["objects"].as_array()) {
+          const auto& b = o["bbox"];
+          if (!b.is_array() || b.as_array().size() < 4) continue;
+          const QRectF box(QPointF(b.as_array()[0].as_double() * sx, b.as_array()[1].as_double() * sy),
+                           QPointF(b.as_array()[2].as_double() * sx, b.as_array()[3].as_double() * sy));
+          painter.setPen(QPen(QColor(255, 210, 40), 2));
+          painter.setBrush(Qt::NoBrush);
+          if (o["polygon"].is_array() && o["polygon"].as_array().size() >= 3) {
+            QPolygonF polygon;
+            for (const auto& p : o["polygon"].as_array())
+              if (p.is_array() && p.as_array().size() >= 2) polygon << QPointF(p.as_array()[0].as_double() * sx, p.as_array()[1].as_double() * sy);
+            painter.drawPolygon(polygon);
+          } else {
+            painter.drawRect(box);
+          }
+          const QString text = QString::fromStdString(o["label"].as_string(o["category"].as_string()));
+          QRectF tag = QFontMetricsF(font).boundingRect(text).adjusted(-3, -1, 3, 1);
+          tag.moveBottomLeft(box.topLeft() - QPointF(0, 1));
+          if (tag.top() < 0) tag.moveTopLeft(box.topLeft() + QPointF(0, 1));  // 영상 위로 넘치면 상자 안쪽에
+          painter.fillRect(tag, QColor(0, 0, 0, 190));
+          painter.drawText(tag, Qt::AlignCenter, text);
+        }
+    }
+    video->setPixmap(QPixmap::fromImage(image).scaled(video->width(), video->height(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+  });
+  video_timer.start(100);
   QTimer status_timer;
-  QObject::connect(&status_timer, &QTimer::timeout, status, [&node, &reconstruction, status, &application] {
+  QObject::connect(&status_timer, &QTimer::timeout, status, [&node, &reconstruction, detector_ptr, status, &application] {
     if (g_stop.load()) application.quit();
+    {  // 3D 상자 위 종류 (형태 마커의 YOLO 표)
+      std::vector<srf_recycling_ws::sim::SharedScene::Label> labels;
+      for (const auto& l : detector_ptr->shape_labels())
+        labels.push_back({{l.pose.position.x, l.pose.position.y, l.pose.position.z + l.scale.z / 2.0 + 0.04}, l.klass});
+      node.set_labels(std::move(labels));
+    }
     const auto s = node.stats();
     const auto r = reconstruction.stats();
     const auto mark = [](bool on) { return on ? "O" : "-"; };
-    status->setText(QString("robot_description %1 · map %2 · 위치 (map→base_footprint) %3 · TSDF [%4] 블록 %5 · 표면 %6 · 물체 %7 · 쌓은 클라우드 %8")
+    const QString floor = QString(" · 바닥 칸 %1 (%2 ~ %3 cm)").arg(static_cast<qulonglong>(r.floor_cells))
+                              .arg(r.floor_lowest * 100, 0, 'f', 1).arg(r.floor_highest * 100, 0, 'f', 1) +
+                          (r.floor_fit ? QString(" · 바닥 보정 %1 cm %2° (못 찾은 장 %3)").arg(r.floor_fit_dz * 100, 0, 'f', 1)
+                                             .arg(r.floor_fit_tilt_deg, 0, 'f', 1).arg(static_cast<qulonglong>(r.floor_fit_misses))
+                                       : QString(" · 바닥 보정 꺼짐"));
+    status->setText(QString("robot_description %1 · map %2 · 위치 (map→base_footprint) %3 · TSDF [%4] 블록 %5 · 표면 %6 (삼각형 %9) · 물체 %7 · 쌓은 클라우드 %8")
                         .arg(mark(s.robot), mark(s.map), mark(s.pose))
                         .arg(QString::fromStdString(r.device.empty() ? "-" : r.device))
                         .arg(static_cast<qulonglong>(r.blocks))
                         .arg(static_cast<qulonglong>(r.surface))
                         .arg(static_cast<qulonglong>(r.objects))
-                        .arg(static_cast<qulonglong>(r.clouds)));
+                        .arg(static_cast<qulonglong>(r.clouds))
+                        .arg(static_cast<qulonglong>(r.mesh_triangles)) + floor);
   });
   status_timer.start(250);
   window.resize(1100, 760);
@@ -193,6 +282,7 @@ int main(int argc, char** argv) {
   std::printf("[object-detector] 로봇 %s 에 붙는다. Ctrl+C 또는 창을 닫으면 끝난다.\n", robot.c_str());
   std::fflush(stdout);
   const int code = application.exec();
+  reconstruction.set_mesh_listener(nullptr);  // 장면 노드가 먼저 사라져도 부르지 않게
   app.shutdown();
   return code;
 }

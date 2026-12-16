@@ -93,6 +93,28 @@ class ObjectDetectorNode final : public srf_engine::Node {
             rate_rs_.responses ? rate_rs_.response_ms / static_cast<double>(rate_rs_.responses) : 0.0, rate_rs_.sent_bytes / 1024.0,
             rate_rs_.requests, rate_rs_.responses, rate_rs_.last_body};
   }
+  // 창 오른쪽 패널: 마지막 컬러 영상 + 마지막 검출 (object_detector/seen JSON — bbox 0~1000)
+  struct View {
+    srf_engine::msgs::Image color;
+    std::string seen;
+  };
+  View view() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return {color_, seen_json_};
+  }
+  // 종류가 정해진 형태 마커 (YOLO 표) — 창이 3D 상자 위에 이름을 적는다
+  struct ShapeLabel {
+    srf_engine::msgs::Pose pose;
+    srf_engine::msgs::Vector3 scale;
+    std::string klass;
+  };
+  std::vector<ShapeLabel> shape_labels() {
+    std::lock_guard<std::mutex> lock(shape_class_mutex_);
+    std::vector<ShapeLabel> out;
+    for (const auto& [name, at] : shape_at_)
+      if (const auto it = shape_class_.find(name); it != shape_class_.end() && !it->second.empty()) out.push_back({at.first, at.second, it->second});
+    return out;
+  }
   std::string detect_url() {  // 창 오른쪽 패널도 읽는다
     std::lock_guard<std::mutex> lock(mutex_);
     return options_.detect_url;  // object_detector/model 이 바꾼다
@@ -151,6 +173,7 @@ class ObjectDetectorNode final : public srf_engine::Node {
   std::thread health_;                 // 3 s 마다 검출기 서버 /health → status "server"
   std::atomic<bool> closing_{false};
   std::string status_error_;           // mutex_
+  std::string seen_json_;              // 마지막으로 낸 object_detector/seen (mutex_)
   std::string server_ = "null";        // 마지막 /health 결과 JSON (mutex_)
   std::string servers_ = "{}";         // 고를 수 있는 검출기 서버마다 /health (mutex_) — 실행 옵션의 서버 · 이 PC · 고른 서버
   std::string default_base_;           // 실행 옵션 (SRF_RECYCLING_WS_DETECT_URL) 의 서버

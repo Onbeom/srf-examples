@@ -6,13 +6,17 @@
 //   joint_states                     관절값
 //   TF map → base_footprint          로봇이 믿는 자기 자리 (추정 위치 — 진실이 아니다)
 //   map (latched)                    2D 지도 → 바닥에 깐다
-//   camera/depth/color/points        지금 들어온 한 장 (픽셀 그대로) · 그 장이 실제로 덮은 시야 (점들의 방향 범위 · 거리 → 사각뿔)
-//   point_cloud_reconstruction/surface   TSDF 표면 (칸마다 점 하나)
-//   point_cloud_reconstruction/objects   바닥 위 물체 마커 → 노란 상자 + 빨간 긴 축
+//   camera/depth/color/points        지금 들어온 한 장 (RGB 그대로 · 또는 깊이 색) · 그 장이 실제로 덮은 시야 (점들의 방향 범위 · 거리 → 사각뿔)
+//   set_mesh (같은 프로세스)          TSDF 표면 메시 (꼭짓점마다 카메라 색) → 색 있는 면 · 이음선 (삼각형 모서리 점, 색 = 바닥에서 높이) — 따로 켜고 끈다
+//   point_cloud_reconstruction/surface   TSDF 표면 점 (칸마다 점 하나, 메시 전 모습) — 비교용, 기본 꺼짐
+//   point_cloud_reconstruction/objects   바닥 위 물체 마커 → 노란 상자 + 빨간 긴 축 · set_labels 의 글 (종류)
+//   point_cloud_reconstruction/floor     칸 (20 cm) 마다 잰 바닥 높이 → 이음선 높이 색의 기준 (파랑 꺼짐 · 초록 바닥 ±1 cm · 노랑 → 빨강 15 cm · 자홍 25 cm)
 //   scan                             화면의 라이다
 //
 // Parameters (defaults): description_topic, joint_states_topic, map_topic "map", cloud_topic "camera/depth/color/points",
 //   surface_topic "point_cloud_reconstruction/surface", objects_topic "point_cloud_reconstruction/objects", scan_topic "scan",
+//   floor_topic "point_cloud_reconstruction/floor", show_mesh true (표면 메시 면), show_mesh_edges false (이음선 높이 색),
+//   show_surface_points false (표면 점), show_live true (지금 장 RGB), show_depth false (지금 장 깊이 색), show_markers true (3D 상자 · 종류),
 //   map_frame "map", base_frame "base_footprint", scan_frame "base_scan", max_range_m 3.0 (지금 장 · 시야), live_period 0.2 (s),
 //   scene_period 0.05 (s)
 #include <cstdint>
@@ -26,6 +30,7 @@
 #include "render/scene_renderer.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
+#include "srf_point_cloud_reconstruction/tsdf_map.hpp"
 #include "srf_simulator/snapshot.hpp"
 #include "srf_tf/buffer.hpp"
 #include "srf_tf/tf_topics.hpp"
@@ -51,18 +56,24 @@ class SceneViewNode final : public srf_engine::Node {
   [[nodiscard]] SharedScene& scene() { return scene_; }
   [[nodiscard]] srf_simulator::SnapshotStore& snapshots() { return snapshots_; }
   [[nodiscard]] Stats stats() const;
+  // 재구성 노드의 표면 메시 (PointCloudReconstructionNode::set_mesh_listener — 아무 스레드에서)
+  void set_mesh(const std::shared_ptr<const srf_point_cloud_reconstruction::TsdfMesh>& mesh);
+  // 3D 상자 위에 적을 글 (map 좌표 — 물체 검출기의 종류) — 아무 스레드에서
+  void set_labels(std::vector<SharedScene::Label> labels);
 
  private:
   void on_robot_description(const srf_engine::msgs::String& message);
   void on_map(const srf_engine::msgs::OccupancyGrid& map);
   void on_cloud(const srf_engine::msgs::PointCloud2& cloud);
-  void on_surface(const srf_engine::msgs::PointCloud2& cloud);
   void on_objects(const srf_engine::msgs::MapMarkers& objects);
+  void on_floor(const srf_engine::msgs::MapMarkers& cells);
+  void on_surface(const srf_engine::msgs::PointCloud2& cloud);
   void update_scene();
 
   std::string urdf_dir_;
   std::string map_frame_, base_frame_, scan_frame_;
   srf_engine::Parameter<double> max_range_m_, live_period_;
+  srf_engine::Parameter<bool> show_mesh_, show_mesh_edges_, show_surface_points_, show_live_, show_depth_, show_markers_;
   srf_tf::Buffer tf_buffer_;
   std::unique_ptr<srf_tf::TransformListener> tf_listener_;
 
@@ -71,10 +82,16 @@ class SceneViewNode final : public srf_engine::Node {
   std::map<std::string, double> joints_;
   std::vector<float> scan_ranges_;
   std::vector<render::Instance> floor_;           // 2D 지도
-  std::shared_ptr<const render::PointSet> surface_points_;  // TSDF 표면 (재구성 노드가 낸 것)
+  std::optional<render::Instance> surface_mesh_;            // TSDF 표면 메시 (재구성 노드가 낸 것)
+  std::shared_ptr<const render::PointSet> mesh_edges_;      // 그 이음선 (높이 색)
+  std::shared_ptr<const render::PointSet> surface_points_;  // TSDF 표면 점 (비교용)
   std::shared_ptr<const render::PointSet> live_points_;     // 지금 들어온 한 장 (map 좌표, 픽셀 그대로)
+  std::shared_ptr<const render::PointSet> depth_points_;    // 같은 점, 깊이 색
   std::shared_ptr<const render::PointSet> fov_points_;      // 그 장이 덮은 시야 (사각뿔 모서리를 점으로)
   std::shared_ptr<const render::PointSet> object_points_;   // 바닥 위 물체 상자 (모서리를 점으로)
+  std::map<std::pair<int, int>, double> floor_z_;           // 재구성이 칸마다 잰 바닥 높이 (칸 번호 → z)
+  double floor_cell_ = 0.2;
+  std::vector<SharedScene::Label> labels_;                  // 3D 상자 위 글
   double last_live_ = -1.0;
   Stats stats_;
 
@@ -86,7 +103,7 @@ class SceneViewNode final : public srf_engine::Node {
   srf_engine::Subscription<srf_engine::msgs::JointState> joints_subscription_;
   srf_engine::Subscription<srf_engine::msgs::OccupancyGrid> map_subscription_;
   srf_engine::Subscription<srf_engine::msgs::PointCloud2> cloud_subscription_, surface_subscription_;
-  srf_engine::Subscription<srf_engine::msgs::MapMarkers> objects_subscription_;
+  srf_engine::Subscription<srf_engine::msgs::MapMarkers> objects_subscription_, floor_subscription_;
   srf_engine::Subscription<srf_engine::msgs::LaserScan> scan_subscription_;
 };
 

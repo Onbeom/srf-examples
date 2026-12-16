@@ -1004,7 +1004,12 @@ bool ObjectDetectorNode::look(std::string& error) {
     if (lock_on && o["track"].is_object() && std::to_string(o["track"]["id"].as_int(-1)) == *lock_on) o["locked"] = true;  // viz LOCK
     out["objects"].push(std::move(o));
   }
-  publish<srf_engine::msgs::String>("object_detector/seen", srf_engine::msgs::String{out.dump()});
+  std::string seen_text = out.dump();
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    seen_json_ = seen_text;
+  }
+  publish<srf_engine::msgs::String>("object_detector/seen", srf_engine::msgs::String{std::move(seen_text)});
   if (!marks.tracks.empty()) publish<srf_engine::msgs::String>("object_detector/tracks", srf_engine::msgs::String{marks.tracks}, srf_engine::QOS_LATCHED);
   // YOLO 트랙은 지도 마커 (item_* · box_*) 로 올리지 않는다 (사용자 2026-12-13): YOLO 는 집기 전에 무슨 물건인지 확인하는 데만 쓴다.
   //   물체 자리 · 모양은 깊이 형태 마커 (shape_*, shape_loop) 가 맡는다. 트랙 목록 (object_detector/tracks) · 화면 검출 (seen) 은 그대로 — 트래킹이 쓴다

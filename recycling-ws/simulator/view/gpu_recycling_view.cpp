@@ -448,6 +448,7 @@ void GpuRecyclingView::paintGL() {
   {
     std::lock_guard<std::mutex> lock(scene_.mutex);
     instances_ = scene_.instances;
+    labels_ = scene_.labels;
   }
   // 장면에서 빠진 형상 · 텍스처의 GPU 버퍼를 놓는다: 캐시만 붙들고 있으면 (use_count 1) 이제 아무도 안 쓴다.
   //   계속 새로 만드는 장면 (다시 놓은 물품, object-detector 의 복셀) 이 GPU 메모리를 끝없이 늘리지 않게. 놓은 뒤엔 주소가 재사용돼도 옛 버퍼가 나오지 않는다
@@ -551,6 +552,7 @@ void GpuRecyclingView::paintGL() {
       point_program_->release();
     }
   }
+  glDisable(GL_DEPTH_TEST);  // 아래 QPainter 2D 덧그림은 깊이와 상관없이
   painter.endNativePainting();
 
   // 라이다 (진실, 잡음 없음)
@@ -571,6 +573,27 @@ void GpuRecyclingView::paintGL() {
         continue;
       }
       painter.drawEllipse(QPointF(camera_.fx * p.x / p.z + camera_.cx, camera_.fy * p.y / p.z + camera_.cy), 2.0, 2.0);
+    }
+  }
+
+  // 3D 자리 글 (상자 종류): 검은 바탕에 노란 글
+  if (!labels_.empty()) {
+    const render::Pose optical_from_world = camera_.world_from_optical.inverse();
+    QFont font = painter.font();
+    font.setBold(true);
+    painter.setFont(font);
+    const QFontMetrics metrics(font);
+    for (const auto& label : labels_) {
+      const render::Vec3 p = optical_from_world.apply(label.at);
+      if (p.z < 0.05) continue;
+      const QString text = QString::fromStdString(label.text);
+      const QPointF at(camera_.fx * p.x / p.z + camera_.cx, camera_.fy * p.y / p.z + camera_.cy);
+      QRectF box = metrics.boundingRect(text);
+      box.adjust(-4, -2, 4, 2);
+      box.moveCenter(at);
+      painter.fillRect(box, QColor(0, 0, 0, 190));
+      painter.setPen(QColor(255, 210, 40));
+      painter.drawText(box, Qt::AlignCenter, text);
     }
   }
 
@@ -634,7 +657,7 @@ void GpuRecyclingView::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void GpuRecyclingView::wheelEvent(QWheelEvent* event) {
-  distance_ = std::clamp(distance_ * std::pow(0.999, event->angleDelta().y()), 0.3, 40.0);
+  distance_ = std::clamp(distance_ * std::pow(0.999, event->angleDelta().y()), 0.05, 40.0);  // 5 cm 까지 — object-detector 에서 1 cm 메시를 들여다본다
   update();
 }
 

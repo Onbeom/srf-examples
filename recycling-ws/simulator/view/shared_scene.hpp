@@ -16,6 +16,12 @@ struct SharedScene {
   // 진실 화면에서 사람이 장면을 고친다 (Ctrl+드래그). JSON 한 줄을 시뮬레이션 스레드로 넘긴다. 비어 있으면 편집 불가 (스크린샷 등)
   std::function<void(const std::string&)> edit;
   double next_wall = 0.0;  // 실시간 기준 — 배속과 무관하게 화면 갱신은 60Hz로 제한
+  // 3D 자리에 적는 글 (object-detector: 3D 상자의 종류) — GPU 화면만 그린다
+  struct Label {
+    render::Vec3 at;
+    std::string text;
+  };
+  std::vector<Label> labels;
 };
 
 }  // namespace srf_recycling_ws::sim

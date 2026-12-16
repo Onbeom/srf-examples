@@ -5,6 +5,8 @@
 #include <cstring>
 #include <exception>
 #include <optional>
+#include <map>
+#include <set>
 
 #include "srf_engine/math.hpp"
 #include "srf_engine/qos.hpp"
@@ -62,6 +64,74 @@ std::shared_ptr<render::PointSet> fov_from(const std::vector<std::array<float, 3
   return set;
 }
 
+// 색 (색상 h 0~360 도, 채도 · 밝기 1)
+std::array<std::uint8_t, 3> hue_color(double h) {
+  h = std::fmod(std::fmod(h, 360.0) + 360.0, 360.0) / 60.0;
+  const double x = 1.0 - std::abs(std::fmod(h, 2.0) - 1.0);
+  const int k = static_cast<int>(h);
+  const double r = k == 0 || k == 5 ? 1.0 : k == 1 ? x : k == 4 ? x : 0.0;
+  const double g = k == 0 ? x : k == 1 || k == 2 ? 1.0 : k == 3 ? x : 0.0;
+  const double b = k == 2 ? x : k == 3 || k == 4 ? 1.0 : k == 5 ? x : 0.0;
+  return {static_cast<std::uint8_t>(r * 255), static_cast<std::uint8_t>(g * 255), static_cast<std::uint8_t>(b * 255)};
+}
+
+// 바닥에서 높이 (m) → 색: 1 cm 넘게 꺼짐 파랑 · 바닥 ±1 cm 초록 · 15 cm 까지 초록 → 노랑 → 빨강 (캔 11 cm 는 주황) · 그 위 25 cm 까지 빨강 → 자홍
+std::array<std::uint8_t, 3> height_color(double h) {
+  if (h < -0.01) return {60, 120, 255};
+  if (h < 0.01) return {40, 220, 90};
+  if (h < 0.15) return hue_color(120.0 * (1.0 - (h - 0.01) / 0.14));
+  return hue_color(360.0 - 60.0 * std::min(1.0, (h - 0.15) / 0.10));
+}
+
+// TSDF 메시 → 그릴 면. 렌더러 메시는 색이 재질 하나라, 꼭짓점 색은 텍스처로: 삼각형마다 2x2 텍셀 (꼭짓점 0 · 1 · 2 와 1·2 사이 보정)
+//   에 UV 를 텍셀 가운데로 — 쌍선형이 삼각형 안에서 세 색을 섞는다. 삼각형은 블록 순서라 텍스처에서 이웃한 칸이 공간에서도 가깝다 (밉맵 번짐이 덜 보인다)
+std::optional<render::Instance> surface_instance(const srf_point_cloud_reconstruction::TsdfMesh& m) {
+  if (m.triangles.empty()) return std::nullopt;
+  const int count = static_cast<int>(m.triangles.size());
+  const int cols = std::max(1, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count)))));
+  const int rows = (count + cols - 1) / cols;
+  auto texture = std::make_shared<render::Texture>();
+  texture->width = cols * 2, texture->height = rows * 2;
+  texture->rgba.assign(static_cast<std::size_t>(texture->width) * static_cast<std::size_t>(texture->height) * 4, 255);
+  auto mesh = std::make_shared<render::Mesh>();
+  mesh->positions.reserve(m.triangles.size()), mesh->normals.reserve(m.triangles.size()), mesh->uvs.reserve(m.triangles.size());
+  const float tw = static_cast<float>(texture->width), th = static_cast<float>(texture->height);
+  for (int t = 0; t < count; ++t) {
+    const auto& tri = m.triangles[static_cast<std::size_t>(t)];
+    const int x = (t % cols) * 2, y = (t / cols) * 2;
+    const auto texel = [&](int dx, int dy, const std::array<int, 3>& c) {
+      std::uint8_t* px = &texture->rgba[(static_cast<std::size_t>(y + dy) * static_cast<std::size_t>(texture->width) + static_cast<std::size_t>(x + dx)) * 4];
+      for (int k = 0; k < 3; ++k) px[k] = static_cast<std::uint8_t>(std::clamp(c[static_cast<std::size_t>(k)], 0, 255));
+    };
+    const auto color = [&](int i) {
+      const auto& c = m.colors[tri[static_cast<std::size_t>(i)]];
+      return std::array<int, 3>{c[0], c[1], c[2]};
+    };
+    const auto c0 = color(0), c1 = color(1), c2 = color(2);
+    texel(0, 0, c0), texel(1, 0, c1), texel(0, 1, c2);
+    texel(1, 1, {c1[0] + c2[0] - c0[0], c1[1] + c2[1] - c0[1], c1[2] + c2[2] - c0[2]});  // 1·2 모서리 가운데가 (c1 + c2) / 2 가 되게
+    const auto p = [&](int i) {
+      const auto& v = m.positions[tri[static_cast<std::size_t>(i)]];
+      return render::F3{v[0], v[1], v[2]};
+    };
+    const auto n = [&](int i) {
+      const auto& v = m.normals[tri[static_cast<std::size_t>(i)]];
+      return render::F3{v[0], v[1], v[2]};
+    };
+    mesh->add({p(0), p(1), p(2)}, {n(0), n(1), n(2)},
+              {render::UV{(static_cast<float>(x) + 0.5F) / tw, (static_cast<float>(y) + 0.5F) / th},
+               render::UV{(static_cast<float>(x) + 1.5F) / tw, (static_cast<float>(y) + 0.5F) / th},
+               render::UV{(static_cast<float>(x) + 0.5F) / tw, (static_cast<float>(y) + 1.5F) / th}});
+  }
+  mesh->finish();
+  render::Instance instance;
+  instance.mesh = std::move(mesh);
+  instance.material.texture = std::move(texture);
+  instance.material.specular = 0.05F;
+  instance.material.emissive = 0.7F;  // 색은 카메라 RGB 그대로에 가깝게 (빛은 30 % 만 — 굴곡이 보일 만큼)
+  return instance;
+}
+
 // 3D 마커 (pose + scale) 의 상자 모서리 (노랑) 와 장축 (local x, 빨강 — 가운데를 지나) 을 점으로
 void add_marker_box(const srf_engine::msgs::MapMarker& m, render::PointSet& out) {
   const auto at = [&](double a, double b, double c) {
@@ -93,14 +163,21 @@ SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir,
   const auto positive = [](const double& v) { return v > 0.0; };
   max_range_m_ = declare_parameter<double>("max_range_m", 3.0, positive);
   live_period_ = declare_parameter<double>("live_period", 0.2, positive);
+  show_mesh_ = declare_parameter<bool>("show_mesh", true);
+  show_mesh_edges_ = declare_parameter<bool>("show_mesh_edges", false);
+  show_surface_points_ = declare_parameter<bool>("show_surface_points", false);
+  show_live_ = declare_parameter<bool>("show_live", true);
+  show_depth_ = declare_parameter<bool>("show_depth", false);
+  show_markers_ = declare_parameter<bool>("show_markers", true);
   const double scene_period = declare_parameter<double>("scene_period", 0.05, positive);
   const std::string description_topic = declare_parameter<std::string>("description_topic", srf_engine::ROBOT_DESCRIPTION_TOPIC_NAME);
   const std::string joint_states_topic = declare_parameter<std::string>("joint_states_topic", srf_engine::JOINT_STATES_TOPIC_NAME);
   const std::string map_topic = declare_parameter<std::string>("map_topic", "map");
   const std::string cloud_topic = declare_parameter<std::string>("cloud_topic", "camera/depth/color/points");
   const std::string scan_topic = declare_parameter<std::string>("scan_topic", "scan");
-  const std::string surface_topic = declare_parameter<std::string>("surface_topic", "point_cloud_reconstruction/surface");
   const std::string objects_topic = declare_parameter<std::string>("objects_topic", "point_cloud_reconstruction/objects");
+  const std::string floor_topic = declare_parameter<std::string>("floor_topic", "point_cloud_reconstruction/floor");
+  const std::string surface_topic = declare_parameter<std::string>("surface_topic", "point_cloud_reconstruction/surface");
   map_frame_ = declare_parameter<std::string>("map_frame", "map");
   base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint");
   scan_frame_ = declare_parameter<std::string>("scan_frame", "base_scan");
@@ -121,12 +198,13 @@ SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir,
     std::lock_guard<std::mutex> lock(mutex_);
     scan_ranges_ = m.ranges;
   }, srf_engine::QOS_SENSOR_DATA);
+  objects_subscription_ = subscribe<srf_engine::msgs::MapMarkers>(objects_topic, [this](const srf_engine::msgs::MapMarkers& m) { on_objects(m); });
   surface_subscription_ = subscribe<srf_engine::msgs::PointCloud2>(
       surface_topic, [this](const srf_engine::msgs::PointCloud2& m) { on_surface(m); }, srf_engine::QOS_SENSOR_DATA);
-  objects_subscription_ = subscribe<srf_engine::msgs::MapMarkers>(objects_topic, [this](const srf_engine::msgs::MapMarkers& m) { on_objects(m); });
+  floor_subscription_ = subscribe<srf_engine::msgs::MapMarkers>(floor_topic, [this](const srf_engine::msgs::MapMarkers& m) { on_floor(m); });
   scene_timer_ = create_timer(scene_period, [this] { update_scene(); });
-  logger().info("SceneViewNode: %s · %s · %s · %s · %s · %s · %s · tf %s→%s", description_topic.c_str(), joint_states_topic.c_str(),
-                map_topic.c_str(), cloud_topic.c_str(), surface_topic.c_str(), objects_topic.c_str(), scan_topic.c_str(), map_frame_.c_str(),
+  logger().info("SceneViewNode: %s · %s · %s · %s · %s · %s · tf %s→%s", description_topic.c_str(), joint_states_topic.c_str(),
+                map_topic.c_str(), cloud_topic.c_str(), objects_topic.c_str(), scan_topic.c_str(), map_frame_.c_str(),
                 base_frame_.c_str());
 }
 
@@ -196,17 +274,79 @@ void SceneViewNode::on_cloud(const srf_engine::msgs::PointCloud2& cloud) {
   auto live = std::make_shared<render::PointSet>();
   live->size = 0.004F;  // 픽셀 하나 (1 m 에서 약 2 mm 간격) 보다 조금 크게 — 빈틈 없이
   live->positions.reserve(points.size());
+  auto depth = std::make_shared<render::PointSet>();  // 같은 점을 카메라 깊이 색으로 (이 장의 2 ~ 98 % 거리를 가까움 빨강 → 멂 파랑)
+  depth->size = live->size;
+  double near = 0.2, far = max_range;
+  {
+    std::vector<float> z;
+    z.reserve(points.size());
+    for (const auto& p : points)
+      if (p[2] > 0.05F && p[2] < max_range) z.push_back(p[2]);
+    if (z.size() > 50) {
+      std::nth_element(z.begin(), z.begin() + static_cast<std::ptrdiff_t>(z.size() / 50), z.end());
+      near = z[z.size() / 50];
+      std::nth_element(z.begin(), z.begin() + static_cast<std::ptrdiff_t>(z.size() * 49 / 50), z.end());
+      far = std::max(near + 0.1, double{z[z.size() * 49 / 50]});
+    }
+  }
   for (std::size_t i = 0; i < points.size(); ++i) {
     const auto& p = points[i];
     if (double{p[0]} * p[0] + double{p[1]} * p[1] + double{p[2]} * p[2] > max_range * max_range) continue;
     const auto w = srf_engine::math::apply(map_from_camera, srf_engine::msgs::Vector3{p[0], p[1], p[2]});
     live->positions.push_back({static_cast<float>(w.x), static_cast<float>(w.y), static_cast<float>(w.z)});
     live->colors.push_back(colors[i]);
+    depth->colors.push_back(hue_color(240.0 * std::clamp((p[2] - near) / (far - near), 0.0, 1.0)));
   }
+  depth->positions = live->positions;
   auto fov = fov_from(points, map_from_camera, max_range);
   std::lock_guard<std::mutex> lock(mutex_);
   live_points_ = std::move(live);
+  depth_points_ = std::move(depth);
   fov_points_ = std::move(fov);
+}
+
+void SceneViewNode::set_mesh(const std::shared_ptr<const srf_point_cloud_reconstruction::TsdfMesh>& mesh) {
+  auto instance = mesh ? surface_instance(*mesh) : std::nullopt;
+  // 이음선 (삼각형 모서리): 면보다 법선 쪽으로 1.5 mm 띄워 (가려지지 않게). 모서리는 한 번씩, 1.5 mm 간격 점으로 (칸이 1 cm 라 선이 촘촘하다).
+  //   점 색 = 그 자리 바닥 (재구성이 칸마다 잰 바닥, 없으면 지도 바닥 0) 에서 높이 — 바닥 · 물체를 같은 메시가 감싸고 높이가 색으로 보인다
+  std::map<std::pair<int, int>, double> floor_z;
+  double cell = 0.2;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    floor_z = floor_z_, cell = floor_cell_;
+  }
+  const auto floor_at = [&](float x, float y) {
+    const auto it = floor_z.find({static_cast<int>(std::floor(x / cell)), static_cast<int>(std::floor(y / cell))});
+    return it == floor_z.end() ? 0.0 : it->second;
+  };
+  auto edges = std::make_shared<render::PointSet>();
+  edges->size = 0.0012F;
+  if (mesh) {
+    const auto lifted = [&](std::uint32_t i) {
+      const auto& p = mesh->positions[i];
+      const auto& n = mesh->normals[i];
+      return std::array<float, 3>{p[0] + n[0] * 0.0015F, p[1] + n[1] * 0.0015F, p[2] + n[2] * 0.0015F};
+    };
+    std::set<std::pair<std::uint32_t, std::uint32_t>> seen;
+    for (const auto& t : mesh->triangles)
+      for (int k = 0; k < 3; ++k) {
+        auto a = t[static_cast<std::size_t>(k)], b = t[static_cast<std::size_t>((k + 1) % 3)];
+        if (b < a) std::swap(a, b);
+        if (!seen.insert({a, b}).second) continue;
+        const auto pa = lifted(a), pb = lifted(b);
+        const float length = std::sqrt((pb[0] - pa[0]) * (pb[0] - pa[0]) + (pb[1] - pa[1]) * (pb[1] - pa[1]) + (pb[2] - pa[2]) * (pb[2] - pa[2]));
+        const int n = std::max(1, static_cast<int>(length / 0.0015F));
+        for (int s = 0; s <= n; ++s) {
+          const float u = static_cast<float>(s) / static_cast<float>(n);
+          edges->positions.push_back({pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u, pa[2] + (pb[2] - pa[2]) * u});
+          const auto& q = edges->positions.back();
+          edges->colors.push_back(height_color(q.z - floor_at(q.x, q.y)));
+        }
+      }
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
+  surface_mesh_ = std::move(instance);
+  mesh_edges_ = std::move(edges);
 }
 
 void SceneViewNode::on_surface(const srf_engine::msgs::PointCloud2& cloud) {
@@ -228,6 +368,20 @@ void SceneViewNode::on_objects(const srf_engine::msgs::MapMarkers& objects) {
   object_points_ = std::move(boxes);
 }
 
+void SceneViewNode::on_floor(const srf_engine::msgs::MapMarkers& cells) {
+  std::map<std::pair<int, int>, double> z;
+  const double size = !cells.markers.empty() && cells.markers.front().scale.x > 0.0 ? cells.markers.front().scale.x : 0.2;
+  for (const auto& m : cells.markers)
+    z[{static_cast<int>(std::floor(m.pose.position.x / size)), static_cast<int>(std::floor(m.pose.position.y / size))}] = m.pose.position.z;
+  std::lock_guard<std::mutex> lock(mutex_);
+  floor_z_ = std::move(z), floor_cell_ = size;
+}
+
+void SceneViewNode::set_labels(std::vector<SharedScene::Label> labels) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  labels_ = std::move(labels);
+}
+
 void SceneViewNode::update_scene() {
   std::optional<srf_engine::msgs::Transform> base;
   try {
@@ -240,17 +394,22 @@ void SceneViewNode::update_scene() {
   } catch (const std::exception&) {
   }
   std::vector<render::Instance> instances;
+  std::vector<SharedScene::Label> labels;
   auto snapshot = std::make_shared<srf_simulator::SimulatorSnapshot>();
   snapshot->time = now();
   {
     std::lock_guard<std::mutex> lock(mutex_);
     instances = floor_;
-    for (const auto& points : {surface_points_, live_points_, fov_points_, object_points_}) {
+    if (surface_mesh_ && show_mesh_.value()) instances.push_back(*surface_mesh_);
+    for (const auto& points : {show_mesh_edges_.value() ? mesh_edges_ : nullptr, show_surface_points_.value() ? surface_points_ : nullptr,
+                               show_live_.value() ? live_points_ : nullptr, show_depth_.value() ? depth_points_ : nullptr, fov_points_,
+                               show_markers_.value() ? object_points_ : nullptr}) {
       if (!points) continue;
       render::Instance instance;
       instance.points = points;
       instances.push_back(std::move(instance));
     }
+    labels = show_markers_.value() ? labels_ : std::vector<SharedScene::Label>{};
     stats_.pose = base.has_value();
     if (base) {
       const srf_engine::msgs::Pose2D pose{base->translation.x, base->translation.y, srf_engine::math::yaw_of(base->rotation)};
@@ -272,6 +431,7 @@ void SceneViewNode::update_scene() {
   snapshots_.set(std::move(snapshot));
   std::lock_guard<std::mutex> lock(scene_.mutex);
   scene_.instances = std::move(instances);
+  scene_.labels = std::move(labels);
 }
 
 }  // namespace srf_recycling_ws::sim
