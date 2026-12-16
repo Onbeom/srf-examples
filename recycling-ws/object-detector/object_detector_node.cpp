@@ -463,7 +463,8 @@ void ObjectDetectorNode::shape_loop() {
         if (frame.tcp && lifted && std::hypot(b.x - frame.tcp->x, b.y - frame.tcp->y, b.z - frame.tcp->z) < 0.10) why = "손에 든 것";
         else if (map && !detector::on_floor(*map, f.at.x, f.at.y)) why = "벽 속";
         // 한쪽만 보인 캔은 반원통이라 짧은 변이 3~4 cm 로 나온다 (8×4×13 cm, 2026-12-16 실기) — 길쭉해야 (긴 변 > 짧은 변 3 배) 판 조각
-        else if (f.scale.y < 0.04 && f.scale.x > 3.0 * f.scale.y) why = "얇음 (" + cm(f.scale.y) + " cm — 벽 · 칸막이 조각)";  // 칸막이 판은 실기 TSDF 에서 3 cm 로 잡혔다 (2026-12-16). 물품은 누워도 짧은 변 5 cm 넘는다
+        //   판 조각은 폭보다 훨씬 높다 (14×1×3 · 12×2×20) — 한쪽에서 본 누운 캔은 반원통이라 12×4×5 로 높이가 폭과 비슷해 판이 아니다 (콜라, 사용자 2026-12-16)
+        else if (f.scale.y < 0.04 && f.scale.x > 3.0 * f.scale.y && f.scale.z > 2.0 * f.scale.y) why = "얇음 (" + cm(f.scale.y) + " cm — 벽 · 칸막이 조각)";  // 칸막이 판은 실기 TSDF 에서 3 cm 로 잡혔다 (2026-12-16). 물품은 누워도 짧은 변 5 cm 넘는다
         else if (std::any_of(bins.begin(), bins.end(), [&](const auto& z) {  // 회수통 구역 + 8 cm (테두리 · 바깥 벽은 구역 밖에 걸친다)
                    const double yaw = srf_engine::math::yaw_of(z.pose.orientation), dx = f.at.x - z.pose.position.x, dy = f.at.y - z.pose.position.y;
                    return std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) <= z.size.x / 2.0 + 0.08 && std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) <= z.size.y / 2.0 + 0.08;
