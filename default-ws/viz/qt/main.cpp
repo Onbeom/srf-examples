@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
-  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai,diagnostics";
+  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai,diagnostics,apps";
   defaults.usage_extra = "[--moveit|--no-moveit]";
 
   srf_viz::qt::VizOptions options;
