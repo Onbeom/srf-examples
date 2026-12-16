@@ -921,3 +921,48 @@ properties:
         default: 0.25
         minimum: 0
         maximum: 3
+      toss_ratio:
+        type: number
+        default: 0.5
+        minimum: 0
+        maximum: 1
+        description: Chance of tossing from the bin approach (joint 3 back, then a fast swing over the bin centre holding the object, then open) instead of moving close and placing
+      toss_windup:
+        type: array
+        items: {type: number}
+        default: [-1.0, -1.2, 0.2]
+        description: Wind-up pose [joint2, joint3, joint4] (rad)
+      toss_swing:
+        type: array
+        items: {type: number}
+        default: [0.2, -0.6, 0.0]
+        description: Swing end pose [joint2, joint3, joint4] (rad); the gripper opens toss_release_s into the swing so the object flies
+      toss_speed:
+        type: number
+        default: 4.0
+        minimum: 0.1
+        maximum: 10
+      toss_max_joint_speed:
+        type: number
+        default: 1.2
+        minimum: 0.1
+        maximum: 5
+        description: moveit_planner max_joint_speed (rad/s) during the swing only, restored after (normally 0.35)
+      toss_max_joint_accel:
+        type: number
+        default: 6.0
+        minimum: 0.1
+        maximum: 50
+        description: moveit_planner max_joint_accel (rad/s²) during the swing only, restored after (normally 1.0)
+      toss_release_s:
+        type: number
+        default: 0.3
+        minimum: 0
+        maximum: 5
+        description: Seconds into the swing at which only the gripper opens (the mission mirrors MoveIt's arm command with the gripper set open, through joint_state_mux)
+      toss_check_s:
+        type: number
+        default: 4.0
+        minimum: 0
+        maximum: 10
+        description: After a toss, a new shape marker in front of the bin within this time means it missed

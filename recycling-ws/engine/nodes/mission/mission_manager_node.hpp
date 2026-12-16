@@ -283,6 +283,10 @@ class MissionManagerNode final : public srf_engine::Node {
                     std::optional<srf_engine::msgs::MapZone>* bin_out = nullptr);
   std::optional<srf_engine::msgs::MapZone> find_bin(const std::string& category);  // 그 종류 회수통 구역 (zone kind=bin)
   std::optional<srf_engine::msgs::Point> bin_front(const std::optional<srf_engine::msgs::MapZone>& bin);  // 통 앞면 (몸 기준) — 라이다, 가렸으면 구역 · TF
+  // approach (통 바로 앞) 에서 짧게 던져 넣는다: 3번 관절을 뒤로 젖혔다가 앞으로 휘두르며 그리퍼를 연다 (deliver.toss_*)
+  //   tried = false 면 던지지 않았다 (팔이 통 위에 안 닿는다 · 통 마커 없음) — 부른 쪽이 다가가 놓는다
+  bool toss_in_bin(Handle& handle, int generation, const std::string& category, const std::optional<srf_engine::msgs::MapZone>& bin, std::string& error,
+                   bool& tried);
   // 통 위로 팔을 뻗어 놓고 든 뒤 조금 물러난다 (deliver 의 3 단계 · 회수통에 place 스킬). front_at: 통 앞면 (몸 기준)
   bool put_in_bin(Handle& handle, int generation, const std::string& category, const std::optional<srf_engine::msgs::MapZone>& bin,
                   const srf_engine::msgs::Point& front_at, std::string& error);

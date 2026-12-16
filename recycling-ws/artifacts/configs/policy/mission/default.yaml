@@ -208,3 +208,11 @@ deliver:  # 회수통에 넣기
   inside_margin_m: 0.01
   backoff_m: 0.05  # 넣은 뒤 곧게 물러나기 — 턱에서 손만 뺀다 (나가는 건 진입점까지 경로 후진). 30 cm 는 bin_30 뒤 칸막이에 부딪혔다
   default_bin_height_m: 0.25
+  toss_ratio: 0.5  # 던져 넣기 확률 — approach (통 바로 앞) 에서 3번 관절을 젖혔다가 쥔 채 통 위로 빠르게 휘둘러 놓는다. 0 = 늘 다가가 놓기 (실기는 0 권장)
+  toss_windup: [-1.0, -1.2, 0.2]   # 젖힌 자세 [joint2, joint3, joint4] rad
+  toss_swing: [0.2, -0.6, 0.0]    # 휘두른 끝 [joint2, joint3, joint4] — 앞 위로 뻗기 (통 위까지 안 닿아도 도중에 놓아 날린다)
+  toss_speed: 4.0
+  toss_max_joint_speed: 1.2  # 휘두르는 동안만 moveit_planner 관절 속도 한계 (rad/s, 평소 0.35) — × toss_speed
+  toss_max_joint_accel: 6.0  # 휘두르는 동안만 관절 가속 한계 (rad/s², 평소 1.0)
+  toss_release_s: 0.3  # 휘두르기 시작 뒤 이만큼에서 그리퍼만 연다 (MoveIt 팔 궤적은 그대로)
+  toss_check_s: 4.0  # 던진 뒤 이만큼 보고 통 앞에 새 형태 마커가 생기면 밖에 떨어진 것

@@ -206,6 +206,18 @@ struct MissionPolicy {
     double inside_margin_m = 0.01;
     double backoff_m = 0.05;  // 넣은 뒤 몸 방향 그대로 물러나기 — 턱에서 손만 뺀다. 나가는 건 진입점까지 경로 후진 (30 cm 는 bin_30 뒤 칸막이에 부딪혔다, 사용자 2026-12-16)
     double default_bin_height_m = 0.25;
+    // 던져 넣기 (사용자 2026-12-16): approach (통 바로 앞) 에서 다가가지 않고 3번 관절을 뒤로 젖혔다가, 쥔 채 통 가운데 위로 빠르게 휘둘러 멈춘 뒤 놓는다.
+    //   휘두르는 도중에 놓지 않는 까닭: 그리퍼가 팔 궤적의 한 관절이라 궤적이 쥔 자리 (물체 표면) 에서 출발해 조이는 힘이 바로 풀려 먼저 놓쳤다 —
+    //   도중에 놓으려면 그리퍼 전용 컨트롤러가 따로 있어야 한다. toss_ratio: 그렇게 할 확률 (0 = 늘 다가가 놓기)
+    double toss_ratio = 0.5;
+    std::vector<double> toss_windup = {-1.0, -1.2, 0.2};   // 젖힌 자세 [joint2, joint3, joint4] rad: 위팔을 세우고 아래팔 (3번) 을 뒤로
+    std::vector<double> toss_swing = {0.2, -0.6, 0.0};     // 휘두른 끝 [joint2, joint3, joint4] rad: 앞 위로 뻗기 — 통 위까지 안 닿아도 도중에 놓아 날린다
+    double toss_speed = 4.0;                               // 휘두를 때 관절 속도 배수 (MoveIt 최대 4)
+    // 휘두르는 동안만 moveit_planner 의 관절 속도 · 가속 한계를 이 값으로 (서비스로 바꿨다 되돌린다). 평소 0.35 rad/s · 1.0 rad/s² 라
+    //   배수 4 로도 1.4 rad/s 뿐이었다 — 던지기에 못 미쳤다 (사용자 "더 빠르게 던지던가"). 1.2 × 4 = 4.8 rad/s (모터 한계)
+    double toss_max_joint_speed = 1.2, toss_max_joint_accel = 6.0;
+    double toss_check_s = 4.0;                             // 놓은 뒤 이만큼 보고 통 앞에 새 형태 마커가 생기면 밖에 떨어진 것
+    double toss_release_s = 0.3;                           // 휘두르기 시작 뒤 이만큼에서 그리퍼만 연다 (MoveIt 팔 명령은 그대로 따라 내며 그리퍼 값만 열림으로, joint_state_mux 미션 50)
   } deliver;
 };
 
@@ -393,6 +405,14 @@ void visit_policy(P& p, F&& f) {
   f("deliver.inside_margin_m", p.deliver.inside_margin_m);
   f("deliver.backoff_m", p.deliver.backoff_m);
   f("deliver.default_bin_height_m", p.deliver.default_bin_height_m);
+  f("deliver.toss_ratio", p.deliver.toss_ratio);
+  f("deliver.toss_windup", p.deliver.toss_windup);
+  f("deliver.toss_swing", p.deliver.toss_swing);
+  f("deliver.toss_speed", p.deliver.toss_speed);
+  f("deliver.toss_max_joint_speed", p.deliver.toss_max_joint_speed);
+  f("deliver.toss_max_joint_accel", p.deliver.toss_max_joint_accel);
+  f("deliver.toss_check_s", p.deliver.toss_check_s);
+  f("deliver.toss_release_s", p.deliver.toss_release_s);
 }
 
 struct PolicyLoad {
