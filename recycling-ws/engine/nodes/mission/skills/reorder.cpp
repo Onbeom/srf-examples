@@ -84,6 +84,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_reorder_depth(Handle& han
     s.off = s.standing ? 0.0 : std::remainder(s.axis - std::atan2(s.p.y, s.p.x + kArmYawX), kPi);  // 접근 (depth) 과 같은 기준
     return s;
   };
+  bool closed_in = false;  // 끌 자리가 멀어 한 번 다가갔다
   for (int i = 0; i < 6 && alive(handle, generation); ++i) {
     const auto s = see();
     if (!s) return {"failed", "lock on 한 형태 마커가 없어졌다"};
@@ -163,6 +164,16 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_reorder_depth(Handle& han
         pull = std::make_tuple(from, to, label);
         break;
       }
+    }
+    if (!pull && !closed_in && s->p.x > 0.20) {  // 멀어 (몸 앞 23 ~ 28 cm) 물체 뒤에 팔이 안 닿는다 — 몸 앞 18 cm 까지 곧게 다가가 한 번 더 (seed 7, 2026-12-16)
+      closed_in = true;
+      logger().info("MissionManager: [재정렬] 몸 앞 %.0f cm — 끌 자리에 팔이 안 닿아 18 cm 까지 다가간다", s->p.x * 100);
+      for (int k2 = 0; alive(handle, generation) && k2 < static_cast<int>((s->p.x - 0.18) / 0.006); ++k2) {  // 0.06 m/s × 0.1 s
+        base(0.06);
+        sim_sleep(0.1);
+      }
+      base(0.0);
+      continue;
     }
     if (!pull) {
       result["tries"] = tries;

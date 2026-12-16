@@ -87,8 +87,9 @@ void add_marker_box(const srf_engine::msgs::MapMarker& m, render::PointSet& out)
 
 }  // namespace
 
-SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir, std::string name)
-    : Node(context, std::move(name)), urdf_dir_(std::move(urdf_dir)) {
+SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir, std::string name,
+                             std::map<std::string, srf_engine::ParamValue> parameters)
+    : Node(context, std::move(name), std::move(parameters)), urdf_dir_(std::move(urdf_dir)) {
   const auto positive = [](const double& v) { return v > 0.0; };
   max_range_m_ = declare_parameter<double>("max_range_m", 3.0, positive);
   live_period_ = declare_parameter<double>("live_period", 0.2, positive);

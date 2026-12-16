@@ -42,7 +42,8 @@ class SceneViewNode final : public srf_engine::Node {
   };
 
   // urdf_dir: package:// 메시를 찾는 이 PC 의 URDF 폴더 (<패키지>/urdf)
-  SceneViewNode(srf_engine::Context& context, std::string urdf_dir, std::string name = "scene_view");
+  SceneViewNode(srf_engine::Context& context, std::string urdf_dir, std::string name = "scene_view",
+                std::map<std::string, srf_engine::ParamValue> parameters = {});
   SceneViewNode(const SceneViewNode&) = delete;
   SceneViewNode& operator=(const SceneViewNode&) = delete;
 

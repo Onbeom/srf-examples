@@ -254,9 +254,10 @@ class MissionManagerNode final : public srf_engine::Node {
               const srf_engine::msgs::Point* aim = nullptr, std::optional<double> axis = std::nullopt, std::optional<double> heading = std::nullopt);  // 갇히면 뒤로 빼고 다시 (2번)
   void back_out(Handle& handle, int generation, double meters);
   void settle(Handle& handle, int generation, const srf_engine::msgs::Pose2D& goal);
-  void set_reversing(bool on);  // controller_server 의 FollowPath.allow_reversing (켜면 use_rotate_to_heading 끔) — set_parameters_atomically  // nav2 도착 뒤 설 자리까지 곧게 마저 (돌기 → 직진 → 방향 맞추기)
   std::optional<srf_engine::msgs::Pose2D> last_entry_;  // 마지막 drive 의 (마지막 목표) 원 위 진입점
   std::optional<srf_engine::msgs::Pose2D> exit_via_;    // 회수통 approach 에 들어간 진입점 — 다음 drive 가 먼저 지나 나간다 (한 번)
+  bool bin_stand_ = false;
+  std::optional<srf_engine::msgs::Point> bin_turn_at_;  // 회수통 앞에서 통 쪽으로 돈 자리 (map) — 앞면까지 붙은 뒤 나갈 때 여기까지 곧게 물러나 돈다  // 회수통 approach 로 가는 drive — stand_point 원이 50 cm
   std::optional<srf_engine::msgs::Pose2D> last_stand_;  // 마지막 drive 의 설 자리 (stand_point)
   // 갈 곳 둘레 30 cm 원 위 설 자리 (갈 곳을 바라본다) — 원 · 고른 자리를 지도 마커로도.
   //   axis 가 있으면 (누운 물체의 장축) 1 순위: 장축 두 끝 중 지금 자리에서 가까운 곳 (몸 사각형이 다 빈 칸이면), 아니면 다른 끝.
@@ -271,6 +272,7 @@ class MissionManagerNode final : public srf_engine::Node {
   std::optional<Target> visible_target();                  // 로봇 둘레 (kSeeRange) 에 찾는 물체가 있으면
   std::optional<Target> refresh(const Target& t, double radius = 0.15);
   std::optional<bool> holding(std::string& why);  // 쥐고 있나: 전류 (있으면) · 그리퍼 위치. 모르면 nullopt (끝까지 닫혔는데 전류가 없다)
+  bool crowded(double radius);  // 몸 (base_link) 둘레 radius 안에 지도 벽 · 라이다 점 (상자) 이 있나 — 제자리에서 돌면 몸 뒤 모서리가 0.24 m 원을 쓴다
   bool still_on_floor(const std::string& category, const srf_engine::msgs::Point& spot);  // 그 자리 (map, floor_match_m) 트랙이 집은 뒤에 다시 보였나 (object_detector/tracks)          // 같은 이름 마커의 새 자리 (없으면 nullopt)
   // tcp (base_link) 가 heights 높이마다 팔이 닿게: 안 닿으면 몸을 앞뒤로 (15 cm 까지) 옮기고 tcp 를 다시 잰다
   bool fit_reach(Handle& handle, int generation, srf_engine::msgs::Point& tcp, const std::vector<double>& heights, std::string& error);

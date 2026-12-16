@@ -96,13 +96,30 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
           const auto it = std::find_if(m.properties.begin(), m.properties.end(), [&](const auto& kv) { return kv.key == key; });
           return it == m.properties.end() ? std::string() : it->value;
         };
-        if (const auto klass = prop("class"); !klass.empty() && !wanted.count(klass)) continue;  // 상자 · 이미 넣은 종류 (YOLO 표)
-        if (sure && (prop("class").empty() || std::atoi(prop("seen").c_str()) < 5 || std::atoi(prop("views").c_str()) < 2)) continue;  // 종류 (YOLO) 까지 나온 것만
+        // YOLO 종류가 붙은 것만 — 실기 재구성은 바닥 · 벽 조각도 형태로 내서, 종류 없는 것에 다가가 집었다 (사용자 2026-12-16)
+        if (const auto klass = prop("class"); klass.empty() || !wanted.count(klass)) continue;  // 종류 없음 · 상자 · 이미 넣은 종류 (YOLO 표)
+        // 18 cm 넘게 높으면 상자다 — 물품은 서 있어도 15 cm 안이다. YOLO 표가 모이기 전 21 cm 상자를 물품으로 보고 22 cm 까지 다가가 다섯 번 부딪혔다 (seed 7, 2026-12-16)
+        if (m.scale.z > 0.18) continue;
+        if (sure && (std::atoi(prop("seen").c_str()) < 5 || std::atoi(prop("views").c_str()) < 2)) continue;  // 종류 (YOLO) 까지 나온 것만
         const auto d = [&](const srf_engine::msgs::MapMarker& k) { return std::hypot(k.pose.position.x - pos.x, k.pose.position.y - pos.y); };
         if (!target || d(m) < d(*target)) target = m;
       }
       return target;
     };
+    {  // 탐색 자리마다 제자리에서 한 바퀴 (90° × 4) 둘러본다 — 재구성 (TSDF) 은 본 것을 잊지 않는다. 재구성이 물체를 내는 거리는 0.8 m 쯤이라
+      //   보는 방향만 보고 떠나면 둘레를 놓쳤다: search_11 은 동쪽을 봐 0.47 m 북쪽 페트를 끝내 못 봤다 (seed 7, 2026-12-16)
+      set_phase("둘러보기", spot);
+      if (crowded(0.26)) logger().info("MissionManager: [둘러보기] %s — 몸 둘레 0.26 m 안에 벽 · 상자라 돌지 않는다", spot.c_str());
+      else {
+      // 주행 자세 (cruise) 는 발밑을 내려다봐 재구성이 0.8 m 밖 물체를 못 낸다 (시뮬, 2026-12-16) — 손목만 0.35 rad 들어 멀리 본다
+      if (const ArmPose* p = find_pose(poses_, "cruise"))
+        (void)arm_pose(handle, generation, {p->joints[0], p->joints[1], p->joints[2], p->joints[3] - 0.35}, "", ignore);
+      for (int q = 0; q < 4 && alive(handle, generation); ++q) {
+        (void)turn(handle, generation, 1.5707963267948966, pol_.search.body_turn_speed);
+        sim_sleep(0.6);  // 선 채로 몇 장 더 쌓는다 (integrate_period 0.2 s)
+      }
+      }
+    }
     {  // 이 탐색 지점은 한 번 — 선 자리에서 2 초까지 본다 (형태 마커는 PC 검출기가 늘 낸다) (팔 훑기 없이, 사용자 2026-12-15). 대상이 찍히면 바로 간다
       set_phase("보기", spot);
       for (int i = 0; i < 20 && alive(handle, generation) && !pick_target(true); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));

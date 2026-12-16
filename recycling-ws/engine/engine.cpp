@@ -353,8 +353,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"footprint", footprint},
           // 막힌 띠는 footprint inscribed(0.069) 뿐 (좁은 통로도 지난다). 최소값으로 (사용자 지시 2026-12-09, local 과 같게)
           //   주의: 2026-12-07 에 0.25 · 4.0 으로 키웠던 까닭 — 0.1 이면 경로가 벽에 붙어 제자리 회전 때 몸 뒤 모서리 (반경 0.24 m) 가 벽 끝 기둥에 닿았다
-          {"inflation_radius", 0.1},
-          {"cost_scaling_factor", 1.0}});
+          // 다시 0.25 · 3.0 (사용자 2026-12-16): 0.1 이면 벽 10 cm 밖은 비용 0 이라 planner 가 벽에 붙은 길을 냈다 (칸막이 끝 · 벽 옆 페트에 바퀴를 긁었다).
+          //   막힌 띠는 그대로 inscribed (0.069) 라 좁은 통로도 지난다 — 넓은 곳에서만 가운데로
+          {"inflation_radius", 0.25},
+          {"cost_scaling_factor", 3.0}});
   local_costmap_ = std::make_unique<srf_nav::CostmapNode>(
       context_, "local_costmap",
       std::map<std::string, srf_engine::ParamValue>{

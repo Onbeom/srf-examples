@@ -92,7 +92,7 @@
     "gripper_mask": true,
     "floor_fit": true,
     "_floor_fit": "true = 장마다 깊이로 바닥 평면 (RANSAC) 을 맞춰 카메라 자세 (기울기 · 롤 5° · 높이 4 cm 까지) 를 고친다 — 실기 카메라가 모델과 1 ~ 1.4° 달라 바닥 한쪽이 2 ~ 3 cm 떠 물체로 잡혔다 (사용자 2026-12-14)",
-    "require_yolo": false,
+    "require_yolo": true,
     "_require_yolo": "true = YOLO 검출 (물품 · 상자) 가 한 번이라도 그 형태 마커 바닥 상자 (3 cm 여유) 에 겹쳐야 마커로 낸다 (분리수거가 YOLO 를 처음부터 켠다) — 바닥 잡음 · 벽 조각이 안 나온다. YOLO 가 못 본 진짜 물체도 안 나온다. 실기 true (사용자 2026-12-14)",
     "merge_overlap": true,
     "_merge_overlap": "1) 겹친 마커를 하나로 합친다 (true) / 따로 둔다 (false) — 상자가 겹치거나 모은 점이 3 칸 넘게 겹치고 높이가 두 배 안일 때. 2) 그 다음 크기로 거른다: min_footprint_m ~ max_footprint_m (긴 변) · min_height_m · min_seen 밖이면 마커로 안 낸다 (max_footprint_m 은 장마다 덩어리에도 — 벽)",

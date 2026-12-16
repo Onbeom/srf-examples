@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--batch", type=int, default=-1, help="-1: CUDA 에서 GPU 메모리에 맞춰 자동 (기본 풀파워). MPS · CPU 는 자동이 없어 16")
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 8, help="데이터 로더 프로세스 (기본 코어 전부)")
+    parser.add_argument("--resume", action="store_true", help="--model 에 준 last.pt 의 학습을 끊긴 epoch 부터 그대로 이어 간다 (다른 값은 last.pt 것을 쓴다)")
     parser.add_argument("--fraction", type=float, default=1.0, help="train 일부만 (빠른 확인용)")
     args = parser.parse_args()
     project = ROOT / "artifacts/ml/yolo-obb/runs"
@@ -34,8 +35,11 @@ def main():
         args.batch = 16
     print(f"[yolo-obb] device {device} · batch {args.batch}", flush=True)
     model = YOLO(args.model)
-    model.train(data=str(args.data), epochs=args.epochs, batch=args.batch, imgsz=args.imgsz, workers=args.workers, device=device,
-                project=str(project), name=args.name, exist_ok=True, fliplr=0.0, fraction=args.fraction, patience=10)
+    if args.resume:
+        model.train(resume=True)
+    else:
+        model.train(data=str(args.data), epochs=args.epochs, batch=args.batch, imgsz=args.imgsz, workers=args.workers, device=device,
+                    project=str(project), name=args.name, exist_ok=True, fliplr=0.0, fraction=args.fraction, patience=10)
     best = YOLO(str(project / args.name / "weights/best.pt"))
     metrics = best.val(data=str(args.data), split="test", imgsz=args.imgsz, batch=args.batch if args.batch > 0 else 32, project=str(project), name=args.name + "_test", exist_ok=True)
     print(f"[yolo-obb] test mAP50 {metrics.box.map50:.3f} · mAP50-95 {metrics.box.map:.3f}", flush=True)

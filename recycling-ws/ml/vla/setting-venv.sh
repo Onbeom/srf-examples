@@ -6,6 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v uv >/dev/null || { echo "uv 가 없다: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2; exit 1; }
 uv venv ml/vla/.venv --python 3.12
-uv pip install --python ml/vla/.venv/bin/python "lerobot[smolvla]==0.7.0" "torch==2.15.0" "torchvision==0.29.2" \
+uv pip install --python ml/vla/.venv/bin/python "lerobot[smolvla,dataset]==0.7.0" "torch==2.15.0" "torchvision==0.29.2" \
   --extra-index-url https://download.pytorch.org/whl/cu128 --index-strategy unsafe-best-match
 ml/vla/.venv/bin/python -c "import torch, lerobot; print('[vla venv] torch', torch.__version__, 'cuda', torch.cuda.is_available(), 'lerobot', lerobot.__version__)"

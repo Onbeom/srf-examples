@@ -841,6 +841,44 @@ MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generati
       error.clear();
       continue;
     }
+    // 경로가 벽 끝을 스쳐 두 번 걸렸다: 벽에서 0.25 m 넘게 떨어진 우회점 (몸 둘레 0.25~0.45 m, 설 자리에 가장 가까운 곳) 을 먼저 거친다
+    if (error.find("벽 모서리") != std::string::npos && last_stand_) {
+      std::optional<srf_engine::msgs::Pose2D> via;
+      try {
+        const auto t = tf_buffer_.lookup_transform("map", "base_link").transform.translation;
+        const double gx = last_stand_->x, gy = last_stand_->y;
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto clear = [&](double x, double y, double r) {
+          for (double dx = -r; dx <= r + 1e-9; dx += 0.04)
+            for (double dy = -r; dy <= r + 1e-9; dy += 0.04)
+              if (std::hypot(dx, dy) <= r && !map_cells::on_floor(*map_, x + dx, y + dy)) return false;
+          return true;
+        };
+        double best = 1e9;
+        for (double r = 0.25; map_ && r <= 0.451; r += 0.10)
+          for (int k = 0; k < 24; ++k) {
+            const double a = k * kPi / 12.0, x = t.x + r * std::cos(a), y = t.y + r * std::sin(a);
+            if (const double g = std::hypot(gx - x, gy - y); g >= best || !clear(x, y, 0.25)) continue;
+            bool line = true;  // 가는 곧은 길도 몸 반폭 (0.13 m) 만큼 비었나
+            for (double s = 0.05; line && s < r; s += 0.05) line = clear(t.x + s * std::cos(a), t.y + s * std::sin(a), 0.13);
+            if (line) best = std::hypot(gx - x, gy - y), via = srf_engine::msgs::Pose2D{x, y, std::atan2(gy - y, gx - x)};
+          }
+      } catch (const std::exception&) {
+      }
+      if (!via) return d;
+      logger().warn("MissionManager: [주행] %s → 벽에서 먼 우회점 (%.2f, %.2f) 을 거쳐 다시 (%d번째)", error.c_str(), via->x, via->y, attempt + 1);
+      CellPlan out;
+      out.waypoints.push_back(*via);
+      out.names.push_back("우회점");
+      const auto leg = through_->send_goal(through_poses_goal(out, srf_engine::msgs::Header{now(), "map"}));
+      while (leg->accepted() && leg->result(0.1).status == srf_engine::GoalStatus::Accepted)
+        if (!alive(handle, generation)) {
+          (void)leg->cancel();
+          return Drive::Stopped;
+        }
+      error.clear();
+      continue;
+    }
     if (error.find("움직이지 못했다") == std::string::npos) return d;
     double rear = 10.0;
     {
@@ -865,7 +903,8 @@ MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generati
 std::optional<srf_engine::msgs::Pose2D> MissionManagerNode::stand_point(const srf_engine::msgs::Point& target, const std::string& label, std::optional<double> axis, std::optional<double> heading) {
   // 갈 곳 (search · 물체 · 회수통 approach) 둘레 kStandRadius 원 위를 5° 씩 (72 곳): 그 자리에 갈 곳을 바라보게 로봇 몸 (Nav2 footprint 사각형) 을 돌려 놓고
   //   그 안 지도 칸 중 빈 칸 (회색) 비율이 가장 큰 곳들 중 지금 자리에서 가장 가까운 곳 (사용자 2026-12-15 — cell · gate 대신, 로봇이 들어가야 하니 몸 크기로)
-  constexpr double kStandRadius = 0.30, kStep = 5.0 * kPi / 180.0, kTie = 0.02;
+  const double kStandRadius = bin_stand_ ? 0.50 : 0.30;  // 회수통 approach 는 50 cm — 진입점에서 곧게 길게 들어가 되감을 길이 남는다 (30 cm 는 16 cm 만 남았다, 사용자 2026-12-16)
+  constexpr double kStep = 5.0 * kPi / 180.0, kTie = 0.02;
   constexpr double kFront = 0.069, kBack = -0.197, kSide = 0.133;  // engine.cpp 의 Nav2 footprint (base_footprint 기준) 와 같다
   std::optional<srf_engine::msgs::OccupancyGrid> map;
   {
@@ -985,34 +1024,30 @@ MissionManagerNode::Drive MissionManagerNode::drive_once(Handle& handle, int gen
   //   원 위 설 자리는 경유지 (웨이포인트) 일 뿐이다 — 서는 곳 (회수통 approach · 탐색 자리 · goto) 이면 진짜 목적지 (goal) 는 찍은 그 지점이다 (navigate_through_poses 의 마지막 자세, 사용자 2026-12-16).
   //   물체 (aim 이 있다) 는 그 자리에 들어갈 수 없으니 원 위 설 자리가 마지막이다
   std::optional<CellPlan> plan = CellPlan{};
-  if (exit_via_) {  // 회수통 approach 에서 나간다: 진입점까지 따로 — controller 후진을 켜고 (allow_reversing) 경로를 따라 후진으로 빠져나온 뒤 끈다
-    //   (사용자 2026-12-16: 칸 안에서 돌면 벽에 걸렸다. 켜 둔 채 다니면 갈 곳이 뒤일 때마다 후진해 벽에 걸렸다)
+  if (exit_via_) {  // 회수통 approach 에서 나간다: 들어온 차례를 거꾸로 밟아 진입점 (50 cm 원 위) 까지 — 거기서부터 보통 주행 (사용자 2026-12-16 —
+    //   경로 계획 후진은 칸막이에 "뒤 경로가 벽에 닿는다" 로 거부되거나 너무 많이 후진했다)
     const auto via = *exit_via_;
     exit_via_.reset();
-    logger().info("MissionManager: [주행] 회수통에서 나간다 — 진입점 (%.2f, %.2f) 까지 경로를 따라 후진", via.x, via.y);
-    try {  // 먼저 들어올 때 방향 (진입점 → approach) 으로 돌아 진입점이 바로 등 뒤에 오게 — 회수통을 보고 선 채면 진입점이 옆이라 (bin_30)
-      //   후진이 아니라 앞으로 원호를 그려 엉덩이가 옆 칸막이에 부딪혔다 (사용자 2026-12-16). 이 자리는 들어올 때도 제자리에서 돈 곳이다
+    logger().info("MissionManager: [주행] 회수통에서 나간다 — 돈 자리까지 물러나 들어온 방향으로 서고 진입점 (%.2f, %.2f) 까지 곧게 물러난다", via.x, via.y);
+    // 들어온 차례를 거꾸로: 통 앞면에서 통 쪽으로 돈 자리까지 곧게 물러나고 (앞면 앞에서 돌다 옆 칸막이 wall30 에 부딪혔다) →
+    //   들어온 방향 (진입점 → approach) 으로 되돌아 서고 (돈 채 물러나 뒤 칸막이 wall28 에 부딪혔다) → 진입점까지 곧게 물러난다
+    if (bin_turn_at_) try {
+        const auto e = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), *bin_turn_at_);
+        if (e.x < -0.02) back_out(handle, generation, std::min(-e.x, 0.30));
+      } catch (const std::exception&) {
+      }
+    bin_turn_at_.reset();
+    try {
       const double yaw = srf_engine::math::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
-      if (const double left = std::remainder(via.theta - yaw, 2 * kPi); std::abs(left) > 0.05 && !turn(handle, generation, left, 0.5) && !alive(handle, generation))
-        return Drive::Stopped;
+      if (const double left = std::remainder(via.theta - yaw, 2 * kPi); std::abs(left) > 0.05) (void)turn(handle, generation, left, 0.5);
     } catch (const std::exception&) {
     }
-    set_reversing(true);
-    struct Restore {
-      MissionManagerNode& self;
-      ~Restore() { self.set_reversing(false); }
-    } restore{*this};
-    CellPlan out;
-    out.waypoints.push_back(via);
-    out.names.push_back("나가는 진입점");
-    const auto leg = through_->send_goal(through_poses_goal(out, srf_engine::msgs::Header{now(), "map"}));
-    while (leg->accepted() && leg->result(0.1).status == srf_engine::GoalStatus::Accepted)
-      if (!alive(handle, generation)) {
-        (void)leg->cancel();
-        return Drive::Stopped;
-      }
-    // nav2 는 도착 허용 (20 cm) 안에서 선다 — 진입점까지 곧게 마저 물러난다 (회수통 바로 앞에서 돌다 칸 벽에 부딪혔다, 사용자 2026-12-16)
-    settle(handle, generation, via);
+    // 들어온 방향으로 선 뒤에는 진입점까지 그 곧은 길 (들어온 길) 로 끝까지 물러난다 — 15 cm 만 물러나 칸 안 (y 0.65) 에서 nav 가 돌다 걸렸다 (seed 11, 2026-12-16)
+    try {
+      const auto e = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), srf_engine::msgs::Point{via.x, via.y, 0.0});
+      if (e.x < -0.02) back_out(handle, generation, std::min(-e.x, 0.60));
+    } catch (const std::exception&) {
+    }
     if (!alive(handle, generation)) return Drive::Stopped;
   }
   for (std::size_t i = 0; i < goals.size(); ++i) {
@@ -1041,6 +1076,7 @@ MissionManagerNode::Drive MissionManagerNode::drive_once(Handle& handle, int gen
   double stall_since = now();
   int stall_pushes = 0;  // 못 움직이고 선 채 앞 물체를 팔로 민 횟수 (교착 — 사용자 2026-12-14)
   int cleared = 0;           // 이 길에서 팔로 쳐낸 횟수
+  int wall_hits = 0;         // 앞이 지도 벽이라 물러난 횟수 — 두 번이면 같은 길로는 또 걸린다 (drive 가 벽에서 먼 우회점을 거친다)
   // 제자리 돌기 감시: 30 cm 안에서 몸이 한 바퀴 (360°) 넘게 돌았으면 그 목표는 그만 — 실기 (2026-12-08) gate 둘레에서 Nav2 가 3.4 분 동안
   //   26 바퀴를 돌았다 (위치 보정이 튀어 5 cm 제자리 감시는 계속 새로 시작했다). 회전은 localization 을 깨고, 깨진 위치가 다시 회전을 부른다
   srf_engine::msgs::Point spin_at{start.x, start.y, 0.0};
@@ -1171,20 +1207,28 @@ MissionManagerNode::Drive MissionManagerNode::drive_once(Handle& handle, int gen
           at = srf_engine::math::apply(tf_buffer_.lookup_transform("map", "base_link").transform, *f);
         } catch (const std::exception&) {
         }
-        // 앞 점이 cell 가장자리 8 cm 안 (또는 밖) 이면 벽이다 — 벽을 박스로 보고 팔로 쓸어 벽에 수십 번 부딪혔다 (seed 26·30)
+        // 앞 점에서 cell_edge_margin_m (8 cm) 안에 지도의 막힌 칸 (벽 · 회수통) 이 있으면 벽이다 — 벽을 박스로 보고 팔로 쓸어 벽에 수십 번 부딪혔다 (seed 26·30).
+        //   예전에는 cell 구역으로 쟀는데 cell 을 지운 뒤 (2026-12-15) 늘 "벽" 이 되어 상자도 밀지 않고 물러나기만 했다 (2026-12-16)
         bool inside = false;
         {
           std::lock_guard<std::mutex> lock(mutex_);
-          for (const auto& z : markers_.zones) {
-            if (z.kind != "cell") continue;
-            const double zy = srf_engine::math::yaw_of(z.pose.orientation), dx = at.x - z.pose.position.x, dy = at.y - z.pose.position.y;
-            const double u = std::cos(zy) * dx + std::sin(zy) * dy, v = -std::sin(zy) * dx + std::cos(zy) * dy;
-            inside = inside || (std::abs(u) <= z.size.x / 2.0 - pol_.drive.cell_edge_margin_m && std::abs(v) <= z.size.y / 2.0 - pol_.drive.cell_edge_margin_m);
+          if (map_) {
+            inside = true;
+            const double m = pol_.drive.cell_edge_margin_m;
+            for (double dx = -m; inside && dx <= m + 1e-9; dx += 0.02)
+              for (double dy = -m; inside && dy <= m + 1e-9; dy += 0.02)
+                if (std::hypot(dx, dy) <= m && !map_cells::on_floor(*map_, at.x + dx, at.y + dy)) inside = false;
           }
         }
         if (!inside) {
-          logger().warn("MissionManager: [주행] 앞 %.2f m 를 막은 것은 벽이다 (cell 가장자리) — 쓸지 않고 물러나 돌 자리를 낸다", f->x);
+          logger().warn("MissionManager: [주행] 앞 %.2f m 를 막은 것은 벽이다 (지도 벽 8 cm 안) — 쓸지 않고 물러나 돌 자리를 낸다", f->x);
           back_out(handle, generation, pol_.drive.wall_backoff_m);
+          if (++wall_hits >= 2) {  // 경로가 벽 끝을 스친다 (팽창 0.1 m) — 물러나도 같은 길로 다시 걸렸다 (seed 11 칸막이 끝, 2026-12-16)
+            (void)nav->cancel();
+            base(0.0);
+            error = "벽 모서리에 두 번 걸렸다";
+            return Drive::Failed;
+          }
           stall_since = now();
           continue;
         }
@@ -1548,27 +1592,6 @@ void MissionManagerNode::clear_deck(Handle& handle, int generation) {
 }
 
 // 회수통 칸에서 나올 때도 직각으로: 칸 앞 빈 자리 (kSquareBack) 만큼 똑바로 뒤로 (9 cm 만 물러나 칸 안에서 돌다가 칸막이에 걸려 바퀴가 헛돌고 방향 추정이 43° 틀어졌다)
-void MissionManagerNode::set_reversing(bool on) {
-  // controller 의 후진 (nav2 RPP allow_reversing) 을 켜고 끈다 — ROS 2 와 같은 <node>/set_parameters_atomically. 켤 때는 제자리 회전 출발을 끈다 (nav2: 같이 못 켠다)
-  using namespace srf_engine::msgs::rcl_interfaces;
-  const auto flag = [](const char* name, bool value) {
-    Parameter p;
-    p.name = name;
-    p.value.type = static_cast<std::uint8_t>(ParameterType::Bool);
-    p.value.bool_value = value;
-    return p;
-  };
-  try {
-    const auto r = call_service<SetParametersRequest, SetParametersResponse>(
-        "controller_server/set_parameters_atomically",
-        SetParametersRequest{{flag("FollowPath.allow_reversing", on), flag("FollowPath.use_rotate_to_heading", !on)}});
-    if (r.results.empty() || !r.results.front().successful)
-      logger().warn("MissionManager: [주행] 후진 %s 실패: %s", on ? "켜기" : "끄기", r.results.empty() ? "응답 없음" : r.results.front().reason.c_str());
-  } catch (const std::exception& e) {
-    logger().warn("MissionManager: [주행] 후진 %s 실패: %s", on ? "켜기" : "끄기", e.what());
-  }
-}
-
 void MissionManagerNode::settle(Handle& handle, int generation, const srf_engine::msgs::Pose2D& goal) {
   // nav2 가 도착 허용 (xy_goal_tolerance 20 cm) 안에서 섰다 — 설 자리까지 남은 거리를 곧게 마저 간다: 그 점을 보고 돌기 → 직진 (앞 라이다로 막히면 선다) → 목표 방향으로 돌기.
   //   20 cm 덜 와 물체가 팔 닿는 거리 (30 cm) 밖이었다 (몸 앞 45 cm, 사용자 2026-12-15)
@@ -1584,6 +1607,11 @@ void MissionManagerNode::settle(Handle& handle, int generation, const srf_engine
     if (dist < 0.03) break;
     const double facing = std::atan2(e.y, e.x);
     const bool behind = std::abs(facing) > kPi / 2;  // 뒤쪽이면 돌지 않고 물러난다
+    // 제자리에서 돌면 몸 뒤 모서리가 0.24 m 원을 쓴다 — 그 안에 벽 · 상자가 있으면 마저 가지 않는다 (벽에 붙은 페트 앞에서 돌다 벽에 세 번, seed 11 2026-12-16)
+    if (crowded(0.24)) {
+      logger().info("MissionManager: [설 자리] nav 가 %.0f cm 앞에서 섰다 — 몸 둘레 0.24 m 안에 벽 · 상자라 돌지 않고 여기서 멈춘다", dist * 100);
+      return;
+    }
     if (!turn(handle, generation, behind ? std::remainder(facing + kPi, 2 * kPi) : facing, 0.5)) return;
     logger().info("MissionManager: [설 자리] nav 가 %.0f cm 앞에서 섰다 → 곧게 %s", dist * 100, behind ? "물러난다" : "다가간다");
     if (behind) {
@@ -1602,6 +1630,33 @@ void MissionManagerNode::settle(Handle& handle, int generation, const srf_engine
     if (const double left = std::remainder(goal.theta - yaw, 2 * kPi); std::abs(left) > 0.05) (void)turn(handle, generation, left, 0.5);
   } catch (const std::exception&) {
   }
+}
+
+bool MissionManagerNode::crowded(double radius) {
+  srf_engine::msgs::Transform tf, scan_tf;
+  std::optional<srf_engine::msgs::LaserScan> scan;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    scan = scan_;
+  }
+  try {
+    tf = tf_buffer_.lookup_transform("map", "base_link").transform;
+    if (scan) scan_tf = tf_buffer_.lookup_transform("base_link", scan->header.frame_id).transform;
+  } catch (const std::exception&) {
+    return false;
+  }
+  if (scan && scan->angle_increment != 0.0)
+    for (std::size_t i = 0; i < scan->ranges.size(); ++i) {
+      const double r = scan->ranges[i], a = scan->angle_min + static_cast<double>(i) * scan->angle_increment;
+      if (!std::isfinite(r) || r <= scan->range_min) continue;
+      const auto p = srf_engine::math::apply(scan_tf, srf_engine::msgs::Point{r * std::cos(a), r * std::sin(a), 0.0});
+      if (std::hypot(p.x, p.y) <= radius) return true;
+    }
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (double dx = -radius; map_ && dx <= radius + 1e-9; dx += 0.04)
+    for (double dy = -radius; dy <= radius + 1e-9; dy += 0.04)
+      if (std::hypot(dx, dy) <= radius && !map_cells::on_floor(*map_, tf.translation.x + dx, tf.translation.y + dy)) return true;
+  return false;
 }
 
 void MissionManagerNode::back_out(Handle& handle, int generation, double meters) {
@@ -1663,7 +1718,9 @@ bool MissionManagerNode::drive_to_bin(Handle& handle, int generation, const std:
   }
   // 집었으면 그 종류 회수통 approach 좌표로 바로 cell 경로 (사용자 2026-12-09) — 칸 앞 빈 자리 · 직각 들어가기는 하지 않는다
   set_phase("bin 이동", approach_name);
+  bin_stand_ = true;
   auto d = drive(handle, generation, {*approach}, false, error, nullptr, std::nullopt, approach->theta);  // 설 자리는 마커 방향이 1 순위
+  bin_stand_ = false;
   if (d != Drive::Arrived) {
     if (error.empty()) error = category + " 회수통 앞으로 못 갔다";
     return false;
@@ -1674,6 +1731,7 @@ bool MissionManagerNode::drive_to_bin(Handle& handle, int generation, const std:
   //   (approach 점만 보고 서서 회수통 앞면을 라이다 · 지도 모두 못 찾았다, 사용자 2026-12-15)
   if (bin) try {
       const auto t = tf_buffer_.lookup_transform("map", "base_link").transform;
+      bin_turn_at_ = srf_engine::msgs::Point{t.translation.x, t.translation.y, 0.0};  // 나갈 때 여기까지 곧게 물러나 돈다 (돌 자리가 있는 곳)
       const double want = std::atan2(bin->pose.position.y - t.translation.y, bin->pose.position.x - t.translation.x);
       if (const double left = std::remainder(want - srf_engine::math::yaw_of(t.rotation), 2 * kPi); std::abs(left) > 0.05) {
         logger().info("MissionManager: [넣기] %s 회수통 가운데를 바라보게 %.0f° 돈다", category.c_str(), left * 180 / kPi);

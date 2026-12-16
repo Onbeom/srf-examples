@@ -101,10 +101,12 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
   }, srf_engine::QOS_LATCHED);
   color_subscription_ = subscribe<srf_engine::msgs::Image>(options_.color_topic, keep(color_, color_seen_));
   depth_subscription_ = subscribe<srf_engine::msgs::Image>(options_.depth_topic, [this](const srf_engine::msgs::Image& m) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    depths_.push_back(m);
-    if (depths_.size() > 12) depths_.pop_front();  // ~0.4 s (30 장/s)
-    depth_seen_ = true;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      depths_.push_back(m);
+      if (depths_.size() > 12) depths_.pop_front();  // ~0.4 s (30 장/s)
+      depth_seen_ = true;
+    }
   });
   create_service<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>("object_detector/watch", [this](const srf_engine::msgs::TriggerRequest&) {
     const bool on = !watching_.load();  // 토글
@@ -363,15 +365,24 @@ void ObjectDetectorNode::shape_loop() {
     }
     frame.model = options_.camera;
     const double stamp = frame.color.header.stamp;
-    try {
-      frame.base_from_camera = tf_buffer_.lookup_transform("base_link", options_.camera_frame, stamp).transform;
-      frame.base_from_depth = tf_buffer_.lookup_transform("base_link", options_.depth_frame, stamp).transform;
-      frame.tcp = tf_buffer_.lookup_transform("base_link", "end_effector_link", stamp).transform.translation;
-      frame.gripper_z = frame.tcp->z;
-      frame.map_from_base = tf_buffer_.lookup_transform("map", "base_link", stamp).transform;
-    } catch (const std::exception&) {
-      continue;  // 영상 시각 TF 가 아직 없다 — 다음 장에
+    // 영상 시각 TF 가 올 때까지 0.6 s 까지 기다린다 — 실기는 TF (map→base) 가 영상보다 0.2 ~ 0.3 s 늦게 와서 (2026-12-16 녹화) 기다리지 않으면
+    //   늘 "아직 없다" 로 건너뛰어 형태 마커가 하나도 안 생겼다
+    const auto tf_wait_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
+    bool has_tf = false;
+    while (!has_tf && !closing_.load()) {
+      try {
+        frame.base_from_camera = tf_buffer_.lookup_transform("base_link", options_.camera_frame, stamp).transform;
+        frame.base_from_depth = tf_buffer_.lookup_transform("base_link", options_.depth_frame, stamp).transform;
+        frame.tcp = tf_buffer_.lookup_transform("base_link", "end_effector_link", stamp).transform.translation;
+        frame.gripper_z = frame.tcp->z;
+        frame.map_from_base = tf_buffer_.lookup_transform("map", "base_link", stamp).transform;
+        has_tf = true;
+      } catch (const std::exception&) {
+        if (std::chrono::steady_clock::now() >= tf_wait_until) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      }
     }
+    if (!has_tf) continue;  // 그래도 없다 (지도 TF 가 아직 없다) — 다음 장에
     const auto& map_from_base = *frame.map_from_base;
     const auto base_from_map = srf_engine::math::inverse(map_from_base);
     {  // 새로 잴 마커 (shape_reset): 자리는 둔다 — 가까운 새 물체가 이어받을 기준
@@ -397,8 +408,20 @@ void ObjectDetectorNode::shape_loop() {
       const double axis = std::remainder(f.yaw - srf_engine::math::yaw_of(map_from_base.rotation), 2.0 * M_PI);
       one["axis"] = std::round(axis * 1e4) / 1e4;
       one["elongation"] = std::round(f.scale.x / std::max(f.scale.y, 0.01) * 100) / 100;
-      if (!why.empty()) one["rejected"] = why;
-      else one["id"] = static_cast<std::int64_t>(id);
+      if (!why.empty()) {
+        one["rejected"] = why;
+        // 거른 까닭을 로그로 (같은 10 cm 칸은 5 s 에 한 번) — 실기에서 "왜 안 잡히나" 를 바로 본다
+        static std::map<std::pair<int, int>, double> said;
+        const auto cell = std::make_pair(static_cast<int>(std::floor(f.at.x * 10)), static_cast<int>(std::floor(f.at.y * 10)));
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (now - said[cell] > 5.0) {
+          said[cell] = now;
+          logger().info("ObjectDetector: [형태] 거름 (%.2f, %.2f) %.0f×%.0f×%.0f cm 바닥 위 %.0f cm — %s", f.at.x, f.at.y, f.scale.x * 100, f.scale.y * 100,
+                        f.scale.z * 100, (f.at.z - f.scale.z / 2.0) * 100, why.c_str());
+        }
+      } else {
+        one["id"] = static_cast<std::int64_t>(id);
+      }
       boxes.push(std::move(one));
     };
     // 몸 위: 상자 가운데가 로봇 몸 (engine.cpp footprint 그대로, base_link) 안 — 진짜 물체의 가운데는 몸 안에 있을 수 없다.
@@ -423,6 +446,8 @@ void ObjectDetectorNode::shape_loop() {
         const bool lifted = f.at.z - f.scale.z / 2.0 > 0.03;
         if (frame.tcp && lifted && std::hypot(b.x - frame.tcp->x, b.y - frame.tcp->y, b.z - frame.tcp->z) < 0.10) why = "손에 든 것";
         else if (map && !detector::on_floor(*map, f.at.x, f.at.y)) why = "벽 속";
+        // 한쪽만 보인 캔은 반원통이라 짧은 변이 3~4 cm 로 나온다 (8×4×13 cm, 2026-12-16 실기) — 길쭉해야 (긴 변 > 짧은 변 3 배) 판 조각
+        else if (f.scale.y < 0.04 && f.scale.x > 3.0 * f.scale.y) why = "얇음 (" + cm(f.scale.y) + " cm — 벽 · 칸막이 조각)";  // 칸막이 판은 실기 TSDF 에서 3 cm 로 잡혔다 (2026-12-16). 물품은 누워도 짧은 변 5 cm 넘는다
         else if (std::any_of(bins.begin(), bins.end(), [&](const auto& z) {  // 회수통 구역 + 8 cm (테두리 · 바깥 벽은 구역 밖에 걸친다)
                    const double yaw = srf_engine::math::yaw_of(z.pose.orientation), dx = f.at.x - z.pose.position.x, dy = f.at.y - z.pose.position.y;
                    return std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) <= z.size.x / 2.0 + 0.08 && std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) <= z.size.y / 2.0 + 0.08;
@@ -432,6 +457,11 @@ void ObjectDetectorNode::shape_loop() {
         else if (longest < cfg.min_footprint) why = "작음 (긴 변 " + cm(longest) + " cm)";
         else if (cfg.max_footprint > 0.0 && longest > cfg.max_footprint) why = "큼 (긴 변 " + cm(longest) + " cm)";
         else if (f.scale.z < cfg.min_height) why = "낮음 (" + cm(f.scale.z) + " cm)";
+        // 납작하고 긴 것 (높이 3.5 cm 아래 · 긴 변 16 cm 넘게) 은 물품이 아니다 — 누운 페트 · 캔도 5 cm 넘게 높고, 찌그러진 종이팩은 10 cm 쯤이다.
+        //   출발 자리 바닥 · 테이프 자국이 36 × 9 × 2 cm 로 잡혀 미션이 그리로 가 lock on 을 잃었다 (seed 3, 2026-12-16)
+        //   실기 바닥 요철 (위치 · 카메라 자세 오차) 은 46×11×4 cm 처럼 4 cm 까지 솟아 5 cm 로 올렸다 (2026-12-16) — 누운 페트 · 캔은 6 cm 넘는다
+        //   YOLO 겹침을 요구하면 (실기) 끈다: 실기 누운 페트 (17×7×5) · 말차 종이팩 (22×8×4) 이 TSDF 에서 윗면이 깎여 이 규칙에 걸렸다 — 바닥 판은 YOLO 가 거른다 (2026-12-16)
+        else if (!cfg.require_yolo && f.scale.z < 0.05 && longest > 0.16) why = "납작하고 김 (" + cm(longest) + " × " + cm(f.scale.z) + " cm)";
         else if (cfg.max_marker_height > 0.0 && f.scale.z > cfg.max_marker_height) why = "높음 (" + cm(f.scale.z) + " cm)";
         if (!why.empty() && std::hypot(f.at.x - shape_lock_at_.position.x, f.at.y - shape_lock_at_.position.y) < 0.15)  // lock on 자리 둘레를 거르면 까닭을 남긴다
           logger().info("ObjectDetector: [형태] lock on 자리 둘레 물체를 거른다: %s (%.2f, %.2f)", why.c_str(), f.at.x, f.at.y);
@@ -510,7 +540,7 @@ void ObjectDetectorNode::shape_loop() {
             logger().info("ObjectDetector: [형태] lock on %s 이 이번 재구성에 없다 — 재구성 물체가 하나도 없다", ln.c_str());
         }
       }
-      // 재구성이 1 s 넘게 안 낸 물체는 지운다 (TSDF 가 잊었다 — 치웠다 · 몸 안 · 걸렀다). lock on 한 것은 5 s 까지 둔다 —
+      // 재구성이 3 s 넘게 안 낸 물체는 지운다 (실기: WiFi 로 점구름이 2~3 Hz · 띄엄띄엄 와 1 s 면 같은 캔이 1.2 s 마다 지워졌다 다시 생겨 YOLO 이름이 안 붙었다, 2026-12-16) (TSDF 가 잊었다 — 치웠다 · 몸 안 · 걸렀다). lock on 한 것은 5 s 까지 둔다 —
       //   물체 바로 앞에 서면 잠깐 빠졌다 새 번호로 생겨 미션이 lock on 마커를 놓쳤다 (shape_24 → 27 → 30, 사용자 2026-12-15)
       std::string locked_now;
       {
@@ -518,7 +548,7 @@ void ObjectDetectorNode::shape_loop() {
         locked_now = shape_lock_;
       }
       for (std::size_t k = shapes.size(); k-- > 0;)
-        if (stamp - shapes[k].last_seen > (name_of(shapes[k]) == locked_now ? 5.0 : 1.0) && stamp >= shapes[k].fresh_until) {
+        if (stamp - shapes[k].last_seen > (name_of(shapes[k]) == locked_now ? 5.0 : 3.0) && stamp >= shapes[k].fresh_until) {
           logger().info("ObjectDetector: [형태] %s 지운다%s — 재구성이 %.1f s 안 냈다 (%.2f, %.2f)", name_of(shapes[k]).c_str(), name_of(shapes[k]) == locked_now ? " (lock on)" : "",
                         stamp - shapes[k].last_seen, shapes[k].at.x, shapes[k].at.y);
           gone.push_back(name_of(shapes[k]));
@@ -1155,5 +1185,9 @@ srf_engine::Json ObjectDetectorNode::tracks() {
   std::lock_guard<std::mutex> guard(marks_mutex_);
   return detector::tracks_json(marks_);
 }
+
+}  // namespace srf_recycling_ws
+
+namespace srf_recycling_ws {
 
 }  // namespace srf_recycling_ws

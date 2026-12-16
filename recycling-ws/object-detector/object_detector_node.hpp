@@ -79,6 +79,25 @@ class ObjectDetectorNode final : public srf_engine::Node {
   void set_lock(std::optional<std::string> category);
   srf_engine::Json tracks();  // 지금 트랙 (지도 마커) 전부 — detector::tracks_json
 
+ public:
+  struct Panel {  // 창 오른쪽 패널 (viz 분리수거 탭과 같은 숫자)
+    std::string detect_url, server, error;  // server: 검출 서버 상태 (/health 답 원문, 없으면 "")
+    bool watching = false;
+    double rate = 0.0, round_ms = 0.0, mean_ms = 0.0, sent_kb = 0.0;
+    long requests = 0, responses = 0;
+    std::string last_body;
+  };
+  Panel panel() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return {options_.detect_url, server_, status_error_, watching_.load(), rate_rs_.shown_rate, rate_rs_.shown_ms,
+            rate_rs_.responses ? rate_rs_.response_ms / static_cast<double>(rate_rs_.responses) : 0.0, rate_rs_.sent_bytes / 1024.0,
+            rate_rs_.requests, rate_rs_.responses, rate_rs_.last_body};
+  }
+  std::string detect_url() {  // 창 오른쪽 패널도 읽는다
+    std::lock_guard<std::mutex> lock(mutex_);
+    return options_.detect_url;  // object_detector/model 이 바꾼다
+  }
+
  private:
   void set_watch(bool on);
   // 형태 마커: 3D 재구성 (objects_topic) 의 바닥 위 물체를 shape_<번호> 마커로 올린다 (휘발성, 늘) — 닫힐 때까지 도는 스레드
@@ -119,10 +138,6 @@ class ObjectDetectorNode final : public srf_engine::Node {
   srf_engine::Subscription<srf_engine::msgs::Image> color_subscription_;
   srf_engine::Subscription<srf_engine::msgs::Image> depth_subscription_;
   std::mutex mutex_;
-  std::string detect_url() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return options_.detect_url;  // object_detector/model 이 바꾼다
-  }
   srf_engine::msgs::Image color_;
   std::deque<srf_engine::msgs::Image> depths_;  // 최근 depth 몇 장 — color 와 시각이 가장 가까운 것을 짝짓는다 (회전 중 최신 depth 를 짝지어 빈 바닥으로 봤다)
   bool color_seen_ = false, depth_seen_ = false;

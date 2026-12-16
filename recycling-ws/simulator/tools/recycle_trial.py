@@ -24,7 +24,7 @@ from pathlib import Path
 import websocket
 
 ROOT = Path(__file__).resolve().parents[2]
-SRF = ROOT.parent / "srf" / "build-mac" / "tools" / "srf" / "srf"
+SRF = ROOT.parent / "libs" / "srf" / ("build-mac" if sys.platform == "darwin" else "build") / "srf"  # paths.sh 의 SRF_BUILD_DIR 과 같다
 KOREAN = {"can": "캔 ", "pet": "페트 ", "paper": "종이 ", "all": ""}  # all: "분리수거해" (세 종류 모두 한 번에)
 MAP = ROOT / "artifacts" / "maps" / "recycling_facility"
 
@@ -129,9 +129,14 @@ def place(category, distance, lateral, yaw, lying):
 
 def trial_pick(viz, category, distance, lateral, yaw, lying, limit=150.0):
     item_id = place(category, distance, lateral, yaw, lying)
+    try:
+        old_status = latest("recycle/status", 3.0)
+    except TimeoutError:
+        old_status = None
     viz.rpc("recycle/start", {"text": KOREAN[category] + "분리수거해"})
     started = time.time()
     status = {}
+    seen = False  # 이번 미션의 상태를 봤나
     held = False  # 한 번이라도 들었나 (진실값)
     start = None  # 놓인 자리 — 들기 전에 얼마나 밀렸나 (로봇 몸·그리퍼가 밀고 나가면 커진다)
     pushed = 0.0
@@ -149,7 +154,8 @@ def trial_pick(viz, category, distance, lateral, yaw, lying, limit=150.0):
             status = latest("recycle/status", 3.0)
         except TimeoutError:
             pass
-        if held or status.get("state") in ("done", "failed", "stopped"):
+        seen = seen or (bool(status) and status != old_status)  # 래치에 남은 지난 끝과 구별 (status 에 goal_id 가 없다)
+        if held or (seen and status.get("state") in ("done", "failed", "stopped")):
             break
     viz.rpc("recycle/stop", {})
     time.sleep(2.0)
@@ -161,12 +167,13 @@ def trial_deliver(viz, category, distance, yaw, lying, limit=600.0):
     item_id = place(category, distance, 0.0, yaw, lying)
     before = latest("recycling/truth")["summary"]
     try:
-        old_goal = latest("recycle/status", 3.0).get("goal_id")
+        old_status = latest("recycle/status", 3.0)
     except TimeoutError:
-        old_goal = None
+        old_status = None
     viz.rpc("recycle/start", {"text": KOREAN[category] + "분리수거해"})
     started = time.time()
     status, item = {}, {}
+    seen = False
     while time.time() - started < limit:
         time.sleep(1.0)
         truth = latest("recycling/truth")
@@ -175,8 +182,9 @@ def trial_deliver(viz, category, distance, yaw, lying, limit=600.0):
             status = latest("recycle/status", 3.0)
         except TimeoutError:
             pass
-        # 래치된 상태 토픽에는 지난 미션의 끝이 남아 있다 → 이번 미션(goal_id 가 바뀐 것)의 끝만 본다
-        if status.get("goal_id") != old_goal and status.get("state") in ("done", "failed", "stopped"):
+        # 래치된 상태 토픽에는 지난 미션의 끝이 남아 있다 → 시작 전과 달라진 뒤의 끝만 본다 (status 에 goal_id 가 없다)
+        seen = seen or (bool(status) and status != old_status)
+        if seen and status.get("state") in ("done", "failed", "stopped"):
             break
     viz.rpc("recycle/stop", {})
     time.sleep(2.0)
@@ -199,19 +207,21 @@ def trial_mission(viz, seed, items, categories, scene, obstacles, log_dir, limit
         truth = latest("recycling/truth")
         start, before = truth["robot"], truth["summary"]
         try:
-            old_goal = latest("recycle/status", 3.0).get("goal_id")
+            old_status = latest("recycle/status", 3.0)
         except TimeoutError:
-            old_goal = None
+            old_status = None
         viz.rpc("recycle/start", {"text": KOREAN[category] + "분리수거해"})
         started = time.time()
         status = {}
+        seen = False
         while time.time() - started < limit:
             time.sleep(2.0)
             try:
                 status = latest("recycle/status", 3.0)
             except TimeoutError:
                 pass
-            if status.get("goal_id") != old_goal and status.get("state") in ("done", "failed", "stopped"):
+            seen = seen or (bool(status) and status != old_status)
+            if seen and status.get("state") in ("done", "failed", "stopped"):
                 break
         viz.rpc("recycle/stop", {})
         time.sleep(2.0)

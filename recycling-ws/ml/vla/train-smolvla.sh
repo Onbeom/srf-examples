@@ -27,5 +27,5 @@ fi
 $P/lerobot-train --policy.path=lerobot/smolvla_base --policy.push_to_hub=false --policy.device="$DEVICE" \
   --dataset.repo_id=local/srf_pick --dataset.root="$DST" \
   --rename_map="$RENAME" \
-  --batch_size="$BATCH" --steps="$STEPS" --save_freq="$SAVE_FREQ" --log_freq=100 --num_workers="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)" \
+  --batch_size="$BATCH" --steps="$STEPS" --save_freq="$SAVE_FREQ" --log_freq=100 --num_workers="${NUM_WORKERS:-$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)}" \
   --output_dir="$RUN" --job_name="smolvla-$VERSION"
