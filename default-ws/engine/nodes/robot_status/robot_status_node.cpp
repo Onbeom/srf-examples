@@ -20,7 +20,7 @@ namespace srf_default_ws {
 
 RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar)
     : Node(context, "robot_status"), opencr_(opencr), lidar_(lidar),
-      arm_torque_on_start_(declare_parameter<bool>("arm_torque_on_start", true)) {
+      arm_torque_on_start_(declare_parameter<bool>("arm_torque_on_start", true, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true})) {  // 켤 때 한 번
   last_arm_status_ = now();
   // 부팅 직후 토크가 꺼져 있으면 팔이 중력으로 떨어진다. 기본은 현재 자세를 잡게 한다.
   if (arm_torque_on_start_.value()) {

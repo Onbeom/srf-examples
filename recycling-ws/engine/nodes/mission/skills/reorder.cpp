@@ -36,8 +36,9 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_reorder_depth(Handle& han
     double top = 0.0, radius = 0.03, floor_z = 0.0;
     double axis = 0.0, length = 0.06;  // 바닥 장축 (base_link yaw) · 장축 길이
     double off = 0.0;                  // 장축 − 그리퍼 방향 (π 주기, 누운 것만)
+    double max_off = 0.17;             // 이 안이면 그대로 집는다 (pick.max_axis_off_deg)
     bool standing = false, ik = false;
-    [[nodiscard]] bool aligned() const { return standing || std::abs(off) < 0.17; }
+    [[nodiscard]] bool aligned() const { return standing || std::abs(off) < max_off; }
     [[nodiscard]] bool ok() const { return ik && aligned(); }
   };
   const auto see = [&]() -> std::optional<Seen> {
@@ -46,6 +47,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_reorder_depth(Handle& han
     last_at = m->pose.position;
     target_at_ = last_at;
     Seen s;
+    s.max_off = k.max_axis_off_deg * kPi / 180.0;
     try {
       s.p = srf_engine::math::apply(srf_engine::math::inverse(tf_buffer_.lookup_transform("map", "base_link").transform), m->pose.position);
       s.floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;

@@ -104,7 +104,7 @@ class ObjectDetectorNode final : public srf_engine::Node {
     std::lock_guard<std::mutex> lock(mutex_);
     return {color_, seen_json_};
   }
-  // 종류가 정해진 형태 마커 (YOLO 표) — 창이 3D 상자 위에 이름을 적는다
+  // 형태 마커마다 창이 3D 상자 위에 적을 것: 종류 (YOLO 표, 아직 없으면 "") 와 크기 (scale = 바닥 긴 변 · 짧은 변 · 높이)
   struct ShapeLabel {
     srf_engine::msgs::Pose pose;
     srf_engine::msgs::Vector3 scale;
@@ -113,8 +113,10 @@ class ObjectDetectorNode final : public srf_engine::Node {
   std::vector<ShapeLabel> shape_labels() {
     std::lock_guard<std::mutex> lock(shape_class_mutex_);
     std::vector<ShapeLabel> out;
-    for (const auto& [name, at] : shape_at_)
-      if (const auto it = shape_class_.find(name); it != shape_class_.end() && !it->second.empty()) out.push_back({at.first, at.second, it->second});
+    for (const auto& [name, at] : shape_at_) {
+      const auto it = shape_class_.find(name);
+      out.push_back({at.first, at.second, it != shape_class_.end() ? it->second : std::string()});
+    }
     return out;
   }
   std::string detect_url() {  // 창 오른쪽 패널도 읽는다

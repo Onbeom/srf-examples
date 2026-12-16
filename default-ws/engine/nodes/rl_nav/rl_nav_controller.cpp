@@ -63,13 +63,14 @@ void RlNavController::configure(srf_engine::Node& node, const std::string& name)
   const auto prefix = [&name](const char* suffix) { return name + "." + suffix; };
 
   enable_ = node_->declare_parameter<bool>(
-      prefix("enable"), false, {},
+      prefix("enable"), false, nullptr,
       [this](const bool& value) { on_enable_value(value); });
-  model_path_ = node_->declare_parameter<std::string>(prefix("model_path"), "");
+  // 토픽 이름 · 모델 경로 (켤 때 정한다) 는 읽기 전용 — model (이름) · enable · fallback · 수치는 바꾸면 바로
+  model_path_ = node_->declare_parameter<std::string>(prefix("model_path"), "", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   models_directory_ = node_->declare_parameter<std::string>(
       prefix("models_directory"), std::string(SRF_DEFAULT_WS_MODELS_DIR) + "/rl_nav_controller");
   model_ = node_->declare_parameter<std::string>(
-      prefix("model"), "rl_maze", {},
+      prefix("model"), "rl_maze", nullptr,
       [this](const std::string& value) { on_model_value(value); });
   fallback_controller_ = node_->declare_parameter<std::string>(
       prefix("fallback_controller"), "rpp",
@@ -90,8 +91,8 @@ void RlNavController::configure(srf_engine::Node& node, const std::string& name)
   inflation_scale_ = node_->declare_parameter<double>(prefix("inflation_scale"), 0.5, positive);
   scan_timeout_ = node_->declare_parameter<double>(prefix("scan_timeout"), 0.35, positive);
   base_frame_ = node_->declare_parameter<std::string>(prefix("base_frame"), "base_footprint");
-  scan_topic_ = node_->declare_parameter<std::string>(prefix("scan_topic"), "scan");
-  imu_topic_ = node_->declare_parameter<std::string>(prefix("imu_topic"), "imu");
+  scan_topic_ = node_->declare_parameter<std::string>(prefix("scan_topic"), "scan", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  imu_topic_ = node_->declare_parameter<std::string>(prefix("imu_topic"), "imu", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   diagnostics_period_ = node_->declare_parameter<double>(prefix("diagnostics_period"), 1.0, positive);
 
   listener_ = std::make_unique<srf_tf::TransformListener>(buffer_, *node_);

@@ -170,18 +170,22 @@ SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir,
   show_live_ = declare_parameter<bool>("show_live", true);
   show_depth_ = declare_parameter<bool>("show_depth", false);
   show_markers_ = declare_parameter<bool>("show_markers", true);
-  const double scene_period = declare_parameter<double>("scene_period", 0.05, positive);
-  const std::string description_topic = declare_parameter<std::string>("description_topic", srf_engine::ROBOT_DESCRIPTION_TOPIC_NAME);
-  const std::string joint_states_topic = declare_parameter<std::string>("joint_states_topic", srf_engine::JOINT_STATES_TOPIC_NAME);
-  const std::string map_topic = declare_parameter<std::string>("map_topic", "map");
-  const std::string cloud_topic = declare_parameter<std::string>("cloud_topic", "camera/depth/color/points");
-  const std::string scan_topic = declare_parameter<std::string>("scan_topic", "scan");
-  const std::string objects_topic = declare_parameter<std::string>("objects_topic", "point_cloud_reconstruction/objects");
-  const std::string floor_topic = declare_parameter<std::string>("floor_topic", "point_cloud_reconstruction/floor");
-  const std::string surface_topic = declare_parameter<std::string>("surface_topic", "point_cloud_reconstruction/surface");
-  map_frame_ = declare_parameter<std::string>("map_frame", "map");
-  base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint");
-  scan_frame_ = declare_parameter<std::string>("scan_frame", "base_scan");
+  // 장면 주기: 서비스로 바꾸면 타이머를 그 주기로 다시. 토픽 · 프레임 이름은 켤 때 연결을 정해 읽기 전용
+  const double scene_period = declare_parameter<double>("scene_period", 0.05, positive, [this](const double& period) {
+    scene_timer_.cancel();
+    scene_timer_ = create_timer(period, [this] { update_scene(); });
+  });
+  const std::string description_topic = declare_parameter<std::string>("description_topic", srf_engine::ROBOT_DESCRIPTION_TOPIC_NAME, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string joint_states_topic = declare_parameter<std::string>("joint_states_topic", srf_engine::JOINT_STATES_TOPIC_NAME, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string map_topic = declare_parameter<std::string>("map_topic", "map", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string cloud_topic = declare_parameter<std::string>("cloud_topic", "camera/depth/color/points", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string scan_topic = declare_parameter<std::string>("scan_topic", "scan", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string objects_topic = declare_parameter<std::string>("objects_topic", "point_cloud_reconstruction/objects", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string floor_topic = declare_parameter<std::string>("floor_topic", "point_cloud_reconstruction/floor", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string surface_topic = declare_parameter<std::string>("surface_topic", "point_cloud_reconstruction/surface", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  map_frame_ = declare_parameter<std::string>("map_frame", "map", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  scan_frame_ = declare_parameter<std::string>("scan_frame", "base_scan", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
 
   tf_listener_ = std::make_unique<srf_tf::TransformListener>(tf_buffer_, *this);
   description_subscription_ = subscribe<srf_engine::msgs::String>(

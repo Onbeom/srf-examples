@@ -375,7 +375,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_approach_fine(Handle& han
     tries.push(std::string(text));
     logger().info("MissionManager: [3D lockon 접근] %s", text);
     vote(m->name, b);
-    if (ik && std::abs(off) < 0.17) {
+    if (ik && std::abs(off) < pol_.pick.max_axis_off_deg * kPi / 180.0) {
       // 섰는데 종류를 아직 못 정했으면 그 자리에서 몇 장 더 본다 (최대 6 장 — 바로 서면 한 표뿐이다)
       for (int extra = 0; written.empty() && extra < 6 && alive(handle, generation); ++extra) {
         sim_sleep(0.4);
@@ -425,7 +425,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_approach_fine(Handle& han
     }
     // 멀리서 정렬하고, 맞으면 그때 곧게 들어간다 (사용자 2026-12-14 — 물체 바로 앞에서 돌고 움직이다 몸으로 쳐 방향이 바뀌었다):
     //   긴 축이 그리퍼 방향과 10° 안이 아니면 설 거리 + 12 cm 자리에서 맞추고, 맞으면 그 방향 그대로 앞으로만 설 거리까지
-    const bool aligned = std::abs(off) < 0.17;
+    const bool aligned = std::abs(off) < pol_.pick.max_axis_off_deg * kPi / 180.0;
     const double go = aligned ? stand : stand + 0.12;
     if (!aligned && std::hypot(b.x, b.y) < 0.25) {  // 가까이서는 돌지 않는다 — 먼저 물러난다
       logger().info("MissionManager: [3D lockon 접근] 가깝고 (%.0f cm) 안 맞다 → 물러나 %.0f cm 에서 맞춘다", std::hypot(b.x, b.y) * 100, go * 100);

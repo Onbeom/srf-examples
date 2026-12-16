@@ -152,6 +152,9 @@ struct MissionPolicy {
     double empty_grip = -0.008;          // 닫은 뒤 이보다 작으면 끝까지 닫혔다
     double hold_current_a = 0.30;        // 쥠 판단 전류
     int hold_points_min = 25;            // 쥠 판단 깊이: 손끝 둘레 5 cm 의 깊이 점이 이만큼 이상 (object_detector/held — 형태 감지가 켜져 있을 때)
+    // 누운 물체: 긴 축이 그리퍼 방향과 이 각 안이면 그대로 집는다 — 비스듬히 잡아도 집게 사이 폭은 짧은 변 / cos (6 cm 가 25° 에서 6.6 cm).
+    //   10° 였을 때 -14° paper 를 "쥘 수 없다" 로 여섯 번 돌리다 포기했다 (사용자 2026-12-16 "어느 정도 각 나오면 주우라고")
+    double max_axis_off_deg = 25.0;
     double grip_open = 0.0175, grip_closed = -0.010;  // 열림 17.5 mm 가 끝 (사용자 2026-12-11) — 19 mm 는 끝에 걸려 전류 0.3~0.4 A 로 버티다 과부하 (err 32) · 46 °C
     double arm_fast = 3.0, arm_sweep = 2.0;
     double unfold_wrist_rad = 0.6;  // 접힌 주행 자세 (joint2 < -1.7) 에서 다른 자세로 갈 때 먼저 joint4 만 이 각까지 든다 (작을수록 위). 0.0 이면 접힌 채 손목을 들다 걸려 과부하 — 주행 자세 (0.64) 면 안 든다
@@ -330,6 +333,7 @@ void visit_policy(P& p, F&& f) {
   f("pick.empty_grip", p.pick.empty_grip);
   f("pick.hold_current_a", p.pick.hold_current_a);
   f("pick.hold_points_min", p.pick.hold_points_min);
+  f("pick.max_axis_off_deg", p.pick.max_axis_off_deg);
   f("pick.grip_open", p.pick.grip_open);
   f("pick.grip_closed", p.pick.grip_closed);
   f("pick.arm_fast", p.pick.arm_fast);

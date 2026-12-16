@@ -864,6 +864,18 @@ bool ObjectDetectorNode::look(std::string& error) {
       for (const auto& p : d.raw["polygon"].as_array())
         if (p.is_array() && p.as_array().size() >= 2)
           d.polygon.push_back({p.as_array()[0].as_double() * 1000.0 / frame.color.width, p.as_array()[1].as_double() * 1000.0 / frame.color.height});
+  // 검출이 어디서 버려지나 (2 s 에 한 번): 서버가 준 것 → 시뮬 무작위 버림 → 그리퍼 마스크 → 클래스 거르기 뒤에 남은 것
+  static double yolo_said = -1e9;
+  const double yolo_now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  const bool yolo_say = !seen->objects.empty() && yolo_now - yolo_said > 2.0;
+  const auto yolo_list = [&](const std::vector<detector::Detection>& list) {
+    std::string text;
+    for (const auto& d : list)
+      text += (text.empty() ? "" : ", ") + d.label + " [" + std::to_string(static_cast<int>(d.bbox[0])) + "," + std::to_string(static_cast<int>(d.bbox[1])) + "," +
+              std::to_string(static_cast<int>(d.bbox[2])) + "," + std::to_string(static_cast<int>(d.bbox[3])) + "]";
+    return text.empty() ? std::string("없음") : text;
+  };
+  const std::string yolo_raw = yolo_say ? yolo_list(seen->objects) : std::string();
   // 시뮬레이터만: 실기 검출처럼 늦게 · 덜 · 헷갈리게 (실기 2026-12-08 측정 — simulator/main.cpp)
   if (options_.item_drop_rate > 0.0 || options_.item_flip_rate > 0.0) {
     thread_local std::mt19937 rng(static_cast<std::uint32_t>(std::hash<std::thread::id>{}(std::this_thread::get_id())));
@@ -888,12 +900,21 @@ bool ObjectDetectorNode::look(std::string& error) {
       const double grip = tf_at("link5", "gripper_left_link").translation.y - 0.021;  // URDF: 관절 원점 y 0.021, 축 +y
       ignore = gripper_mask_.at(grip);
       ignore_grip = grip;
-      std::erase_if(seen->objects, [&](const detector::Detection& d) { return detector::covered(d.bbox, ignore, d.polygon) >= ignore_realsense_.mask_cover; });  // 윤곽이 있으면 윤곽 안만 센다
+      std::erase_if(seen->objects, [&](const detector::Detection& d) {  // 윤곽이 있으면 윤곽 안만 센다
+        const double cover = detector::covered(d.bbox, ignore, d.polygon);
+        if (yolo_say && cover >= ignore_realsense_.mask_cover)
+          logger().info("ObjectDetector: [YOLO] %s 버림 — 그리퍼 마스크가 %.0f %% 덮음 (그리퍼 벌림 %.1f mm)", d.label.c_str(), cover * 100, grip * 1000);
+        return cover >= ignore_realsense_.mask_cover;
+      });
     } catch (const std::exception&) {
     }
   }
   // 클래스별: 너무 작은 상자 (먼 · 헛 검출) · 버리기로 한 클래스도 버린다
   std::erase_if(seen->objects, [&](const detector::Detection& d) { return ignore_realsense_.drop(d.category, d.label, (d.bbox[2] - d.bbox[0]) * (d.bbox[3] - d.bbox[1])); });
+  if (yolo_say) {
+    yolo_said = yolo_now;
+    if (seen->objects.empty()) logger().info("ObjectDetector: [YOLO] 서버 %s → 다 버렸다", yolo_raw.c_str());  // 남은 게 있으면 조용히
+  }
   if (options_.min_latency > 0.0) std::this_thread::sleep_until(claimed_at + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(options_.min_latency)));
 
   std::vector<Sighting> sightings;  // 이 영상의 물품·박스 (base_link) → 지도 마커
@@ -1011,8 +1032,17 @@ bool ObjectDetectorNode::look(std::string& error) {
         }
         if (s.yaw_known) o["axis_yaw"] = std::round(s.yaw / kDeg * 10.0) / 10.0;
         // 물품이 이렇게 클 수 없다 (박스를 잘못 본 것) · 이 장의 박스 위 — 마커로는 올리지 않는다
-        if (on_box(d, shape->center)) o["on_box"] = true;
-        else if (std::max(shape->footprint[0], shape->footprint[1]) <= kItemMaxSize) sightings.push_back(s);
+        if (on_box(d, shape->center)) {
+          o["on_box"] = true;
+          if (yolo_say) logger().info("ObjectDetector: [YOLO] %s 자리 못 씀 — 박스 위", d.label.c_str());
+        } else if (std::max(shape->footprint[0], shape->footprint[1]) <= kItemMaxSize) {
+          sightings.push_back(s);
+        } else if (yolo_say) {
+          logger().info("ObjectDetector: [YOLO] %s 자리 못 씀 — 깊이 덩어리 %.0f × %.0f cm 가 물품보다 크다 (%.0f cm 까지)", d.label.c_str(), shape->footprint[0] * 100,
+                        shape->footprint[1] * 100, kItemMaxSize * 100);
+        }
+      } else if (yolo_say) {
+        logger().info("ObjectDetector: [YOLO] %s 자리 못 씀 — 상자 안 깊이에서 바닥 위 덩어리를 못 찾았다", d.label.c_str());
       }
     } else if (has_tf && d.category == "obstacle") {
       //   물품은 팔 위여도 빼지 않는다 (쥐려는 것이 손가락 사이에 있다) — 박스만 거른다 (on_arm → box_spots 에 없다)
@@ -1117,45 +1147,64 @@ ObjectDetectorNode::MarkUpdate ObjectDetectorNode::update_marks(const detector::
     for (const auto& m : marks_)
       if (m.seen >= 3 && m.name.empty()) (m.category == "obstacle" ? boxes : items).push_back(m.at);  // 세 번 넘게 본 것만
   }
+  static double vote_said = -1e9;  // 표 단계 로그 (2 s 에 한 번) — 검출이 형태 마커 표가 되는지
+  const double vote_now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  const bool vote_say = vote_now - vote_said > 2.0;
+  if (vote_say) vote_said = vote_now;
+  const auto dropped = [&](const Sighting& s, const char* why) {
+    if (vote_say) logger().info("ObjectDetector: [YOLO 표] %s 버림 — %s", s.label.c_str(), why);
+  };
   std::vector<Sighting> keep;
   for (auto s : sightings) {
     // 깊이로 잰 크기가 상자만 하면 물품이 아니다 (seed 8: 골판지 상자 21×21×25 cm 를 paper 로 불러 lock on 을 열 번 넘게 했다) — 물품은 페트 서 있어도 높이 ~15 cm
     if (s.category != "obstacle" && (std::max(s.scale.x, s.scale.y) > 0.16 || s.scale.z > 0.22)) s.category = "obstacle";
     bool item = s.category != "obstacle";
     const auto& b = s.at;  // 아직 base_link
-    if (b.x > -0.217 && b.x < 0.09 && std::abs(b.y) < 0.16) continue;  // 로봇 몸 위 (상판에 떨어진 것 · 자기 몸)
-    if (item && std::hypot(b.x - tcp.x, b.y - tcp.y) < 0.10) continue;  // 그리퍼에 쥔 것 · 쥐려는 것
+    if (b.x > -0.217 && b.x < 0.09 && std::abs(b.y) < 0.16) { dropped(s, "로봇 몸 위"); continue; }  // 로봇 몸 위 (상판에 떨어진 것 · 자기 몸)
+    if (item && std::hypot(b.x - tcp.x, b.y - tcp.y) < 0.10) { dropped(s, "그리퍼 10 cm 안"); continue; }  // 그리퍼에 쥔 것 · 쥐려는 것
     to_map(s);
     // 박스 마커 20 cm 안의 물품은 박스를 물품으로 부른 것이다 (검출기 v11: 박스 둘레에 paper 헛마커가 생겼다 지워졌다 — seed 20 에서 7번 lock on 헛수고,
     //   2026-12-10: 박스 모서리를 pet · paper 로 — 종류 가리지 않는다). paper 는 골판지라 박스로 센다, 다른 것은 버린다. 12 cm 로는 헛마커가 14~19 cm 에 남았다 (seed 22)
     if (item && std::any_of(boxes.begin(), boxes.end(), [&](const auto& o) { return std::hypot(s.at.x - o.x, s.at.y - o.y) < 0.20; })) {
-      if (s.category != "paper") continue;
+      if (s.category != "paper") { dropped(s, "박스 마커 20 cm 안"); continue; }
       s.category = "obstacle";
       item = false;
     }
     // 물품 마커 15 cm 안의 박스는 그 물품을 박스로 부른 것이다 (2026-12-09 시뮬: 캔 자리에 box_8 이 섰다 — 앞에 박스가 없다).
     //   depth 덩어리가 박스만 하면 (solid) 박스가 맞다 — 그 물품 마커가 박스 위 헛것 (아래에서 지운다). 예전엔 박스 검출을 버려 박스 트랙이 끊겼다
     if (!item && !s.solid && std::any_of(items.begin(), items.end(), [&](const auto& o) { return std::hypot(s.at.x - o.x, s.at.y - o.y) < 0.15; })) continue;
-    if (off_floor(s.at.x, s.at.y)) continue;  // 지도 밖 · 벽 속 (깊이 헛것 · 벽 너머)
-    if (item && in_bin(s, 0.0)) continue;  // 회수통 안 (이미 넣은 것)
+    if (off_floor(s.at.x, s.at.y)) { dropped(s, "지도 밖 · 벽 속"); continue; }  // 지도 밖 · 벽 속 (깊이 헛것 · 벽 너머)
+    if (item && in_bin(s, 0.0)) { dropped(s, "회수통 안"); continue; }  // 회수통 안 (이미 넣은 것)
     keep.push_back(s);
   }
-  {  // YOLO 종류를 형태 마커에 표로 (사용자 2026-12-14): 검출 가운데가 그 마커 바닥 상자 (3 cm 여유) 안일 때만, 한 장에 마커마다 한 표 — 형태 마커 곁이 아닌 검출은 버린다.
-    //   20 cm 안 가장 가까운 것으로 세면 상자 바로 옆 페트에 상자 표가 섞여 pet ↔ box 로 뒤집혔다 (217 : 216 표).
-    //   한 번이라도 걸리면 그 종류, 여러 번이면 가장 많이 나온 종류 (사용자 2026-12-15). 같은 표면 지금 종류를 둔다 (상자는 box)
+  {  // YOLO 종류를 형태 마커에 표로 (사용자 2026-12-16 "3D 마커 물체가 YOLO 로 종류가 나오면 그 횟수를 적어 두고 가장 많이 나온 것"):
+    //   어느 마커인가 = 마커 가운데를 이 영상에 비춘 자리가 YOLO 상자 안 (여럿이면 상자 가운데에 가장 가까운 것). 깊이 덩어리로 자리를 재지 않는다 —
+    //   벽 옆 캔은 상자 안 깊이에 벽까지 들어 9×29 cm 로 재져 버려져 표가 하나도 안 들어갔다. 한 장에 마커마다 한 표.
     //   lock on 한 것은 미션 (접근(depth)) 이 가까이서 센다 — 건드리지 않는다
     std::lock_guard<std::mutex> lock(shape_class_mutex_);
     std::set<std::string> voted;
-    for (const auto& s : keep) {
+    const auto base_from_map_now = srf_engine::math::inverse(map_from_base);
+    for (const auto& o : objects) {
+      const std::string category = o["category"].as_string();
+      if (category != "can" && category != "pet" && category != "paper" && category != "obstacle") continue;
+      const auto& bb = o["bbox"];
+      if (!bb.is_array() || bb.as_array().size() < 4) continue;
+      const double u0 = bb.as_array()[0].as_double(), v0 = bb.as_array()[1].as_double(), u1 = bb.as_array()[2].as_double(), v1 = bb.as_array()[3].as_double();
       const std::string* best = nullptr;
       double near = 1e9;
       for (const auto& [name, at] : shape_at_) {
-        const auto& [pose, scale] = at;
-        const double yaw = srf_engine::math::yaw_of(pose.orientation), dx = s.at.x - pose.position.x, dy = s.at.y - pose.position.y;
-        if (std::abs(std::cos(yaw) * dx + std::sin(yaw) * dy) > scale.x / 2 + 0.03 || std::abs(-std::sin(yaw) * dx + std::cos(yaw) * dy) > scale.y / 2 + 0.03) continue;
-        if (const double d = std::hypot(dx, dy); d < near) near = d, best = &name;
+        const auto b = srf_engine::math::apply(base_from_map_now, at.first.position);
+        const auto uv = detector::project(frame, srf_engine::msgs::Vector3{b.x, b.y, b.z});
+        if (!uv || (*uv)[0] < u0 || (*uv)[0] > u1 || (*uv)[1] < v0 || (*uv)[1] > v1) continue;
+        if (const double d = std::hypot((*uv)[0] - 0.5 * (u0 + u1), (*uv)[1] - 0.5 * (v0 + v1)); d < near) near = d, best = &name;
       }
-      if (best == nullptr || *best == shape_lock_ || !voted.insert(*best).second) continue;
+      const Sighting sv{category, o["label"].as_string(), {}, 0.0, {}, 0};
+      const auto& s = sv;
+      if (best == nullptr) {
+        if (vote_say) logger().info("ObjectDetector: [YOLO 표] %s 상자 안에 비친 형태 마커가 없다", s.label.c_str());
+        continue;
+      }
+      if (*best == shape_lock_ || !voted.insert(*best).second) continue;
       auto& v = shape_votes_[*best];
       ++v[s.category == "obstacle" ? "box" : s.category];
       const auto it = shape_class_.find(*best);

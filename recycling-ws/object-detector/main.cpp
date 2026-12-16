@@ -198,6 +198,17 @@ int main(int argc, char** argv) {
       QObject::connect(box, &QSpinBox::valueChanged, [&reconstruction](int v) { reconstruction.set_parameter("smooth", v); });
       grid->addWidget(new QLabel("다듬는 횟수 smooth (번)"), row, 0), grid->addWidget(box, row++, 1);
     }
+    {  // 메시 방법 (재구성 노드 mesher — SurfaceMesher 하위 클래스): 기본 Surface Nets
+      auto* box = new QComboBox;
+      box->addItem("Surface Nets (부드러움 · 기본)", "surface_nets");
+      box->addItem("Marching Cubes (모서리에 딱 맞음)", "marching_cubes");
+      box->setToolTip("표면 메시를 만드는 방법 — 보이는 메시만 바뀐다 (바닥 · 물체 상자는 다듬은 표면 칸으로)");
+      box->setCurrentIndex(std::max(0, box->findData(QString::fromStdString(reconstruction.get_parameter_as<std::string>("mesher")))));
+      QObject::connect(box, &QComboBox::activated, [&reconstruction, box](int index) {
+        reconstruction.set_parameter("mesher", box->itemData(index).toString().toStdString());
+      });
+      grid->addWidget(new QLabel("메시 방법 mesher"), row, 0), grid->addWidget(box, row++, 1);
+    }
     side_layout->addWidget(new QLabel("<b>3D 재구성 설정</b>"));
     side_layout->addLayout(grid);
   }
@@ -321,10 +332,13 @@ int main(int argc, char** argv) {
   QTimer status_timer;
   QObject::connect(&status_timer, &QTimer::timeout, status, [&node, &reconstruction, detector_ptr, status, &application] {
     if (g_stop.load()) application.quit();
-    {  // 3D 상자 위 종류 (형태 마커의 YOLO 표)
+    {  // 3D 상자 위 종류 (형태 마커의 YOLO 표) · 크기 (바닥 긴 변 × 짧은 변 × 높이, cm)
       std::vector<srf_recycling_ws::sim::SharedScene::Label> labels;
-      for (const auto& l : detector_ptr->shape_labels())
-        labels.push_back({{l.pose.position.x, l.pose.position.y, l.pose.position.z + l.scale.z / 2.0 + 0.04}, l.klass});
+      for (const auto& l : detector_ptr->shape_labels()) {
+        const auto cm = [](double m) { return std::to_string(static_cast<int>(std::lround(m * 100.0))); };
+        const std::string size = cm(l.scale.x) + "×" + cm(l.scale.y) + "×" + cm(l.scale.z) + " cm";
+        labels.push_back({{l.pose.position.x, l.pose.position.y, l.pose.position.z + l.scale.z / 2.0 + 0.04}, l.klass.empty() ? size : l.klass + " " + size});
+      }
       node.set_labels(std::move(labels));
     }
     const auto s = node.stats();
