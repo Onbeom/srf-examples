@@ -267,7 +267,7 @@ int main(int argc, char** argv) {
   srf_localization::viz::register_web_plugins(registry, {"odometry"});
   // 주행·지도 패널 (slam · navigation · mapeditor) 은 srf-nav 의 viz/web 이 준다 (costmap · 경로 · 목표 표시도)
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  srf_viz::web::register_web_plugins(registry, {"teleop", "diagnostics"});
+  srf_viz::web::register_web_plugins(registry, {"teleop", "diagnostics", "apps"});
   srf_map::viz::register_web_plugins(registry, {"markers"});
   srf_scheduler::viz::register_web_plugins(registry, {"scheduler"});
   srf_system_agent::viz::register_web_plugins(registry, {"resources"});
