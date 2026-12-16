@@ -31,3 +31,6 @@ artifacts/maps/map.json.tmp
 .venv/
 __pycache__/
 *.pyc
+
+# 학습 출력 (ultralytics runs/)
+runs/
