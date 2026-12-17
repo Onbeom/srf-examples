@@ -282,7 +282,7 @@ SRF_DEFAULT_WS_VIZ_HOST=10.2.150.138 ./run-viz-web.sh
   드라이버의 `VizWebPlugin::configure()` 가 그 폴더를 게이트웨이 정적 폴더로 더한다
 - 정적 파일은 프로젝트 www (`VizWebOptions::overlay_root`) → 플러그인 폴더들 → 코어 www 순으로 찾는다
 - `/plugins.json`은 main이 등록한 레지스트리에서 동적으로 생성된다
-- 코어 Viz 플러그인: `srf-viz/src/qt/plugins/teleop_plugin.cpp`(주행 텔레옵), `resources_plugin.cpp`.
+- 코어 Viz 플러그인: `srf-viz/plugins/teleop/qt/teleop_qt_plugin.cpp`(주행 텔레옵), `resources_plugin.cpp`.
   주행·지도: `srf-nav/viz/qt/slam_plugin.cpp`(SLAM/지도), `navigation_plugin.cpp`(2D Pose/Goal/Multi Goal).
   팔: `srf-manipulation/viz/qt/manipulator_plugin.cpp`(수동 관절).
 - 프로젝트 플러그인: `default-ws/viz/qt/plugins/project_panel.cpp`, `moveit_plugin.cpp`, `rl_nav_plugin.cpp`.

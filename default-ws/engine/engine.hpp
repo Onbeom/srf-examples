@@ -34,15 +34,17 @@ class RobotStatePublisherNode;
 namespace srf_manipulation {
 class MoveGroupNode;
 }
+namespace srf_map {
+class MapCatalogNode;
+class MapSaverNode;
+class MapServerNode;
+}
 namespace srf_nav {
 class BehaviorServerNode;
 class BtNavigatorNode;
 class CollisionMonitorNode;
 class ControllerServerNode;
 class CostmapNode;
-class MapCatalogNode;
-class MapSaverNode;
-class MapServerNode;
 class PlannerServerNode;
 class VelocitySmootherNode;
 }
@@ -189,10 +191,10 @@ class Engine {
   std::unique_ptr<srf_manipulation::MoveGroupNode> move_group_;
 
   std::unique_ptr<srf_cartographer::CartographerNode> cartographer_;
-  std::unique_ptr<srf_nav::MapServerNode> map_server_;
-  std::unique_ptr<srf_nav::MapSaverNode> map_saver_;
+  std::unique_ptr<srf_map::MapServerNode> map_server_;
+  std::unique_ptr<srf_map::MapSaverNode> map_saver_;
   std::unique_ptr<srf_map::MapMarkerNode> map_marker_;
-  std::unique_ptr<srf_nav::MapCatalogNode> map_catalog_;
+  std::unique_ptr<srf_map::MapCatalogNode> map_catalog_;
   std::unique_ptr<srf_tf::RobotStatePublisherNode> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;

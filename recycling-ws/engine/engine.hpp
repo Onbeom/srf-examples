@@ -15,6 +15,9 @@ class ControllerManagerNode;
 namespace srf_engine::sensor {
 class SensorManager;
 }
+namespace srf_point_cloud_reconstruction {
+class PointCloudReconstructionNode;
+}
 namespace srf_cartographer {
 class CartographerNode;
 }
@@ -41,6 +44,11 @@ class MoveGroupNode;
 class MoveItPlannerNode;
 class MoveItExecutorNode;
 }
+namespace srf_map {
+class MapCatalogNode;
+class MapSaverNode;
+class MapServerNode;
+}
 namespace srf_nav {
 class BehaviorServerNode;
 class BtNavigatorNode;
@@ -48,9 +56,6 @@ class CollisionMonitorNode;
 class ControllerServerNode;
 class CostmapNode;
 class FrontierExplorerNode;
-class MapCatalogNode;
-class MapSaverNode;
-class MapServerNode;
 class PlannerServerNode;
 class VelocitySmootherNode;
 }
@@ -181,11 +186,13 @@ class Engine {
   std::unique_ptr<srf_manipulation::MoveItExecutorNode> moveit_executor_;
   std::unique_ptr<srf_manipulation::MoveGroupNode> move_group_;
 
+  bool slam_camera_ = false;  // SLAM 이 카메라 점 (재구성 노드의 points) 을 쓴다 — SRF_RECYCLING_WS_SLAM_SENSORS
+  std::unique_ptr<srf_point_cloud_reconstruction::PointCloudReconstructionNode> reconstruction_;  // 라이다가 없을 때만: 카메라 점 → points (cartographer 입력) · map_surface
   std::unique_ptr<srf_cartographer::CartographerNode> cartographer_;
-  std::unique_ptr<srf_nav::MapServerNode> map_server_;
-  std::unique_ptr<srf_nav::MapSaverNode> map_saver_;
+  std::unique_ptr<srf_map::MapServerNode> map_server_;
+  std::unique_ptr<srf_map::MapSaverNode> map_saver_;
   std::unique_ptr<srf_map::MapMarkerNode> map_marker_;
-  std::unique_ptr<srf_nav::MapCatalogNode> map_catalog_;
+  std::unique_ptr<srf_map::MapCatalogNode> map_catalog_;
   std::unique_ptr<srf_tf::RobotStatePublisherNode> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;

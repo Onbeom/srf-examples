@@ -61,7 +61,7 @@ add_executable(srf_recycling_ws_real ${SRF_RECYCLING_WS_REAL_SOURCES})
 target_include_directories(srf_recycling_ws_real PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engine
   ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(srf_recycling_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(srf_recycling_ws_real PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 # RealSense 장치는 librealsense2 가 있을 때만 (없으면 카메라 없이 빌드 — --no-camera 와 같다)
 if(TARGET realsense_srf::device)
   target_link_libraries(srf_recycling_ws_real PRIVATE realsense_srf::device)
@@ -191,7 +191,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   target_link_libraries(srf_recycling_ws_vla_demos PRIVATE opencr_srf::opencr_srf realsense_srf::realsense_srf)
   target_include_directories(srf_recycling_ws_vla_demos PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::srf_simulator srf_simulator::assets
+  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::srf_simulator srf_simulator::assets
     srf_recycling_ws_sim_world Qt6::Gui Qt6::Widgets)
   target_compile_definitions(srf_recycling_ws_vla_demos PRIVATE
     SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
@@ -241,7 +241,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     message(FATAL_ERROR "srf_recycling_ws_simulator: Qt6 simulator window가 필요하다")
   endif()
   target_link_libraries(srf_recycling_ws_simulator PRIVATE
-    srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt srf_recycling_ws_sim_world)
+    srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt srf_recycling_ws_sim_world)
   if(TARGET Qt6::OpenGLWidgets)
     target_link_libraries(srf_recycling_ws_simulator PRIVATE Qt6::OpenGLWidgets)
     target_compile_definitions(srf_recycling_ws_simulator PRIVATE SRF_RECYCLING_WS_HAS_OPENGL=1)
@@ -328,7 +328,7 @@ if(SRF_RECYCLING_WS_BUILD_TESTS)
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/srf-engine/tests
   )
-  target_link_libraries(srf_recycling_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation realsense_srf::realsense_srf)
+  target_link_libraries(srf_recycling_ws_tests PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation realsense_srf::realsense_srf)
   target_compile_definitions(srf_recycling_ws_tests PRIVATE SRF_RECYCLING_WS_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs/policy/mission"
     SRF_RECYCLING_WS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/configs")
   target_compile_options(srf_recycling_ws_tests PRIVATE -Wall -Wextra -Wpedantic)

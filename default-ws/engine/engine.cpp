@@ -20,10 +20,10 @@
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_nav/nodes/collision_monitor_node.hpp"
 #include "srf_localization/nodes/ekf_node.hpp"
-#include "srf_nav/nodes/map_catalog_node.hpp"
-#include "srf_nav/nodes/map_saver_node.hpp"
+#include "srf_map/nodes/map_catalog_node.hpp"
+#include "srf_map/nodes/map_saver_node.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
-#include "srf_nav/nodes/map_server_node.hpp"
+#include "srf_map/nodes/map_server_node.hpp"
 #include "srf_manipulation/nodes/move_group_node.hpp"
 #include "srf_nav/nodes/behavior_server_node.hpp"
 #include "srf_nav/nodes/bt_navigator_node.hpp"
@@ -366,15 +366,15 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
             {"map_publish_period_sec", 2.0},
             {"tf_publish_period_sec", 0.02},
             {"tf_smoothing", 0.35}});
-    map_server_ = std::make_unique<srf_nav::MapServerNode>(
+    map_server_ = std::make_unique<srf_map::MapServerNode>(
         context_, "map_server",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
-    map_saver_ = std::make_unique<srf_nav::MapSaverNode>(
+    map_saver_ = std::make_unique<srf_map::MapSaverNode>(
         context_, "map_saver",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
     map_marker_ = std::make_unique<srf_map::MapMarkerNode>(context_, "map_marker");
-    map_catalog_ = std::make_unique<srf_nav::MapCatalogNode>(
+    map_catalog_ = std::make_unique<srf_map::MapCatalogNode>(
         context_, "map_catalog",
         std::map<std::string, srf_engine::ParamValue>{
             {"maps_directory", options_.maps_dir},

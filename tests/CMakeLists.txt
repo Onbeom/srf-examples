@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.25)
+project(srf_examples_tests LANGUAGES CXX)
+
+# 라이브러리 여러 개의 노드를 한 Context 에 실제로 띄워 보는 테스트 (라이브러리 하나의 단위 테스트는 각 libs/<이름>/tests).
+# 테스트 프로젝트 = 폴더 하나 (<이름>/CMakeLists.txt 에서 srf_examples_test(<이름> <소스>…)). 돌리기: ./run.sh [이름]
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(SRF_BUILD_TESTS OFF)
+set(SRF_BUILD_BENCH OFF)
+set(SRF_BUILD_EXAMPLES OFF)
+set(SRF_BUILD_VIZ OFF)      # Qt 뷰어 · 터미널 뷰어는 안 쓴다 (웹 게이트웨이만)
+set(SRF_BUILD_VIZ_TUI OFF)
+add_subdirectory(../libs/srf-engine srf_engine_build)
+add_subdirectory(../libs/srf-tf srf_tf_build)
+add_subdirectory(../libs/srf-viz srf_viz_build)
+add_subdirectory(../libs/srf-map srf_map_build)
+add_subdirectory(../libs/srf-localization srf_localization_build)
+add_subdirectory(../libs/srf-nav srf_nav_build)  # 웹 Viz 의 SLAM 패널 (지도 저장)
+add_subdirectory(../libs/srf-point-cloud-reconstruction srf_point_cloud_reconstruction_build)
+add_subdirectory(../libs/srf-cartographer srf_cartographer_build)
+# 하드웨어 드라이버 (실기 장치 · 시뮬레이터의 대역 장치가 같은 드라이버 노드를 탄다)
+add_subdirectory(../libs/opencr-srf opencr_srf_build)
+add_subdirectory(../libs/lds03-srf lds03_srf_build)
+add_subdirectory(../libs/realsense-srf realsense_srf_build)  # librealsense2 가 있으면 realsense_srf::device 도
+add_subdirectory(../libs/srf-simulator srf_simulator_build)  # 첫 빌드는 MuJoCo 를 받아 빌드한다 (몇 분)
+
+enable_testing()
+function(srf_examples_test name)
+  add_executable(${name} ${ARGN} ${PROJECT_SOURCE_DIR}/../libs/srf-engine/tests/test_main.cpp)
+  target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/../libs/srf-engine/tests)
+  target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+add_subdirectory(points-map-surface)

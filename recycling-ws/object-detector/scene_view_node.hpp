@@ -8,13 +8,13 @@
 //   map (latched)                    2D 지도 → 바닥에 깐다
 //   camera/depth/color/points        지금 들어온 한 장 (RGB 그대로 · 또는 깊이 색) · 그 장이 실제로 덮은 시야 (점들의 방향 범위 · 거리 → 사각뿔)
 //   set_mesh (같은 프로세스)          TSDF 표면 메시 (꼭짓점마다 카메라 색) → 색 있는 면 · 이음선 (삼각형 모서리 점, 색 = 바닥에서 높이) — 따로 켜고 끈다
-//   point_cloud_reconstruction/surface   TSDF 표면 점 (칸마다 점 하나, 메시 전 모습) — 비교용, 기본 꺼짐
+//   map_surface                          TSDF 표면 점 (칸마다 점 하나, 메시 전 모습) — 비교용, 기본 꺼짐
 //   point_cloud_reconstruction/objects   바닥 위 물체 마커 → 노란 상자 + 빨간 긴 축 · set_labels 의 글 (종류)
 //   point_cloud_reconstruction/floor     칸 (20 cm) 마다 잰 바닥 높이 → 이음선 높이 색의 기준 (파랑 꺼짐 · 초록 바닥 ±1 cm · 노랑 → 빨강 15 cm · 자홍 25 cm)
 //   scan                             화면의 라이다
 //
 // Parameters (defaults): description_topic, joint_states_topic, map_topic "map", cloud_topic "camera/depth/color/points",
-//   surface_topic "point_cloud_reconstruction/surface", objects_topic "point_cloud_reconstruction/objects", scan_topic "scan",
+//   surface_topic "map_surface", objects_topic "point_cloud_reconstruction/objects", scan_topic "scan",
 //   floor_topic "point_cloud_reconstruction/floor", show_mesh true (표면 메시 면 · 카메라 색), show_mesh_height false (같은 면 · 바닥에서 높이 색), show_mesh_edges false (이음선 높이 색),
 //   show_surface_points false (표면 점), show_live true (지금 장 RGB), show_depth false (지금 장 깊이 색), show_markers true (3D 상자 · 종류),
 //   map_frame "map", base_frame "base_footprint", scan_frame "base_scan", max_range_m 3.0 (지금 장 · 시야), live_period 0.2 (s),

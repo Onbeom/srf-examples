@@ -31,7 +31,7 @@
 #include "srf_engine/util/json.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
-#include "srf_nav/map_srv.hpp"
+#include "srf_map/map_srv.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/math.hpp"

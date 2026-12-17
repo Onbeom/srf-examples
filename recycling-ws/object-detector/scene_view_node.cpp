@@ -182,7 +182,7 @@ SceneViewNode::SceneViewNode(srf_engine::Context& context, std::string urdf_dir,
   const std::string scan_topic = declare_parameter<std::string>("scan_topic", "scan", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   const std::string objects_topic = declare_parameter<std::string>("objects_topic", "point_cloud_reconstruction/objects", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   const std::string floor_topic = declare_parameter<std::string>("floor_topic", "point_cloud_reconstruction/floor", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
-  const std::string surface_topic = declare_parameter<std::string>("surface_topic", "point_cloud_reconstruction/surface", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
+  const std::string surface_topic = declare_parameter<std::string>("surface_topic", srf_engine::MAP_SURFACE_TOPIC_NAME, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   map_frame_ = declare_parameter<std::string>("map_frame", "map", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   scan_frame_ = declare_parameter<std::string>("scan_frame", "base_scan", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});

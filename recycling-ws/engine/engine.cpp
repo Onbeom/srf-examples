@@ -23,13 +23,14 @@
 #endif
 #include "srf_engine/control/controller_manager_node.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
+#include "srf_point_cloud_reconstruction/nodes/point_cloud_reconstruction_node.hpp"
 #include "srf_nav/nodes/collision_monitor_node.hpp"
 #include "srf_localization/nodes/ekf_node.hpp"
-#include "srf_nav/nodes/map_catalog_node.hpp"
-#include "srf_nav/nodes/map_saver_node.hpp"
+#include "srf_map/nodes/map_catalog_node.hpp"
+#include "srf_map/nodes/map_saver_node.hpp"
 #include "srf_nav/nodes/frontier_explorer_node.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
-#include "srf_nav/nodes/map_server_node.hpp"
+#include "srf_map/nodes/map_server_node.hpp"
 #include "srf_manipulation/nodes/move_group_node.hpp"
 #include "srf_manipulation/nodes/moveit_executor_node.hpp"
 #include "srf_manipulation/nodes/moveit_planner_node.hpp"
@@ -99,6 +100,16 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   if (urdf_.empty()) {
     throw std::runtime_error("Engine: URDF를 읽지 못했다: " + options_.urdf_path);
   }
+  // SLAM 이 쓰는 센서 (사용자 2026-12-17): SRF_RECYCLING_WS_SLAM_SENSORS = camera (기본 — 지금 시험 중) | lidar | lidar+camera
+  //   camera: 라이다를 안 쓴다 — Lds03Node (scan) · collision_monitor (scan 만 본다) 가 안 뜬다.  lidar: 예전 그대로 (재구성 노드 없음)
+  //   지도는 만든 센서 조합으로 다시 만든다 (지도에 없는 점은 매칭 점수를 깎는다)
+  const std::string slam_sensors = srf_engine::env::get("SRF_RECYCLING_WS_SLAM_SENSORS", "camera");
+  if (slam_sensors != "camera" && slam_sensors != "lidar" && slam_sensors != "lidar+camera") {
+    throw std::invalid_argument("Engine: SRF_RECYCLING_WS_SLAM_SENSORS 는 camera | lidar | lidar+camera — 받은 값: " + slam_sensors);
+  }
+  if (slam_sensors == "camera") lidar_ = nullptr;
+  if (lidar_ == nullptr) options_.enable_collision_monitor = false;
+  slam_camera_ = camera_ != nullptr && (slam_sensors != "lidar" || lidar_ == nullptr);  // 라이다가 없으면 (--no-lidar) 카메라로
 
   // 하드웨어 드라이버 노드: 만들면 장치를 켜고 자기 Sensor · Control 을 context 의 매니저에 붙인다 (실기 · 시뮬 대역 같은 노드)
   opencr_node_ = std::make_unique<opencr_srf::OpenCrNode>(
@@ -295,30 +306,50 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   }
 
   if (options_.enable_map) {
+    // SLAM 이 카메라를 쓰면 (slam_camera_) 엔진이 재구성 노드를 직접 켠다 (사용자 2026-12-17): 점구름을 PC (object-detector) 로 보냈다 받지 않는다 — 네트워크를 안 쓴다.
+    //   SLAM 이 idle 이면 쉰다 (slam_status). 이때 PC 의 object-detector 를 같이 띄우면 points 가 두 군데서 나온다 — 띄우지 않는다
+    // shortcut: Pi (CPU 만) 에서 돌게 칸을 3 cm 로 (PC 는 1 cm) — 작은 물체 모양이 뭉개진다, 로봇에 GPU 가 생기거나 물체 마커가 필요하면 줄인다
+    if (slam_camera_) {
+      reconstruction_ = std::make_unique<srf_point_cloud_reconstruction::PointCloudReconstructionNode>(
+          context_, "point_cloud_reconstruction",
+          std::map<std::string, srf_engine::ParamValue>{
+              {"package_path", std::filesystem::path(options_.urdf_path).parent_path().parent_path().parent_path().string()},
+              {"slam_status_topic", std::string("slam_status")}, {"voxel_size", 0.03}, {"truncation", 0.09}});
+    }
     cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
         context_, "cartographer_node",
         std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
+            // 뎁스 클라우드 (재구성 노드의 points) 는 기본으로 안 섞는다: 저장해 둔 지도가 라이다만으로 만든 것이고, 바닥의 분리수거 물체가
+            // 지도에 없는 점이라 매칭 점수를 깎는다. 켜려면 SRF_RECYCLING_WS_POINTS_TOPIC=points 로 띄우고 지도를 새로 만든다
+            //   라이다가 없으면 (lidar_ == nullptr) 반대로 points 만 쓴다 — PC 의 object-detector 가 떠 있어야 위치가 잡힌다
+            {"scan_topic", lidar_ != nullptr ? options_.scan_topic : std::string()},
+            {"points_topic", srf_engine::env::get("SRF_RECYCLING_WS_POINTS_TOPIC", slam_camera_ ? "points" : "")},
+            // 실기: 팔 끝 카메라 자세 오차로 바닥이 2 m 에서 ~8 cm 뜬다 — 0.05 m 부터 받으면 먼 바닥이 벽으로 찍힌다 (2026-12-17 실기 지도가 검게 찼다) → 0.15 m 부터.
+            // shortcut: 15 cm 보다 낮은 것 (캔 · 문턱) 은 2D 지도에 안 남는다, 카메라 자세를 보정하면 (floor_fit 을 points 에도) 0.05 로 되돌린다
+            {"points_min_height", 0.15},
             {"match_every", std::int64_t{1}},
             {"num_matching_points", std::int64_t{40}},
-            {"linear_search_window", 0.25},
-            {"angular_search_window", 15.0 * std::numbers::pi / 180.0},
+            //   카메라만: 좁은 시야 (70°) 의 벽 한 조각은 넓은 창 안 어디에나 맞는다 — 창을 좁힌다 (실기 2026-12-17: 0.25 m · 15° 로 map→odom 이 1.27 m · 18° 미끄러졌다)
+            {"linear_search_window", lidar_ != nullptr ? 0.25 : 0.1},
+            {"angular_search_window", (lidar_ != nullptr ? 15.0 : 6.0) * std::numbers::pi / 180.0},
             // 예상 위치에서 벗어난 만큼 점수를 깎는다. odom이 정확한데도 스캔 매칭이
             // 사람/물품에 끌려 map→odom을 끌고 가지 않게 강하게 둔다 (1.0 → 4.0).
-            {"translation_delta_cost_weight", 4.0},
-            {"rotation_delta_cost_weight", 4.0},
+            //   카메라만: 시야가 좁아 벽 한 면만 보일 때 매칭이 벽을 따라 미끄러진다 → 50 (tests/points-map-surface 의 sim_check --drift: 0 → 1.56 m · 50 → 0.05 m)
+            {"translation_delta_cost_weight", lidar_ != nullptr ? 4.0 : 50.0},
+            {"rotation_delta_cost_weight", lidar_ != nullptr ? 4.0 : 50.0},
             {"map_publish_period_sec", 2.0},
             {"tf_publish_period_sec", 0.02},
             {"tf_smoothing", 0.35}});
-    map_server_ = std::make_unique<srf_nav::MapServerNode>(
+    map_server_ = std::make_unique<srf_map::MapServerNode>(
         context_, "map_server",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
-    map_saver_ = std::make_unique<srf_nav::MapSaverNode>(
+    map_saver_ = std::make_unique<srf_map::MapSaverNode>(
         context_, "map_saver",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
     // 지도 마커·구역: 지도 폴더의 markers.yaml을 map_catalog가 같이 불러오고 저장한다
     map_marker_ = std::make_unique<srf_map::MapMarkerNode>(context_, "map_marker");
-    map_catalog_ = std::make_unique<srf_nav::MapCatalogNode>(
+    map_catalog_ = std::make_unique<srf_map::MapCatalogNode>(
         context_, "map_catalog",
         std::map<std::string, srf_engine::ParamValue>{
             {"maps_directory", options_.maps_dir},
