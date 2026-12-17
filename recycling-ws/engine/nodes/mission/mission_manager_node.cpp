@@ -679,8 +679,9 @@ srf_engine::msgs::String MissionManagerNode::run_skill(Handle& handle, const std
       text_in << in.rdbuf();
       const auto json = in ? srf_engine::Json::parse(text_in.str()) : std::nullopt;
       aim_offset_px_ = {json ? (*json)["aim_dx_px"].as_double(0.0) : 0.0, json ? (*json)["aim_dy_px"].as_double(0.0) : 0.0};
+      pet_standing_pull_m_ = json ? (*json)["pet_standing_pull_m"].as_double(0.0) : 0.0;
       if (!json) logger().warn("MissionManager: [offset] %s 을 못 읽었다 — 0 으로", path.string().c_str());
-      else logger().info("MissionManager: [offset] 그리퍼 조준 (%.0f, %.0f) px", aim_offset_px_[0], aim_offset_px_[1]);
+      else logger().info("MissionManager: [offset] 그리퍼 조준 (%.0f, %.0f) px · 선 페트 당김 %.3f m", aim_offset_px_[0], aim_offset_px_[1], pet_standing_pull_m_);
     }
     if (const auto fallback = arg("fallback"); fallback && (*fallback == "on" || *fallback == "off")) {
       pol_.pick.vla.fallback = *fallback == "on";
@@ -1040,7 +1041,10 @@ MissionManagerNode::Drive MissionManagerNode::drive_once(Handle& handle, int gen
     bin_turn_at_.reset();
     try {
       const double yaw = srf_engine::math::yaw_of(tf_buffer_.lookup_transform("map", "base_link").transform.rotation);
-      if (const double left = std::remainder(via.theta - yaw, 2 * kPi); std::abs(left) > 0.05) (void)turn(handle, generation, left, 0.5);
+      if (const double left = std::remainder(via.theta - yaw, 2 * kPi); std::abs(left) > 0.05) {
+        room_to_turn(handle, generation);
+        (void)turn(handle, generation, left, 0.5);
+      }
     } catch (const std::exception&) {
     }
     // 들어온 방향으로 선 뒤에는 진입점까지 그 곧은 길 (들어온 길) 로 끝까지 물러난다 — 15 cm 만 물러나 칸 안 (y 0.65) 에서 nav 가 돌다 걸렸다 (seed 11, 2026-12-16)
@@ -1660,6 +1664,45 @@ bool MissionManagerNode::crowded(double radius) {
   return false;
 }
 
+// bin_30 approach 는 서쪽 짧은 벽 끝 (1.58, 0.50) 과 칸막이 끝 (2.10, 0.40 · 0.62) 사이 52 cm — 몸 뒤 모서리가 0.26 m 원을 쓰니 조금만 비켜 서도
+//   돌다 벽에 닿았다 (wall28 · wall36 감점, 시험 2026-12-17). 지금 방향으로만 (옆으로는 못 간다) 앞뒤 12 cm 안에서 지도 벽과 가장 먼 곳으로 옮긴다
+void MissionManagerNode::room_to_turn(Handle& handle, int generation) {
+  srf_engine::msgs::Transform tf;
+  try {
+    tf = tf_buffer_.lookup_transform("map", "base_link").transform;
+  } catch (const std::exception&) {
+    return;
+  }
+  const double yaw = srf_engine::math::yaw_of(tf.rotation);
+  const auto clearance = [&](double x, double y) {  // 지도 벽까지 (0.40 m 까지만 본다)
+    double best = 0.40;
+    for (double dx = -0.40; dx <= 0.40 + 1e-9; dx += 0.02)
+      for (double dy = -0.40; dy <= 0.40 + 1e-9; dy += 0.02)
+        if (const double d = std::hypot(dx, dy); d < best && !map_cells::on_floor(*map_, x + dx, y + dy)) best = d;
+    return best;
+  };
+  double here = 0.0, best = 0.0, best_s = 0.0;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!map_) return;
+    here = best = clearance(tf.translation.x, tf.translation.y);
+    for (double s = -0.12; s <= 0.12 + 1e-9; s += 0.02)
+      if (const double c = clearance(tf.translation.x + s * std::cos(yaw), tf.translation.y + s * std::sin(yaw)); c > best + 0.01) best = c, best_s = s;
+  }
+  if (here >= pol_.deliver.turn_clearance_m || std::abs(best_s) < 0.01) return;
+  logger().info("MissionManager: [회전] 지도 벽까지 %.0f cm — 곧게 %+.0f cm 옮겨 %.0f cm 에서 돈다", here * 100, best_s * 100, best * 100);
+  if (best_s < 0) {
+    back_out(handle, generation, -best_s);
+  } else {
+    for (int k = 0; alive(handle, generation) && k < static_cast<int>(best_s / 0.006); ++k) {  // 0.06 m/s × 0.1 s
+      if (const auto f = front(); f && f->x < pol_.deliver.bin_stop_m) break;
+      base(0.06);
+      sim_sleep(0.1);
+    }
+    base(0.0);
+  }
+}
+
 void MissionManagerNode::back_out(Handle& handle, int generation, double meters) {
   for (int k = 0; alive(handle, generation) && k < static_cast<int>(meters / 0.006); ++k) {  // 0.06 m/s × 0.1 s
     double rear = 10.0;
@@ -1737,6 +1780,7 @@ bool MissionManagerNode::drive_to_bin(Handle& handle, int generation, const std:
       const double want = std::atan2(bin->pose.position.y - t.translation.y, bin->pose.position.x - t.translation.x);
       if (const double left = std::remainder(want - srf_engine::math::yaw_of(t.rotation), 2 * kPi); std::abs(left) > 0.05) {
         logger().info("MissionManager: [넣기] %s 회수통 가운데를 바라보게 %.0f° 돈다", category.c_str(), left * 180 / kPi);
+        room_to_turn(handle, generation);
         if (!turn(handle, generation, left, 0.5) && !alive(handle, generation)) return false;
       }
     } catch (const std::exception&) {
@@ -1812,12 +1856,35 @@ bool MissionManagerNode::toss_in_bin(Handle& handle, int generation, const std::
   // 휘두른 끝: 통 가운데 위 (통 높이 + over_margin) — 놓기와 같은 자리. approach 에서 팔이 안 닿으면 몸 쪽으로 2 cm 씩 당기되 통 앞 턱 안쪽까지만
   double floor_z = 0.0;
   srf_engine::msgs::Point over;
-  try {
-    floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
-    over = srf_engine::math::apply(tf_buffer_.lookup_transform("base_link", "map").transform, bin->pose.position);
-  } catch (const std::exception& e) {
-    error = std::string("통 자리를 몸 기준으로 못 바꿨다: ") + e.what();
-    return false;
+  const auto measure = [&] {
+    try {
+      floor_z = tf_buffer_.lookup_transform("base_link", "base_footprint").transform.translation.z;
+      over = srf_engine::math::apply(tf_buffer_.lookup_transform("base_link", "map").transform, bin->pose.position);
+      return true;
+    } catch (const std::exception& e) {
+      error = std::string("통 자리를 몸 기준으로 못 바꿨다: ") + e.what();
+      return false;
+    }
+  };
+  if (!measure()) return false;
+  // 휘두르는 궤적은 고정이라 쥔 것이 몸 앞 0.35~0.45 m 에 떨어진다 — 통 가운데가 그 거리에 오게 곧게 다가가거나 물러난다
+  //   (nav 가 설 자리 20 cm 앞에서 서 통 가운데 몸 앞 0.54 m 에서 던져 통 앞 턱에 떨어졌다, 시험 2026-12-17)
+  // 날아가는 거리는 몸 앞 0.25 (종이 · 페트) ~ 0.42 m (캔) 로 흩어진다 — 짧으면 통 앞 턱에 맞고 밖으로, 길면 통 뒤 벽에 맞고 안으로 (시험 2026-12-17):
+  //   통 (깊이 19 cm) 가운데를 deliver.toss_center_m (0.30 m — 놓기와 같은 통 앞 0.17 m) 에 둬 짧은 쪽도 통 안에 떨어지게
+  const double kTossCenterM = pol_.deliver.toss_center_m;
+  if (const double gap = over.x - kTossCenterM; std::abs(gap) > 0.04 && std::abs(over.y) < 0.15) {
+    logger().info("MissionManager: [던지기] 통 가운데 몸 앞 %.2f m → %.2f m 가 되게 곧게 %s", over.x, kTossCenterM, gap > 0 ? "다가간다" : "물러난다");
+    if (gap < 0) {
+      back_out(handle, generation, -gap);
+    } else {
+      for (int k = 0; alive(handle, generation) && k < static_cast<int>(gap / 0.006); ++k) {  // 0.06 m/s × 0.1 s
+        if (const auto f = front(); f && f->x < d.bin_stop_m) break;  // 앞은 통이다 — 주행 정지 거리 (0.33) 가 아니라 통 앞에 붙는 거리까지
+        base(0.06);
+        sim_sleep(0.1);
+      }
+      base(0.0);
+    }
+    if (!measure()) return false;
   }
   over.z = floor_z + bin->size.z + d.over_margin_m;
   const double center_x = over.x, lip_x = center_x - bin->size.x / 2.0 + d.over_margin_m;  // 몸 쪽 턱 안쪽 (통이 몸을 본다)
@@ -1852,20 +1919,48 @@ bool MissionManagerNode::toss_in_bin(Handle& handle, int generation, const std::
     } restore{carrying_};
     // 도중에 그리퍼만 연다: MoveIt (joint_trajectory_controller → arm_joint_command_moveit, mux 10) 이 내는 팔 명령을 받아 두었다가
     //   toss_release_s 뒤부터 그 팔 값 그대로 + 그리퍼 열림으로 arm_joint_command_mission (mux 50) 에 낸다 — 팔은 궤적대로, 손만 놓는다
-    std::mutex command_mutex;
-    std::optional<srf_engine::msgs::JointState> moveit_command;
-    auto command_sub = subscribe<srf_engine::msgs::JointState>("arm_joint_command_moveit", [&](const srf_engine::msgs::JointState& m) {
-      std::lock_guard<std::mutex> lock(command_mutex);
-      moveit_command = m;
+    //   받는 칸은 힙에 (값으로 잡는다) · 끝나면 구독을 끊는다: Subscription 은 소멸해도 끊기지 않아, 스택을 참조로 잡은 콜백이 이 함수가 끝난 뒤에도
+    //   MoveIt 명령마다 죽은 스택에 썼다 → "소유자가 죽었습니다" 뒤 미션 줄이 멈춰 joint_states · 형태 · YOLO 를 못 받았다 (시험 2026-12-17)
+    struct Latest {
+      std::mutex mutex;
+      std::optional<srf_engine::msgs::JointState> command;
+      std::optional<double> first_at;  // 휘두르기가 젖힌 자세를 벗어난 첫 명령 시각 — 놓는 때를 여기서 잰다
+      double from_j2 = std::numeric_limits<double>::quiet_NaN();  // 젖힌 자세 joint2 (휘두르기 전엔 NaN — 젖히기 명령은 안 센다)
+    };
+    const auto latest = std::make_shared<Latest>();
+    auto command_sub = subscribe<srf_engine::msgs::JointState>("arm_joint_command_moveit", [this, latest](const srf_engine::msgs::JointState& m) {
+      std::lock_guard<std::mutex> lock(latest->mutex);
+      latest->command = m;
+      // 늦게 온 젖히기 명령으로 재기 시작하면 일찍 놓아 몸 뒤 위에서 떨어뜨렸다 (시험 2026-12-17) — joint2 가 젖힌 자세에서 0.05 rad 움직인 때부터
+      if (!latest->first_at && std::isfinite(latest->from_j2))
+        for (std::size_t i = 0; i < m.name.size() && i < m.position.size(); ++i)
+          if (m.name[i] == "joint2" && std::abs(m.position[i] - latest->from_j2) > 0.05) latest->first_at = now();
     }, srf_engine::QOS_COMMAND);
+    struct Unsubscribe {
+      srf_engine::Subscription<srf_engine::msgs::JointState>& sub;
+      ~Unsubscribe() { sub.cancel(); }
+    } unsubscribe{command_sub};
     bool released = false;
     double started = now();
     const auto open_midway = [&]() -> bool {
-      if (now() - started < d.toss_release_s) return false;
+      // 궤적이 움직이기 시작한 때부터 잰다: 요청 때부터 재면 계획 시간만큼 일찍 놓아 젖힌 자세 (몸 뒤 위) 에서 떨어뜨렸다 (시험 2026-12-17)
       std::optional<srf_engine::msgs::JointState> c;
       {
-        std::lock_guard<std::mutex> lock(command_mutex);
-        c = moveit_command;
+        std::lock_guard<std::mutex> lock(latest->mutex);
+        if (!latest->first_at) return false;
+        c = latest->command;
+      }
+      // 놓는 때는 실제 joint2 로: 같은 시각이라도 팔이 따라온 만큼이 달라 joint2 -0.89 에서 놓으면 몸 뒤 위에서 떨어지고 -0.79 ~ -0.73 이면 통에 들어갔다 (시험 2026-12-17).
+      //   젖힌 자세에서 0.24 rad 지나면 놓는다 — 못 지나도 toss_release_s + 0.3 s 에는 놓는다
+      {
+        std::optional<std::array<double, 5>> q;
+        {
+          std::lock_guard<std::mutex> lock(mutex_);
+          q = joints_;
+        }
+        const bool passed = q && (*q)[1] >= d.toss_windup[0] + d.toss_release_rise_rad;
+        std::lock_guard<std::mutex> lock(latest->mutex);
+        if (!passed && now() - *latest->first_at < d.toss_release_s + 0.3) return false;
       }
       if (!c) return false;
       bool has_grip = false;
@@ -1873,7 +1968,14 @@ bool MissionManagerNode::toss_in_bin(Handle& handle, int generation, const std::
         if (c->name[i] == "gripper_left_joint") c->position[i] = pol_.pick.grip_open, has_grip = true;
       if (!has_grip) c->name.push_back("gripper_left_joint"), c->position.push_back(pol_.pick.grip_open);
       publish<srf_engine::msgs::JointState>("arm_joint_command_mission", *c);
-      if (!released) logger().info("MissionManager: [던지기] 휘두르는 중 %.2f s 에 그리퍼를 연다", now() - started);
+      if (!released) {
+        std::optional<std::array<double, 5>> q;
+        {
+          std::lock_guard<std::mutex> lock(mutex_);
+          q = joints_;
+        }
+        logger().info("MissionManager: [던지기] 휘두르는 중 %.2f s 에 그리퍼를 연다 (joint2 %.2f · joint3 %.2f rad)", now() - started, q ? (*q)[1] : NAN, q ? (*q)[2] : NAN);
+      }
       released = true;
       head_held_ = true;  // 다음 MoveIt 전에 mux 가 미션 입력을 놓을 때까지 기다리게
       return false;  // 멈추지 않는다 — 궤적은 끝까지
@@ -1916,6 +2018,10 @@ bool MissionManagerNode::toss_in_bin(Handle& handle, int generation, const std::
       goal.speed = d.toss_speed;
       goal.cartesian = false;
       started = now();
+      {
+        std::lock_guard<std::mutex> lock(latest->mutex);
+        latest->command.reset(), latest->first_at.reset(), latest->from_j2 = d.toss_windup[0];  // 젖히기 명령은 빼고 휘두르기부터
+      }
       swung = arm(handle, generation, goal, error, open_midway) || released;
     }
     if (!swung) {
@@ -1978,6 +2084,8 @@ bool MissionManagerNode::put_in_bin(Handle& handle, int generation, const std::s
       logger().warn("MissionManager: [넣기] 통 마커를 몸 기준으로 못 바꿨다 (%s) — 라이다 앞면으로", e.what());
     }
   }
+  // 종이는 끝을 쥐고 매달려 서서 떨어져 몸 쪽으로 넘어진다 — 통 가운데에 놓으면 넘어진 끝이 앞 턱 (가운데 -9.5 cm) 밖으로 나갔다 (시험 2026-12-17: 24 번 중 2 번) → deliver.paper_inset_m 안쪽
+  if (bin && category == "paper") over.x += pol_.deliver.paper_inset_m;
   if (!fit_reach(handle, generation, over, {over.z}, error)) return false;
   if (!arm_to(handle, generation, over, -1.0, pol_.pick.arm_sweep, error)) return false;
   std::optional<srf_engine::msgs::Point> dropped_at;
@@ -2015,7 +2123,8 @@ bool MissionManagerNode::deliver(Handle& handle, int generation, const std::stri
   std::optional<srf_engine::msgs::MapZone> bin;
   if (!drive_to_bin(handle, generation, category, error, &approach_name, &bin)) return false;
   // 1') 확률로 그 자리에서 던져 넣는다 (approach 는 통 바로 앞 — 다가가 놓기 · 물러나기를 건너뛴다)
-  if (std::uniform_real_distribution<double>(0.0, 1.0)(rng_) < pol_.deliver.toss_ratio) {
+  //   종이 (가볍고 납작) 는 deliver.toss_paper 일 때만: 0.19 ~ 0.28 m 밖에 안 날아가 통 앞 턱 (가장 붙어도 몸 앞 0.215 m) 에 걸렸다 — 던지기 캔 13/13 · 페트 9/10 · 종이 7/10 (시험 2026-12-17)
+  if ((category != "paper" || pol_.deliver.toss_paper) && std::uniform_real_distribution<double>(0.0, 1.0)(rng_) < pol_.deliver.toss_ratio) {
     holding_base_ = true;
     struct Release {
       std::atomic<bool>& flag;

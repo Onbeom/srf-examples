@@ -62,12 +62,14 @@ int main(int argc, char** argv) {
                  "  --sim        로봇이 시뮬레이터다: 거르기 · 그리퍼 마스크를 sim_ 파일로, 검출을 실기에 맞춰 늦추고 버린다\n"
                  "               (SRF_SIM_DETECT_LATENCY 0.55 s · SRF_SIM_DETECT_DROP 0.30 · SRF_SIM_DETECT_FLIP 0.08)\n"
                  "  --detect-url 검출기 서버 (기본: SRF_RECYCLING_WS_DETECT_URL, 없으면 http://127.0.0.1:8768/detect)\n"
-                 "  --port       이 프로그램도 다른 프로그램을 받는다 (기본 0 = 안 받음 — 로봇에만 붙는다)\n";
+                 "  --port       이 프로그램도 다른 프로그램을 받는다 (기본 0 = 안 받음 — 로봇에만 붙는다)\n"
+                 "  --headless   창 없이 (오래 도는 시험 · QT_QPA_PLATFORM=offscreen) — 상태 줄을 10 s 마다 표준 출력에\n";
     return 0;
   }
   const std::string robot = args.get("--robot", srf_engine::env::get("SRF_ROBOT", "127.0.0.1:9000"));
   const std::string token = args.get("--token", srf_engine::env::get("SRF_TOKEN", ""));
   const bool sim = args.flag("--sim");
+  const bool headless = args.flag("--headless");
   const std::string detect_url = args.get("--detect-url", srf_engine::env::get("SRF_RECYCLING_WS_DETECT_URL", "http://127.0.0.1:8768/detect"));
   const int port = args.get("--port", 0);
   for (const auto& list : {args.unknown(), args.positional()}) {
@@ -144,7 +146,8 @@ int main(int argc, char** argv) {
   QMainWindow window;
   window.setWindowTitle(QString("object-detector — 로봇 %1 이 본 세계 (TSDF · 물체)").arg(QString::fromStdString(robot)));
   // 시뮬레이터 진실 화면과 같은 뷰 · 같은 조작 (드래그 회전 · 오른쪽 드래그 이동 · 휠 · F 따라가기 · L 라이다 · W/A/S/D 주행)
-  window.setCentralWidget(srf_recycling_ws::sim::make_scene_view(node.scene(), node.snapshots(), node, "cmd_vel_teleop", &window));
+  if (headless) window.setCentralWidget(new QLabel("headless"));  // offscreen 에는 OpenGL 화면이 없다 (QOpenGLWidget 가 죽는다)
+  else window.setCentralWidget(srf_recycling_ws::sim::make_scene_view(node.scene(), node.snapshots(), node, "cmd_vel_teleop", &window));
   auto* status = new QLabel;
   window.statusBar()->addWidget(status);
   // 오른쪽 패널: 지금 쓰는 YOLO 검출 서버 · 모델 (viz 분리수거 탭에서 바꾸면 따라간다)
@@ -330,7 +333,7 @@ int main(int argc, char** argv) {
   });
   video_timer.start(100);
   QTimer status_timer;
-  QObject::connect(&status_timer, &QTimer::timeout, status, [&node, &reconstruction, detector_ptr, status, &application] {
+  QObject::connect(&status_timer, &QTimer::timeout, status, [&node, &reconstruction, detector_ptr, status, &application, headless] {
     if (g_stop.load()) application.quit();
     {  // 3D 상자 위 종류 (형태 마커의 YOLO 표) · 크기 (바닥 긴 변 × 짧은 변 × 높이, cm)
       std::vector<srf_recycling_ws::sim::SharedScene::Label> labels;
@@ -357,10 +360,12 @@ int main(int argc, char** argv) {
                         .arg(static_cast<qulonglong>(r.objects))
                         .arg(static_cast<qulonglong>(r.clouds))
                         .arg(static_cast<qulonglong>(r.mesh_triangles)) + floor);
+    static int ticks = 0;
+    if (headless && ++ticks % 40 == 0) std::printf("[object-detector] %s\n", status->text().toStdString().c_str()), std::fflush(stdout);
   });
   status_timer.start(250);
   window.resize(1100, 760);
-  window.show();
+  if (!headless) window.show();
   std::printf("[object-detector] 로봇 %s 에 붙는다. Ctrl+C 또는 창을 닫으면 끝난다.\n", robot.c_str());
   std::fflush(stdout);
   const int code = application.exec();

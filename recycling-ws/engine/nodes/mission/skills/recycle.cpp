@@ -79,7 +79,7 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
     }
     publish_status("running", "recycle", spot + " — 남은 종류 " + std::to_string(wanted.size()));
     // 형태 마커 중 가까운 대상 (건너뛸 자리 12 cm 안 · 상자 · 이미 넣은 종류는 빼고). sure = 스캔을 멈춰도 될 만큼 본 것 (YOLO 종류가 나왔고 5 장 · 2 방향 넘게 — 한 번 비친 헛것 · 아직 모르는 상자에 가지 않게)
-    const auto pick_target = [&](bool sure) {
+    const auto pick_target = [&](bool sure, std::string* why = nullptr) {  // why: 안 고른 형태 마커와 까닭 (진단)
       std::optional<srf_engine::msgs::MapMarker> target;
       srf_engine::msgs::Point pos;
       try {
@@ -91,15 +91,27 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
       for (const auto& m : markers_.markers) {
         const auto& p = m.pose.position;
         if (m.name.rfind("shape_", 0) != 0) continue;
-        if (std::any_of(skip.begin(), skip.end(), [&](const auto& q) { return std::hypot(q.x - p.x, q.y - p.y) < 0.12; })) continue;
+        const auto reject = [&](const std::string& reason) {
+          if (why) *why += (why->empty() ? "" : " · ") + m.name + " " + reason;
+        };
+        if (std::any_of(skip.begin(), skip.end(), [&](const auto& q) { return std::hypot(q.x - p.x, q.y - p.y) < 0.12; })) {
+          reject("건너뛸 자리");
+          continue;
+        }
         const auto prop = [&](const char* key) {
           const auto it = std::find_if(m.properties.begin(), m.properties.end(), [&](const auto& kv) { return kv.key == key; });
           return it == m.properties.end() ? std::string() : it->value;
         };
         // YOLO 종류가 붙은 것만 — 실기 재구성은 바닥 · 벽 조각도 형태로 내서, 종류 없는 것에 다가가 집었다 (사용자 2026-12-16)
-        if (const auto klass = prop("class"); klass.empty() || !wanted.count(klass)) continue;  // 종류 없음 · 상자 · 이미 넣은 종류 (YOLO 표)
+        if (const auto klass = prop("class"); klass.empty() || !wanted.count(klass)) {  // 종류 없음 · 상자 · 이미 넣은 종류 (YOLO 표)
+          reject(klass.empty() ? "종류 없음" : "종류 " + klass);
+          continue;
+        }
         // 18 cm 넘게 높으면 상자다 — 물품은 서 있어도 15 cm 안이다. YOLO 표가 모이기 전 21 cm 상자를 물품으로 보고 22 cm 까지 다가가 다섯 번 부딪혔다 (seed 7, 2026-12-16)
-        if (m.scale.z > 0.18) continue;
+        if (m.scale.z > 0.18) {
+          reject("18 cm 넘게 높다");
+          continue;
+        }
         if (sure && (std::atoi(prop("seen").c_str()) < 5 || std::atoi(prop("views").c_str()) < 2)) continue;  // 종류 (YOLO) 까지 나온 것만
         const auto d = [&](const srf_engine::msgs::MapMarker& k) { return std::hypot(k.pose.position.x - pos.x, k.pose.position.y - pos.y); };
         if (!target || d(m) < d(*target)) target = m;
@@ -124,8 +136,19 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_recycle(Handle& handle, i
       set_phase("보기", spot);
       for (int i = 0; i < 20 && alive(handle, generation) && !pick_target(true); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     while (!wanted.empty() && alive(handle, generation)) {
-      const auto target = pick_target(false);
-      if (!target) break;  // 더 없다 → 다음 탐색 지점
+      std::string why;
+      const auto target = pick_target(false, &why);
+      if (!target) {  // 더 없다 → 다음 탐색 지점
+        if (why.empty()) {
+          std::lock_guard<std::mutex> lock(mutex_);
+          why = "형태 마커가 하나도 없다 (지도 마커 " + std::to_string(markers_.markers.size()) + " 개:";
+          for (const auto& m : markers_.markers)
+            if (m.name.rfind("search_", 0) != 0 && m.name.rfind("bin_", 0) != 0) why += " " + m.name;
+          why += ")";
+        }
+        logger().info("MissionManager: [분리수거] 고를 형태 마커 없음 — %s", why.c_str());
+        break;
+      }  // 더 없다 → 다음 탐색 지점
       const std::string name = target->name;
       const auto give_up = [&](const std::string& why) {
         logger().warn("MissionManager: [분리수거] %s 건너뛴다: %s", name.c_str(), why.c_str());

@@ -21,6 +21,9 @@ import sys
 import time
 from pathlib import Path
 
+import os
+import threading
+
 import websocket
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,13 +70,15 @@ def call(service, payload):
 def latest(topic, timeout=8.0):
     """토픽 한 개 (JSON 줄)"""
     proc = subprocess.Popen([str(SRF), "topic", "echo", topic], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    deadline = time.time() + timeout
+    # 조용한 토픽이면 readline 이 영영 안 돌아온다 (VLA 시험이 recycle/status 에서 20 분 멈췄다) — 시간이 되면 echo 를 죽여 EOF 로 끝낸다
+    timer = threading.Timer(timeout, proc.kill)
+    timer.start()
     try:
-        while time.time() < deadline:
-            line = proc.stdout.readline()
+        for line in proc.stdout:
             if line.startswith("{"):
                 return json.loads(line)
     finally:
+        timer.cancel()
         proc.kill()
     raise TimeoutError(topic)
 
@@ -82,7 +87,7 @@ class Viz:
     """웹 viz RPC. 오래 쉰 연결은 viz 가 끊으므로 부를 때마다 새로 연결한다."""
 
     def rpc(self, method, params):
-        ws = websocket.create_connection("ws://127.0.0.1:8080/ws", timeout=30)
+        ws = websocket.create_connection(f"ws://127.0.0.1:{os.environ.get('SRF_RECYCLING_WS_VIZ_WEB_PORT', '8080')}/ws", timeout=30)  # 시뮬레이터 · viz 를 따로 띄워 돌릴 때 (SRF_ROBOT 과 함께)
         try:
             ws.send(json.dumps({"id": 1, "method": method, "params": params}))
             while True:
@@ -105,11 +110,12 @@ def clear_scene():
     return latest("recycling/truth")
 
 
-def place(category, distance, lateral, yaw, lying):
+def place(category, distance, lateral, yaw, lying, start=0):
     truth = clear_scene()
     r = truth["robot"]
-    # 앞이 벽이면 (트랙 밖에 놓이면) 빈 쪽으로: 앞 → ±45° → ±90° → … 로봇은 찾기로 그쪽을 본다
-    for turn in (0, 45, -45, 90, -90, 135, -135, 180):
+    # 앞이 벽이면 (트랙 밖에 놓이면) 빈 쪽으로: 앞 → ±45° → ±90° → … 로봇은 찾기로 그쪽을 본다. start: 이 차례부터 (시행마다 다른 쪽에 놓게)
+    turns = (0, 45, -45, 90, -90, 135, -135, 180)
+    for turn in turns[start % len(turns):] + turns[:start % len(turns)]:
         heading = r["yaw"] + math.radians(turn)
         if clear_line(r["x"], r["y"], heading, distance):
             break
@@ -162,9 +168,25 @@ def trial_pick(viz, category, distance, lateral, yaw, lying, limit=150.0):
     return held, status, pushed
 
 
-def trial_deliver(viz, category, distance, yaw, lying, limit=600.0):
+def go_home(viz, limit=120.0):
+    """처음 위치로 (미션 "중지하고 처음위치로") — 시행마다 같은 자리에서 시작한다 (회수통 칸에 서서 시작하면 벽에 걸려 다음 시행이 엉켰다)"""
+    viz.rpc("recycle/start", {"text": "중지하고 처음위치로"})
+    started = time.time()
+    while time.time() - started < limit:
+        time.sleep(1.0)
+        try:
+            status = latest("recycle/status", 3.0)
+        except TimeoutError:
+            continue
+        if status.get("command") == "home" and status.get("state") in ("done", "failed", "stopped"):
+            return status.get("state") == "done"
+    viz.rpc("recycle/stop", {})
+    return False
+
+
+def trial_deliver(viz, category, distance, yaw, lying, limit=600.0, start=0):
     """물품 하나를 놓고 미션을 끝까지: 맞는 회수통 안에 들어갔나 (진실값 state == bin · correct), 감점 (로봇 몸 ↔ 박스·벽)"""
-    item_id = place(category, distance, 0.0, yaw, lying)
+    item_id = place(category, distance, 0.0, yaw, lying, start)
     before = latest("recycling/truth")["summary"]
     try:
         old_status = latest("recycle/status", 3.0)
@@ -174,6 +196,7 @@ def trial_deliver(viz, category, distance, yaw, lying, limit=600.0):
     started = time.time()
     status, item = {}, {}
     seen = False
+    bin_at = None  # 물품이 통에 들어간 때
     while time.time() - started < limit:
         time.sleep(1.0)
         truth = latest("recycling/truth")
@@ -186,13 +209,20 @@ def trial_deliver(viz, category, distance, yaw, lying, limit=600.0):
         seen = seen or (bool(status) and status != old_status)
         if seen and status.get("state") in ("done", "failed", "stopped"):
             break
+        if item.get("state") == "bin":  # 넣었다 (맞는 통인지는 아래) — 미션이 남은 탐색 지점을 다 도는 것 (~3 분) 은 기다리지 않는다
+            # 회수통 칸에서 나올 때까지는 둔다 — 던지자마자 멈추면 칸 안 벽 앞에 서서 처음 위치로 못 돌아왔다 (2026-12-17)
+            bin_at = bin_at or time.time()
+            if "회수통" not in status.get("detail", "") or time.time() - bin_at > 60.0:
+                break
     viz.rpc("recycle/stop", {})
     time.sleep(2.0)
     after = latest("recycling/truth")["summary"]
-    return item, status, after["collisions"] - before["collisions"], time.time() - started
+    took = time.time() - started
+    home = go_home(viz)
+    return item, status, after["collisions"] - before["collisions"], took, home
 
 
-SIM_LOG = Path("/tmp/srf_recycling_ws_simulator.log")
+SIM_LOG = Path(os.environ.get("SRF_RECYCLING_WS_SIM_LOG", "/tmp/srf_recycling_ws_simulator.log"))
 
 
 def trial_mission(viz, seed, items, categories, scene, obstacles, log_dir, limit=1800.0):
@@ -256,6 +286,9 @@ def main():
     parser.add_argument("--distance", type=float, default=0.45)
     parser.add_argument("--categories", default="can,pet,paper")
     parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--distances", default="", help="deliver: 돌 때마다 이 거리 (m, 쉼표) 를 차례로 — 비면 --distance")
+    parser.add_argument("--limit", type=int, default=0, help="deliver: 이만큼 시행하고 멈춘다 (0 = 경우 × repeat 다)")
+    parser.add_argument("--skip", type=int, default=0, help="deliver: 앞 시행 이만큼은 건너뛴다 (멈춘 뒤 이어 돌 때)")
     args = parser.parse_args()
     global FREE
     FREE = load_map()
@@ -270,15 +303,41 @@ def main():
             for yaw in ((0.0,) if not lying else (0.0, math.pi / 2, math.pi / 4)):  # 누운 것: 팔 방향 · 가로 · 비스듬히
                 cases.append((category, lying, yaw))
     if args.what == "deliver":
-        ok = 0
-        for category, lying, yaw in cases:
-            item, status, hits, took = trial_deliver(viz, category, args.distance, yaw, lying)
-            good = item.get("state") == "bin" and item.get("correct") is True
-            ok += good
-            print(f"{'성공' if good else '실패'}  {category:5s} {'누움' if lying else '서 있음'} 방향 {math.degrees(yaw):4.0f}°  물품 {item.get('state')}"
-                  f"{'(' + str(item.get('bin')) + ')' if item.get('bin') else ''}  감점 {hits}  {took:4.0f}s  · {status.get('state')}/{status.get('phase', '-')}: {status.get('detail', '')}",
-                  flush=True)
-        print(f"넣기 성공 {ok}/{len(cases)}")
+        ok = total = 0
+        stuck = False
+        distances = [float(d) for d in args.distances.split(",") if d] or [args.distance]
+        for k in range(args.repeat):
+            distance = distances[k % len(distances)]
+            for category, lying, yaw in cases:
+                if args.limit and total >= args.limit or stuck:
+                    break
+                if total < args.skip:  # 앞서 돈 시행
+                    total += 1
+                    continue
+                log_from = SIM_LOG.stat().st_size if SIM_LOG.exists() else 0
+                try:
+                    item, status, hits, took, home = trial_deliver(viz, category, distance, yaw, lying, start=total)
+                except RuntimeError as e:  # 로봇 둘레에 놓을 곳이 없다 — 로봇이 벽 · 칸에 끼었다: 이 시행은 안 센다
+                    print(f"STUCK 놓을 수 없다: {e} — 다음은 --skip {total}", flush=True)
+                    return 3
+                except (TimeoutError, OSError) as e:  # 한 시행이 엉켜도 (토픽 · RPC 끊김) 나머지는 돈다
+                    item, status, hits, took, home = {}, {"state": "error", "detail": str(e)}, 0, 0.0, True
+                stuck = not home  # 처음 위치로 못 돌아왔다 — 이 시행까지 적고 멈춘다 (부른 쪽이 시뮬레이터를 다시 켜고 --skip 으로 잇는다)
+                good = item.get("state") == "bin" and item.get("correct") is True
+                ok += good
+                total += 1
+                if args.log_dir:  # 이번 시행 동안의 시뮬레이터 로그만 따로
+                    Path(args.log_dir).mkdir(parents=True, exist_ok=True)
+                    with open(SIM_LOG, "rb") as f:
+                        f.seek(log_from)
+                        (Path(args.log_dir) / f"trial{total:03d}_{category}_{'lying' if lying else 'standing'}_{distance:.2f}.log").write_bytes(f.read())
+                print(f"#{total:03d} {'성공' if good else '실패'}  {category:5s} {'누움' if lying else '서 있음'} 방향 {math.degrees(yaw):4.0f}° 거리 {distance:.2f}  물품 {item.get('state')}"
+                      f"{'(' + str(item.get('bin')) + ')' if item.get('bin') else ''}  감점 {hits}  {took:4.0f}s  · {status.get('state')}/{status.get('phase', '-')}: {status.get('detail', '')}",
+                      flush=True)
+        print(f"넣기 성공 {ok}/{total - args.skip}")
+        if stuck:
+            print(f"STUCK 처음 위치로 못 돌아왔다 — 다음은 --skip {total}", flush=True)
+            return 3
         return 0
     ok = 0
     total = 0

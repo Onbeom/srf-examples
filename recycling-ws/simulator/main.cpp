@@ -290,14 +290,16 @@ int main(int argc, char** argv) {
 
   srf_recycling_ws::EngineOptions options;
   options.urdf_path = SRF_RECYCLING_WS_URDF_PATH;
-  options.maps_dir = SRF_RECYCLING_WS_MAPS_DIR;
+  // SRF_RECYCLING_WS_MAPS_DIR: 지도 폴더 (map.json 마지막 지도 · 자리도 여기) — 시뮬레이터를 하나 더 띄워 시험할 때 따로 (엔진 run 과 같은 이름)
+  const std::filesystem::path maps_dir = srf_engine::env::get("SRF_RECYCLING_WS_MAPS_DIR", SRF_RECYCLING_WS_MAPS_DIR);
+  options.maps_dir = maps_dir.string();
   options.gripper_mask = "detector/sim_realsense_gripper_ignore_mask.json";
   options.aim_offset = "offset/sim_vla_gripper_offset.json";
   options.detect_ignore_realsense = "detector/sim_realsense_ignore.json";
   // 영속: 스케줄 (artifacts/schedule/), 마지막 지도 (artifacts/maps/map.json).
   //   시뮬레이터는 켤 때마다 로봇이 출발점에 다시 놓이므로 지도만 이어 받고 위치는 출발 마커로 (restore=map).
-  options.schedule_dir = (std::filesystem::path(SRF_RECYCLING_WS_MAPS_DIR) / ".." / "schedule").lexically_normal().string();
-  options.map_state_file = (std::filesystem::path(SRF_RECYCLING_WS_MAPS_DIR) / "map.json").lexically_normal().string();
+  options.schedule_dir = (maps_dir / ".." / "schedule").lexically_normal().string();
+  options.map_state_file = (maps_dir / "map.json").lexically_normal().string();
   options.map_restore = map_name == "-" ? "off" : "map";  // --no-map 이면 지도 없이
   options.startup_map = map_name == "-" ? std::string() : map_name;
   options.default_map = "recycling_facility";

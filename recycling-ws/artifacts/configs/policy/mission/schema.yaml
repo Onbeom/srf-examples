@@ -966,3 +966,31 @@ properties:
         minimum: 0
         maximum: 10
         description: After a toss, a new shape marker in front of the bin within this time means it missed
+      toss_release_rise_rad:
+        type: number
+        default: 0.24
+        minimum: 0
+        maximum: 3
+        description: Open once the measured joint2 has risen this much above the wind-up pose (or toss_release_s + 0.3 s into the swing)
+      toss_center_m:
+        type: number
+        default: 0.30
+        minimum: 0.1
+        maximum: 1
+        description: Before tossing, move straight until the bin centre is this far in front of the body
+      toss_paper:
+        type: boolean
+        default: false
+        description: Toss paper too (in the simulator it only carried 0.19-0.28 m and caught the bin's front lip)
+      paper_inset_m:
+        type: number
+        default: 0.03
+        minimum: 0
+        maximum: 0.1
+        description: Place paper this far beyond the bin centre (it lands standing and tips toward the robot)
+      turn_clearance_m:
+        type: number
+        default: 0.30
+        minimum: 0
+        maximum: 1
+        description: Before turning at a bin or entry point, if the map wall is closer than this, move straight (up to ±12 cm) to the roomiest spot first

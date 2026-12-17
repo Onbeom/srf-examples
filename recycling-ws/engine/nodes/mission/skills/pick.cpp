@@ -120,9 +120,13 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle
     if (const auto pc = pet_center(p)) {  // 투명 페트: 가운데는 YOLO 상자로 (깊이는 끝 조각만)
       logger().info("MissionManager: [pick depth] 페트 가운데를 YOLO 상자로: 몸 앞 (%.3f, %.3f) (깊이와 %+.1f, %+.1f cm)", pc->x, pc->y, (pc->x - p.x) * 100, (pc->y - p.y) * 100);
       p.x = pc->x, p.y = pc->y;
+      // 선 페트는 2 ~ 2.4 cm 멀리 짚어 (캔은 1 cm) 손가락이 병 (지름 5.3 cm) 뒤쪽을 물어 들다 빠졌다 — 진실값과 맞춤 4 번 (시험 2026-12-17).
+      //   투명해 깊이가 뒷면도 보는데 "보이는 겉면" 보정 (반지름 × 0.85) 을 다 더했다 → 몸 쪽으로 당긴다 (offset 파일 pet_standing_pull_m: 시뮬 0.015 · 실기 0 — 실기에서 재서 넣는다)
+      if (standing)
+        if (const double n = std::hypot(p.x, p.y); n > 0.05) p.x -= pet_standing_pull_m_ * p.x / n, p.y -= pet_standing_pull_m_ * p.y / n;
     }
-  const double z = floor_z + grip_height(k, top, standing);
-  const double prefer = standing ? k.wrist_standing_deg : k.wrist_lying_deg;
+  double z = floor_z + grip_height(k, top, standing);
+  double prefer = standing ? k.wrist_standing_deg : k.wrist_lying_deg;
   logger().info("MissionManager: [pick depth] %s 몸 앞 (%.3f, %.3f) 높이 %.3f %s → 손끝 높이 %.3f (바닥 위 %.3f) 손목 %.0f°", name.c_str(), p.x, p.y, top,
                 standing ? "서 있다 (위에서)" : "누웠다", z, z - floor_z, prefer);
   std::string error;
@@ -158,32 +162,36 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle
   }
   if (vla_only && category.empty()) return {"failed", name + " 종류를 모른다 — VLA 명령 (pick up the can · plastic bottle · paper box) 을 못 만든다 (먼저 '3D lockon 마커 접근(depth)' 로 YOLO 종류를)"};
   if (k.vla.enabled || vla_only) {
+    // 지금 깊이로 다시 잰다 — 내려다보기 자세로 물체 쪽을 보고 (VLA · 놓기 뒤 팔 자세로는 카메라에 물체가 안 든다)
+    //   앞 시도에서 손이 물체를 쳐 옮겼는데 처음 잰 자리를 그대로 줘 8 cm 옆을 짚었다 (사용자 2026-12-14)
+    const auto remeasure = [&] {
+      srf_manipulation::MoveGroupGoal look;
+      look.joint_goal = {std::clamp(std::atan2(p.y, p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("cruise")[1], pose("cruise")[2], pose("cruise")[3]};
+      look.grip = k.grip_open;
+      look.speed = pol_.search.look_speed;
+      look.cartesian = false;
+      std::string why;
+      if (!arm(handle, generation, look, why)) logger().warn("MissionManager: [VLA] 내려다보기 자세로 못 갔다: %s", why.c_str());
+      sim_sleep(0.5);
+      if (const auto live = live_shape(handle, generation, m->pose.position)) {
+        const srf_engine::msgs::Point before = p;
+        p = {live->center.x, live->center.y, live->center.z}, top = live->height, standing = live->height > live->footprint[1] && live->height > pol_.pick.standing_top_m;
+        if (category == "pet")
+          if (const auto pc = pet_center(p)) p.x = pc->x, p.y = pc->y;
+        logger().info("MissionManager: [VLA] %s 다시 잰 자리 몸 앞 (%.3f, %.3f) — 앞 시도와 (%+.1f, %+.1f) cm", name.c_str(), p.x, p.y, (p.x - before.x) * 100, (p.y - before.y) * 100);
+        return true;
+      }
+      return false;
+    };
+    // 안 보이면 VLA 가 쳐서 멀리 보낸 것 (시험: 1.2 m 날아갔는데 옛 자리를 두 번 더 짚었다) — 집기를 끝내 분리수거가 다시 찾게
+    const auto gone = [&] { return fail(name + " 이 지금 깊이에 안 보인다 — VLA 가 쳐서 밀었다 (" + error + ")"); };
     for (int attempt = 1; attempt <= std::max(1, k.vla.attempts) && !held_by_vla; ++attempt) {
       if (attempt > 1) {
         logger().warn("MissionManager: [VLA] %s %d 번째 못 집었다 (%s) → 다시 (%d/%d)", name.c_str(), attempt - 1, error.c_str(), attempt, k.vla.attempts);
         std::string ignore;
         (void)release(handle, generation, ignore);
+        if (!remeasure()) return gone();
         error.clear();
-        // 다시 하기 전에 지금 깊이로 다시 잰다 — 앞 시도에서 손이 물체를 쳐 옮겼는데 처음 잰 자리를 그대로 줘 8 cm 옆을 짚었다 (사용자 2026-12-14)
-        {  // 내려다보기 자세로 물체 쪽을 본다 (놓기는 팔을 주행 자세로 접어 카메라에 물체가 안 든다)
-          srf_manipulation::MoveGroupGoal look;
-          look.joint_goal = {std::clamp(std::atan2(p.y, p.x + kArmYawX), -pol_.search.look_pan_rad, pol_.search.look_pan_rad), pose("cruise")[1], pose("cruise")[2], pose("cruise")[3]};
-          look.grip = k.grip_open;
-          look.speed = pol_.search.look_speed;
-          look.cartesian = false;
-          std::string why;
-          if (!arm(handle, generation, look, why)) logger().warn("MissionManager: [VLA] 내려다보기 자세로 못 갔다: %s", why.c_str());
-          sim_sleep(0.5);
-        }
-        if (const auto live = live_shape(handle, generation, m->pose.position)) {
-          const srf_engine::msgs::Point before = p;
-          p = {live->center.x, live->center.y, live->center.z}, top = live->height, standing = live->height > live->footprint[1] && live->height > pol_.pick.standing_top_m;
-          if (category == "pet")
-            if (const auto pc = pet_center(p)) p.x = pc->x, p.y = pc->y;
-          logger().info("MissionManager: [VLA] %s 다시 잰 자리 몸 앞 (%.3f, %.3f) — 앞 시도와 (%+.1f, %+.1f) cm", name.c_str(), p.x, p.y, (p.x - before.x) * 100, (p.y - before.y) * 100);
-        } else {
-          logger().warn("MissionManager: [VLA] %s 지금 깊이에 안 잡힌다 — 그대로", name.c_str());
-        }
         const double zz = floor_z + grip_height(k, top, standing);
         if (!grasp_reaches(p.x, p.y, zz, k.pre_grasp_m, standing ? k.wrist_standing_deg : k.wrist_lying_deg, floor_z)) {
           error = "다시 재 보니 IK 가 안 나오는 자리로 밀렸다 (몸 앞 " + std::to_string(static_cast<int>(std::round(p.x * 100))) + ", " + std::to_string(static_cast<int>(std::round(p.y * 100))) + " cm)";
@@ -198,8 +206,11 @@ MissionManagerNode::SkillEnd MissionManagerNode::skill_pick_depth(Handle& handle
       logger().warn("MissionManager: [VLA] %s 못 집었다 (%s) → 스크립트 집기 (IK · MoveIt)", name.c_str(), error.c_str());
       std::string ignore;
       (void)release(handle, generation, ignore);
+      // VLA 가 건드렸다 — 내려다보고 다시 잰다: VLA 끝 자세로 재면 물체를 못 봐 처음 자리를 짚어 빈손이었다 (시험 2026-12-17)
+      if (!remeasure()) return gone();
       error.clear();
-      if (const auto live = live_shape(handle, generation, m->pose.position)) p = {live->center.x, live->center.y, live->center.z};  // VLA 가 건드렸다 — 다시 잰다
+      z = floor_z + grip_height(k, top, standing);
+      prefer = standing ? k.wrist_standing_deg : k.wrist_lying_deg;
     }
   }
   if (!held_by_vla) {

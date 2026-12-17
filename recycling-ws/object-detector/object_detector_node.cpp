@@ -659,6 +659,16 @@ void ObjectDetectorNode::shape_loop() {
       }
       out.markers.push_back(marker);
     }
+    {  // 진단: 지도에 처음 올린 형태 마커 (미션이 "남은 마커가 없다" 일 때 언제 올라갔나 본다)
+      static std::set<std::string> logged;
+      for (const auto& marker : out.markers)
+        if (logged.insert(marker.name).second) {
+          std::string klass;
+          for (const auto& kv : marker.properties)
+            if (kv.key == "class") klass = kv.value;
+          logger().info("ObjectDetector: [형태] %s 지도에 올림 (%.2f, %.2f) 종류 %s", marker.name.c_str(), marker.pose.position.x, marker.pose.position.y, klass.empty() ? "-" : klass.c_str());
+        }
+    }
     try {
       if (!out.markers.empty()) (void)call_service<srf_engine::msgs::MapMarkers, srf_engine::msgs::Bool>("map_marker/upsert", out);
     } catch (const std::exception& e) {

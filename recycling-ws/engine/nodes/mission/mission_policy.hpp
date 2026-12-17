@@ -218,6 +218,11 @@ struct MissionPolicy {
     double toss_max_joint_speed = 1.2, toss_max_joint_accel = 6.0;
     double toss_check_s = 4.0;                             // 놓은 뒤 이만큼 보고 통 앞에 새 형태 마커가 생기면 밖에 떨어진 것
     double toss_release_s = 0.3;                           // 휘두르기 시작 뒤 이만큼에서 그리퍼만 연다 (MoveIt 팔 명령은 그대로 따라 내며 그리퍼 값만 열림으로, joint_state_mux 미션 50)
+    double toss_release_rise_rad = 0.24;                   // 실제 joint2 가 젖힌 자세보다 이만큼 올라오면 연다 (toss_release_s + 0.3 s 가 지나도 연다)
+    double toss_center_m = 0.30;                           // 던지기 전 통 가운데가 몸 앞 이 거리가 되게 곧게 다가가거나 물러난다
+    bool toss_paper = false;                               // 종이도 던지나 (시뮬: 0.19 ~ 0.28 m 밖에 안 날아 통 앞 턱에 걸렸다)
+    double paper_inset_m = 0.03;                           // 종이는 통 가운데보다 이만큼 안쪽에 놓는다 (매달려 서서 떨어져 몸 쪽으로 넘어진다)
+    double turn_clearance_m = 0.30;                        // 통 앞 · 진입점에서 돌기 전 지도 벽까지 이보다 가까우면 앞뒤 (±12 cm) 로 옮겨 돈다
   } deliver;
 };
 
@@ -413,6 +418,11 @@ void visit_policy(P& p, F&& f) {
   f("deliver.toss_max_joint_accel", p.deliver.toss_max_joint_accel);
   f("deliver.toss_check_s", p.deliver.toss_check_s);
   f("deliver.toss_release_s", p.deliver.toss_release_s);
+  f("deliver.toss_release_rise_rad", p.deliver.toss_release_rise_rad);
+  f("deliver.toss_center_m", p.deliver.toss_center_m);
+  f("deliver.toss_paper", p.deliver.toss_paper);
+  f("deliver.paper_inset_m", p.deliver.paper_inset_m);
+  f("deliver.turn_clearance_m", p.deliver.turn_clearance_m);
 }
 
 struct PolicyLoad {

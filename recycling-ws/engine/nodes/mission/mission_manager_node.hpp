@@ -272,7 +272,8 @@ class MissionManagerNode final : public srf_engine::Node {
   std::optional<Target> visible_target();                  // 로봇 둘레 (kSeeRange) 에 찾는 물체가 있으면
   std::optional<Target> refresh(const Target& t, double radius = 0.15);
   std::optional<bool> holding(std::string& why);  // 쥐고 있나: 전류 (있으면) · 그리퍼 위치. 모르면 nullopt (끝까지 닫혔는데 전류가 없다)
-  bool crowded(double radius);  // 몸 (base_link) 둘레 radius 안에 지도 벽 · 라이다 점 (상자) 이 있나 — 제자리에서 돌면 몸 뒤 모서리가 0.24 m 원을 쓴다
+  bool crowded(double radius);
+  void room_to_turn(Handle& handle, int generation);  // 제자리 돌기 전: 지금 방향 앞뒤 12 cm 안에서 지도 벽과 가장 먼 곳으로 곧게 옮긴다  // 몸 (base_link) 둘레 radius 안에 지도 벽 · 라이다 점 (상자) 이 있나 — 제자리에서 돌면 몸 뒤 모서리가 0.24 m 원을 쓴다
   bool still_on_floor(const std::string& category, const srf_engine::msgs::Point& spot);  // 그 자리 (map, floor_match_m) 트랙이 집은 뒤에 다시 보였나 (object_detector/tracks)          // 같은 이름 마커의 새 자리 (없으면 nullopt)
   // tcp (base_link) 가 heights 높이마다 팔이 닿게: 안 닿으면 몸을 앞뒤로 (15 cm 까지) 옮기고 tcp 를 다시 잰다
   bool fit_reach(Handle& handle, int generation, srf_engine::msgs::Point& tcp, const std::vector<double>& heights, std::string& error);
@@ -330,6 +331,7 @@ class MissionManagerNode final : public srf_engine::Node {
   bool head_held_ = false;  // 미션이 고개를 직접 쥐었다 (arm_joint_command_mission) — 다음 MoveIt 동작 전에 mux timeout (0.5 s) 만큼 놓는다
   std::string aim_offset_file_;
   std::array<double, 2> aim_offset_px_{0.0, 0.0};  // artifacts/configs/<aim_offset_file_> (명령마다 다시 읽는다)
+  double pet_standing_pull_m_ = 0.0;               // 같은 파일 pet_standing_pull_m — 선 페트 집기 자리를 몸 쪽으로 (깊이 카메라마다 다르다)
   std::mutex poses_mutex_;      // poses_ 바꾸기 · skills/status 읽기 (스킬 코드는 그 스킬만 바꾸니 그냥 읽는다)
   std::vector<ArmPose> poses_;  // 팔 자세 (artifacts/configs/poses/manipulator.json — 명령마다 다시 읽는다)
   std::vector<ArmAction> actions_;  // 팔 행동 (같은 파일의 actions — 자세를 차례로)
