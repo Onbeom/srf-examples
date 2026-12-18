@@ -166,6 +166,14 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   target_link_libraries(srf_recycling_ws_slam_trial PRIVATE srf_engine::srf_engine srf_tf::srf_tf srf_map::srf_map srf_nav::srf_nav)
   target_compile_options(srf_recycling_ws_slam_trial PRIVATE -Wall -Wextra -Wpedantic)
 
+  # cartographer (PC): 로봇에 붙어 SLAM 노드만 이 PC 에서 돌린다 — 로봇은 SRF_RECYCLING_WS_SLAM_REMOTE=1 (run-cartographer.sh)
+  add_executable(srf_recycling_ws_cartographer cartographer/main.cpp)
+  target_include_directories(srf_recycling_ws_cartographer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
+  target_link_libraries(srf_recycling_ws_cartographer PRIVATE srf_engine::srf_engine srf_tf::srf_tf srf_cartographer::srf_cartographer)
+  target_compile_definitions(srf_recycling_ws_cartographer PRIVATE
+    SRF_RECYCLING_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf")
+  target_compile_options(srf_recycling_ws_cartographer PRIVATE -Wall -Wextra -Wpedantic)
+
   # 헤드리스 스냅샷: 시드·장면 → 카메라 RGB/깊이, 전경, 진실 JSON
   if(TARGET Qt6::Gui)
     add_executable(srf_recycling_ws_snapshot simulator/tools/snapshot.cpp)

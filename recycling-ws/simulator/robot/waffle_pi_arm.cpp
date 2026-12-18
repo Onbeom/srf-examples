@@ -43,6 +43,11 @@ std::pair<double, double> wheel_speeds(const msgs::Twist& command, double wheel_
 WafflePiArm::WafflePiArm(bool noisy, std::optional<std::uint32_t> seed,
                          std::string urdf_path, std::string srdf_path)
     : noisy_(noisy), rng_(seed ? *seed : std::random_device{}()), urdf_path_(urdf_path) {
+  // 바퀴 미끄러짐 배수 (SLAM 시험: 실기처럼 크게 밀리게). 기본 1
+  if (const char* slip = std::getenv("SRF_RECYCLING_WS_SIM_SLIP_SCALE"); slip != nullptr && std::atof(slip) > 0.0) {
+    const double k = std::atof(slip);
+    for (Noise* noise : {&left_slip_, &right_slip_}) noise->sigma *= k, noise->scale *= k;
+  }
   radius = kBodyRadius;
   height = kBodyHeight;
   mass = 1.8;

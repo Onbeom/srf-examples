@@ -54,6 +54,7 @@
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
+#include "cartographer_parameters.hpp"
 #include "nodes/status/robot_status_node.hpp"
 #include "nodes/mission/mission_manager_node.hpp"
 #include "nodes/camera/detect_ignore.hpp"
@@ -142,6 +143,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
                                                {"depth_period", options_.camera_depth_period},
                                                // 컬러 포인트 클라우드 camera/depth/color/points (ROS realsense2_camera 와 같은 이름). 실행 중에 파라미터로 끌 수 있다
                                                {"pointcloud", true},
+                                               // 5 Hz (한 장 6.8 만 점 · 1.1 MB 그대로): 30 Hz 면 와이파이로 33 MB/s — PC (cartographer · viz) 까지 반은 버려지고 늦었다 (실기 2026-12-18)
+                                               {"pointcloud_period", 0.2},
+                                               // 그리퍼 왼쪽의 스테레오 그림자 (화면 폭 10 %) 도 가린다: 0.8 m 로 잘못 잰 띠가 앞 0.6 m · 높이 15 cm 장애물로 찍혔다 (실기 2026-12-18)
+                                               {"mask_shadow", 0.1},
                                                {"color_hfov_deg", options_.camera_color_hfov_deg},
                                                {"depth_hfov_deg", options_.camera_depth_hfov_deg},
                                                {"depth_vfov_deg", options_.camera_depth_vfov_deg}});
@@ -317,46 +322,17 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
               {"slam_status_topic", std::string("slam_status")}, {"voxel_size", 0.03}, {"truncation", 0.09}});
     }
     const std::string visual_topic = srf_engine::env::get("SRF_RECYCLING_WS_VISUAL_TOPIC", lidar_ == nullptr && camera_ != nullptr ? "camera/depth/color/points" : "off");
-  cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
-        context_, "cartographer_node",
-        std::map<std::string, srf_engine::ParamValue>{
-            {"mode", std::string(options_.slam ? "mapping" : "idle")},
-            // 3D 지도: 카메라 SLAM 이면 cartographer 가 받은 구름을 쌓아 map_surface 로 낸다 → 지도 저장 때 surface.ply · 불러올 때 map_surface_loaded
-            //   → global costmap 의 3D 층 (사용자 2026-12-18: 포인트클라우드가 있으면 costmap 도 3D). 재구성 노드를 켰으면 그쪽이 낸다 (둘이 같은 토픽에 내지 않게)
-            {"map_surface_topic", std::string(slam_camera_ && !reconstruction_ ? "map_surface" : "")},
-            // SLAM 이 카메라를 쓰면 (slam_camera_) 카메라가 낸 색 점 구름을 그대로 받는다 (재구성 노드를 거치지 않는다). 자기 몸은 points_min_range 로 뺀다:
-            //   손목 카메라 앞에는 그리퍼뿐이고 깊이 최소 거리 (0.28 m) 안쪽이라 점이 거의 안 생긴다. 다른 토픽으로 바꾸려면 SRF_RECYCLING_WS_POINTS_TOPIC
-            {"points_min_range", 0.3},
-            //   자기 몸 (팔 · 그리퍼 · 몸통) 은 URDF 충돌 모양으로 뺀다 — 재구성 노드가 하던 것 (같은 코드: srf_tf/robot_body.hpp)
-            {"points_self_filter_padding", 0.02},
-            {"package_path", std::filesystem::path(options_.urdf_path).parent_path().parent_path().parent_path().string()},
-            //   자기 몸은 TF 프레임에 붙인 상자로 뺀다 (재구성 노드의 자기 몸 거르기 대신): 그리퍼 (손끝 둘레) · 몸통. 실행 중에 viz 의 파라미터로 고치거나 더할 수 있다
-            {"points_exclude_boxes", std::string("end_effector_link:0,0,0,0.20,0.16,0.10;base_link:0,0,0.13,0.40,0.36,0.22")},  // 몸통 상자의 밑은 바닥 위 (바닥까지 덮으면 발밑 바닥이 빠진다)
-            {"scan_topic", lidar_ != nullptr ? options_.scan_topic : std::string()},
-            {"points_topic", srf_engine::env::get("SRF_RECYCLING_WS_POINTS_TOPIC", slam_camera_ ? "camera/depth/color/points" : "")},
-            // 실기: 팔 끝 카메라 자세 오차로 바닥이 2 m 에서 ~8 cm 뜬다 — 먼 바닥이 벽으로 찍힌다 (2026-12-17 실기 지도가 검게 찼다) → 1 m 마다 3 cm 씩 바닥 여유 (2 m 에서 11 cm; slam_trial 2026-12-17: 0 · 0.03 · 0.05 가 한 번씩 돌린 값으로는 가리기 어렵다 — 0.05 는 낮은 벽을 놓쳐 덮는 넓이가 준다).
-            //   높이를 통째로 0.15 로 올리면 낮은 벽 (시뮬 방) 이 안 보여 카메라만으로는 시작을 못 한다
-            {"points_floor_slope", 0.03},
-            //   카메라만: 도는 동안 odom 이 틀리면 좁은 시야의 매칭이 못 바로잡는다 → 카메라의 색 점 구름에서 움직임을 직접 구한다 (srf-cartographer visual_odometry).
-            //   끄기 · 견주기: SRF_RECYCLING_WS_VISUAL_TOPIC=off
-            {"visual_topic", visual_topic == "off" ? std::string() : visual_topic},
-            //   카메라는 발밑 (앞 ~0.4 m) 을 못 봐서 지나온 길이 모름으로 남는다 — 몸 자리 (반경 0.15 m, 몸보다 작게) 는 빈 칸으로
-            {"body_clear_radius", lidar_ != nullptr ? 0.0 : 0.15},
-            //   wall_yaw_lock (벽 방향으로 방향 잡기) 은 꺼 둔다: 방 크기 시뮬 (tests/points-map-surface sim_check --drift --spins) 에서 켜나 끄나 선 뒤 오차 0.0 ~ 0.7° 로 같았다.
-            //   실기에서 돌 때 틀어지면 viz 의 파라미터로 켜 본다 (도는 중 바퀴 · 자이로가 시뮬보다 나쁠 때 듣는다)
-            {"match_every", std::int64_t{1}},
-            {"num_matching_points", std::int64_t{40}},
-            //   카메라만: 좁은 시야 (70°) 의 벽 한 조각은 넓은 창 안 어디에나 맞는다 — 창을 좁힌다 (실기 2026-12-17: 0.25 m · 15° 로 map→odom 이 1.27 m · 18° 미끄러졌다)
-            {"linear_search_window", lidar_ != nullptr ? 0.25 : 0.1},
-            {"angular_search_window", (lidar_ != nullptr ? 15.0 : 6.0) * std::numbers::pi / 180.0},
-            // 예상 위치에서 벗어난 만큼 점수를 깎는다. odom이 정확한데도 스캔 매칭이
-            // 사람/물품에 끌려 map→odom을 끌고 가지 않게 강하게 둔다 (1.0 → 4.0).
-            //   카메라만: 시야가 좁아 벽 한 면만 보일 때 매칭이 벽을 따라 미끄러진다 → 50 (tests/points-map-surface 의 sim_check --drift: 0 → 1.56 m · 50 → 0.05 m)
-            {"translation_delta_cost_weight", lidar_ != nullptr ? 4.0 : 50.0},
-            {"rotation_delta_cost_weight", lidar_ != nullptr ? 4.0 : 50.0},
-            {"map_publish_period_sec", 2.0},
-            {"tf_publish_period_sec", 0.02},
-            {"tf_smoothing", 0.35}});
+  if (srf_engine::env::get("SRF_RECYCLING_WS_SLAM_REMOTE", "0") == "1") {
+      // cartographer 는 PC 에서 (recycling-ws/cartographer · run-cartographer.sh) — Pi CPU 를 아낀다. 같은 이름 (cartographer_node) 으로 붙어 map_catalog 가 그대로 부른다
+      std::printf("[srf_recycling_ws] slam: cartographer 는 PC 에서 (SRF_RECYCLING_WS_SLAM_REMOTE=1)\n");
+    } else {
+      cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
+          context_, "cartographer_node",
+          cartographer_parameters({.mode = options_.slam ? "mapping" : "idle", .lidar = lidar_ != nullptr, .scan_topic = options_.scan_topic,
+                                   .points_topic = srf_engine::env::get("SRF_RECYCLING_WS_POINTS_TOPIC", slam_camera_ ? "camera/depth/color/points" : ""),
+                                   .visual_topic = visual_topic, .map_surface = slam_camera_ && !reconstruction_,
+                                   .package_path = std::filesystem::path(options_.urdf_path).parent_path().parent_path().parent_path().string()}));
+    }
     map_server_ = std::make_unique<srf_map::MapServerNode>(
         context_, "map_server",
         std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});
@@ -391,12 +367,11 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"robot_base_frame", std::string("base_footprint")},
           // keepout_filter·speed_filter: 지도 마커의 keepout·speed 구역 (Nav2 costmap filter 대응)
           // 지도만 (사용자 2026-12-13): 라이다 장애물 층은 뺀다 — 길을 막은 상자는 피하지 않고 drive() 가 붙어서 팔로 치운다 (blocker → clear_aside)
-          // 카메라 SLAM 이면 3D 층 (voxel_layer) 도: 저장된 3D 지도 (map_surface_loaded) · SLAM 중 쌓는 것 (map_surface). 지도에 있는 것만 — 실시간 구름은 안 넣는다
-          //   (지금 앞에 걸리는 것은 피하지 않고 팔로 치운다, 사용자 2026-12-13 · 2026-12-18)
+          // 카메라 SLAM 이면 3D 층 (voxel_layer) 도: 불러온 3D 지도 (map_surface_loaded) 만. global 은 매핑한 지도 기준으로만 (사용자 2026-12-18) —
+          //   지금 보는 구름은 local costmap 에만 (넣었더니 카메라 시야의 카펫 잡음이 큰 덩어리로 칠해져 길을 막았다). map_surface 도 뺀다: localization 중엔 지금 한 장이다
           {"plugins", slam_camera_ ? std::vector<std::string>{"static_layer", "voxel_layer", "keepout_filter", "inflation_layer", "speed_filter"}
                                    : std::vector<std::string>{"static_layer", "keepout_filter", "inflation_layer", "speed_filter"}},
-          {"point_cloud_sources", std::vector<std::string>{"map_surface", "map_surface_loaded"}},
-          {"map_surface.topic", std::string("map_surface")},
+          {"point_cloud_sources", std::vector<std::string>{"map_surface_loaded"}},
           {"map_surface_loaded.topic", std::string("map_surface_loaded")},
           // 높이 구간은 cartographer 가 2D 지도에 쓰는 것과 같이 (0.05 ~ 0.5 m 위 · 아래는 바닥). 층은 5 cm × 12 = 0.6 m
           {"min_obstacle_height", 0.05},
@@ -423,7 +398,14 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"robot_base_frame", std::string("base_footprint")},
           // 라이다 장애물 층을 끈다 (사용자 2026-12-13): 쥐고 넣으러 갈 때 바로 앞 상자에 RPP 가 첫 걸음부터 "앞 경로가 벽에 닿는다" 로 거부해
           //   물러나다 상자 앞에 내려놓았다. 길을 막은 상자는 drive() 가 붙어서 팔로 치운다 (blocker → clear_aside). 돌아가는 길은 global costmap 의 obstacle_layer 로 planner 가 낸다
-          {"plugins", std::vector<std::string>{"inflation_layer"}},
+          // 카메라 SLAM 이면 지금 보는 뎁스 구름을 장애물로 (사용자 2026-12-18: 라이다 없이 벽에 박았다). 매 장 바꿔 넣어 지금 보이는 것만 남는다
+          {"plugins", slam_camera_ ? std::vector<std::string>{"voxel_layer", "inflation_layer"} : std::vector<std::string>{"inflation_layer"}},
+          {"point_cloud_sources", std::vector<std::string>{"camera_points"}},
+          {"camera_points.topic", std::string("camera/depth/color/points")},
+          {"cloud_min_range", 0.3},  // 그리퍼가 카메라 앞 30 cm 안에 찍힌다 · D435 도 그 안은 못 잰다
+          {"min_obstacle_height", 0.05},
+          {"max_obstacle_height", 0.5},
+          {"z_voxels", std::int64_t{0}},  // 2D 로만 막는다 (controller 는 2D 로 본다)
           {"observation_sources", std::vector<std::string>{"scan"}},
           {"scan.topic", options_.scan_topic},
           {"rolling_window", true},
@@ -655,10 +637,10 @@ void Engine::log_status() {
   if (cartographer_) {
     const auto map_odom = cartographer_->map_to_odom();
     std::printf("[srf_recycling_ws] slam: mode=%s scans=%d rejected=%d localized=%s cells=%zu "
-                "map_odom=%.3f,%.3f,%.1fdeg\n",
+                "map_odom=%.3f,%.3f,%.1fdeg loops=%zu\n",
                 cartographer_->mode().c_str(), cartographer_->scans(), cartographer_->rejected(),
                 cartographer_->localized() ? "yes" : "no", cartographer_->map_cells(), map_odom[0], map_odom[1],
-                map_odom[2] * 180.0 / 3.141592653589793);
+                map_odom[2] * 180.0 / 3.141592653589793, cartographer_->loop_closures());
     std::fflush(stdout);
   }
   if (ekf_) {  // EKF 가 측정을 버리면(늦음·거절) odom TF 가 멈춘다 — 위치 추정 문제를 가려내려고
