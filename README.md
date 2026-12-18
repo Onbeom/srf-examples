@@ -6,6 +6,7 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 |---|---|
 | [recycling-ws](recycling-ws/README.md) | Recycling-sorting robot: a TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) with a wrist RealSense D435 finds cans, PET bottles and paper cartons in a maze, picks them up and drops each into the right bin. Mission skills, object detection, web viewer, MuJoCo simulator, ML tooling. |
 | [default-ws](default-ws/README.md) | Base TurtleBot3 workspace: OpenCR + LDS-03 on the Pi, SLAM, navigation, arm control, Qt and web viewers. A starting point for your own robot. |
+| [multi-control-ws](multi-control-ws/README.md) | Several real robots (two Raspberry Pi TurtleBots) driven from one PC web viewer: robots connect out to the PC, each keeps its own state; 2D / 3D map views draw them over one floor map with a per-robot table of displays, maps (with origin · id) can be copied between robots, markers are per robot. Simulators run several on one PC. |
 
 ## Layout
 
@@ -29,6 +30,7 @@ libs/                     the libraries and tools these examples use, as git sub
   data-studio/            robot learning data: detection labels (the labeler); imitation-learning episodes next
 recycling-ws/             example: recycling-sorting robot
 default-ws/               example: base TurtleBot3 workspace
+multi-control-ws/         example: several robots, one web viewer
 templates/my-robot/       starting point for your own robot — see "Start your own robot project"
 ```
 
