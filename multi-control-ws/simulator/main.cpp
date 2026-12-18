@@ -106,7 +106,9 @@ int main(int argc, char** argv) {
   options.network.name = options.name;
   options.network.host = "0.0.0.0";
   options.network.port = static_cast<std::uint16_t>(port);
-  options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";  // 밖에서 온 cmd_vel 은 twist_mux 를 거친다 (recycling-ws 와 같다)
+  options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
+  // 실기 로봇처럼 viz 서버로 붙어 간다 (recycling-ws/engine/run.cpp 와 같은 변수) — 예: SRF_VIZ_SERVER=127.0.0.1:9100
+  if (const char* server = std::getenv("SRF_VIZ_SERVER"); server != nullptr && *server != '\0') options.network.servers.push_back(server);  // 밖에서 온 cmd_vel 은 twist_mux 를 거친다 (recycling-ws 와 같다)
   App app(nullptr, options);
   Context& context = app.context();
 
