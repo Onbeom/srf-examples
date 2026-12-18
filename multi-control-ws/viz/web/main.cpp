@@ -24,12 +24,6 @@
 #include "srf_viz/web/viz_web_cli.hpp"
 #include "srf_viz/web/viz_web_plugins.hpp"
 
-// 멀티 로봇 Teleop 탭 (www/plugins/multi_teleop.js): 붙은 로봇을 체크박스로 골라 그 로봇들에게만 주행 명령을 보낸다
-class MultiTeleopWebPlugin final : public srf_viz::web::VizWebPlugin {
- public:
-  MultiTeleopWebPlugin() : VizWebPlugin({"multi_teleop", "Teleop", "/plugins/multi_teleop.js"}) {}
-};
-
 // Robots 탭 (www/plugins/multi_robots.js): 붙은 로봇 · 표시 이름 · 로봇별 2D / 3D 뷰 등록 · 상단 로봇 배지
 //   rpc robots/discover: 같은 네트워크에서 알림 (UDP 비콘) 을 보내는 SRF 앱을 찾는다 — 이 viz 에 아직 안 붙은 로봇도 보인다
 class MultiRobotsWebPlugin final : public srf_viz::web::VizWebPlugin {
@@ -77,15 +71,15 @@ int main(int argc, char** argv) {
 
   // 멀티 로봇: Robots 탭에서 로봇별 2D / 3D 뷰를 등록하면 코어가 그 로봇을 "보는 로봇" 으로 삼는다 — 아래 지도 · TF · odom · SLAM · Navigation
   //   플러그인은 보는 로봇의 데이터만 받고, 보내는 명령 (지도 불러오기 · Initialpose · 목표) 도 그 로봇에게만 간다 (app.js setFocusRobot).
-  //   Teleop · Diagnostics · Apps 는 모든 로봇을 함께 본다. 장치 패널 (OpenCR · LDS-03 · RealSense · Camera) 은 패널 위 "로봇" 에서 고른 로봇 것.
+  //   Teleop 도 다른 패널처럼 고른 로봇에게만 (로봇 여럿인데 안 고르면 아무것도 안 보낸다). Apps 는 모든 로봇을 함께 본다. 장치 패널 (OpenCR · LDS-03 · RealSense · Camera) 은 패널 위 "로봇" 에서 고른 로봇 것.
   srf_viz::web::VizWebPluginRegistry registry;
   registry.add("multi_robots", [] { return std::make_unique<MultiRobotsWebPlugin>(); });  // 처음 탭: 로봇 목록 · 로봇별 뷰 등록
   srf_map::viz::register_web_plugins(registry, {"map"});
   srf_tf::viz::register_web_plugins(registry, {"tf"});
   srf_localization::viz::register_web_plugins(registry, {"odometry"});
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  srf_viz::web::register_web_plugins(registry, {"diagnostics", "apps"});  // apps: 붙은 로봇 목록 (srf/apps) — Robots · Teleop 탭도 이걸 읽는다
-  registry.add("multi_teleop", [] { return std::make_unique<MultiTeleopWebPlugin>(); });
+  // teleop: 오른쪽 패널 (뷰를 보며 몬다) — 다른 패널처럼 맨 위 "로봇" 에서 고른 로봇에게 보낸다. apps: 붙은 로봇 목록 (srf/apps)
+  srf_viz::web::register_web_plugins(registry, {drone ? "teleop_drone" : "teleop", "diagnostics", "apps"});
   opencr_srf::viz::register_web_plugin(registry);
   lds03_srf::viz::register_web_plugin(registry);
   realsense_srf::viz::register_web_plugin(registry);
