@@ -20,6 +20,7 @@
 #include "srf_localization/nodes/ekf_node.hpp"
 #include "srf_map/codecs.hpp"
 #include "srf_map/nodes/map_catalog_node.hpp"
+#include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_map/nodes/map_saver_node.hpp"
 #include "srf_map/nodes/map_server_node.hpp"
 #include "srf_nav/controllers/controller_plugins.hpp"
@@ -141,6 +142,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, l
              {"translation_delta_cost_weight", camera_only ? 50.0 : 0.0}, {"rotation_delta_cost_weight", camera_only ? 50.0 : 0.0}}));
   add(std::make_unique<srf_map::MapServerNode>(context, "map_server", Params{{"maps_directory", o.maps_directory}}));
   add(std::make_unique<srf_map::MapSaverNode>(context, "map_saver", Params{{"maps_directory", o.maps_directory}}));
+  add(std::make_unique<srf_map::MapMarkerNode>(context, "map_marker"));  // 지도 마커·구역 (map_catalog 가 지도 폴더의 markers.yaml 을 같이 불러오고 저장, recycling-ws 와 같다)
   add(std::make_unique<srf_map::MapCatalogNode>(
       context, "map_catalog",
       Params{{"maps_directory", o.maps_directory}, {"map_server", std::string("map_server")}, {"map_saver", std::string("map_saver")}, {"list_period", 1.0}}));

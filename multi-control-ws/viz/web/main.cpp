@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
   //   Teleop 도 다른 패널처럼 고른 로봇에게만 (로봇 여럿인데 안 고르면 아무것도 안 보낸다). Apps 는 모든 로봇을 함께 본다. 장치 패널 (OpenCR · LDS-03 · RealSense · Camera) 은 패널 위 "로봇" 에서 고른 로봇 것.
   srf_viz::web::VizWebPluginRegistry registry;
   registry.add("multi_robots", [] { return std::make_unique<MultiRobotsWebPlugin>(); });  // 처음 탭: 로봇 목록 · 로봇별 뷰 등록
-  srf_map::viz::register_web_plugins(registry, {"map"});
+  srf_map::viz::register_web_plugins(registry, {"map", "markers"});
   srf_tf::viz::register_web_plugins(registry, {"tf"});
   srf_localization::viz::register_web_plugins(registry, {"odometry"});
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
