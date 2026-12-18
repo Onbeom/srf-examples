@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "hardwares/opencr/simulator_opencr.hpp"
 
 #include <algorithm>
@@ -53,7 +54,9 @@ std::optional<srf_engine::msgs::Imu> SimulatorOpenCr::consume_imu() {
   std::normal_distribution<double> walk(0.0, 1.0);
   bias_walk_ += walk(rng_) * gyro_bias_walk_ * std::sqrt(std::max(dt, 1e-6));
   const double true_angular = imu->angular_velocity.z;
-  const double measured_angular = gyro_.apply(true_angular, rng_) + bias_walk_;
+  // SRF_SIM_GYRO_SCALE: 자이로 배율 오차 (1.03 = 돈 것보다 3 % 더 돌았다고 잰다 — 한 바퀴에 11°). odom 이 도는 동안 틀리는 실기를 흉내 낸다 (SLAM 시험용)
+  static const double gyro_scale = std::getenv("SRF_SIM_GYRO_SCALE") ? std::atof(std::getenv("SRF_SIM_GYRO_SCALE")) : 1.0;
+  const double measured_angular = gyro_.apply(true_angular * gyro_scale, rng_) + bias_walk_;
   yaw_error_ += (measured_angular - true_angular) * dt;
   imu->orientation = srf_engine::math::from_yaw(srf_engine::math::yaw_of(imu->orientation) + yaw_error_);
   imu->angular_velocity.z = measured_angular;

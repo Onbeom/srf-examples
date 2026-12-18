@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -106,7 +107,10 @@ void SimulatorRealSense::render(double time) {
   job.camera.world_from_optical = color_pose * mount_;
   job.depth_camera = d435::depth_camera(job.camera.world_from_optical * color_pose.inverse() *
                                         robot_mesh_->link_pose("camera_depth_optical_frame", robot_.pose, joints));
-  job.stamp = time;  // 이 자세로 찍은 시각 (시뮬레이션 시각) — 영상에 붙여 TF 와 맞춘다
+  // 이 자세로 찍은 시각 (시뮬레이션 시각) — 영상에 붙여 TF 와 맞춘다.
+  //   SRF_SIM_CAMERA_LAG (s): 실기처럼 찍은 뒤 늦게 도장이 찍힌다 (Pi 의 RealSense 는 받은 시각을 쓴다) — 도는 동안 점들이 그만큼 돌아가 보인다 (SLAM 시험용)
+  static const double stamp_lag = std::atof(std::getenv("SRF_SIM_CAMERA_LAG") ? std::getenv("SRF_SIM_CAMERA_LAG") : "0");
+  job.stamp = time + stamp_lag;
   job.instances = std::move(instances_);
   job.lighting = lighting_;
   job.options.supersample = 2;  // 계단 없이 (실제 센서 영상처럼)

@@ -76,6 +76,7 @@ struct TruthCache {
   std::string json;
   srf_engine::msgs::Path items;
   double next_time = 0.0;
+  srf_engine::msgs::PoseStamped robot;  // 로봇 진짜 자세 (매 스텝, 벽시계 시각) — 위치 추정 오차를 같은 시각끼리 재려고
   double next_log = 0.0;  // 다음 [truth] 로그 시각 (SIM_DEBUG_GRASP)
   std::map<long long, std::string> states;  // 물품 id → 마지막 상태 ([sim] 로그는 바뀔 때만)
 };
@@ -344,6 +345,13 @@ int main(int argc, char** argv) {
   TruthCache truth;
   simulator.runner().add_listener([&truth, &context](srf_simulator::World& current) {
     auto& recycling = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current);
+    for (const auto& object : current.objects()) {
+      if (!object || object->kind() != "waffle_pi_arm") continue;
+      std::lock_guard<std::mutex> lock(truth.mutex);
+      truth.robot.header = srf_engine::msgs::Header{context.now(), "map"};
+      truth.robot.pose.position = {object->pose.x, object->pose.y, 0.0};
+      truth.robot.pose.orientation = srf_engine::math::from_yaw(object->pose.theta);
+    }
     if (current.time() < truth.next_time) {
       return;
     }
@@ -575,6 +583,7 @@ int main(int argc, char** argv) {
   const auto start_time = std::chrono::steady_clock::now();
   auto last_sim_status = std::chrono::steady_clock::now();
   auto last_objects = last_sim_status;
+  double last_truth_stamp = 0.0;
   auto last_status_wall = last_sim_status;
   auto last_governor = start_time;
   std::uint64_t last_missed = engine.sensor_missed() + engine.control_missed();
@@ -614,6 +623,17 @@ int main(int argc, char** argv) {
         std::printf("[srf_recycling_ws_sim] governor: target=%.2fx effective=%.2fx missed+=%llu lag=%.2fs\n",
                     target, effective_speed, static_cast<unsigned long long>(missed_delta), lag);
         std::fflush(stdout);
+      }
+    }
+    {
+      srf_engine::msgs::PoseStamped pose;
+      {
+        std::lock_guard<std::mutex> lock(truth.mutex);
+        pose = truth.robot;
+      }
+      if (pose.header.stamp > last_truth_stamp) {
+        last_truth_stamp = pose.header.stamp;
+        ui_node.publish<srf_engine::msgs::PoseStamped>("recycling/truth_pose", pose);
       }
     }
     if (now - last_objects >= std::chrono::milliseconds(250)) {

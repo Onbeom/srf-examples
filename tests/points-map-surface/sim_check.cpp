@@ -163,6 +163,12 @@ int main(int argc, char** argv) {
       parameter.value = srf_engine::parameter_value_message(ParamValue{args.get(flag, 0.0)});
       request.parameters.push_back(std::move(parameter));
     }
+    if (args.value("--wall-lock")) {  // 벽 방향으로 방향 잡기 (wall_yaw_lock) 를 켜고 끈다: --wall-lock 1|0
+      msgs::rcl_interfaces::Parameter parameter;
+      parameter.name = "wall_yaw_lock";
+      parameter.value = srf_engine::parameter_value_message(ParamValue{args.get("--wall-lock", 0) != 0});
+      request.parameters.push_back(std::move(parameter));
+    }
     if (!request.parameters.empty()) (void)c.call_service<SetParametersRequest, SetParametersResponse>("cartographer_node/set_parameters", request);
     const auto relative = [](const Pose& from, const Pose& to) {  // from 좌표에서 본 to
       const double dx = to.x - from.x, dy = to.y - from.y, cs = std::cos(from.yaw), sn = std::sin(from.yaw);
@@ -183,6 +189,14 @@ int main(int argc, char** argv) {
     leg(0.0, 0.5, 14.0);
     for (int lap = 0; lap < 2; ++lap)
       for (int side = 0; side < 4; ++side) leg(0.15, 0.0, 5.0), leg(0.0, 0.6, math::kPi / 2 / 0.6);
+    // 제자리에서 양쪽으로 두 바퀴씩 (--spins N 번): 돌수록 방향이 틀어지나 — 선 뒤 (2 s) 의 오차만 믿는다 (도는 중에는 진실값이 늦다)
+    for (int spin = 0; spin < args.get("--spins", 0); ++spin)
+      for (const double rate : {0.6, -0.6}) {
+        leg(0.0, rate, 4 * math::kPi / 0.6);
+        c.drive(0.0, 0.0, 2.0), leg(0.0, 0.0, 0.5);
+        std::printf("  선 뒤 (%+.1f rad/s × 2 바퀴): %.3f m · %.1f°\n", rate, last, last_yaw * 180 / math::kPi);
+      }
+    c.drive(0.0, 0.0, 2.0), leg(0.0, 0.0, 0.5);
     std::printf("DRIFT 가장 큰 %.3f m · %.1f° / 끝 %.3f m · %.1f°\n", worst, worst_yaw * 180 / math::kPi, last, last_yaw * 180 / math::kPi);
     return 0;
   }

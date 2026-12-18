@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "hardwares/realsense/simulator_realsense.hpp"
 
 #include <algorithm>
@@ -31,7 +32,9 @@ void SimulatorRealSense::capture(std::vector<render::Instance> instances, const 
   job.camera.width = kWidth, job.camera.height = kHeight;
   job.camera.set_fov(kHfovDeg * kPi / 180.0);
   job.camera.world_from_optical = world_from_optical;
-  job.stamp = stamp;
+  // SRF_SIM_CAMERA_LAG (s): 실기처럼 찍은 뒤 늦게 도장이 찍힌다 — 도는 동안 점들이 그만큼 돌아가 보인다 (SLAM 시험용)
+  static const double stamp_lag = std::atof(std::getenv("SRF_SIM_CAMERA_LAG") ? std::getenv("SRF_SIM_CAMERA_LAG") : "0");
+  job.stamp = stamp + stamp_lag;
   {
     std::lock_guard<std::mutex> lock(job_mutex_);
     job_ = std::move(job);  // 렌더가 밀리면 이전 프레임은 버리고 최신만

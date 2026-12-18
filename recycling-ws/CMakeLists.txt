@@ -161,6 +161,11 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     endif()
   endif()
 
+  # SLAM 시험: 떠 있는 시뮬레이터에 붙어 텔레옵으로 돌며 자세 오차 · 지도를 적는다 (simulator/tools/slam_trial_report.py 가 센다)
+  add_executable(srf_recycling_ws_slam_trial simulator/tools/slam_trial.cpp)
+  target_link_libraries(srf_recycling_ws_slam_trial PRIVATE srf_engine::srf_engine srf_tf::srf_tf srf_map::srf_map srf_nav::srf_nav)
+  target_compile_options(srf_recycling_ws_slam_trial PRIVATE -Wall -Wextra -Wpedantic)
+
   # 헤드리스 스냅샷: 시드·장면 → 카메라 RGB/깊이, 전경, 진실 JSON
   if(TARGET Qt6::Gui)
     add_executable(srf_recycling_ws_snapshot simulator/tools/snapshot.cpp)

@@ -306,28 +306,44 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   }
 
   if (options_.enable_map) {
-    // SLAM 이 카메라를 쓰면 (slam_camera_) 엔진이 재구성 노드를 직접 켠다 (사용자 2026-12-17): 점구름을 PC (object-detector) 로 보냈다 받지 않는다 — 네트워크를 안 쓴다.
-    //   SLAM 이 idle 이면 쉰다 (slam_status). 이때 PC 의 object-detector 를 같이 띄우면 points 가 두 군데서 나온다 — 띄우지 않는다
+    // 재구성 노드 (3D 지도 map_surface) 는 SLAM 에 필요 없다 (사용자 2026-12-17): cartographer 가 카메라의 구름을 바로 받는다 — Pi 에서 한 장 23 ~ 200 ms 를 아낀다.
+    //   3D 지도가 필요할 때만 SRF_RECYCLING_WS_MAP_SURFACE=1 로 켠다 (SLAM 이 idle 이면 쉰다 — slam_status). PC 의 object-detector 와 같이 띄우면 points 가 두 군데서 나온다
     // shortcut: Pi (CPU 만) 에서 돌게 칸을 3 cm 로 (PC 는 1 cm) — 작은 물체 모양이 뭉개진다, 로봇에 GPU 가 생기거나 물체 마커가 필요하면 줄인다
-    if (slam_camera_) {
+    if (slam_camera_ && srf_engine::env::get("SRF_RECYCLING_WS_MAP_SURFACE", "0") == "1") {
       reconstruction_ = std::make_unique<srf_point_cloud_reconstruction::PointCloudReconstructionNode>(
           context_, "point_cloud_reconstruction",
           std::map<std::string, srf_engine::ParamValue>{
               {"package_path", std::filesystem::path(options_.urdf_path).parent_path().parent_path().parent_path().string()},
               {"slam_status_topic", std::string("slam_status")}, {"voxel_size", 0.03}, {"truncation", 0.09}});
     }
-    cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
+    const std::string visual_topic = srf_engine::env::get("SRF_RECYCLING_WS_VISUAL_TOPIC", lidar_ == nullptr && camera_ != nullptr ? "camera/depth/color/points" : "off");
+  cartographer_ = std::make_unique<srf_cartographer::CartographerNode>(
         context_, "cartographer_node",
         std::map<std::string, srf_engine::ParamValue>{
             {"mode", std::string(options_.slam ? "mapping" : "idle")},
-            // 뎁스 클라우드 (재구성 노드의 points) 는 기본으로 안 섞는다: 저장해 둔 지도가 라이다만으로 만든 것이고, 바닥의 분리수거 물체가
-            // 지도에 없는 점이라 매칭 점수를 깎는다. 켜려면 SRF_RECYCLING_WS_POINTS_TOPIC=points 로 띄우고 지도를 새로 만든다
-            //   라이다가 없으면 (lidar_ == nullptr) 반대로 points 만 쓴다 — PC 의 object-detector 가 떠 있어야 위치가 잡힌다
+            // 3D 지도: 카메라 SLAM 이면 cartographer 가 받은 구름을 쌓아 map_surface 로 낸다 → 지도 저장 때 surface.ply · 불러올 때 map_surface_loaded
+            //   → global costmap 의 3D 층 (사용자 2026-12-18: 포인트클라우드가 있으면 costmap 도 3D). 재구성 노드를 켰으면 그쪽이 낸다 (둘이 같은 토픽에 내지 않게)
+            {"map_surface_topic", std::string(slam_camera_ && !reconstruction_ ? "map_surface" : "")},
+            // SLAM 이 카메라를 쓰면 (slam_camera_) 카메라가 낸 색 점 구름을 그대로 받는다 (재구성 노드를 거치지 않는다). 자기 몸은 points_min_range 로 뺀다:
+            //   손목 카메라 앞에는 그리퍼뿐이고 깊이 최소 거리 (0.28 m) 안쪽이라 점이 거의 안 생긴다. 다른 토픽으로 바꾸려면 SRF_RECYCLING_WS_POINTS_TOPIC
+            {"points_min_range", 0.3},
+            //   자기 몸 (팔 · 그리퍼 · 몸통) 은 URDF 충돌 모양으로 뺀다 — 재구성 노드가 하던 것 (같은 코드: srf_tf/robot_body.hpp)
+            {"points_self_filter_padding", 0.02},
+            {"package_path", std::filesystem::path(options_.urdf_path).parent_path().parent_path().parent_path().string()},
+            //   자기 몸은 TF 프레임에 붙인 상자로 뺀다 (재구성 노드의 자기 몸 거르기 대신): 그리퍼 (손끝 둘레) · 몸통. 실행 중에 viz 의 파라미터로 고치거나 더할 수 있다
+            {"points_exclude_boxes", std::string("end_effector_link:0,0,0,0.20,0.16,0.10;base_link:0,0,0.13,0.40,0.36,0.22")},  // 몸통 상자의 밑은 바닥 위 (바닥까지 덮으면 발밑 바닥이 빠진다)
             {"scan_topic", lidar_ != nullptr ? options_.scan_topic : std::string()},
-            {"points_topic", srf_engine::env::get("SRF_RECYCLING_WS_POINTS_TOPIC", slam_camera_ ? "points" : "")},
-            // 실기: 팔 끝 카메라 자세 오차로 바닥이 2 m 에서 ~8 cm 뜬다 — 0.05 m 부터 받으면 먼 바닥이 벽으로 찍힌다 (2026-12-17 실기 지도가 검게 찼다) → 0.15 m 부터.
-            // shortcut: 15 cm 보다 낮은 것 (캔 · 문턱) 은 2D 지도에 안 남는다, 카메라 자세를 보정하면 (floor_fit 을 points 에도) 0.05 로 되돌린다
-            {"points_min_height", 0.15},
+            {"points_topic", srf_engine::env::get("SRF_RECYCLING_WS_POINTS_TOPIC", slam_camera_ ? "camera/depth/color/points" : "")},
+            // 실기: 팔 끝 카메라 자세 오차로 바닥이 2 m 에서 ~8 cm 뜬다 — 먼 바닥이 벽으로 찍힌다 (2026-12-17 실기 지도가 검게 찼다) → 1 m 마다 3 cm 씩 바닥 여유 (2 m 에서 11 cm; slam_trial 2026-12-17: 0 · 0.03 · 0.05 가 한 번씩 돌린 값으로는 가리기 어렵다 — 0.05 는 낮은 벽을 놓쳐 덮는 넓이가 준다).
+            //   높이를 통째로 0.15 로 올리면 낮은 벽 (시뮬 방) 이 안 보여 카메라만으로는 시작을 못 한다
+            {"points_floor_slope", 0.03},
+            //   카메라만: 도는 동안 odom 이 틀리면 좁은 시야의 매칭이 못 바로잡는다 → 카메라의 색 점 구름에서 움직임을 직접 구한다 (srf-cartographer visual_odometry).
+            //   끄기 · 견주기: SRF_RECYCLING_WS_VISUAL_TOPIC=off
+            {"visual_topic", visual_topic == "off" ? std::string() : visual_topic},
+            //   카메라는 발밑 (앞 ~0.4 m) 을 못 봐서 지나온 길이 모름으로 남는다 — 몸 자리 (반경 0.15 m, 몸보다 작게) 는 빈 칸으로
+            {"body_clear_radius", lidar_ != nullptr ? 0.0 : 0.15},
+            //   wall_yaw_lock (벽 방향으로 방향 잡기) 은 꺼 둔다: 방 크기 시뮬 (tests/points-map-surface sim_check --drift --spins) 에서 켜나 끄나 선 뒤 오차 0.0 ~ 0.7° 로 같았다.
+            //   실기에서 돌 때 틀어지면 viz 의 파라미터로 켜 본다 (도는 중 바퀴 · 자이로가 시뮬보다 나쁠 때 듣는다)
             {"match_every", std::int64_t{1}},
             {"num_matching_points", std::int64_t{40}},
             //   카메라만: 좁은 시야 (70°) 의 벽 한 조각은 넓은 창 안 어디에나 맞는다 — 창을 좁힌다 (실기 2026-12-17: 0.25 m · 15° 로 map→odom 이 1.27 m · 18° 미끄러졌다)
@@ -375,7 +391,19 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
           {"robot_base_frame", std::string("base_footprint")},
           // keepout_filter·speed_filter: 지도 마커의 keepout·speed 구역 (Nav2 costmap filter 대응)
           // 지도만 (사용자 2026-12-13): 라이다 장애물 층은 뺀다 — 길을 막은 상자는 피하지 않고 drive() 가 붙어서 팔로 치운다 (blocker → clear_aside)
-          {"plugins", std::vector<std::string>{"static_layer", "keepout_filter", "inflation_layer", "speed_filter"}},
+          // 카메라 SLAM 이면 3D 층 (voxel_layer) 도: 저장된 3D 지도 (map_surface_loaded) · SLAM 중 쌓는 것 (map_surface). 지도에 있는 것만 — 실시간 구름은 안 넣는다
+          //   (지금 앞에 걸리는 것은 피하지 않고 팔로 치운다, 사용자 2026-12-13 · 2026-12-18)
+          {"plugins", slam_camera_ ? std::vector<std::string>{"static_layer", "voxel_layer", "keepout_filter", "inflation_layer", "speed_filter"}
+                                   : std::vector<std::string>{"static_layer", "keepout_filter", "inflation_layer", "speed_filter"}},
+          {"point_cloud_sources", std::vector<std::string>{"map_surface", "map_surface_loaded"}},
+          {"map_surface.topic", std::string("map_surface")},
+          {"map_surface_loaded.topic", std::string("map_surface_loaded")},
+          // 높이 구간은 cartographer 가 2D 지도에 쓰는 것과 같이 (0.05 ~ 0.5 m 위 · 아래는 바닥). 층은 5 cm × 12 = 0.6 m
+          {"min_obstacle_height", 0.05},
+          {"max_obstacle_height", 0.5},
+          {"z_resolution", 0.05},
+          {"z_voxels", std::int64_t{12}},
+          {"update_frequency", 1.0},  // 지도 (구름) 가 바뀔 때만 다르다 — 자주 다시 칠할 까닭이 없다
           {"observation_sources", std::vector<std::string>{"scan"}},
           {"scan.topic", options_.scan_topic},
           {"resolution", 0.05},
@@ -412,6 +440,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   planner_ = std::make_unique<srf_nav::PlannerServerNode>(
       context_, *global_costmap_, "planner_server",
       std::map<std::string, srf_engine::ParamValue>{
+          {"plan_3d", false},  // 바퀴 로봇: global costmap 에 3D 층이 있어도 2D 로 찾는다 (3D 탐색은 저장 지도의 벽을 모른다 — 시험: 셋째 목표를 자주 못 갔다)
           {"planner_plugins", std::vector<std::string>{"GridBased", "Theta", "Smac2D",
                                                        "SmacHybrid"}},
           {"GridBased.plugin", std::string("nav2_navfn_planner::NavfnPlanner")},
