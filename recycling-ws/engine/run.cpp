@@ -270,17 +270,21 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   std::signal(SIGTERM, request_stop);
 
   srf_engine::Context::Options options;
-  options.name = "srf_recycling_ws";
+  // SRF_ROBOT_NAME: 로봇 여럿을 한 viz 로 다룰 때 앱 이름 = 로봇 이름 (multi-control-ws 의 run.sh 가 호스트명을 넣는다). 없으면 예전 이름
+  const std::string app_name = srf_engine::env::get("SRF_ROBOT_NAME", "srf_recycling_ws");
+  options.name = app_name;
   options.executor_threads = static_cast<std::size_t>(executor_threads);
   options.time_source = std::make_shared<srf_engine::SystemTimeSource>();
   if (server_port > 0) {
-    options.network.name = "srf_recycling_ws";
+    options.network.name = app_name;
     options.network.host = "0.0.0.0";
     options.network.port = static_cast<std::uint16_t>(server_port);
     // Viz의 텔레옵은 cmd_vel로 오지만 로봇에서는 cmd_vel_teleop으로 받아야 한다.
     options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
     options.network.token = token;  // 비우면 인증 없음
     options.network.announce = announce;
+    // SRF_VIZ_SERVER=<PC>:9100: 로봇이 viz-web 서버로 먼저 붙는다 (끊기면 1초마다 다시). multi-control-ws 의 run.sh 가 준다
+    if (const std::string server = srf_engine::env::get("SRF_VIZ_SERVER", ""); !server.empty()) options.network.servers.push_back(server);
     // 느린 Wi-Fi: 카메라 큰 프레임이 odom/명령을 막지 않게 조각내고 송신 버퍼를 제한한다.
     options.network.fragment_threshold = 32 * 1024;
     options.network.socket_send_buffer = 128 * 1024;
