@@ -51,7 +51,6 @@ export function init(host) {
     if (!info?.app || info.app === SELF || !origin) return;  // 이 viz 자신은 로봇이 아니다
     const link = (info.links || []).find((item) => item.dir === 'out');
     robots.set(origin, { name: info.app, id: String(info.id), at: Date.now(), rtt: link?.rtt_ms });
-    setTimeout(() => restoreViews(origin, info.app), 0);  // 구독할 때 지난 값을 바로 주므로 아래 (views …) 가 준비된 뒤에
   }, { allOrigins: true });
   const robotName = (origin) => robots.get(origin)?.name ?? origin.replace(/\([0-9a-f]+\)$/, '');
   const robotLabel = (origin) => host.robotLabel(origin) || label(robotName(origin));
@@ -71,7 +70,7 @@ export function init(host) {
     restored.add(origin);
     for (const saved of savedViews()) if (saved.robot === name && (saved.mode === 'map' || saved.mode === '3d')) openView(origin, saved.mode, false);
   }
-  const viewTitle = (robot, mode) => `${robot === ALL ? '모든 로봇' : robotLabel(robot)} · ${mode === '3d' ? '3D' : '2D'}`;
+  const viewTitle = (robot, mode) => (robot === ALL ? (mode === '3d' ? '3D 맵' : '2D 맵') : `${robotLabel(robot)} · ${mode === '3d' ? '3D' : '2D'}`);
   function openView(robot, mode, activate = true) {
     const robotView = host.addRobotView({ robot, mode, title: viewTitle(robot, mode) });
     if (!views.has(robotView.id)) {
@@ -120,7 +119,7 @@ export function init(host) {
       findButton.textContent = '로봇 찾기';
     }
   });
-  for (const mode of ['map', '3d']) button(bar, `모든 로봇 ${mode === '3d' ? '3D' : '2D'} 뷰`, () => openView(ALL, mode));
+  for (const mode of ['map', '3d']) button(bar, `${mode === '3d' ? '3D' : '2D'} 맵 열기 (여러 로봇)`, () => openView(ALL, mode));
   bar.append(found);
   setTimeout(() => restoreViews(ALL, ALL), 0);
 
@@ -151,10 +150,6 @@ export function init(host) {
         title = element('span', 'name', robotLabel(name) === robot.name ? robot.name : `${robotLabel(name)} (${robot.name})`);
       }
       const actions = element('div', 'actions');
-      for (const mode of ['map', '3d']) {
-        const open = views.has(`${mode}@${name}`);
-        button(actions, `${mode === '3d' ? '3D' : '2D'} 뷰 ${open ? '열기' : '추가'}`, () => openView(name, mode));
-      }
       button(actions, '이름 바꾸기', () => { editing = name; render(); });
       const meta = element('div', 'meta', `id ${robot.id.slice(0, 6)} · ${isLive ? `연결됨${Number.isFinite(robot.rtt) ? ` · rtt ${Math.round(robot.rtt)} ms` : ''}` : '끊김'}`);
       card.append(dot, title, actions, meta);
