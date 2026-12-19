@@ -3,5 +3,5 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cmake -S "$here" -B "$here/build" -DCMAKE_BUILD_TYPE=Release > /dev/null
-cmake --build "$here/build" -j"$(nproc)"
+cmake --build "$here/build" -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 ctest --test-dir "$here/build" --output-on-failure ${1:+-R "$1"}

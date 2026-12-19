@@ -36,3 +36,4 @@ endfunction()
 
 add_subdirectory(points-map-surface)
 add_subdirectory(rgbd-slam)
+add_subdirectory(simulator)
