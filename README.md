@@ -4,9 +4,9 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 
 | Example | What it is |
 |---|---|
-| [recycling-ws](recycling-ws/README.md) | Recycling-sorting robot: a TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) with a wrist RealSense D435 finds cans, PET bottles and paper cartons in a maze, picks them up and drops each into the right bin. Mission skills, object detection, web viewer, MuJoCo simulator, ML tooling. |
-| [default-ws](default-ws/README.md) | Base TurtleBot3 workspace: OpenCR + LDS-03 on the Pi, SLAM, navigation, arm control, Qt and web viewers. A starting point for your own robot. |
-| [multi-control-ws](multi-control-ws/README.md) | Several real robots (two Raspberry Pi TurtleBots) driven from one PC web viewer: robots connect out to the PC, each keeps its own state; 2D / 3D map views draw them over one floor map with a per-robot table of displays, maps (with origin · id) can be copied between robots, markers are per robot. Simulators run several on one PC. |
+| [recycling-ws](examples/recycling-ws/README.md) | Recycling-sorting robot: a TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) with a wrist RealSense D435 finds cans, PET bottles and paper cartons in a maze, picks them up and drops each into the right bin. Mission skills, object detection, web viewer, MuJoCo simulator, ML tooling. |
+| [default-ws](examples/default-ws/README.md) | Base TurtleBot3 workspace: OpenCR + LDS-03 on the Pi, SLAM, navigation, arm control, Qt and web viewers. A starting point for your own robot. |
+| [multi-control-ws](examples/multi-control-ws/README.md) | Several real robots (two Raspberry Pi TurtleBots) driven from one PC web viewer: robots connect out to the PC, each keeps its own state; 2D / 3D map views draw them over one floor map with a per-robot table of displays, maps (with origin · id) can be copied between robots, markers are per robot. Simulators run several on one PC. |
 
 ## Layout
 
@@ -28,15 +28,15 @@ libs/                     the libraries and tools these examples use, as git sub
   lds03-srf/              ROBOTIS LDS-03 lidar driver
   realsense-srf/          Intel RealSense D400 camera driver
   data-studio/            robot learning data: detection labels (the labeler); imitation-learning episodes next
-recycling-ws/             example: recycling-sorting robot
-default-ws/               example: base TurtleBot3 workspace
-multi-control-ws/         example: several robots, one web viewer
+examples/recycling-ws/      example: recycling-sorting robot
+examples/default-ws/        example: base TurtleBot3 workspace
+examples/multi-control-ws/  example: several robots, one web viewer
 templates/my-robot/       starting point for your own robot — see "Start your own robot project"
 ```
 
 Not a submodule: the [ROS 2 bridge](https://github.com/dooboostore-robotics/ros2-bridge-srf) — the examples don't need it. To build an example with `-D<APP>_WITH_ROS2=ON`, clone it next to srf-examples (`../ros2-bridge-srf`).
 
-The examples find the libraries at `../libs/<name>`; each library also builds on its own (see its README).
+The examples find the libraries at `../../libs/<name>`; each library also builds on its own (see its README).
 
 ## Getting started
 
@@ -62,7 +62,6 @@ sudo apt install -y qt6-multimedia-dev      # optional: the simulator's buzzer s
 
 Tested with Apple Clang 21 (Xcode 27) + CMake 3.28 on macOS, GCC 13 + CMake 3.28 (Ubuntu 24.04) and GCC 15 + CMake 4.2 (Ubuntu 26.04).
 
-No local toolchain, or on a Mac and want the Linux build? Build and run inside the container: [docker/README.md](docker/README.md).
 
 ### 2. Get the source
 
@@ -75,7 +74,7 @@ git clone --recursive https://github.com/dooboostore-robotics/srf-examples.git &
 ### 3. Build
 
 ```bash
-cd recycling-ws && ./build.sh
+cd examples/recycling-ws && ./build.sh
 ```
 
 `./build.sh` configures and builds the robot engine, the `srf` command, the simulator and the web viewer (on a Raspberry Pi only the engine). Builds go to `build-mac/` on macOS and `build/` on Linux, plus `../libs/srf/build-mac` / `build` for the viewer. The first build compiles MuJoCo too and takes several minutes.
@@ -96,7 +95,7 @@ It runs `srf_engine_tests`, `srf_simulator_tests`, `srf_bag_tests` and `srf_recy
 
 It prints `[run-simulator-vizweb] http://localhost:8080/  (simulator 127.0.0.1:9000)`. The simulator window shows the maze, and <http://localhost:8080/> shows what the robot sees: map, lidar, cameras, its pose. In the web viewer's 분리수거 (Recycling) panel, send `분리수거해` ("sort the recycling") and the robot starts its mission. Ctrl-C stops both. On a machine without a display (SSH, a container), run it as `QT_QPA_PLATFORM=offscreen ./run-simulator-vizweb.sh` and open the web viewer from another machine (port 8080).
 
-More: AI servers, real robot, maps — [recycling-ws/README.md](recycling-ws/README.md); the full setup (Python environments, models, deploying to the robot) — [recycling-ws/documents/setup.md](recycling-ws/documents/setup.md). [default-ws](default-ws/README.md) builds the same way (`cd default-ws && ./build.sh`).
+More: AI servers, real robot, maps — [recycling-ws/README.md](examples/recycling-ws/README.md); the full setup (Python environments, models, deploying to the robot) — [recycling-ws/documents/setup.md](examples/recycling-ws/documents/setup.md). [default-ws](examples/default-ws/README.md) builds the same way (`cd default-ws && ./build.sh`).
 
 ### Troubleshooting
 
@@ -353,8 +352,8 @@ Open <http://localhost:8080/>: the lidar ring (a round wall 1.5 m away) around t
 
 ### 5. Where to go next
 
-- Real hardware: replace `StandInLidar` with `std::make_unique<lds03_srf::Lds03Device>("")`, add [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf)'s `OpenCrNode` for the wheels — [default-ws](default-ws/README.md) is the smallest complete robot (OpenCR + LDS-03, SLAM, navigation, arm, Qt and web viewers) to copy from.
-- A full application — mission logic, object detection, a camera, its own simulator and web panels: [recycling-ws](recycling-ws/README.md).
+- Real hardware: replace `StandInLidar` with `std::make_unique<lds03_srf::Lds03Device>("")`, add [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf)'s `OpenCrNode` for the wheels — [default-ws](examples/default-ws/README.md) is the smallest complete robot (OpenCR + LDS-03, SLAM, navigation, arm, Qt and web viewers) to copy from.
+- A full application — mission logic, object detection, a camera, its own simulator and web panels: [recycling-ws](examples/recycling-ws/README.md).
 - Each library's README has its own Getting started and API notes.
 
 ## Working with the submodules
@@ -374,7 +373,7 @@ git submodule update --init --recursive    # also picks up a library added since
 
 ```bash
 git submodule update --remote libs/srf     # or any other libs/<name>
-cd recycling-ws && ./build.sh && ./run-tests.sh   # check the examples still build and pass
+cd examples/recycling-ws && ./build.sh && ./run-tests.sh   # check the examples still build and pass
 git add libs/srf && git commit -m "libs/srf: update"
 ```
 
