@@ -628,21 +628,21 @@ void WafflePiArm::set_controller_arm_target(const std::array<double, 5>& target)
   }
 }
 
-opencr_srf::ArmStatus WafflePiArm::arm_status() const {
+void WafflePiArm::set_arm_command(const std::vector<double>& target) {
+  std::array<double, 5> q{};
+  for (std::size_t i = 0; i < q.size() && i < target.size(); ++i) q[i] = target[i];
+  set_controller_arm_target(q);
+}
+
+srf_simulator::mounts::ArmState WafflePiArm::arm_state() const {
   std::lock_guard<std::mutex> lock(arm_mutex_);
-  opencr_srf::ArmStatus status;
-  status.position = measured_;
-  status.velocity = arm_velocity_;
-  // 전류(A): 모터가 내는 힘 / 토크 상수 + 대기 전류 (XM430: 약 1.8 Nm/A)
-  for (std::size_t i = 0; i < 4; ++i) status.current[i] = 0.05 + std::abs(effort_[i]) / 1.8;
-  // 그리퍼는 실기 (2026-12-08, 집기 13번) 처럼: 물체를 누르면 전류 한도 ~0.598 A 에 붙고, 빈손으로 끝까지 닫히면 0 A · 위치 0
-  //   (실기 OpenCR 은 닫힌 그리퍼를 0.0000 으로 읽는다 — 시뮬은 -0.010 까지 내려가 "빈손 기준 < -0.008" 이 시뮬에서만 맞았다)
-  status.position[4] = std::max(0.0, measured_[4]);
-  //   양쪽 손가락이 같은 물체에 닿아 있으면 (물리 접촉 — 진실값 held 와 같은 판정) 한도 전류. 얇은 연성 물체 (찌그러진 페트) 를 끝까지 닫아 쥐면 손가락이 관절 한계에 걸려
-  //   모터 힘이 0 에 가까워 힘만 보면 0 A 로 읽혔다 — 쥐고 있는데 "빈손" 으로 놓았다 (seed 42: 페트 held 6 번 중 6 번 오판, 2026-12-13). 실기는 물고 있으면 전류가 한도에 붙는다
-  status.current[4] = (gripping_ || std::abs(effort_[4]) >= 0.5 * kGripForce) ? 0.598 : 0.0;
-  status.present = true;
-  return status;
+  srf_simulator::mounts::ArmState state;
+  state.position.assign(measured_.begin(), measured_.end());
+  state.velocity.assign(arm_velocity_.begin(), arm_velocity_.end());
+  state.effort.assign(effort_.begin(), effort_.end());
+  state.gripping = gripping_.load();
+  state.grip_force_limit = kGripForce;
+  return state;
 }
 
 std::string WafflePiArm::noise_summary() const {

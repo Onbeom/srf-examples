@@ -39,7 +39,7 @@
 #include "srf_engine/app.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_engine/util/env.hpp"
-#include "view/gpu_recycling_view.hpp"
+#include "srf_simulator/scene/gpu_scene_view.hpp"
 
 #ifndef SRF_RECYCLING_WS_URDF_PATH
 #define SRF_RECYCLING_WS_URDF_PATH "engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
   window.setWindowTitle(QString("object-detector — 로봇 %1 이 본 세계 (TSDF · 물체)").arg(QString::fromStdString(robot)));
   // 시뮬레이터 진실 화면과 같은 뷰 · 같은 조작 (드래그 회전 · 오른쪽 드래그 이동 · 휠 · F 따라가기 · L 라이다 · W/A/S/D 주행)
   if (headless) window.setCentralWidget(new QLabel("headless"));  // offscreen 에는 OpenGL 화면이 없다 (QOpenGLWidget 가 죽는다)
-  else window.setCentralWidget(srf_recycling_ws::sim::make_scene_view(node.scene(), node.snapshots(), node, "cmd_vel_teleop", &window));
+  else window.setCentralWidget(srf_simulator::make_scene_view(node.scene(), node.snapshots(), node, "cmd_vel_teleop", &window));
   auto* status = new QLabel;
   window.statusBar()->addWidget(status);
   // 오른쪽 패널: 지금 쓰는 YOLO 검출 서버 · 모델 (viz 분리수거 탭에서 바꾸면 따라간다)
@@ -336,7 +336,7 @@ int main(int argc, char** argv) {
   QObject::connect(&status_timer, &QTimer::timeout, status, [&node, &reconstruction, detector_ptr, status, &application, headless] {
     if (g_stop.load()) application.quit();
     {  // 3D 상자 위 종류 (형태 마커의 YOLO 표) · 크기 (바닥 긴 변 × 짧은 변 × 높이, cm)
-      std::vector<srf_recycling_ws::sim::SharedScene::Label> labels;
+      std::vector<srf_simulator::SharedScene::Label> labels;
       for (const auto& l : detector_ptr->shape_labels()) {
         const auto cm = [](double m) { return std::to_string(static_cast<int>(std::lround(m * 100.0))); };
         const std::string size = cm(l.scale.x) + "×" + cm(l.scale.y) + "×" + cm(l.scale.z) + " cm";

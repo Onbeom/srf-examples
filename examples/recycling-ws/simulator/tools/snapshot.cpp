@@ -11,9 +11,9 @@
 #include <sstream>
 #include <string>
 
-#include "hardwares/realsense/d435_depth.hpp"
-#include "render/gpu_renderer.hpp"
-#include "render/scene_renderer.hpp"
+#include "realsense_srf/sim/depth_model.hpp"
+#include "srf_simulator/render/gpu_renderer.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_map/map_io.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/util/args.hpp"
@@ -25,12 +25,12 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-void save_rgb(const render::Frame& frame, const std::string& path) {
+void save_rgb(const srf_simulator::render::Frame& frame, const std::string& path) {
   QImage image(frame.rgb.data(), frame.width, frame.height, frame.width * 3, QImage::Format_RGB888);
   image.save(QString::fromStdString(path));
 }
 
-void save_depth(const render::Frame& frame, const std::string& path) {
+void save_depth(const srf_simulator::render::Frame& frame, const std::string& path) {
   QImage image(reinterpret_cast<const uchar*>(frame.depth_mm.data()), frame.width, frame.height, frame.width * 2,
                QImage::Format_Grayscale16);
   image.save(QString::fromStdString(path));
@@ -108,45 +108,45 @@ int main(int argc, char** argv) {
   }
 
   std::filesystem::create_directories(out_dir);
-  render::RobotMesh robot_mesh(urdf);
+  srf_simulator::render::RobotMesh robot_mesh(urdf);
   robot_mesh.hide_link("end_effector_link");  // 실물 카메라와 같게
-  render::Lighting lighting;
+  srf_simulator::render::Lighting lighting;
 
   // 1) 로봇 카메라 (camera_color_optical_frame)
-  std::vector<render::Instance> instances;
+  std::vector<srf_simulator::render::Instance> instances;
   world.add_render_instances(instances);
   robot_mesh.add_instances(robot, joints, instances);
-  render::Camera camera;
+  srf_simulator::render::Camera camera;
   camera.width = width;
   camera.height = height;
-  d435::set_intrinsics(camera, d435::kColor640x360);  // 실기 D435 공장 보정값
+  realsense_srf::sim::set_intrinsics(camera, realsense_srf::sim::DepthModel::d435().color);  // 실기 D435 공장 보정값
   camera.world_from_optical = robot_mesh.link_pose("camera_color_optical_frame", robot, joints);
-  render::Frame frame;
-  render::RenderOptions options;
+  srf_simulator::render::Frame frame;
+  srf_simulator::render::RenderOptions options;
   options.threads = 8;
-  options.saturation = 0.6F;  // 시뮬레이터 RealSense 와 같게 (simulator_realsense.cpp)
+  options.saturation = 0.6F;  // 시뮬레이터 RealSense 와 같게 (realsense-srf/sim)
   options.blur = 0.7F;
   options.noise = 0.008F;
-  // 시뮬레이터 카메라와 같은 백엔드 (cuda → gpu → mps → cpu, SRF_RECYCLING_WS_CAMERA_RENDER=cpu 로 CPU 비교)
-  std::fprintf(stderr, "camera render: %s\n", render::render_camera(camera, instances, lighting, frame, options).c_str());
+  // 시뮬레이터 카메라와 같은 백엔드 (cuda → gpu → mps → cpu, SRF_SIM_CAMERA_RENDER=cpu 로 CPU 비교)
+  std::fprintf(stderr, "camera render: %s\n", srf_simulator::render::render_camera(camera, instances, lighting, frame, options).c_str());
   save_rgb(frame, out_dir + "/color.png");
   // 깊이: 실기처럼 왼쪽 IR 자리 · 화각 · 640x360 · Min-Z · 스테레오 그림자 (잡음 없이)
-  render::Frame depth;
-  const render::Camera depth_cam = d435::depth_camera(robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
+  srf_simulator::render::Frame depth;
+  const srf_simulator::render::Camera depth_cam = realsense_srf::sim::depth_camera(realsense_srf::sim::DepthModel::d435(), robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
   depth.width = depth_cam.width, depth.height = depth_cam.height;
-  depth.depth_mm = d435::render_depth(depth_cam, instances, lighting, options, nullptr);
+  depth.depth_mm = realsense_srf::sim::render_depth(realsense_srf::sim::DepthModel::d435(), depth_cam, instances, lighting, options, nullptr);
   save_depth(depth, out_dir + "/depth.png");
 
   // 2) 미로 전경, 3) 사람 눈높이에서 본 수거함 쪽 (디버그·보고용)
   const auto& layout = world.layout();
-  const auto save_view = [&](const std::string& file, render::Vec3 eye, render::Vec3 target, double fov) {
-    render::Camera view;
+  const auto save_view = [&](const std::string& file, srf_simulator::render::Vec3 eye, srf_simulator::render::Vec3 target, double fov) {
+    srf_simulator::render::Camera view;
     view.width = 1280;
     view.height = 720;
     view.set_fov(fov * kPi / 180.0);
-    view.world_from_optical = render::Pose::scale_free_look(eye, target);
-    render::Frame image;
-    render::render(view, instances, lighting, image, options);
+    view.world_from_optical = srf_simulator::render::Pose::scale_free_look(eye, target);
+    srf_simulator::render::Frame image;
+    srf_simulator::render::render(view, instances, lighting, image, options);
     save_rgb(image, out_dir + "/" + file);
   };
   save_view("overview.png", {layout.hall_x / 2, -0.25, 3.4}, {layout.hall_x / 2, layout.hall_y / 2 - 0.1, 0.0}, 72);
@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
   // 4) 로봇 근접 (URDF 의 카메라·브라켓 위치 확인용): 앞쪽 비스듬히 · 옆에서. 로봇 앞 방향(yaw)을 따른다
   const double yaw_cos = std::cos(robot.theta), yaw_sin = std::sin(robot.theta);
   const auto in_robot = [&](double forward, double left, double up) {
-    return render::Vec3{robot.x + yaw_cos * forward - yaw_sin * left, robot.y + yaw_sin * forward + yaw_cos * left, up};
+    return srf_simulator::render::Vec3{robot.x + yaw_cos * forward - yaw_sin * left, robot.y + yaw_sin * forward + yaw_cos * left, up};
   };
   save_view("closeup.png", in_robot(0.55, -0.55, 0.42), in_robot(0.0, 0.0, 0.14), 55);
   save_view("side.png", in_robot(0.0, -0.80, 0.25), in_robot(0.0, 0.0, 0.16), 45);

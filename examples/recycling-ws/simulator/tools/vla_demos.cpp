@@ -4,7 +4,7 @@
 //
 //   srf_recycling_ws_vla_demos --out DIR --episodes 200 --seed 1
 //
-// - 명령은 실기와 같은 OpenCrDevice(SimulatorOpenCr)로 내리고, 영상은 SimulatorRealSense 로 받는다.
+// - 명령은 실기와 같은 OpenCrDevice(opencr-srf 의 시뮬 OpenCR)로 내리고, 영상은 시뮬 RealSense (realsense-srf/sim) 로 받는다.
 // - 회차 = lock on ~ 집기: 대상에서 0.45~0.85 m 떨어진 자리 (탐색이 넘겨준 자리 흉내) → 다가가 집어 들고 흔들어 본다.
 //   넣으러 가기·탐색은 미션 코드 몫이라 여기 없다.
 // - --pick-only: 몸 (바퀴) 은 서 있고 팔로만 집는다 (다가가기는 미션 몫). 집기는 실기 미션 MoveIt 집기 (skill_pick_depth 의 스크립트 집기) 와
@@ -37,9 +37,9 @@
 #include <string>
 #include <vector>
 
-#include "hardwares/opencr/simulator_opencr.hpp"
+#include "opencr_srf/sim/simulated_opencr.hpp"
 #include "realsense_srf/align_depth.hpp"
-#include "hardwares/realsense/simulator_realsense.hpp"
+#include "realsense_srf/sim/simulated_realsense.hpp"
 #include "nodes/mission/grasp.hpp"  // --pick-only: 미션 MoveIt 집기와 같은 계산 (쥘 높이 · 손목 각 차례)
 #include "nodes/vla/vla_pilot_node.hpp"  // --vla: 엔진 vla_pilot 과 같은 요청 (vla_request · parse_vla_reply)
 #include "srf_engine/util/http.hpp"
@@ -256,7 +256,7 @@ int main(int argc, char** argv) {
   std::string out_dir = "vla_demos";
   int episodes = 20;
   std::uint32_t seed = 1;
-  std::uint32_t width = 640, height = 360;  // 실기 D435 color (depth 는 SimulatorRealSense 가 왼쪽 IR 자리에서 640x360 으로 따로 그린다)
+  std::uint32_t width = 640, height = 360;  // 실기 D435 color (depth 는 시뮬 RealSense 가 왼쪽 IR 자리에서 640x360 으로 따로 그린다)
   double dart_ratio = 0.5;
   int max_steps = static_cast<int>(35.0 / kActionPeriod);  // 35초
   std::string teacher_path = "ml/vla/teacher.json";
@@ -422,24 +422,32 @@ int main(int argc, char** argv) {
       std::make_unique<WafflePiArm>(true, seed, SRF_RECYCLING_WS_URDF_PATH, SRF_RECYCLING_WS_SRDF_PATH),
       world.layout().robot_start));
   robot->set_manual_arm(false);
-  srf_recycling_ws::sim::SimulatorOpenCr opencr(*robot, true, seed);
-  srf_recycling_ws::sim::SimulatorRealSense camera(*robot, SRF_RECYCLING_WS_URDF_PATH, true, seed, width, height);
+  opencr_srf::sim::SimulatedOpenCr opencr({true, seed, {}});
+  opencr.attach(*robot, robot);  // Simulator 없이 월드를 직접 돌린다
+  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
+  camera_options.urdf_path = SRF_RECYCLING_WS_URDF_PATH;
+  camera_options.hidden_links = {"end_effector_link"};
+  camera_options.seed = seed;
+  camera_options.width = width;
+  camera_options.height = height;
+  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  camera.attach(*robot, &world, &world);  // Simulator 없이 월드를 직접 돌린다
   if (!eval_only) camera.start();  // --eval: 그리지 않는다 (조교는 진실값만 본다)
 
   // depth → color 정렬 (--pick-only): 두 광학 프레임은 한 카메라 몸에 붙어 사이 자세가 늘 같다 → 한 번만 잰다
-  namespace render = srf_recycling_ws::sim::render;
-  namespace d435 = srf_recycling_ws::sim::d435;
+  namespace render = srf_simulator::render;
+  
   realsense_srf::CameraIntrinsics color_k, depth_k;
   realsense_srf::CameraExtrinsics color_from_depth;
   {
-    render::Camera color_cam;
+    srf_simulator::render::Camera color_cam;
     color_cam.width = static_cast<int>(width);
     color_cam.height = static_cast<int>(height);
-    d435::set_intrinsics(color_cam, d435::kColor640x360);
+    realsense_srf::sim::set_intrinsics(color_cam, realsense_srf::sim::DepthModel::d435().color);
     const auto joints = robot->joint_positions();
-    const render::Pose color_pose = camera.robot_mesh().link_pose("camera_color_optical_frame", robot->pose, joints);
-    const render::Camera depth_cam = d435::depth_camera(camera.robot_mesh().link_pose("camera_depth_optical_frame", robot->pose, joints));
-    const render::Pose c = color_pose.inverse() * depth_cam.world_from_optical;
+    const srf_simulator::render::Pose color_pose = camera.robot_mesh().link_pose("camera_color_optical_frame", robot->pose, joints);
+    const srf_simulator::render::Camera depth_cam = realsense_srf::sim::depth_camera(realsense_srf::sim::DepthModel::d435(), camera.robot_mesh().link_pose("camera_depth_optical_frame", robot->pose, joints));
+    const srf_simulator::render::Pose c = color_pose.inverse() * depth_cam.world_from_optical;
     for (int a = 0; a < 3; ++a)
       for (int b = 0; b < 3; ++b) color_from_depth.r[a * 3 + b] = c.r[a][b];
     color_from_depth.t[0] = c.t.x, color_from_depth.t[1] = c.t.y, color_from_depth.t[2] = c.t.z;
@@ -1220,7 +1228,7 @@ int main(int argc, char** argv) {
       }
       // 손목 카메라 장착 오차 (렌더만): ±cam_jitter_m · ±cam_jitter_deg
       const double jm = teacher.cam_jitter_m, ja = teacher.cam_jitter_deg * kPi / 180.0;
-      camera.set_mount_offset(render::Pose::rpy({jm * (2 * u(rng) - 1), jm * (2 * u(rng) - 1), jm * (2 * u(rng) - 1)},
+      camera.set_mount_offset(srf_simulator::render::Pose::rpy({jm * (2 * u(rng) - 1), jm * (2 * u(rng) - 1), jm * (2 * u(rng) - 1)},
                                                 {ja * (2 * u(rng) - 1), ja * (2 * u(rng) - 1), ja * (2 * u(rng) - 1)}));
     }
     // ---- 로봇: 대상에서 0.45~0.85 m, 방향 ±35° 틀어진 곳 (탐색 · lock on 이 넘겨주는 자리 흉내) ----

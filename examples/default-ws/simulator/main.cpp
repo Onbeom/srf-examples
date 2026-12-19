@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QTimer>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -12,10 +13,12 @@
 #include <cstdlib>
 #include <exception>
 #include <iostream>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "srf_engine/util/args.hpp"
 #include "srf_engine/context.hpp"
@@ -27,16 +30,19 @@
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
 #include "srf_simulator/snapshot.hpp"
-#include "srf_simulator/simulator_window.hpp"
+#include "srf_simulator/render/scene_source.hpp"
+#include "srf_simulator/scene/scene_view.hpp"
+#include "srf_simulator/scene/shared_scene.hpp"
 #include "srf_engine/time/time.hpp"
 
 #include "panels/arm_panel.hpp"
-#include "panels/camera_panel.hpp"
 #include "engine.hpp"
 #include "robot/waffle_pi_arm.hpp"
-#include "hardwares/lds03/simulator_lds.hpp"
-#include "hardwares/opencr/simulator_opencr.hpp"
-#include "hardwares/realsense/simulator_realsense.hpp"
+#include "lds03_srf/sim/simulated_lds.hpp"
+#include "opencr_srf/sim/simulated_buzzer.hpp"
+#include "opencr_srf/sim/simulated_opencr.hpp"
+#include "realsense_sim_panel.hpp"
+#include "realsense_srf/sim/simulated_realsense.hpp"
 
 #ifndef SRF_DEFAULT_WS_URDF_PATH
 #define SRF_DEFAULT_WS_URDF_PATH "simulator/robot/urdf/turtlebot3_real.urdf"
@@ -178,9 +184,24 @@ int main(int argc, char** argv) {
 
   srf_simulator::Simulator simulator(context, *world, *robot_model);
 
-  srf_default_ws::sim::SimulatorOpenCr opencr(*robot_model, noisy, seed);
-  srf_default_ws::sim::SimulatorLds lds(*robot_model, noisy, seed);
-  srf_default_ws::sim::SimulatorRealSense camera(*robot_model, noisy, seed);
+  // 하드웨어 시뮬: 각 하드웨어 레포의 시뮬 장치 (srf-simulator 플러그인 — 로봇 장착 자리에 붙고, 엔진에는 실기와 같은 장치 인터페이스)
+  opencr_srf::sim::SimulatedBuzzer buzzer;
+  opencr_srf::sim::SimulatedOpenCr opencr({noisy, seed, [&buzzer](int hz, int ms) { buzzer.play(hz, ms); }});
+  lds03_srf::sim::SimulatedLdsOptions lds_options;
+  lds_options.noisy = noisy;
+  lds_options.seed = seed;
+  lds03_srf::sim::SimulatedLds lds(lds_options);
+  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
+  camera_options.model = realsense_srf::sim::DepthModel::d435();
+  camera_options.urdf_path = SRF_DEFAULT_WS_URDF_PATH;
+  camera_options.noisy = noisy;
+  camera_options.seed = seed;
+  camera_options.width = 160;  // 예전 2.5D 스텁과 같은 크기 (엔진 · 학습이 쓰는 값)
+  camera_options.height = 120;
+  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  simulator.add_plugin(opencr);
+  simulator.add_plugin(lds);
+  simulator.add_plugin(camera);
 
   srf_default_ws::EngineOptions options;
   options.urdf_path = SRF_DEFAULT_WS_URDF_PATH;
@@ -233,27 +254,40 @@ int main(int argc, char** argv) {
                       deck_free.x.load(), deck_free.y.load());
         return srf_engine::msgs::String{buffer};
       });
-  auto* arm_panel = new srf_default_ws::sim::ArmPanel(*robot_model);
-  auto* camera_panel = new srf_default_ws::sim::CameraPanel(camera);
-  srf_simulator::SimulatorWindow window(world->walls(), simulator.snapshots(), ui_node,
-                                     "cmd_vel_teleop", {camera_panel, arm_panel});
-  // Alt+드래그: 화면에서 퍽을 집어 바닥으로 옮긴다. 월드는 시뮬레이션 스레드만 만진다.
-  window.view().set_move_object_handler([&simulator](int id, double x, double y, double z) {
-    simulator.runner().post([id, x, y, z](srf_simulator::World& current) {
-      auto& objects = current.objects();
-      if (id < 0 || static_cast<std::size_t>(id) >= objects.size()) {
-        return;
-      }
-      auto& object = objects[static_cast<std::size_t>(id)];
-      if (!object || object->held || object->on_robot) {
-        return;
-      }
-      object->pose.x = x;
-      object->pose.y = y;
-      object->z = std::clamp(z, 0.0, 1.0);
-      object->velocity = {0.0, 0.0};
-    });
+  // 진실 화면 (srf-simulator SceneWindow): 미로 월드 기본 장면 + 로봇 URDF 메시. 장면은 시뮬레이션 스레드가 실시간 60 Hz 로 복사해 둔다
+  srf_simulator::SharedScene shared_scene;
+  simulator.runner().add_listener([&shared_scene, &camera, robot_model](srf_simulator::World& current) {
+    const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (wall < shared_scene.next_wall) return;
+    shared_scene.next_wall = wall + 1.0 / 60.0;
+    std::vector<srf_simulator::render::Instance> instances;
+    srf_simulator::render::add_basic_world_instances(current, instances);
+    camera.robot_mesh().add_instances(robot_model->pose, robot_model->joint_positions(), instances);
+    std::lock_guard<std::mutex> lock(shared_scene.mutex);
+    shared_scene.instances = std::move(instances);
   });
+  // Ctrl+끌기: 퍽을 집어 옮기고 (Ctrl+Shift 들기 · Ctrl+Alt 돌리기). 인스턴스 id = world.objects() 순번 + 1. 월드는 시뮬레이션 스레드만 만진다
+  const auto move_object = [&simulator](int id, std::optional<double> x, std::optional<double> y, std::optional<double> z, std::optional<double> yaw) {
+    simulator.runner().post([=](srf_simulator::World& current) {
+      auto& objects = current.objects();
+      const auto index = static_cast<std::size_t>(id - 1);
+      if (id < 1 || index >= objects.size()) return;
+      auto& object = objects[index];
+      if (!object || object->held || object->on_robot || object->is_static) return;
+      object->move_to(srf_engine::msgs::Pose2D{x.value_or(object->pose.x), y.value_or(object->pose.y), yaw.value_or(object->pose.theta)},
+                      std::clamp(z.value_or(object->z), 0.0, 1.0));
+    });
+  };
+  shared_scene.edits.move = [move_object](int id, double x, double y) { move_object(id, x, y, std::nullopt, std::nullopt); };
+  shared_scene.edits.lift = [move_object](int id, double z, bool) { move_object(id, std::nullopt, std::nullopt, z, std::nullopt); };
+  shared_scene.edits.rotate = [move_object](int id, double yaw) { move_object(id, std::nullopt, std::nullopt, std::nullopt, yaw); };
+  srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), ui_node, "cmd_vel_teleop");
+  window.setWindowTitle("srf default sim (truth)");
+  window.set_simulation(&simulator.host());
+  realsense_srf::sim::RealSenseSimUiPlugin camera_tab(&camera);  // 오른쪽 탭: 손목 D435
+  srf_default_ws::sim::ArmPanelPlugin arm_tab(*robot_model);    // 오른쪽 탭: 팔 조종
+  window.add_plugin(camera_tab);
+  window.add_plugin(arm_tab);
   window.show();
   window.raise();
   window.activateWindow();

@@ -41,14 +41,16 @@
 #include "srf_engine/time/time.hpp"
 
 #include "panels/arm_panel.hpp"
-#include "panels/camera_panel.hpp"
+#include "realsense_sim_panel.hpp"
 #include "engine.hpp"
 #include "robot/waffle_pi_arm.hpp"
-#include "hardwares/lds03/simulator_lds.hpp"
-#include "hardwares/opencr/simulator_opencr.hpp"
-#include "hardwares/realsense/simulator_realsense.hpp"
+#include "lds03_srf/sim/simulated_lds.hpp"
+#include "opencr_srf/sim/simulated_buzzer.hpp"
+#include "opencr_srf/sim/simulated_opencr.hpp"
+#include "realsense_srf/sim/simulated_realsense.hpp"
 #include "world/recycling_world.hpp"
-#include "view/recycling_view.hpp"
+#include "srf_simulator/scene/gpu_scene_view.hpp"
+#include "srf_simulator/scene/scene_view.hpp"
 
 #ifndef SRF_RECYCLING_WS_URDF_PATH
 #define SRF_RECYCLING_WS_URDF_PATH "engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
@@ -174,7 +176,7 @@ int main(int argc, char** argv) {
   const bool headless = args.flag("--headless");
   if (headless) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
-    qputenv("SRF_RECYCLING_WS_VIEW", "cpu");  // 창이 없으면 GPU 컨텍스트를 만들지 않는다
+    qputenv("SRF_SIM_VIEW", "cpu");  // 창이 없으면 GPU 컨텍스트를 만들지 않는다
   }
   QApplication application(argc, argv);
   QuitFilter quit_filter;
@@ -264,7 +266,7 @@ int main(int argc, char** argv) {
 
   if (!screenshot.empty()) {
     // 창을 이미지로 저장할 때는 GPU 프레임버퍼 대신 CPU 렌더러를 쓴다 (문서·데이터와 같은 그림).
-    qputenv("SRF_RECYCLING_WS_VIEW", "cpu");
+    qputenv("SRF_SIM_VIEW", "cpu");
   }
 
   scene.seed = seed;
@@ -279,13 +281,36 @@ int main(int argc, char** argv) {
 
   srf_simulator::Simulator simulator(context, *world, *robot_model);
 
-  srf_recycling_ws::sim::SimulatorOpenCr opencr(*robot_model, noisy, seed);
-  srf_recycling_ws::sim::SimulatorLds lds(*robot_model, noisy, seed);
-  srf_recycling_ws::sim::SimulatorRealSense camera(*robot_model, SRF_RECYCLING_WS_URDF_PATH, noisy, seed,
-                                                   camera_width, camera_height);
+  // OpenCR (바퀴 · IMU · 팔 모터 · 부저): opencr-srf 의 시뮬 장치 (시뮬레이터 플러그인 — 로봇의 DriveMount · ArmMount 에 붙는다)
+  opencr_srf::sim::SimulatedBuzzer buzzer;  // 스피커로 (Qt Multimedia 가 있을 때)
+  opencr_srf::sim::SimulatedOpenCrOptions opencr_options;
+  opencr_options.noisy = noisy;
+  opencr_options.seed = seed;
+  opencr_options.buzzer = [&buzzer](int hz, int ms) { buzzer.play(hz, ms); };
+  opencr_srf::sim::SimulatedOpenCr opencr(opencr_options);
+  simulator.add_plugin(opencr);
+  // LDS-03: lds03-srf 의 시뮬 장치 (시뮬레이터 플러그인 — 로봇의 LidarMount 에 붙는다)
+  lds03_srf::sim::SimulatedLdsOptions lds_options;
+  lds_options.noisy = noisy;
+  lds_options.seed = seed;
+  lds_options.blocked_sectors = {{135.0, 204.0}};  // Waffle Pi: 뒤 왼쪽은 몸 뒤 구조물에 가려 늘 비었다 (실기 2026-12-08, 정지 9 구간 모두)
+  lds03_srf::sim::SimulatedLds lds(lds_options);
+  simulator.add_plugin(lds);
+  // 손목 D435: realsense-srf 의 시뮬 장치 (시뮬레이터 플러그인 — 로봇의 CameraMount · 월드의 SceneSource 를 찾아 붙는다)
+  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
+  camera_options.model = realsense_srf::sim::DepthModel::d435();
+  camera_options.urdf_path = SRF_RECYCLING_WS_URDF_PATH;
+  camera_options.hidden_links = {"end_effector_link"};  // URDF 표시용 빨간 상자 (실물 카메라에는 없다)
+  camera_options.noisy = noisy;
+  camera_options.seed = seed;
+  camera_options.width = camera_width;
+  camera_options.height = camera_height;
+  camera_options.rate_hz = 1.0 / srf_recycling_ws::sim::WafflePiArm::kCameraPeriod;
+  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  simulator.add_plugin(camera);
   if (camera_mount_deg != std::array<double, 3>{0.0, 0.0, 0.0}) {
     const double k = 3.14159265358979323846 / 180.0;
-    camera.set_mount_offset(srf_recycling_ws::sim::render::Pose::rpy({0.0, 0.0, 0.0}, {camera_mount_deg[0] * k, camera_mount_deg[1] * k, camera_mount_deg[2] * k}));
+    camera.set_mount_offset(srf_simulator::render::Pose::rpy({0.0, 0.0, 0.0}, {camera_mount_deg[0] * k, camera_mount_deg[1] * k, camera_mount_deg[2] * k}));
     std::cout << "[sim] 손목 RealSense 장착 오차 롤 " << camera_mount_deg[0] << "° · 피치 " << camera_mount_deg[1] << "° · 요 " << camera_mount_deg[2] << "°\n";
   }
 
@@ -310,7 +335,7 @@ int main(int argc, char** argv) {
   options.slam = slam;
   options.enable_arm = true;
   options.enable_status = true;
-  // 시뮬 카메라 화각: 엔진 기본값 (실기 D435 공장 보정값 color 70.36° · depth 89.90° × 58.63°) 그대로 — 렌더도 같은 값 (d435_depth.hpp)
+  // 시뮬 카메라 화각: 엔진 기본값 (실기 D435 공장 보정값 color 70.36° · depth 89.90° × 58.63°) 그대로 — 렌더도 같은 값 (realsense-srf/sim DepthModel::d435)
   // 물체 검출은 PC 의 object-detector 가 한다 — 시뮬레이터에 붙일 때는 srf_recycling_ws_object_detector --sim (실기 검출에 맞춘 늦춤 · 버림도 거기)
   options.enable_robot_state_publisher = true;
   options.enable_camera = true;
@@ -459,13 +484,12 @@ int main(int argc, char** argv) {
         spot["yaw"] = 0;
         return srf_engine::msgs::String{spot.dump()};
       });
-  auto* arm_panel = new srf_recycling_ws::sim::ArmPanel(*robot_model);
-  auto* camera_panel = new srf_recycling_ws::sim::CameraPanel(camera);
+  srf_recycling_ws::sim::ArmPanelPlugin arm_tab(*robot_model);  // 오른쪽 탭: 팔 조종
   // 진실 화면: 카메라와 같은 장면 데이터를 그린다(GPU/CPU). 장면은 시뮬레이션 스레드가 실시간 60Hz로 복사해 둔다.
-  srf_recycling_ws::sim::SharedScene shared_scene;
+  srf_simulator::SharedScene shared_scene;
   // 사람이 장면을 손으로 고친다 (시뮬레이터 진실 화면에서 Ctrl+드래그 · GUI 스레드가 부르고 시뮬레이션 스레드에서 처리한다).
   // {"action":"move|lift|rotate|tip|remove|add","kind":"item|obstacle","id":3|"index":0,"x":..,"y":..,"z":..,"hold":true,"yaw":..,"category":"can"}
-  shared_scene.edit = [&simulator, &truth](const std::string& text) {
+  const auto edit_json = [&simulator, &truth](const std::string& text) {
     const srf_engine::Json r = srf_engine::Json::parse(text).value_or(srf_engine::Json::object());
     simulator.runner().post([r, &truth](srf_simulator::World& current) {
       auto& world = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current);
@@ -492,8 +516,30 @@ int main(int argc, char** argv) {
     });
   };
   // 같은 장면 편집을 서비스로도 (시험 스크립트가 로봇 앞에 물체를 정확히 놓는다): String JSON 위와 같은 형식
-  ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>("sim/edit", [&shared_scene](const srf_engine::msgs::String& request) {
-    shared_scene.edit(request.data);
+  // 화면 편집 (Ctrl+마우스, srf_simulator::SceneEditor) → 같은 JSON. 렌더 인스턴스 id: 물품 1.. · 박스 10000 + 순번 (RecyclingWorld::kObstacleIdBase)
+  {
+    constexpr int kObstacleIdBase = 10000;
+    const auto target = [](int id) {
+      return id >= kObstacleIdBase ? std::string("\"kind\":\"obstacle\",\"index\":") + std::to_string(id - kObstacleIdBase)
+                                   : std::string("\"kind\":\"item\",\"id\":") + std::to_string(id);
+    };
+    const auto num = [](double v) { return std::to_string(v); };
+    auto& edits = shared_scene.edits;
+    edits.move = [=](int id, double x, double y) { edit_json("{\"action\":\"move\"," + target(id) + ",\"x\":" + num(x) + ",\"y\":" + num(y) + "}"); };
+    edits.lift = [=](int id, double z, bool hold) {
+      edit_json("{\"action\":\"lift\"," + target(id) + ",\"z\":" + num(z) + ",\"hold\":" + (hold ? "true" : "false") + "}");
+    };
+    edits.rotate = [=](int id, double yaw) { edit_json("{\"action\":\"rotate\"," + target(id) + ",\"yaw\":" + num(yaw) + "}"); };
+    edits.tip = [=](int id, bool lying) { edit_json("{\"action\":\"tip\"," + target(id) + ",\"lying\":" + (lying ? "true" : "false") + "}"); };
+    edits.remove = [=](int id) { edit_json("{\"action\":\"remove\"," + target(id) + "}"); };
+    edits.add = [=, next = std::make_shared<int>(0)](double x, double y) {
+      static const char* const kinds[] = {"can", "pet", "paper"};
+      edit_json(std::string("{\"action\":\"add\",\"kind\":\"item\",\"category\":\"") + kinds[(*next)++ % 3] + "\",\"x\":" + num(x) + ",\"y\":" + num(y) + "}");
+    };
+    edits.liftable = [](int id) { return id < kObstacleIdBase; };  // 박스는 바닥에 서 있다
+  }
+  ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>("sim/edit", [edit_json](const srf_engine::msgs::String& request) {
+    edit_json(request.data);
     return srf_engine::msgs::String{R"({"ok":true})"};
   });
   simulator.runner().add_listener([&shared_scene, &camera, robot_model](srf_simulator::World& current) {
@@ -504,13 +550,13 @@ int main(int argc, char** argv) {
       return;
     }
     shared_scene.next_wall = wall + 1.0 / 60.0;
-    std::vector<srf_recycling_ws::sim::render::Instance> instances;
+    std::vector<srf_simulator::render::Instance> instances;
     static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current).add_render_instances(instances, true);
     const std::size_t robot_begin = instances.size();
     camera.robot_mesh().add_instances(robot_model->pose, robot_model->joint_positions(), instances);
     // truth 3D 뷰에서는 로봇 메시도 불투명하게 (아크릴/바퀴 투시 방지).
     for (std::size_t i = robot_begin; i < instances.size(); ++i) {
-      instances[i].material.blend = srf_recycling_ws::sim::render::Blend::Opaque;
+      instances[i].material.blend = srf_simulator::render::Blend::Opaque;
       instances[i].material.opacity = 1.0F;
     }
     std::lock_guard<std::mutex> lock(shared_scene.mutex);
@@ -536,13 +582,18 @@ int main(int argc, char** argv) {
   camera_timer->start();
 
   std::atomic<double> target_speed{sim_speed};
-  srf_recycling_ws::sim::RecyclingWindow window(shared_scene, simulator.snapshots(), ui_node, "cmd_vel_teleop",
-                                                {camera_panel, arm_panel}, camera_view,
+  srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), ui_node, "cmd_vel_teleop",
+                                                camera_view,
                                                 [&simulator, &target_speed](double speed) {
                                                   target_speed.store(speed);
                                                   simulator.runner().set_speed(speed);
                                                 },
                                                 sim_speed);
+  window.set_simulation(&simulator.host());
+  realsense_srf::sim::RealSenseSimUiPlugin camera_tab(&camera);  // 오른쪽 탭: 손목 D435 영상 (realsense-srf/sim/qt)
+  window.add_plugin(camera_tab);
+  window.add_plugin(arm_tab);
+  window.setWindowTitle("srf recycling sim (truth)");
   if (!headless) {
     // 켜질 때 포커스를 가져가지 않는다 — 터미널에 치던 스페이스가 시뮬 창으로 가 일시정지 (Space) 가 걸렸다 (2026-12-09)
     window.setAttribute(Qt::WA_ShowWithoutActivating);

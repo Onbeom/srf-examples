@@ -23,8 +23,8 @@
 #include <vector>
 
 #include "realsense_srf/align_depth.hpp"
-#include "hardwares/realsense/d435_depth.hpp"
-#include "render/scene_renderer.hpp"
+#include "realsense_srf/sim/depth_model.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/util/args.hpp"
 #include "robot/arm_ik.hpp"
@@ -235,7 +235,7 @@ int main(int argc, char** argv) {
   RecyclingWorld world;
   // 회수통·태그·구역의 정답 상자는 월드 배치(진실)에서 만든다 — 지도 파일의 마커는 쓰지 않는다 (지도에는 마커가 없다)
   const srf_engine::msgs::MapMarkers markers = world.default_markers();
-  render::RobotMesh robot_mesh(SRF_RECYCLING_WS_URDF_PATH);
+  srf_simulator::render::RobotMesh robot_mesh(SRF_RECYCLING_WS_URDF_PATH);
   robot_mesh.hide_link("end_effector_link");  // 실물 카메라와 같게
 
   std::mt19937 rng(seed);
@@ -374,7 +374,7 @@ int main(int argc, char** argv) {
                                                {"gripper_right_joint", arm[4]}};
 
     // 3) 조명·잡음 무작위화
-    render::Lighting lighting;
+    srf_simulator::render::Lighting lighting;
     // 조명 환경을 넓게: 어두운 방 ~ 밝은 방, 빛 방향, 따뜻한/차가운 색 (실제 방 조명이 다양하므로)
     const double dim = std::exp((u(rng) - 0.5) * 1.6);  // 0.45x ~ 2.2x (로그 균등)
     lighting.key = static_cast<float>((0.30 + u(rng) * 0.55) * std::min(dim, 1.6));
@@ -385,7 +385,7 @@ int main(int argc, char** argv) {
                     static_cast<float>(lighting.sky[2] * ambient * (1.0 - tint))};
     lighting.ground = {static_cast<float>(lighting.ground[0] * ambient * (1.0 + tint)), static_cast<float>(lighting.ground[1] * ambient),
                        static_cast<float>(lighting.ground[2] * ambient * (1.0 - tint))};
-    render::RenderOptions options;
+    srf_simulator::render::RenderOptions options;
     options.threads = 8;
     options.ids = true;
     options.noise = static_cast<float>(u(rng) * 0.03);
@@ -393,17 +393,17 @@ int main(int argc, char** argv) {
     options.seed = scene.seed + 1U;  // 화소 잡음도 분할(train/val/test)마다 다르게 (--seed 가 다르면 겹치지 않는다)
 
     // 4) 그린다: 전체(보이는 것) + 물품만(가리지 않았을 때 넓이)
-    render::Camera camera;
+    srf_simulator::render::Camera camera;
     camera.width = picam ? 400 : 640;
     camera.height = picam ? 300 : 360;
     camera.set_fov(kPiCameraFov);
-    if (!picam) d435::set_intrinsics(camera, d435::kColor640x360);
+    if (!picam) realsense_srf::sim::set_intrinsics(camera, realsense_srf::sim::DepthModel::d435().color);
     camera.world_from_optical = robot_mesh.link_pose(picam ? "pi_camera_optical_frame" : "camera_color_optical_frame", robot, joints);
-    std::vector<render::Instance> scene_instances;
+    std::vector<srf_simulator::render::Instance> scene_instances;
     world.add_render_instances(scene_instances);
     robot_mesh.add_instances(robot, joints, scene_instances);
-    render::Frame frame;
-    render::render(camera, scene_instances, lighting, frame, options);
+    srf_simulator::render::Frame frame;
+    srf_simulator::render::render(camera, scene_instances, lighting, frame, options);
     {  // 카메라 후처리 무작위화: 노출(밝기)·감마·화이트밸런스·채도·약한 흐림 (정답 좌표는 그대로)
       const double gain = std::exp((u(rng) - 0.5) * 1.2);       // 0.55x ~ 1.8x
       const double gamma = 0.8 + u(rng) * 0.5;                  // 0.8 ~ 1.3
@@ -438,13 +438,13 @@ int main(int argc, char** argv) {
         }
       }
     }
-    std::vector<render::Instance> item_instances;
+    std::vector<srf_simulator::render::Instance> item_instances;
     for (const auto* item : items) item->add_render(item_instances, world.time());
     world.add_obstacle_instances(item_instances);  // 골판지 상자도 물체다 (박스)
-    render::RenderOptions alone = options;  // 같은 슈퍼샘플이어야 픽셀 수를 비교할 수 있다
+    srf_simulator::render::RenderOptions alone = options;  // 같은 슈퍼샘플이어야 픽셀 수를 비교할 수 있다
     alone.noise = 0.0F;
-    render::Frame isolated;
-    render::render(camera, item_instances, lighting, isolated, alone);
+    srf_simulator::render::Frame isolated;
+    srf_simulator::render::render(camera, item_instances, lighting, isolated, alone);
 
     const std::string stem = [&] {
       char name[32];
@@ -465,10 +465,10 @@ int main(int argc, char** argv) {
         save16(frame.depth_mm, frame.width, frame.height, "depth");
         depth_json = ",\"depth\":\"depth/" + stem + ".png\"";
       } else {
-        const render::Camera depth_cam = d435::depth_camera(robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
+        const srf_simulator::render::Camera depth_cam = realsense_srf::sim::depth_camera(realsense_srf::sim::DepthModel::d435(), robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
         std::mt19937 depth_rng(options.seed);
-        const auto depth_mm = d435::render_depth(depth_cam, scene_instances, lighting, options, &depth_rng);
-        const render::Pose color_from_depth = camera.world_from_optical.inverse() * depth_cam.world_from_optical;
+        const auto depth_mm = realsense_srf::sim::render_depth(realsense_srf::sim::DepthModel::d435(), depth_cam, scene_instances, lighting, options, &depth_rng);
+        const srf_simulator::render::Pose color_from_depth = camera.world_from_optical.inverse() * depth_cam.world_from_optical;
         realsense_srf::CameraExtrinsics extrinsics;
         for (int a = 0; a < 3; ++a)
           for (int b = 0; b < 3; ++b) extrinsics.r[a * 3 + b] = color_from_depth.r[a][b];
@@ -495,7 +495,7 @@ int main(int argc, char** argv) {
         if (isolated.ids[i] >= 0) full[isolated.ids[i]].add(x, y);
       }
     }
-    const render::Pose optical_from_world = camera.world_from_optical.inverse();
+    const srf_simulator::render::Pose optical_from_world = camera.world_from_optical.inverse();
     std::ostringstream line;
     line << "{\"image\":\"images/" << stem << ".png\",\"sensor\":\"" << sensor << "\"" << depth_json
          << ",\"width\":" << frame.width << ",\"height\":" << frame.height << ",\"camera\":{\"fx\":" << num(camera.fx, 3)
@@ -512,7 +512,7 @@ int main(int argc, char** argv) {
          << ",\"light\":" << num(lighting.key, 3) << "},\"objects\":[";
     bool first = true;
     for (const auto* item : items) {
-      const render::Vec3 c = optical_from_world.apply({item->pose.x, item->pose.y, item->z + item->height / 2});
+      const srf_simulator::render::Vec3 c = optical_from_world.apply({item->pose.x, item->pose.y, item->z + item->height / 2});
       const Box2 vis = visible.count(item->id) ? visible[item->id] : Box2{};
       const Box2 all = full.count(item->id) ? full[item->id] : Box2{};
       const double ratio = all.pixels > 0 ? std::min(1.0, static_cast<double>(vis.pixels) / all.pixels) : 0.0;
@@ -532,7 +532,7 @@ int main(int argc, char** argv) {
     for (std::size_t n = 0; n < world.obstacles().size(); ++n) {
       const auto& o = world.obstacles()[n];
       const int id = RecyclingWorld::kObstacleIdBase + static_cast<int>(n);
-      const render::Vec3 c = optical_from_world.apply({o.x, o.y, RecyclingWorld::kObstacleHeight / 2});
+      const srf_simulator::render::Vec3 c = optical_from_world.apply({o.x, o.y, RecyclingWorld::kObstacleHeight / 2});
       const Box2 vis = visible.count(id) ? visible[id] : Box2{};
       const Box2 all = full.count(id) ? full[id] : Box2{};
       const double ratio = all.pixels > 0 ? std::min(1.0, static_cast<double>(vis.pixels) / all.pixels) : 0.0;
@@ -564,10 +564,10 @@ int main(int argc, char** argv) {
           for (int c3 = -1; c3 <= 1; c3 += 2) {
             if ((a == 0) != (b == 0)) continue;  // 꼭짓점 8 + 중심 2
             const double lx = a * sx / 2, ly = b * sy / 2;
-            const render::Vec3 w{m.pose.position.x + lx * std::cos(yaw) - ly * std::sin(yaw),
+            const srf_simulator::render::Vec3 w{m.pose.position.x + lx * std::cos(yaw) - ly * std::sin(yaw),
                                  m.pose.position.y + lx * std::sin(yaw) + ly * std::cos(yaw),
                                  std::max(0.0, m.pose.position.z + c3 * sz / 2)};
-            const render::Vec3 p = optical_from_world.apply(w);
+            const srf_simulator::render::Vec3 p = optical_from_world.apply(w);
             ++samples;
             if (p.z < 0.05) continue;
             const int px = static_cast<int>(camera.fx * p.x / p.z + camera.cx);
@@ -596,7 +596,7 @@ int main(int argc, char** argv) {
         const auto depth = frame.depth_mm[static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.width) + static_cast<std::size_t>(x)];
         if (depth == 0) continue;
         const double z = depth / 1000.0;
-        const render::Vec3 w = camera.world_from_optical.apply({(x - camera.cx) * z / camera.fx, (y - camera.cy) * z / camera.fy, z});
+        const srf_simulator::render::Vec3 w = camera.world_from_optical.apply({(x - camera.cx) * z / camera.fx, (y - camera.cy) * z / camera.fy, z});
         if (std::abs(w.z) > 0.03) continue;  // 바닥만
         ++floor_pixels;
         for (std::size_t k = 0; k < markers.zones.size(); ++k) {

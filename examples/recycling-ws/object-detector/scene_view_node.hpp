@@ -27,14 +27,14 @@
 #include <string>
 #include <vector>
 
-#include "render/scene_renderer.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_point_cloud_reconstruction/tsdf_map.hpp"
 #include "srf_simulator/snapshot.hpp"
 #include "srf_tf/buffer.hpp"
 #include "srf_tf/tf_topics.hpp"
-#include "view/shared_scene.hpp"
+#include "srf_simulator/scene/shared_scene.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -52,14 +52,14 @@ class SceneViewNode final : public srf_engine::Node {
   SceneViewNode(const SceneViewNode&) = delete;
   SceneViewNode& operator=(const SceneViewNode&) = delete;
 
-  // 화면이 읽는다: 장면 (render::Instance) 과 로봇 자리 · 라이다 (SimulatorSnapshot 꼴 — 진실 화면과 같은 뷰를 쓴다)
-  [[nodiscard]] SharedScene& scene() { return scene_; }
+  // 화면이 읽는다: 장면 (srf_simulator::render::Instance) 과 로봇 자리 · 라이다 (SimulatorSnapshot 꼴 — 진실 화면과 같은 뷰를 쓴다)
+  [[nodiscard]] srf_simulator::SharedScene& scene() { return scene_; }
   [[nodiscard]] srf_simulator::SnapshotStore& snapshots() { return snapshots_; }
   [[nodiscard]] Stats stats() const;
   // 재구성 노드의 표면 메시 (PointCloudReconstructionNode::set_mesh_listener — 아무 스레드에서)
   void set_mesh(const std::shared_ptr<const srf_point_cloud_reconstruction::TsdfMesh>& mesh);
   // 3D 상자 위에 적을 글 (map 좌표 — 물체 검출기의 종류) — 아무 스레드에서
-  void set_labels(std::vector<SharedScene::Label> labels);
+  void set_labels(std::vector<srf_simulator::SharedScene::Label> labels);
 
  private:
   void on_robot_description(const srf_engine::msgs::String& message);
@@ -78,25 +78,25 @@ class SceneViewNode final : public srf_engine::Node {
   std::unique_ptr<srf_tf::TransformListener> tf_listener_;
 
   mutable std::mutex mutex_;  // 아래 전부 (구독 콜백 · 타이머 · 화면 스레드의 stats)
-  std::unique_ptr<render::RobotMesh> robot_mesh_;
+  std::unique_ptr<srf_simulator::render::RobotMesh> robot_mesh_;
   std::map<std::string, double> joints_;
   std::vector<float> scan_ranges_;
-  std::vector<render::Instance> floor_;           // 2D 지도
-  std::optional<render::Instance> surface_mesh_;            // TSDF 표면 메시 (재구성 노드가 낸 것, 카메라 색)
-  std::optional<render::Instance> surface_mesh_height_;     // 같은 메시, 바닥에서 높이 색
-  std::shared_ptr<const render::PointSet> mesh_edges_;      // 그 이음선 (높이 색)
-  std::shared_ptr<const render::PointSet> surface_points_;  // TSDF 표면 점 (비교용)
-  std::shared_ptr<const render::PointSet> live_points_;     // 지금 들어온 한 장 (map 좌표, 픽셀 그대로)
-  std::shared_ptr<const render::PointSet> depth_points_;    // 같은 점, 깊이 색
-  std::shared_ptr<const render::PointSet> fov_points_;      // 그 장이 덮은 시야 (사각뿔 모서리를 점으로)
-  std::shared_ptr<const render::PointSet> object_points_;   // 바닥 위 물체 상자 (모서리를 점으로)
+  std::vector<srf_simulator::render::Instance> floor_;           // 2D 지도
+  std::optional<srf_simulator::render::Instance> surface_mesh_;            // TSDF 표면 메시 (재구성 노드가 낸 것, 카메라 색)
+  std::optional<srf_simulator::render::Instance> surface_mesh_height_;     // 같은 메시, 바닥에서 높이 색
+  std::shared_ptr<const srf_simulator::render::PointSet> mesh_edges_;      // 그 이음선 (높이 색)
+  std::shared_ptr<const srf_simulator::render::PointSet> surface_points_;  // TSDF 표면 점 (비교용)
+  std::shared_ptr<const srf_simulator::render::PointSet> live_points_;     // 지금 들어온 한 장 (map 좌표, 픽셀 그대로)
+  std::shared_ptr<const srf_simulator::render::PointSet> depth_points_;    // 같은 점, 깊이 색
+  std::shared_ptr<const srf_simulator::render::PointSet> fov_points_;      // 그 장이 덮은 시야 (사각뿔 모서리를 점으로)
+  std::shared_ptr<const srf_simulator::render::PointSet> object_points_;   // 바닥 위 물체 상자 (모서리를 점으로)
   std::map<std::pair<int, int>, double> floor_z_;           // 재구성이 칸마다 잰 바닥 높이 (칸 번호 → z)
   double floor_cell_ = 0.2;
-  std::vector<SharedScene::Label> labels_;                  // 3D 상자 위 글
+  std::vector<srf_simulator::SharedScene::Label> labels_;                  // 3D 상자 위 글
   double last_live_ = -1.0;
   Stats stats_;
 
-  SharedScene scene_;
+  srf_simulator::SharedScene scene_;
   srf_simulator::SnapshotStore snapshots_;
   srf_engine::Timer scene_timer_;
   // 마지막: 먼저 소멸해 콜백이 위의 것을 건드리지 못하게

@@ -16,6 +16,14 @@ target_compile_options(rgbd_slam_engine PRIVATE -Wall -Wextra -Wpedantic)
 # 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — examples/recycling-ws/simulator 와 같은 짜임 (./run-simulator.sh):
 #    world (월드 → 메시) · render (3D 렌더러, CPU · GPU) · robots (로봇마다 파일 하나) · hardwares (실기 장치의 대역) · view (진실 화면 · 창) · panels
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OPTIONAL_COMPONENTS OpenGLWidgets)
+# macOS SDK 에는 AGL.framework 가 없다 — Qt 가 WrapOpenGL 에 다시 넣는 것을 걷어낸다 (tests/simulator · recycling-ws 와 같은 처리)
+if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
+  get_target_property(_wrap_gl_libs WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+  if(_wrap_gl_libs)
+    list(FILTER _wrap_gl_libs EXCLUDE REGEX "AGL")
+    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_wrap_gl_libs}")
+  endif()
+endif()
 add_executable(rgbd_slam_simulator simulator/main.cpp
   simulator/world/scene_world.cpp
   simulator/render/scene_renderer.cpp simulator/render/gpu_renderer.cpp

@@ -158,7 +158,7 @@ void ArmPanel::refresh() {
       return;
     }
   }
-  const opencr_srf::ArmStatus arm = robot_.arm_status();
+  const srf_simulator::mounts::ArmState arm = robot_.arm_state();
   updating_ = true;
   for (std::size_t index = 0; index < kJoints.size(); ++index) {
     const QSignalBlocker blocker(sliders_[index]);
@@ -171,5 +171,7 @@ void ArmPanel::refresh() {
     manual_->setChecked(robot_.manual_arm());
   }
 }
+
+void ArmPanelPlugin::initialize(srf_simulator::SimWindowHost& host) { host.add_tab(new ArmPanel(robot_), QStringLiteral("Manipulator")); }
 
 }  // namespace srf_default_ws::sim

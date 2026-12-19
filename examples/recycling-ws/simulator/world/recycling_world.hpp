@@ -15,7 +15,8 @@
 #include <set>
 #include <vector>
 
-#include "render/scene_renderer.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
+#include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/world.hpp"
 
 namespace srf_recycling_ws::sim {
@@ -49,7 +50,7 @@ struct BinSpec {
   double inner_y = 0.2388;  // 안쪽 폭 (실측 바깥 245 mm − 벽 3.1 mm × 2)
   double height = 0.16;     // 실측 높이 160 mm
   double wall = 0.0031;     // 실측 벽 두께 3.1 mm
-  render::Color color{0.8F, 0.2F, 0.2F};
+  srf_simulator::render::Color color{0.8F, 0.2F, 0.2F};
   double lip = 0.025;       // 입구(앞) 턱 높이 25 mm
   [[nodiscard]] Rect inner() const { return {x - inner_x / 2, y - inner_y / 2, x + inner_x / 2, y + inner_y / 2}; }
 };
@@ -129,16 +130,16 @@ struct SceneConfig {
 // 그려지는 월드 물체 (물품).
 class VisualObject : public srf_simulator::WorldObject {
  public:
-  virtual void add_render(std::vector<render::Instance>& out, double time) const = 0;
+  virtual void add_render(std::vector<srf_simulator::render::Instance>& out, double time) const = 0;
 };
 
 // 재활용품. 보이는 모양은 여러 부품 메시(텍스처 재질)이고, 3D 물리(MuJoCo)에서는 그 부품마다의 볼록 껍질이 충돌 형상이다.
 class RecyclableItem final : public VisualObject {
  public:
   struct Part {
-    std::shared_ptr<const render::Mesh> mesh;
-    render::Pose offset;  // 물품 기준 (아래면 중심이 원점, 서 있는 자세)
-    render::Material material;
+    std::shared_ptr<const srf_simulator::render::Mesh> mesh;
+    srf_simulator::render::Pose offset;  // 물품 기준 (아래면 중심이 원점, 서 있는 자세)
+    srf_simulator::render::Material material;
   };
 
   int id = 0;
@@ -157,7 +158,7 @@ class RecyclableItem final : public VisualObject {
   double fill_radius = 0.0;   // 액체가 차는 안쪽 반지름
   double fill_start = 0.0;    // 몸통 아래 z (서 있을 때)
   double fill_length = 0.0;   // 몸통 길이
-  render::Material fill_material;
+  srf_simulator::render::Material fill_material;
 
   // 낙하 기록 (그리퍼에서 놓인 높이·위치)
   bool was_held = false;
@@ -174,8 +175,8 @@ class RecyclableItem final : public VisualObject {
   [[nodiscard]] srf_simulator::Pose3D rest_pose() const;
   bool synced = false;    // 물리 자세를 받았다 (world_pose 가 물리 자세를 쓴다)
   double center_z = 0.0;  // 몸 원점 높이
-  void add_render(std::vector<render::Instance>& out, double time) const override;
-  [[nodiscard]] render::Pose world_pose() const;
+  void add_render(std::vector<srf_simulator::render::Instance>& out, double time) const override;
+  [[nodiscard]] srf_simulator::render::Pose world_pose() const;
 
   // 찌그러짐 (MuJoCo 연성 껍질 — add_body): 캔 · PET · 종이팩은 속심 (최대로 찌그러진 크기) + 노드 8 개가 움직이는 껍질 (flex, trilinear).
   //   노드 n = i·4 + j·2 + k (i: x 쪽, j: y 쪽, k: z 쪽 모서리) 의 변위 (몸 기준, m), 축마다 [n·3 + 축]
@@ -185,14 +186,14 @@ class RecyclableItem final : public VisualObject {
 
  private:
   mutable std::array<double, 3> node_lo_{}, node_hi_{};                  // 노드 상자 (몸 기준)
-  mutable std::vector<std::shared_ptr<const render::Mesh>> warped_;       // 찌그러진 부품 메시
+  mutable std::vector<std::shared_ptr<const srf_simulator::render::Mesh>> warped_;       // 찌그러진 부품 메시
   mutable std::array<double, 24> warped_for_{};                           // warped_ 를 만든 squash
   const void* node_model_ = nullptr;                                      // node_qpos_ 를 찾은 mjModel (다시 컴파일하면 바뀐다)
   std::array<int, 24> node_qpos_{};
 
-  mutable std::shared_ptr<const render::Mesh> fill_axis_mesh_;  // 들렸을 때 병 몸통에 붙은 액체 (축 방향 원기둥)
-  mutable std::shared_ptr<const render::Mesh> fill_mesh_;        // 서 있을 때 액체 (5각 기둥)
-  mutable std::shared_ptr<const render::Mesh> fill_lying_mesh_;  // 누웠을 때 액체 (아래쪽에 고인 직육면체)
+  mutable std::shared_ptr<const srf_simulator::render::Mesh> fill_axis_mesh_;  // 들렸을 때 병 몸통에 붙은 액체 (축 방향 원기둥)
+  mutable std::shared_ptr<const srf_simulator::render::Mesh> fill_mesh_;        // 서 있을 때 액체 (5각 기둥)
+  mutable std::shared_ptr<const srf_simulator::render::Mesh> fill_lying_mesh_;  // 누웠을 때 액체 (아래쪽에 고인 직육면체)
 
  public:
 };
@@ -200,7 +201,7 @@ class RecyclableItem final : public VisualObject {
 // 물품 모양을 만든다 (종류에 맞는 여러 변형 중 하나). items.cpp
 void build_item(RecyclableItem& item, std::mt19937& rng);
 
-class RecyclingWorld final : public srf_simulator::World {
+class RecyclingWorld final : public srf_simulator::World, public srf_simulator::render::SceneSource {
  public:
   explicit RecyclingWorld(RecyclingLayout layout = {});
 
@@ -229,7 +230,7 @@ class RecyclingWorld final : public srf_simulator::World {
   };
   [[nodiscard]] const std::vector<Obstacle>& obstacles() const { return obstacles_; }
   static constexpr int kObstacleIdBase = 10000;  // 렌더 물체 번호: 물품은 1.., 박스는 10000 + 순번 (학습 데이터가 정답 상자를 뽑는다)
-  void add_obstacle_instances(std::vector<render::Instance>& out) const;  // 골판지 상자 (물품과 따로 그려 가려짐 계산에 쓴다)
+  void add_obstacle_instances(std::vector<srf_simulator::render::Instance>& out) const;  // 골판지 상자 (물품과 따로 그려 가려짐 계산에 쓴다)
   // 사람이 손으로 장면을 고친다 (viz 에서 Ctrl+드래그 · 시뮬레이션 스레드에서 부른다). 로봇이 들고 있는 물품은 안 건드린다.
   bool move_item(int id, double x, double y);
   bool remove_item(int id);
@@ -249,7 +250,7 @@ class RecyclingWorld final : public srf_simulator::World {
   [[nodiscard]] const BinSpec* bin_containing(const RecyclableItem& item) const;
   [[nodiscard]] std::string truth_json(double time) const;
   // 렌더링용: 미로·수거함·상자·물품 (로봇 제외).
-  void add_render_instances(std::vector<render::Instance>& out, bool opaque = false) const;
+  void add_render_instances(std::vector<srf_simulator::render::Instance>& out, bool opaque = false) const override;
 
   // 시뮬레이터 진실 지도 (벽·설비를 resolution 칸으로) — SLAM 대신 연습용. 실물은 SLAM으로 만든다.
   [[nodiscard]] srf_engine::msgs::OccupancyGrid truth_map(double resolution = 0.05) const;
@@ -265,8 +266,8 @@ class RecyclingWorld final : public srf_simulator::World {
   };
   [[nodiscard]] std::vector<BinStatus> bin_status() const;
   // 시설 만들기에서 쓴다 (facility.cpp)
-  void add_static(const render::Instance& instance) { static_instances_.push_back(instance); }
-  void add_box(double cx, double cy, double cz, double sx, double sy, double sz, const render::Material& material,
+  void add_static(const srf_simulator::render::Instance& instance) { static_instances_.push_back(instance); }
+  void add_box(double cx, double cy, double cz, double sx, double sy, double sz, const srf_simulator::render::Material& material,
                bool collide = false);
 
  private:
@@ -284,7 +285,7 @@ class RecyclingWorld final : public srf_simulator::World {
   int next_item_id_ = 1;
   RecyclingLayout layout_;
   SceneConfig scene_;
-  std::vector<render::Instance> static_instances_;
+  std::vector<srf_simulator::render::Instance> static_instances_;
   std::vector<Obstacle> obstacles_;      // randomize 가 seed 마다 다시 놓는다
   std::map<std::string, std::string> touch_link_;  // 닿은 대상 → 닿은 로봇 링크 (진단 로그)
   std::map<std::string, double> last_touch_;  // 로봇 몸이 박스·벽에 마지막으로 닿은 시각 (새로 닿을 때만 센다)

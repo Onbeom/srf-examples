@@ -5,7 +5,7 @@
 #include <random>
 #include <vector>
 
-#include "render/textures.hpp"
+#include "srf_simulator/render/textures.hpp"
 #include "world/recycling_world.hpp"
 
 namespace srf_recycling_ws::sim {
@@ -14,22 +14,22 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-using render::Color;
-using render::Material;
-using render::Pose;
+using srf_simulator::render::Color;
+using srf_simulator::render::Material;
+using srf_simulator::render::Pose;
 
 Material tex(const std::string& name, float su = 1, float sv = 1, Color tint = {1, 1, 1}, float specular = 0.05F,
              float shininess = 24.0F) {
-  Material m = render::solid(tint, specular, shininess);
-  m.texture = textures::get(name);
+  Material m = srf_simulator::render::solid(tint, specular, shininess);
+  m.texture = srf_simulator::textures::get(name);
   m.uv_scale = {su, sv};
   return m;
 }
 
 // 텍스처 대비를 평균 둘레로 k 배 (새 텍스처 — 원본 공유 텍스처는 그대로)
-std::shared_ptr<const render::Texture> with_contrast(const std::shared_ptr<const render::Texture>& source, float k) {
+std::shared_ptr<const srf_simulator::render::Texture> with_contrast(const std::shared_ptr<const srf_simulator::render::Texture>& source, float k) {
   if (!source) return source;
-  auto out = std::make_shared<render::Texture>(*source);
+  auto out = std::make_shared<srf_simulator::render::Texture>(*source);
   const std::size_t n = out->rgba.size() / 4;
   if (n == 0) return out;
   double mean[3] = {0, 0, 0};
@@ -87,14 +87,14 @@ void RecyclingWorld::build_facility() {
       for (const auto& wv : waves) z += wv.amp * std::sin(wv.kx * x + wv.ky * y + wv.phase);
       return z;
     };
-    auto mesh = std::make_shared<render::Mesh>();
-    const auto vertex = [&](int i, int j) { return render::F3{static_cast<float>(x0 + i * cell), static_cast<float>(y0 + j * cell), static_cast<float>(z_at(i, j))}; };
-    const auto uv = [&](int i, int j) { return render::UV{static_cast<float>(i * cell / w), static_cast<float>(1.0 - j * cell / h)}; };
-    const auto normal = [](const render::F3& a, const render::F3& b, const render::F3& c) {
+    auto mesh = std::make_shared<srf_simulator::render::Mesh>();
+    const auto vertex = [&](int i, int j) { return srf_simulator::render::F3{static_cast<float>(x0 + i * cell), static_cast<float>(y0 + j * cell), static_cast<float>(z_at(i, j))}; };
+    const auto uv = [&](int i, int j) { return srf_simulator::render::UV{static_cast<float>(i * cell / w), static_cast<float>(1.0 - j * cell / h)}; };
+    const auto normal = [](const srf_simulator::render::F3& a, const srf_simulator::render::F3& b, const srf_simulator::render::F3& c) {
       const double ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
       double nx2 = uy * vz - uz * vy, ny2 = uz * vx - ux * vz, nz2 = ux * vy - uy * vx;
       const double l = std::max(1e-12, std::sqrt(nx2 * nx2 + ny2 * ny2 + nz2 * nz2));
-      return render::F3{static_cast<float>(nx2 / l), static_cast<float>(ny2 / l), static_cast<float>(nz2 / l)};
+      return srf_simulator::render::F3{static_cast<float>(nx2 / l), static_cast<float>(ny2 / l), static_cast<float>(nz2 / l)};
     };
     for (int j = 0; j < ny; ++j)
       for (int i = 0; i < nx; ++i) {
@@ -104,10 +104,10 @@ void RecyclingWorld::build_facility() {
         mesh->add({a, c, d}, {n2, n2, n2}, {uv(i, j), uv(i + 1, j + 1), uv(i, j + 1)});
       }
     mesh->finish();
-    add_static({mesh, render::Pose{}, carpet});
+    add_static({mesh, srf_simulator::render::Pose{}, carpet});
   }
   // 외곽 테이프 (점선 느낌의 올리브색 띠)
-  const Material tape = render::solid({0.46F, 0.45F, 0.38F});
+  const Material tape = srf_simulator::render::solid({0.46F, 0.45F, 0.38F});
   const double b = 0.012;
   add_box(hx / 2, 0.0, 0.001, hx, b, 0.0008, tape);
   add_box(hx / 2, hy, 0.001, hx, b, 0.0008, tape);
@@ -127,9 +127,9 @@ void RecyclingWorld::build_facility() {
   // ---- 기둥 ----
   //   벽판과 벽판을 잇는 곳: 파란 3D 프린트 연결 기둥 (나사 박힌 플라스틱).
   //   벽 하나만 닿는 곳 (안쪽 칸막이 I1·I2 의 튀어나온 끝): 알루미늄 프로파일 (각 면 가운데 T 홈).
-  const Material connector = render::solid({0.08F, 0.22F, 0.92F}, 0.35F, 60);
-  const Material aluminum = render::solid({0.78F, 0.80F, 0.83F}, 0.7F, 90);
-  const Material slot = render::solid({0.30F, 0.31F, 0.33F}, 0.2F, 20);
+  const Material connector = srf_simulator::render::solid({0.08F, 0.22F, 0.92F}, 0.35F, 60);
+  const Material aluminum = srf_simulator::render::solid({0.78F, 0.80F, 0.83F}, 0.7F, 90);
+  const Material slot = srf_simulator::render::solid({0.30F, 0.31F, 0.33F}, 0.2F, 20);
   const auto walls_at = [&](double px, double py) {
     int n = 0;
     for (const auto& w : L.walls) {
@@ -154,7 +154,7 @@ void RecyclingWorld::build_facility() {
   // ---- AprilTag (수거함 구역 표지) ----
   for (const auto& tag : L.tags) {
     Material m = tex("photo/apriltag-36h11/tag" + std::to_string(tag.id), 1, 1, {1, 1, 1}, 0.0F, 1.0F);
-    add_static({render::make_quad(tag.size, tag.size), facing(tag.x, tag.y, tag.z, tag.yaw), m});
+    add_static({srf_simulator::render::make_quad(tag.size, tag.size), facing(tag.x, tag.y, tag.z, tag.yaw), m});
   }
 }
 

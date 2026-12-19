@@ -131,36 +131,24 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
         INTERFACE_LINK_LIBRARIES "${_srf_recycling_ws_wrap_libs}")
     endif()
   endif()
+  # 하드웨어 레포의 시뮬 플러그인 (srf-simulator · Qt Multimedia 뒤에 더해야 그 타깃을 본다):
+  #   RealSense (+ 화면 탭) · LDS-03 · OpenCR (+ 부저 소리)
+  add_subdirectory(${SRF_RECYCLING_WS_REALSENSE_SRF_DIR}/sim realsense_srf_sim_build)
+  add_subdirectory(${SRF_RECYCLING_WS_LDS03_SRF_DIR}/sim lds03_srf_sim_build)
+  add_subdirectory(${SRF_RECYCLING_WS_OPENCR_SRF_DIR}/sim opencr_srf_sim_build)
 
   # 분리수거 미로 월드 + 3D 카메라 렌더러 (시뮬레이터·테스트·스냅샷 도구가 같이 쓴다)
   add_library(srf_recycling_ws_sim_world STATIC
-    simulator/render/scene_renderer.cpp
-    simulator/render/gpu_renderer.cpp
-    simulator/render/textures.cpp
     simulator/robot/arm_collision.cpp
     simulator/world/recycling_world.cpp
     simulator/world/items.cpp
     simulator/world/facility.cpp)
   target_include_directories(srf_recycling_ws_sim_world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-  # 텍스처 생성에 QImage/QPainter를 쓴다 (렌더러 자체는 Qt를 모른다)
-  target_link_libraries(srf_recycling_ws_sim_world PUBLIC srf_engine::srf_engine srf_map::srf_map srf_simulator::srf_simulator Qt6::Gui)
+  # 3D 렌더러 · 텍스처는 srf-simulator (srf_simulator::render — CPU 래스터 + GPU EGL/CGL). 텍스처 생성에 QImage/QPainter 를 쓴다
+  target_link_libraries(srf_recycling_ws_sim_world PUBLIC srf_engine::srf_engine srf_map::srf_map srf_simulator::srf_simulator srf_simulator::render Qt6::Gui)
   target_compile_options(srf_recycling_ws_sim_world PRIVATE -Wall -Wextra -Wpedantic)
+  # 사진 텍스처 폴더: RecyclingWorld 가 srf_simulator::textures::set_root("photo", …) 로 알린다
   target_compile_definitions(srf_recycling_ws_sim_world PRIVATE SRF_RECYCLING_WS_PHOTO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/assets/photos")
-  # 카메라 GPU 렌더 (render/gpu_renderer.cpp): 리눅스 EGL (cuda → gpu) · 맥 CGL (mps). 없으면 CPU 만
-  if(APPLE)
-    find_library(SRF_RECYCLING_WS_OPENGL_FRAMEWORK OpenGL)
-    if(SRF_RECYCLING_WS_OPENGL_FRAMEWORK)
-      target_link_libraries(srf_recycling_ws_sim_world PUBLIC ${SRF_RECYCLING_WS_OPENGL_FRAMEWORK})
-      target_compile_definitions(srf_recycling_ws_sim_world PRIVATE SRF_RECYCLING_WS_GPU_CGL)
-    endif()
-  else()
-    find_package(OpenGL QUIET COMPONENTS OpenGL EGL)
-    if(OpenGL_OpenGL_FOUND AND OpenGL_EGL_FOUND)
-      target_link_libraries(srf_recycling_ws_sim_world PUBLIC OpenGL::OpenGL OpenGL::EGL)
-      target_compile_definitions(srf_recycling_ws_sim_world PRIVATE SRF_RECYCLING_WS_GPU_EGL)
-    endif()
-  endif()
-
   # SLAM 시험: 떠 있는 시뮬레이터에 붙어 텔레옵으로 돌며 자세 오차 · 지도를 적는다 (simulator/tools/slam_trial_report.py 가 센다)
   add_executable(srf_recycling_ws_slam_trial simulator/tools/slam_trial.cpp)
   target_link_libraries(srf_recycling_ws_slam_trial PRIVATE srf_engine::srf_engine srf_tf::srf_tf srf_map::srf_map srf_nav::srf_nav)
@@ -178,14 +166,14 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   if(TARGET Qt6::Gui)
     add_executable(srf_recycling_ws_snapshot simulator/tools/snapshot.cpp)
     target_include_directories(srf_recycling_ws_snapshot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
-    target_link_libraries(srf_recycling_ws_snapshot PRIVATE srf_recycling_ws_sim_world Qt6::Gui realsense_srf::realsense_srf)
+    target_link_libraries(srf_recycling_ws_snapshot PRIVATE srf_recycling_ws_sim_world Qt6::Gui realsense_srf::realsense_srf realsense_srf::sim)
     target_compile_definitions(srf_recycling_ws_snapshot PRIVATE
       SRF_RECYCLING_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
     SRF_RECYCLING_WS_SRDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/turtlebot3_manipulation_description/srdf/turtlebot3_manipulation.srdf")
     # 헤드리스 학습 데이터 생성기 (VLM): 이미지 + 물품·지도 마커·구역 정답
     add_executable(srf_recycling_ws_dataset simulator/tools/dataset.cpp)
     target_include_directories(srf_recycling_ws_dataset PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
-    target_link_libraries(srf_recycling_ws_dataset PRIVATE srf_recycling_ws_sim_world Qt6::Gui realsense_srf::realsense_srf)
+    target_link_libraries(srf_recycling_ws_dataset PRIVATE srf_recycling_ws_sim_world Qt6::Gui realsense_srf::realsense_srf realsense_srf::sim)
     target_compile_definitions(srf_recycling_ws_dataset PRIVATE
       SRF_RECYCLING_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
     SRF_RECYCLING_WS_SRDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/turtlebot3_manipulation_description/srdf/turtlebot3_manipulation.srdf")
@@ -196,12 +184,9 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     simulator/tools/vla_demos.cpp
     simulator/robot/waffle_pi_arm.cpp
     simulator/robot/urdf_robot_visualizer.cpp
-    simulator/hardwares/opencr/simulator_opencr.cpp
-    simulator/hardwares/opencr/simulator_buzzer.cpp
-    simulator/hardwares/realsense/simulator_realsense.cpp
     engine/nodes/vla/vla_pilot_node.cpp  # --vla: 엔진과 같은 요청 (vla_request · parse_vla_reply)
     engine/nodes/mission/mission_policy.cpp)
-  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE opencr_srf::opencr_srf realsense_srf::realsense_srf)
+  target_link_libraries(srf_recycling_ws_vla_demos PRIVATE opencr_srf::opencr_srf opencr_srf::sim realsense_srf::realsense_srf realsense_srf::sim)
   target_include_directories(srf_recycling_ws_vla_demos PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
   target_link_libraries(srf_recycling_ws_vla_demos PRIVATE srf_engine::srf_engine srf_nav::srf_nav srf_cartographer::srf_cartographer srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_localization::srf_localization srf_system_agent::srf_system_agent srf_manipulation::srf_manipulation srf_simulator::srf_simulator srf_simulator::assets
@@ -213,15 +198,9 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
 
   add_executable(srf_recycling_ws_simulator
     simulator/main.cpp
-    simulator/hardwares/opencr/simulator_opencr.cpp
-    simulator/hardwares/opencr/simulator_buzzer.cpp
-    simulator/hardwares/lds03/simulator_lds.cpp
     simulator/robot/waffle_pi_arm.cpp
     simulator/robot/urdf_robot_visualizer.cpp
     simulator/panels/arm_panel.cpp
-    simulator/panels/camera_panel.cpp
-    simulator/view/recycling_view.cpp
-    simulator/view/gpu_recycling_view.cpp
     engine/engine.cpp
     engine/nodes/status/robot_status_node.cpp
     engine/nodes/mission/mission_manager_node.cpp
@@ -242,10 +221,9 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     engine/nodes/vla/vla_pilot_node.cpp
     engine/nodes/camera/gripper_mask.cpp
     engine/nodes/nav/nav_cell_planner_node.cpp
-    simulator/hardwares/realsense/simulator_realsense.cpp
   )
-  # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (simulator/hardwares) 를 끼운다
-  target_link_libraries(srf_recycling_ws_simulator PRIVATE opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+  # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (각 하드웨어 레포의 sim/) 를 끼운다
+  target_link_libraries(srf_recycling_ws_simulator PRIVATE opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf realsense_srf::sim realsense_srf::sim_qt lds03_srf::sim opencr_srf::sim opencr_srf::sim_audio srf_simulator::scene)
   target_include_directories(srf_recycling_ws_simulator PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -262,9 +240,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   else()
     message(STATUS "srf_recycling_ws: Qt6OpenGLWidgets 없음 — CPU 소프트웨어 렌더러만 사용")
   endif()
-  if(TARGET Qt6::Multimedia)
-    target_link_libraries(srf_recycling_ws_simulator PRIVATE Qt6::Multimedia)
-    target_compile_definitions(srf_recycling_ws_simulator PRIVATE SRF_RECYCLING_WS_SIM_AUDIO=1)
+  if(TARGET Qt6::Multimedia)  # 부저 소리는 opencr_srf::sim_audio 가 Qt Multimedia 로 낸다
     message(STATUS "srf_recycling_ws: 시뮬레이터 버저 소리 활성 (Qt6Multimedia)")
   else()
     message(STATUS "srf_recycling_ws: Qt6Multimedia 없음 — 시뮬레이터 버저 소리 비활성")
@@ -287,12 +263,11 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     object-detector/object_marks.cpp
     object-detector/perception.cpp
     engine/nodes/camera/gripper_mask.cpp
-    simulator/view/recycling_view.cpp
-    simulator/view/gpu_recycling_view.cpp)
+    )
   target_include_directories(srf_recycling_ws_object_detector PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/object-detector ${CMAKE_CURRENT_SOURCE_DIR}/simulator ${CMAKE_CURRENT_SOURCE_DIR}/engine)
   target_link_libraries(srf_recycling_ws_object_detector PRIVATE
-    srf_recycling_ws_sim_world srf_tf::srf_tf srf_map::srf_map srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_simulator::srf_simulator Qt6::Widgets)
+    srf_recycling_ws_sim_world srf_tf::srf_tf srf_map::srf_map srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_simulator::srf_simulator srf_simulator::scene Qt6::Widgets)
   if(TARGET Qt6::OpenGLWidgets)
     target_link_libraries(srf_recycling_ws_object_detector PRIVATE Qt6::OpenGLWidgets)
     target_compile_definitions(srf_recycling_ws_object_detector PRIVATE SRF_RECYCLING_WS_HAS_OPENGL=1)

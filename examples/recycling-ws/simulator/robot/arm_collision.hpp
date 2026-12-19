@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "render/scene_renderer.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_engine/urdf.hpp"
 
 namespace srf_recycling_ws::sim {
@@ -37,7 +37,7 @@ class ArmCollision {
  private:
   struct Body {
     std::string link;
-    render::Pose offset;  // link_from_mesh
+    srf_simulator::render::Pose offset;  // link_from_mesh
     std::shared_ptr<const Bvh> bvh;
   };
 

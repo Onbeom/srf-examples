@@ -41,7 +41,7 @@
 #include "srf_engine/qos.hpp"
 #include "srf_engine/time/time.hpp"
 #include "srf_engine/util/args.hpp"
-#include "srf_simulator/objects/obstacle.hpp"
+#include "srf_simulator/objects/obstacle/obstacle.hpp"
 #include "srf_simulator/robots/drone/drone.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"

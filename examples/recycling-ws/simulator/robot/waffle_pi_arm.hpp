@@ -14,6 +14,10 @@
 
 #include "opencr_srf/opencr_device.hpp"
 #include "srf_engine/msgs.hpp"
+#include "srf_simulator/mounts/camera_mount.hpp"
+#include "srf_simulator/mounts/arm_mount.hpp"
+#include "srf_simulator/mounts/drive_mount.hpp"
+#include "srf_simulator/mounts/lidar_mount.hpp"
 #include "srf_simulator/robot.hpp"
 #include "srf_simulator/world.hpp"
 
@@ -24,7 +28,12 @@ class ArmCollision;
 
 // srf_recycling_ws 실기 모델: TurtleBot3 Waffle Pi 차동 구동 + OpenMANIPULATOR-X 4DOF/gripper.
 // generic 시뮬레이터 로봇(TurtleBot)을 상속하지 않고 SimulatorRobot을 직접 구현한다.
-class WafflePiArm final : public srf_simulator::SimulatorRobot {
+// 시뮬 하드웨어 플러그인 (realsense-srf/sim · lds03-srf/sim · opencr-srf/sim) 이 붙는 자리: srf_simulator/mounts 의 네 장착 자리
+class WafflePiArm final : public srf_simulator::SimulatorRobot,
+                          public srf_simulator::mounts::CameraMount,
+                          public srf_simulator::mounts::LidarMount,
+                          public srf_simulator::mounts::DriveMount,
+                          public srf_simulator::mounts::ArmMount {
  public:
   // srdf_path까지 주면 팔 충돌(자기 몸·카메라 마운트·바닥)을 검사해 닿는 관절은 멈춘다 (실기 서보처럼).
   explicit WafflePiArm(bool noisy = false, std::optional<std::uint32_t> seed = std::nullopt,
@@ -33,31 +42,34 @@ class WafflePiArm final : public srf_simulator::SimulatorRobot {
 
   [[nodiscard]] std::string kind() const override { return "waffle_pi_arm"; }
 
-  void set_command(const srf_engine::msgs::Twist& command);
+  void set_command(const srf_engine::msgs::Twist& command) override;
   [[nodiscard]] srf_engine::msgs::Twist command() const;
   void tick(double time, double dt) override;
   void sync(const srf_simulator::Physics& physics) override;
   [[nodiscard]] srf_simulator::RobotState state() const override;
 
-  [[nodiscard]] std::map<std::string, double> joint_positions() const;
-  [[nodiscard]] double left_position() const;
-  [[nodiscard]] double right_position() const;
-  [[nodiscard]] double left_velocity() const;
-  [[nodiscard]] double right_velocity() const;
+  [[nodiscard]] std::map<std::string, double> joint_positions() const override;
+  [[nodiscard]] srf_engine::msgs::Pose2D base_pose() const override { return pose; }
+  [[nodiscard]] double left_position() const override;
+  [[nodiscard]] double right_position() const override;
+  [[nodiscard]] double left_velocity() const override;
+  [[nodiscard]] double right_velocity() const override;
   [[nodiscard]] srf_engine::msgs::Pose2D scan_pose() const;
 
-  void set_scan_callback(std::function<void(const srf_engine::msgs::LaserScan&)> callback);
-  void set_imu_callback(std::function<void(const srf_engine::msgs::Imu&)> callback);
+  void set_scan_callback(std::function<void(const srf_engine::msgs::LaserScan&)> callback) override;
+  void set_imu_callback(std::function<void(const srf_engine::msgs::Imu&)> callback) override;
   // 시뮬레이터 카메라가 월드 레이캐스트를 같은 시뮬레이션 스레드에서 하도록
   // pose가 갱신된 뒤 호출한다.
-  void set_camera_callback(std::function<void(double)> callback);
+  void set_camera_callback(std::function<void(double)> callback) override;
 
   // 수동 조작(패널)과 MoveIt/컨트롤러 명령의 우선순위를 전환한다.
   void set_manual_arm(bool manual);
   [[nodiscard]] bool manual_arm() const;
   void set_arm_target(const std::array<double, 5>& target);            // 수동
   void set_controller_arm_target(const std::array<double, 5>& target); // SimulatorOpenCr write_arm
-  [[nodiscard]] opencr_srf::ArmStatus arm_status() const;
+  // ArmMount: 모터 보드 시뮬 (opencr-srf/sim) 이 주는 명령 · 읽는 상태 (힘 → 전류 같은 모터 특성은 보드 시뮬이 정한다)
+  void set_arm_command(const std::vector<double>& target) override;
+  [[nodiscard]] srf_simulator::mounts::ArmState arm_state() const override;
   // 그리퍼가 물체를 쥐고 있나 (진실값: 시범 조교·채점용).
   [[nodiscard]] bool holding() const { return held_ != nullptr; }
   // 그리퍼 끝(end_effector, 손가락 사이)의 월드 위치 x, y, z — 호출 버튼 누르기 판정용

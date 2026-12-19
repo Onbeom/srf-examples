@@ -413,7 +413,7 @@ void WafflePiArm::sample_scan(double time) {
 }
 
 void WafflePiArm::sample_imu(double time, double imu_dt) {
-  // 여기서는 진실 IMU만 만든다. 실제 센서 잡음은 SimulatorOpenCr이 입힌다.
+  // 여기서는 진실 IMU만 만든다. 실제 센서 잡음은 opencr-srf/sim 의 시뮬 OpenCR 이 입힌다.
   const double true_linear = last_linear_velocity_;
   const double true_angular = last_angular_velocity_;
   const double forward_accel =
@@ -466,12 +466,20 @@ void WafflePiArm::set_controller_arm_target(const std::array<double, 5>& target)
   }
 }
 
-opencr_srf::ArmStatus WafflePiArm::arm_status() const {
+void WafflePiArm::set_arm_command(const std::vector<double>& target) {
+  std::array<double, 5> q{};
+  for (std::size_t i = 0; i < q.size() && i < target.size(); ++i) q[i] = target[i];
+  set_controller_arm_target(q);
+}
+
+srf_simulator::mounts::ArmState WafflePiArm::arm_state() const {
   std::lock_guard<std::mutex> lock(arm_mutex_);
-  opencr_srf::ArmStatus status;
-  status.position = manual_ ? manual_position_ : controller_position_;
-  status.present = true;
-  return status;
+  const auto& q = manual_ ? manual_position_ : controller_position_;
+  srf_simulator::mounts::ArmState state;
+  state.position.assign(q.begin(), q.end());
+  state.velocity.assign(q.size(), 0.0);
+  state.effort.assign(q.size(), 0.0);
+  return state;
 }
 
 std::string WafflePiArm::noise_summary() const {

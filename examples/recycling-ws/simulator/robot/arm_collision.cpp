@@ -12,8 +12,8 @@
 
 namespace srf_recycling_ws::sim {
 
-using render::Pose;
-using render::Vec3;
+using srf_simulator::render::Pose;
+using srf_simulator::render::Vec3;
 
 namespace {
 
@@ -256,18 +256,18 @@ ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf
   for (const auto& link : robot_.links) {
     for (const auto& collision : link.collisions) {
       const auto& g = collision.geometry;
-      std::shared_ptr<const render::Mesh> mesh;
+      std::shared_ptr<const srf_simulator::render::Mesh> mesh;
       switch (g.type) {
-        case srf_engine::UrdfGeometryType::Box: mesh = render::make_box(g.size[0], g.size[1], g.size[2]); break;
-        case srf_engine::UrdfGeometryType::Cylinder: mesh = render::make_cylinder(g.radius, g.length, 24); break;
-        case srf_engine::UrdfGeometryType::Sphere: mesh = render::make_lumpy_sphere(g.radius, 0.0, 0, 8, 12); break;
+        case srf_engine::UrdfGeometryType::Box: mesh = srf_simulator::render::make_box(g.size[0], g.size[1], g.size[2]); break;
+        case srf_engine::UrdfGeometryType::Cylinder: mesh = srf_simulator::render::make_cylinder(g.radius, g.length, 24); break;
+        case srf_engine::UrdfGeometryType::Sphere: mesh = srf_simulator::render::make_lumpy_sphere(g.radius, 0.0, 0, 8, 12); break;
         case srf_engine::UrdfGeometryType::Mesh: {
           const std::string key = g.filename + "@" + std::to_string(g.scale[0]);
           if (auto found = cache.find(key); found != cache.end()) {
             bodies_.push_back({link.name, Pose::rpy(collision.xyz, collision.rpy), found->second});
             continue;
           }
-          mesh = render::load_stl(render::resolve_mesh_path(urdf_dir, g.filename), g.scale);
+          mesh = srf_simulator::render::load_stl(srf_simulator::render::resolve_mesh_path(urdf_dir, g.filename), g.scale);
           break;
         }
         case srf_engine::UrdfGeometryType::None: continue;
@@ -315,7 +315,7 @@ ArmCollision::ArmCollision(const std::string& urdf_path, const std::string& srdf
 ArmCollision::~ArmCollision() = default;
 
 std::vector<ArmCollision::Contact> ArmCollision::contacts(const std::map<std::string, double>& joints) const {
-  const auto poses = render::forward_kinematics(robot_, srf_engine::msgs::Pose2D{}, joints);
+  const auto poses = srf_simulator::render::forward_kinematics(robot_, srf_engine::msgs::Pose2D{}, joints);
   std::vector<Pose> world(bodies_.size());
   for (std::size_t i = 0; i < bodies_.size(); ++i) {
     world[i] = poses.at(bodies_[i].link) * bodies_[i].offset;

@@ -147,7 +147,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   # 시뮬레이터 코어는 따로 레포 (srf-simulator, 하위 모듈)
   set(SRF_DEFAULT_WS_SIMULATOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../libs/srf-simulator" CACHE PATH "srf-simulator checkout")
   add_subdirectory(${SRF_DEFAULT_WS_SIMULATOR_DIR} simulator_build)
-  # 시뮬레이터 버저 소리: Qt Multimedia가 있으면 실제 스피커로 낸다.
+  # 시뮬레이터 버저 소리: Qt Multimedia가 있으면 실제 스피커로 낸다 (opencr_srf::sim_audio).
   find_package(Qt6 QUIET COMPONENTS Multimedia)
   # macOS SDK에는 AGL.framework가 없다. Qt가 WrapOpenGL에 다시 넣는 경우가 있어
   # Multimedia find 이후 한 번 더 걷어낸다 (srf-simulator 쪽 필터와 같은 처리).
@@ -160,15 +160,16 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     endif()
   endif()
 
+  # 하드웨어 레포의 시뮬 플러그인 (srf-simulator · Qt Multimedia 뒤에 더해야 그 타깃을 본다): RealSense (+ 화면 탭) · LDS-03 · OpenCR (+ 부저)
+  add_subdirectory(${SRF_DEFAULT_WS_REALSENSE_SRF_DIR}/sim realsense_srf_sim_build)
+  add_subdirectory(${SRF_DEFAULT_WS_LDS03_SRF_DIR}/sim lds03_srf_sim_build)
+  add_subdirectory(${SRF_DEFAULT_WS_OPENCR_SRF_DIR}/sim opencr_srf_sim_build)
+
   add_executable(srf_default_ws_simulator
     simulator/main.cpp
-    simulator/hardwares/opencr/simulator_opencr.cpp
-    simulator/hardwares/opencr/simulator_buzzer.cpp
-    simulator/hardwares/lds03/simulator_lds.cpp
     simulator/robot/waffle_pi_arm.cpp
     simulator/robot/urdf_robot_visualizer.cpp
     simulator/panels/arm_panel.cpp
-    simulator/panels/camera_panel.cpp
     engine/engine.cpp
     engine/nodes/robot_status/robot_status_node.cpp
     engine/nodes/llm_input/llm_input_node.cpp
@@ -181,10 +182,10 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     engine/nodes/nav_behavior/nav_behavior_node.cpp
     engine/nodes/grasp_detector/grasp_detector_node.cpp
     engine/nodes/ai_context/ai_context_node.cpp
-    simulator/hardwares/realsense/simulator_realsense.cpp
   )
-  # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (simulator/hardwares) 를 끼운다
-  target_link_libraries(srf_default_ws_simulator PRIVATE opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+  # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (각 하드웨어 레포의 sim/) 를 끼운다
+  target_link_libraries(srf_default_ws_simulator PRIVATE opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
+    opencr_srf::sim opencr_srf::sim_audio lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt srf_simulator::scene)
   target_include_directories(srf_default_ws_simulator PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -199,9 +200,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     target_link_libraries(srf_default_ws_simulator PRIVATE ${OpenCV_LIBS})
     target_compile_definitions(srf_default_ws_simulator PRIVATE SRF_DEFAULT_WS_HAS_OPENCV=1)
   endif()
-  if(TARGET Qt6::Multimedia)
-    target_link_libraries(srf_default_ws_simulator PRIVATE Qt6::Multimedia)
-    target_compile_definitions(srf_default_ws_simulator PRIVATE SRF_DEFAULT_WS_SIM_AUDIO=1)
+  if(TARGET Qt6::Multimedia)  # 부저 소리는 opencr_srf::sim_audio 가 Qt Multimedia 로 낸다
     message(STATUS "srf_default_ws: 시뮬레이터 버저 소리 활성 (Qt6Multimedia)")
   else()
     message(STATUS "srf_default_ws: Qt6Multimedia 없음 — 시뮬레이터 버저 소리 비활성")
@@ -258,10 +257,9 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
       tests/test_sim_robot.cpp
       tests/test_sim_realsense.cpp
       simulator/robot/waffle_pi_arm.cpp
-      simulator/robot/urdf_robot_visualizer.cpp
-      simulator/hardwares/realsense/simulator_realsense.cpp)
+      simulator/robot/urdf_robot_visualizer.cpp)
     target_include_directories(srf_default_ws_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets)
+    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets realsense_srf::sim)
   endif()
   target_compile_definitions(srf_default_ws_tests PRIVATE
     SRF_DEFAULT_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/urdf/turtlebot3_real.urdf"
