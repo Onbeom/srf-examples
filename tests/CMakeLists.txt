@@ -35,3 +35,4 @@ function(srf_examples_test name)
 endfunction()
 
 add_subdirectory(points-map-surface)
+add_subdirectory(rgbd-slam)
