@@ -13,7 +13,7 @@ target_link_libraries(points_map_surface_engine PUBLIC srf_engine::srf_engine PR
   opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 target_compile_options(points_map_surface_engine PRIVATE -Wall -Wextra -Wpedantic)
 
-# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — recycling-ws/simulator 와 같은 짜임 (./run-simulator.sh):
+# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — examples/recycling-ws/simulator 와 같은 짜임 (./run-simulator.sh):
 #    world (월드 → 메시) · render (3D 렌더러, CPU · GPU) · robots (로봇마다 파일 하나) · hardwares (실기 장치의 대역) · view (진실 화면 · 창) · panels
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OPTIONAL_COMPONENTS OpenGLWidgets)
 add_executable(points_map_surface_simulator simulator/main.cpp

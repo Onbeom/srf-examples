@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 이 ws 빌드의 단일 진입점 (recycling-ws/build.sh 와 같은 꼴). 실행 스크립트 (run-*.sh · sim.sh) 가 먼저 불러 최신 바이너리를 보장한다.
+# 이 ws 빌드의 단일 진입점 (examples/recycling-ws/build.sh 와 같은 꼴). 실행 스크립트 (run-*.sh · sim.sh) 가 먼저 불러 최신 바이너리를 보장한다.
 #   ./build.sh              전부
 #   ./build.sh simulator    points_map_surface_simulator (Qt)
 #   ./build.sh viz-web      points_map_surface_viz_web
