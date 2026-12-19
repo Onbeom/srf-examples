@@ -1,0 +1,67 @@
+#pragma once
+// 배차 (viz 중앙 서버의 노드 — Open-RMF 의 작업 배정 자리). viz App 의 파일 (<artifacts>/viz — 시뮬레이션은 simulator/artifacts/viz) 을 쓴다:
+//   maps/<지도>/  공유 지도 — 로봇이 붙으면 그 로봇의 map_catalog 에 파일을 넣고 (put_map_file) 불러오게 한다 (load_map: 지도 · localization ·
+//                 시작 자세 = 그 로봇의 출발점 — markers.yaml 의 start 마커를 로봇마다 만들어 넣는다). 로봇은 SLAM 없이 같은 지도 위에서 자기 자리를 안다
+//   fleet/mission.json · graph.yaml  미션 (lessons 21): run(policy, handoff) 이 계획을 세우고, 주문마다 보내는 시각이 되면 교통 관제 (TrafficSchedulerNode) 에 넘긴다.
+//                 도착 시각을 재고, 끝나면 runs/<시각>/result.json 에 계획 · 실제 · 마지막 완료 시간을 남긴다
+//   걸음은 자기 스레드 (2 Hz) — 로봇에 보내는 서비스 호출 (지도 파일 · 불러오기) 이 viz 의 다른 일을 막지 않게.
+#include <atomic>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "nodes/fleet/fleet.hpp"
+#include "nodes/traffic_scheduler/traffic_scheduler_node.hpp"
+#include "srf_engine/node.hpp"
+#include "srf_engine/util/json.hpp"
+
+namespace multi_control {
+
+class DispatcherNode final : public srf_engine::Node {
+ public:
+  DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts);
+  ~DispatcherNode() override;
+
+  [[nodiscard]] fleet::Plan plan(const std::string& policy, double handoff) const;
+  // 미션을 시작한다 (모든 로봇이 준비 · 서 있을 때만). 못 하면 까닭을 돌려준다 (빈 문자열 = 시작)
+  std::string run(const std::string& policy, double handoff);
+  void stop();  // 남은 주문을 버리고 주행을 멈춘다
+  void reset_robot(const std::string& name);  // 지도 배포부터 다시
+  [[nodiscard]] srf_engine::Json status() const;
+
+ private:
+  struct Robot {
+    fleet::MissionRobot spec;
+    std::string state = "waiting";  // waiting (안 붙음) → map (지도 넣는 중) → ready (지도 위 · 출발점) · error
+    std::string detail;
+    double next_try = 0.0;
+  };
+  struct Run {
+    fleet::Plan plan;
+    double start = 0.0;                    // 벽시계 (초)
+    std::map<std::string, double> sent;    // 주문 → 보낸 시각 (시작부터 초)
+    std::map<std::string, double> arrived; // 주문 → 도착 시각
+    std::string folder;
+    bool finished = false;
+  };
+  void loop();
+  void setup(Robot& robot);  // 지도 배포 + 불러오기 (자기 스레드)
+  std::vector<fleet::Job> due_jobs_locked();  // 보낼 시각이 된 주문 (잠금 안에서 고른다)
+  void release(const fleet::Job& job);        // 교통 관제에 넘긴다 (잠금 밖)
+  void finish_run_locked();
+  [[nodiscard]] double now_wall() const;
+
+  TrafficSchedulerNode& traffic_;
+  fleet::Mission mission_;
+  std::string artifacts_;
+  mutable std::mutex mutex_;
+  std::map<std::string, Robot> robots_;
+  std::optional<Run> run_;
+  std::atomic<bool> stop_{false};
+  std::thread thread_;
+};
+
+}  // namespace multi_control

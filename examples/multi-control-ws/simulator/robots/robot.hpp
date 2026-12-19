@@ -1,7 +1,7 @@
 #pragma once
 
 // 시뮬레이터에 올리는 로봇 하나의 설정. 로봇마다 파일 하나 (turtlebot.cpp · turtlebot_manipulator.cpp · drone.cpp) 가 SimRobot 을 만들어 준다 —
-// main.cpp 는 --robot 으로 고르기만 하고, 로봇마다 다른 것 (모델 · 하드웨어 대역 장치 · 센서 자리 · engine 설정 · 조종) 은 전부 여기에 담긴다.
+// main.cpp 는 --robots 로 고르기만 하고, 로봇마다 다른 것 (모델 · 하드웨어 시뮬 장치 · 센서 자리 · engine 설정 · 화면 탭) 은 전부 여기에 담긴다.
 #include <fstream>
 #include <functional>
 #include <map>
@@ -11,31 +11,31 @@
 #include <vector>
 
 #include "engine/engine.hpp"
-#include "lds03_srf/lds_device.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "lds03_srf/sim/simulated_lds.hpp"
+#include "opencr_srf/sim/simulated_opencr.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/robot.hpp"
+#include "srf_simulator/scene/sim_ui_plugin.hpp"
 #include "srf_simulator/world.hpp"
-
-class QWidget;
 
 struct SimRobot {
   srf_simulator::SimulatorRobot* robot = nullptr;            // 월드가 가진다
-  // 하드웨어 대역 장치 (hardwares/): engine 에 넣으면 실기와 같은 드라이버 노드 (OpenCrNode · Lds03Node) 가 탄다. 없는 로봇은 비운다
-  std::unique_ptr<opencr_srf::OpenCrDevice> opencr;          // 바퀴 · IMU · 팔
-  std::unique_ptr<lds03_srf::LdsDevice> lidar;               // 2D 라이다
+  // 하드웨어 시뮬 (각 하드웨어 레포의 sim/ — srf-simulator 플러그인): 로봇의 장착 자리에 붙고, engine 에 넣으면 실기와 같은 드라이버 노드
+  //   (OpenCrNode · Lds03Node) 가 탄다. 없는 로봇은 비운다. 카메라 (realsense-srf/sim) 는 main 이 로봇마다 만든다 (camera_link · mesh_dir)
+  std::unique_ptr<opencr_srf::sim::SimulatedOpenCr> opencr;  // 바퀴 · IMU · 팔
+  std::unique_ptr<lds03_srf::sim::SimulatedLds> lidar;       // 2D 라이다
   std::vector<std::unique_ptr<srf_engine::Node>> drivers;    // 드라이버 라이브러리가 없는 장치의 자리 (드론의 비행 컨트롤러: cmd_vel 을 받고 odom · TF 를 낸다)
-  multi_control::EngineOptions engine;                  // 이 로봇의 engine 설정 (모델 · 바퀴 · cartographer 입력). 지도 폴더 · 카메라 화각은 main 이 채운다
-  // 관절값 (URDF 의 관절 이름 → 값): 로봇을 그릴 때 (render::RobotMesh) 쓴다 — 카메라 자리도 URDF 에서 나온다 (camera_rgb_optical_frame)
+  multi_control::EngineOptions engine;                  // 이 로봇의 engine 설정 (모델 · 바퀴 · cartographer 입력). 지도 폴더는 main 이 채운다
+  // 관절값 (URDF 의 관절 이름 → 값): 장면에 로봇을 그릴 때 (render::RobotMesh) 쓴다
   std::function<std::map<std::string, double>()> joints;
   bool lidar3d = false;    // lidar_link (몸 위 7 cm) 에서 3D 라이다 → lidar/points
-  bool holonomic = false;  // 옆걸음 · 오르내림도 된다 (조종 단추 · 키가 늘어난다)
-  std::string camera_title;
-  std::function<QWidget*()> panel;                                        // 창 오른쪽에 더할 이 로봇의 패널 (팔 슬라이더 등, panels/)
+  std::string camera_link = "camera_rgb_optical_frame";  // URDF 의 카메라 광학 프레임 (color · depth 같은 자리)
+  // 이 로봇의 화면 플러그인 (창 오른쪽 탭 — 팔 슬라이더 등, panels/). 없으면 비운다
+  std::function<std::unique_ptr<srf_simulator::ISimUiPlugin>(const std::string& robot_name)> ui;
 };
 
 struct RobotArgs {

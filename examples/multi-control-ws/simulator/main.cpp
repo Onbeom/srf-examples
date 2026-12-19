@@ -1,91 +1,201 @@
-// multi-control ws 의 시뮬레이터 (진실 화면 창이 뜬다, --headless 면 창 없이). recycling-ws 와 같은 짜임이되 독립 프로젝트:
-//   world/      월드 (scene.hpp 의 식 — 굴곡 있는 바닥 · 무늬 있는 벽 · 상자 · 기둥 — 을 scene_world 가 메시 · 텍스처로 만든다)
-//   render/     3D 렌더러 (메시 · 재질 · 텍스처, CPU · GPU) — 진실 화면과 카메라가 같은 장면 · 같은 렌더러로 그린다. 로봇은 URDF 의 메시 (카메라에 자기 몸도 보인다)
-//   hardwares/  실기 장치의 대역 (recycling-ws 와 같다): opencr (바퀴 · IMU · 팔) · lds03 (2D 라이다) · realsense (color · depth) — engine 에 넣으면
-//               실기와 같은 드라이버 노드 (OpenCrNode · Lds03Node · RealSenseNode) 가 탄다. lidar3d 는 드라이버가 없어 클라우드를 바로 낸다
-//   robots/     로봇마다 파일 하나 (robots/robot.hpp 의 SimRobot 을 만든다 — 모델 · 드라이버 노드 · 센서 자리 · engine 설정):
+// multi-control ws 의 시뮬레이터: 월드 하나에 로봇 여러 대 (진실 화면 창이 뜬다, --headless 면 창 없이).
+//   로봇 하나 = App 하나 (실기 플릿처럼 — 앱 이름 = 로봇 이름, 포트도 따로). viz 는 앱 이름으로 로봇을 가린다 (net::app_named).
+//   srf-simulator 가 로봇 ↔ App 을 묶는다 (Simulator::add_robot): 모든 App 이 한 시뮬레이션 시계를 따르고, 로봇끼리 부딪히고 서로의 센서에 보인다.
+//   world/      월드 (scene.hpp 의 식 — 굴곡 있는 바닥 · 무늬 있는 벽 · 상자 · 기둥) → MultiControlWorld (충돌 + 렌더 장면 = 모양 + 열기구 + 로봇들)
+//   robots/     로봇마다 파일 하나 (robots/robot.hpp 의 SimRobot — 몸 · 하드웨어 시뮬 장치 · engine 설정 · 화면 탭):
 //                 turtlebot (기본)       TurtleBot3: 2D 라이다 (scan) + 카메라. cartographer 는 scan + points
 //                 turtlebot-camera       TurtleBot3 에서 2D 라이다를 뺀 것: 카메라만. cartographer 는 points 만 (collision_monitor 없음)
 //                 turtlebot-manipulator  TurtleBot3 + 팔: 2D 라이다 + 그리퍼 위 카메라 (팔을 움직이면 카메라가 따라간다)
 //                 drone                  드론: 카메라만. cartographer 는 points 만
 //                 drone-lidar            드론: 3D 라이다 (lidar/points) + 카메라. cartographer 는 라이다 클라우드를 points 입력으로 받는다
-//   view/       진실 화면 (GPU, 없으면 CPU) + 창 (배속 · 일시정지 · 카메라 화면 전환)        panels/  창 오른쪽: 카메라 (color · depth) · 조종 단추 · 팔
-//   드라이버 노드 · 로봇 스택 (controller_manager · EKF · twist_mux · 재구성 · cartographer · 지도 노드 …) 은 ../engine 이 띄운다 — 여기는 장치만 만들어 넣는다
-//   토픽: cmd_vel_teleop (Viz 텔레옵 · 창의 키보드 · 단추 → twist_mux → cmd_vel) · sim/truth (진실 자세 JSON — sim_check 가 본다)
+//   하드웨어 시뮬: 각 하드웨어 레포의 sim/ (opencr-srf · lds03-srf · realsense-srf) 이 로봇의 장착 자리에 붙고, engine 에 실기와 같은 장치로 들어간다.
+//               hardwares/lidar3d 는 드라이버 레포가 없어 클라우드를 바로 낸다
+//   진실 화면: srf-simulator SceneWindow — 위쪽 메뉴에서 로봇을 고르면 따라가기 · WASD 가 그 로봇으로. 오른쪽 탭 = 로봇마다의 카메라 · 팔
+//   토픽 (로봇마다 자기 App 에서): cmd_vel_teleop (Viz 텔레옵 · 창의 키보드 → twist_mux → cmd_vel) · sim/truth (진실 자세 JSON — sim_check 가 본다)
 #include <QApplication>
-#include <unistd.h>
-#include <QImage>
-#include <QLabel>
-#include <QPixmap>
 #include <QTimer>
 
-#include <array>
-#include <cmath>
+#include <pthread.h>
+#include <signal.h>
+
+#include <chrono>
 #include <condition_variable>
-#include <csignal>
-#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <cstdlib>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
+#include "engine/robot_name.hpp"
 #include "hardwares/lidar3d/simulator_lidar3d.hpp"
-#include "hardwares/realsense/simulator_realsense.hpp"
-#include "panels/camera_panel.hpp"
-#include "panels/drive_panel.hpp"
+#include "realsense_sim_panel.hpp"
+#include "realsense_srf/sim/simulated_realsense.hpp"
 #include "robots/robot.hpp"
-#include "render/scene_renderer.hpp"
-#include "view/scene_view.hpp"
-#include "view/shared_scene.hpp"
-#include "world/scene.hpp"
-#include "world/scene_world.hpp"
-
-#ifndef MULTI_CONTROL_MAPS_DIR  // CMake 가 이 ws 의 절대 경로로 넣는다
-#define MULTI_CONTROL_MAPS_DIR "artifacts/maps"
-#endif
 #include "srf_engine/app.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/time/time.hpp"
 #include "srf_engine/util/args.hpp"
-#include "srf_simulator/objects/obstacle.hpp"
 #include "srf_simulator/runner.hpp"
+#include "srf_simulator/scene/scene_view.hpp"
+#include "srf_simulator/scene/shared_scene.hpp"
 #include "srf_simulator/simulator.hpp"
-#include "engine/robot_name.hpp"
+#include "world/multi_control_world.hpp"
+#include "world/scene.hpp"
+#include "world/scene_world.hpp"
+
+#ifndef MULTI_CONTROL_ARTIFACTS_DIR  // CMake 가 이 ws 의 절대 경로로 넣는다
+#define MULTI_CONTROL_ARTIFACTS_DIR "simulator/artifacts"
+#endif
+
+namespace {
+using namespace srf_engine;
+namespace render = srf_simulator::render;
+
+constexpr const char* kKinds = "turtlebot|turtlebot-camera|turtlebot-manipulator|drone|drone-lidar";
+bool known_kind(const std::string& kind) {
+  return kind == "turtlebot" || kind == "turtlebot-camera" || kind == "turtlebot-manipulator" || kind == "drone" || kind == "drone-lidar";
+}
+
+// --robots 의 한 항목: 이름:종류[@x,y[,yaw]]
+struct RobotSpec {
+  std::string name, kind;
+  std::optional<msgs::Pose2D> start;
+};
+
+std::optional<std::vector<RobotSpec>> parse_robots(const std::string& text) {
+  std::vector<RobotSpec> out;
+  std::stringstream list(text);
+  for (std::string item; std::getline(list, item, ',');) {
+    if (item.empty()) continue;
+    // "x,y,yaw" 의 쉼표와 구분: @ 뒤 숫자들은 ';' 또는 ':' 로 잇는다 (예: t1:turtlebot@1;2;0)
+    RobotSpec spec;
+    std::string place;
+    if (const auto at = item.find('@'); at != std::string::npos) place = item.substr(at + 1), item = item.substr(0, at);
+    const auto colon = item.find(':');
+    if (colon == std::string::npos) return std::nullopt;
+    spec.name = item.substr(0, colon), spec.kind = item.substr(colon + 1);
+    if (spec.name.empty() || !known_kind(spec.kind)) return std::nullopt;
+    if (!place.empty()) {
+      double x = 0, y = 0, yaw = 0;
+      for (char& c : place) c = c == ';' || c == ':' ? ' ' : c;
+      std::stringstream numbers(place);
+      numbers >> x >> y;
+      if (!(numbers >> yaw)) yaw = 0.0;
+      spec.start = msgs::Pose2D{x, y, yaw};
+    }
+    out.push_back(spec);
+  }
+  if (out.empty()) return std::nullopt;
+  return out;
+}
+
+// 3D 라이다는 자기 스레드에서 쏜다 (한 바퀴에 수십 ms — 시뮬레이션 걸음을 막지 않게): 걸음이 자리 · 시각을 넘기고, 밀리면 최신 것만 남는다
+class Lidar3dWorker {
+ public:
+  Lidar3dWorker(Node& node, bool noisy, std::uint32_t seed) : node_(node), lidar_(noisy, seed), thread_([this] { loop(); }) {}
+  ~Lidar3dWorker() {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stop_ = true;
+    }
+    ready_.notify_one();
+    thread_.join();
+  }
+  void shoot(const SimulatorLidar3d::Mount& mount, double stamp) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      shot_ = Shot{mount, stamp};
+    }
+    ready_.notify_one();
+  }
+  [[nodiscard]] std::string noise_summary() const { return lidar_.noise_summary(); }
+
+ private:
+  struct Shot {
+    SimulatorLidar3d::Mount mount;
+    double stamp = 0.0;
+  };
+  void loop() {
+    for (;;) {
+      std::unique_lock<std::mutex> lock(mutex_);
+      ready_.wait(lock, [&] { return shot_.has_value() || stop_; });
+      if (stop_) return;
+      const Shot now = *shot_;
+      shot_.reset();
+      lock.unlock();
+      node_.publish("lidar/points", lidar_.scan(now.mount, now.stamp), QOS_SENSOR_DATA);
+    }
+  }
+  Node& node_;
+  SimulatorLidar3d lidar_;
+  std::mutex mutex_;
+  std::condition_variable ready_;
+  std::optional<Shot> shot_;
+  bool stop_ = false;
+  std::thread thread_;
+};
+
+// 시뮬레이터에 올린 로봇 하나: 그 로봇의 App · 몸 · 장치 · 엔진
+struct Bot {
+  RobotSpec spec;
+  std::unique_ptr<App> app;
+  SimRobot sim;
+  std::unique_ptr<realsense_srf::sim::SimulatedRealSense> camera;
+  std::unique_ptr<Node> ui;                  // 진실값 · 3D 라이다를 낸다 (이 로봇 App 에서)
+  std::unique_ptr<Lidar3dWorker> lidar3d;
+  std::unique_ptr<multi_control::Engine> engine;
+  std::unique_ptr<srf_simulator::ISimUiPlugin> panel;  // 이 로봇의 화면 탭 (팔 등)
+};
+}  // namespace
 
 int main(int argc, char** argv) {
-  using namespace srf_engine;
   const Args args(argc, argv);
   if (args.help()) {
-    std::printf("usage: multi_control_simulator [--robot turtlebot|turtlebot-camera|turtlebot-manipulator|drone|drone-lidar] [--world room|town] [--altitude M] [--port 9000] [--name 로봇이름] [--maps DIR]\n"
+    std::printf("usage: multi_control_simulator [--robots 이름:종류[@x;y;yaw],...] [--world room|town|arena] [--port 9000] [--artifacts DIR] [--altitude M]\n"
                 "         [--points-topic NAME|\"\"] [--points-min-height 0.05] [--points-max-height 0.5] [--seed 42] [--speed 1] [--no-noise] [--headless] [--screenshot PATH]\n"
-                "  --points-min-height · --points-max-height: 3D 점 중 이 높이 구간 (바닥에서, m) 만 2D 지도의 장애물이 된다\n");
+                "  종류: %s.  예: --robots t1:turtlebot,t2:turtlebot@1.5;0;3.14,d1:drone@0;1.5\n"
+                "  로봇 하나 (예전 옵션): [--robot 종류] [--name 이름] — --robots 가 없을 때\n"
+                "  포트: 첫 로봇 --port, 다음 로봇은 +1 씩. 로봇마다 App 의 파일 폴더 = --artifacts/<이름> (지도 = 그 아래 maps — 로봇마다 자기 디스크처럼 겹치지 않게)\n"
+                "  --points-min-height · --points-max-height: 3D 점 중 이 높이 구간 (바닥에서, m) 만 2D 지도의 장애물이 된다\n",
+                kKinds);
     return 0;
   }
-  const std::string kind = args.get("--robot", std::string("turtlebot"));
-  if (kind != "turtlebot" && kind != "turtlebot-camera" && kind != "turtlebot-manipulator" && kind != "drone" && kind != "drone-lidar") {
-    std::fprintf(stderr, "--robot 은 turtlebot|turtlebot-camera|turtlebot-manipulator|drone|drone-lidar\n");
-    return 2;
+  std::vector<RobotSpec> specs;
+  if (const auto list = args.value("--robots")) {
+    const auto parsed = parse_robots(*list);
+    if (!parsed) {
+      std::fprintf(stderr, "--robots 는 이름:종류[@x;y;yaw],... (종류: %s)\n", kKinds);
+      return 2;
+    }
+    specs = *parsed;
+  } else {  // 로봇 하나 (예전 옵션)
+    RobotSpec one{multi_control::robot_name(args.get("--name", std::string())), args.get("--robot", std::string("turtlebot")), std::nullopt};
+    if (!known_kind(one.kind)) {
+      std::fprintf(stderr, "--robot 은 %s\n", kKinds);
+      return 2;
+    }
+    specs.push_back(one);
   }
-  const bool flies = kind == "drone" || kind == "drone-lidar";
-  const std::string world_name = args.get("--world", std::string(flies ? "town" : "room"));  // 드론은 지붕 · 빌딩이 있는 마을, 바퀴 로봇은 방
+  bool all_fly = true;
+  for (const auto& spec : specs) all_fly &= spec.kind == "drone" || spec.kind == "drone-lidar";
+  const std::string world_name = args.get("--world", std::string(all_fly ? "town" : "room"));  // 드론만이면 지붕 · 빌딩이 있는 마을, 아니면 방
   if (!scene::select(world_name)) {
-    std::fprintf(stderr, "--world 는 room|town\n");
+    std::fprintf(stderr, "--world 는 room|town|arena\n");
     return 2;
   }
-  const int port = args.get("--port", 9000);
-  const std::string maps = args.get("--maps", std::string(MULTI_CONTROL_MAPS_DIR));  // 기본: 이 ws 의 artifacts/maps (recycling-ws 와 같은 자리)
+  const int port0 = args.get("--port", 9000);
+  const std::string artifacts = args.get("--artifacts", std::string(MULTI_CONTROL_ARTIFACTS_DIR));  // 기본: simulator/artifacts — 로봇마다 그 아래 <이름>/ (viz 중앙 서버는 viz/artifacts)
   const auto seed = static_cast<std::uint32_t>(args.get("--seed", 42));
   const bool noisy = !args.flag("--no-noise");
   const bool headless = args.flag("--headless");
   const double speed = args.get("--speed", 1.0);  // 배속 (창의 도구줄로도 바꾼다)
-  namespace sim = multi_control::sim;
-  namespace render = multi_control::sim::render;
-  if (args.value("--screenshot")) qputenv("MULTI_CONTROL_VIEW", "cpu");  // 창을 그림으로 저장할 때는 CPU 렌더러 (GPU 프레임버퍼는 grab 이 못 읽는다)
+  if (args.value("--screenshot")) qputenv("SRF_SIM_VIEW", "cpu");  // 창을 그림으로 저장할 때는 CPU 렌더러 (GPU 프레임버퍼는 grab 이 못 읽는다)
 
   std::unique_ptr<QApplication> application;
   sigset_t stop_signals;
@@ -98,191 +208,172 @@ int main(int argc, char** argv) {
     application = std::make_unique<QApplication>(argc, argv);
   }
 
-  Context::Options options;
-  options.time_source = std::make_shared<SimulatedTimeSource>();
-  // 앱 이름 = 로봇 이름: --name > $SRF_ROBOT_NAME > $HOSTNAME (engine/robot_name.hpp)
-  //   shortcut: 한 PC 에서 시뮬레이터를 둘 띄우면 호스트명이 같다 — 그때는 --name 으로 구분한다
-  options.name = multi_control::robot_name(args.get("--name", std::string()));
-  options.network.name = options.name;
-  options.network.host = "0.0.0.0";
-  options.network.port = static_cast<std::uint16_t>(port);
-  options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
-  // 실기 로봇처럼 viz 서버로 붙어 간다 (recycling-ws/engine/run.cpp 와 같은 변수) — 예: SRF_VIZ_SERVER=127.0.0.1:9100
-  if (const char* server = std::getenv("SRF_VIZ_SERVER"); server != nullptr && *server != '\0') options.network.servers.push_back(server);  // 밖에서 온 cmd_vel 은 twist_mux 를 거친다 (recycling-ws 와 같다)
-  App app(nullptr, options);
-  Context& context = app.context();
+  // 선언 차례 = 수명: 월드 > 로봇들 (App · 장치 플러그인) > 시뮬레이터. 시뮬레이터가 먼저 멈추고 플러그인을 정리한 뒤 로봇들이 사라진다
+  multi_control::sim::MultiControlWorld world;
+  std::vector<std::unique_ptr<Bot>> bots;
+  srf_simulator::Simulator simulator(world);
+  const auto time_source = std::make_shared<SimulatedTimeSource>();  // 모든 로봇 App 이 같은 시뮬레이션 시계
+  for (std::size_t i = 0; i < specs.size(); ++i) {
+    auto bot = std::make_unique<Bot>();
+    bot->spec = specs[i];
+    const bool flies = bot->spec.kind == "drone" || bot->spec.kind == "drone-lidar";
+    const int port = port0 + static_cast<int>(i);
+    // 로봇의 App: 앱 이름 = 로봇 이름, 포트 따로. 실기 로봇처럼 viz 서버로 붙어 간다 (SRF_VIZ_SERVER=127.0.0.1:9100)
+    Context::Options options;
+    options.time_source = time_source;
+    options.name = bot->spec.name;
+    options.artifacts_directory = artifacts;  // 이 로봇 App 의 파일 = artifacts/<로봇 이름>/ (지도 …) — Context 가 이름을 붙여 만든다
+    options.network.name = options.name;
+    options.network.host = "0.0.0.0";
+    options.network.port = static_cast<std::uint16_t>(port);
+    options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";  // 밖에서 온 cmd_vel 은 twist_mux 를 거친다 (recycling-ws 와 같다)
+    if (const char* server = std::getenv("SRF_VIZ_SERVER"); server != nullptr && *server != '\0') options.network.servers.push_back(server);
+    bot->app = std::make_unique<App>(nullptr, options);
+    Context& context = bot->app->context();
 
-  srf_simulator::World world;
-  constexpr double kLidar = 0.14;  // 이보다 낮으면 터틀봇의 라이다가 지나친다 (충돌은 한다)
-  for (const auto& box : scene::world().boxes) {
-    if (box.base > 0) continue;  // shortcut: 떠 있는 것 (열기구 바구니 · 풍선) 은 충돌이 없다 — 드론이 지나간다. 부딪혀야 하면 높이가 있는 벽으로 넣는다
-    srf_simulator::Wall wall{box.x, box.y, box.hx, box.hy, box.h};
-    wall.lidar_visible = box.h > kLidar;
-    world.add_wall(wall);
-  }
-  for (const auto& roof : scene::world().roofs) world.add_wall(srf_simulator::Wall{roof.x, roof.y, roof.hx, roof.hy, roof.base + roof.rise});  // 지붕: 마루 높이의 상자로 막는다 (넉넉하게)
-  if (scene::world().room) {
-    srf_simulator::Wall ramp{scene::kRampX, scene::kRampY, scene::kRampHx, scene::kRampHy, scene::kRampHeight};
-    ramp.lidar_visible = false;
-    world.add_wall(ramp);
-    world.add(std::make_unique<srf_simulator::CylinderObstacle>(scene::kMoundRadius, scene::kMoundHeight, std::array<double, 3>{0.25, 0.55, 0.25}),
-              msgs::Pose2D{scene::kMoundX, scene::kMoundY, 0.0});
-  }
-  for (const auto& cyl : scene::world().cylinders)  // 원기둥 · 언덕: 원 충돌 (높이가 라이다 아래면 라이다는 못 본다)
-    world.add(std::make_unique<srf_simulator::CylinderObstacle>(cyl.r, cyl.h, std::array<double, 3>{0.5, 0.5, 0.6}), msgs::Pose2D{cyl.x, cyl.y, 0.0});
+    // 몸 · 장치 · engine 설정 (robots/). 출발 자리 = 지도 원점: 벽면이 지도 칸의 경계에 걸리지 않게 2 cm 비키고, 로봇끼리 0.8 m 씩 띄운다
+    const msgs::Pose2D start = bot->spec.start.value_or(msgs::Pose2D{0.02 + 0.8 * static_cast<double>(i), 0.02, 0.0});
+    const RobotArgs robot_args{context, world, start, noisy, args};
+    bot->sim = bot->spec.kind == "turtlebot" || bot->spec.kind == "turtlebot-camera" ? make_turtlebot(robot_args)
+               : bot->spec.kind == "turtlebot-manipulator"                         ? make_turtlebot_manipulator(robot_args)
+                                                                                    : make_drone(robot_args, bot->spec.kind == "drone-lidar");
+    if (bot->sim.engine.robot_description.empty()) {
+      std::fprintf(stderr, "URDF 를 읽지 못했다: %s\n", SRF_SIMULATOR_DATA);
+      return 1;
+    }
+    auto& slot = simulator.add_robot(*bot->sim.robot, *bot->app);  // 로봇 ↔ App
 
-  // 로봇: 로봇마다의 파일 (robots/) 이 모델 · 드라이버 노드 · 센서 자리 · engine 설정을 만든다. 지도 원점 = 출발 자리: 벽면이 지도 칸의 경계에 걸리지 않게 2 cm 비킨다
-  const RobotArgs robot_args{context, world, msgs::Pose2D{0.02, 0.02, 0.0}, noisy, args};
-  SimRobot sim_robot = kind == "turtlebot" || kind == "turtlebot-camera" ? make_turtlebot(robot_args) : kind == "turtlebot-manipulator" ? make_turtlebot_manipulator(robot_args) : make_drone(robot_args, kind == "drone-lidar");
-  // 라이다 장치를 engine 에 안 넣는다 (URDF 의 라이다 모양은 그대로 보인다). 장치는 살려 둔다 — 로봇 모델이 스캔을 그리로 넘긴다
-  const std::unique_ptr<lds03_srf::LdsDevice> unused_lidar = kind == "turtlebot-camera" ? std::move(sim_robot.lidar) : nullptr;
-  srf_simulator::SimulatorRobot* robot = sim_robot.robot;
-  if (sim_robot.engine.robot_description.empty()) {
-    std::fprintf(stderr, "URDF 를 읽지 못했다: %s\n", SRF_SIMULATOR_DATA);
-    return 1;
-  }
-  // engine: 로봇이 정한 설정에 지도 폴더 · 카메라 화각 · 명령줄에서 바꾼 것만 더하고, 대역 장치를 넣는다
-  SimRobot& bot = sim_robot;
-  bot.engine.maps_directory = maps;
-  if (const auto topic = args.value("--points-topic")) bot.engine.points_topic = *topic;  // "" = 클라우드를 안 쓴다 (터틀봇의 라이다만 — 비교용)
-  bot.engine.surface_voxel_size = scene::world().voxel;
-  if (flies && !scene::world().room) bot.engine.points_min_height = 0.2, bot.engine.points_max_height = 3.0;  // 마을 위의 드론: 바닥은 빼고 집 · 빌딩 벽이 2D 지도가 된다
-  bot.engine.points_min_height = args.get("--points-min-height", bot.engine.points_min_height);
-  bot.engine.points_max_height = args.get("--points-max-height", bot.engine.points_max_height);
-  bot.engine.camera_color_hfov_deg = bot.engine.camera_depth_hfov_deg = sim::SimulatorRealSense::kHfovDeg;
-  bot.engine.camera_depth_vfov_deg = sim::SimulatorRealSense::vfov_deg();
-  sim::SimulatorRealSense camera(noisy, seed);
-  SimulatorLidar3d lidar(noisy, seed);
-  multi_control::Engine engine(context, bot.opencr.get(), bot.lidar.get(), bot.engine, &camera);
+    // 하드웨어 시뮬: 이 로봇의 장착 자리에 붙인다
+    if (bot->sim.opencr) simulator.add_plugin(*bot->sim.opencr, slot);
+    if (bot->sim.lidar) simulator.add_plugin(*bot->sim.lidar, slot);
+    const std::string mesh_dir = std::string(MULTI_CONTROL_DESCRIPTION_DIR) + "/turtlebot3_description/urdf";
+    realsense_srf::sim::SimulatedRealSenseOptions camera_options;
+    camera_options.model = realsense_srf::sim::DepthModel::d435();
+    camera_options.serial = bot->spec.name;  // 탭 이름 · stats 에 로봇 이름이 나온다
+    camera_options.urdf_text = bot->sim.engine.robot_description;
+    camera_options.urdf_dir = mesh_dir;
+    camera_options.color_link = camera_options.depth_link = bot->sim.camera_link;
+    camera_options.noisy = noisy;
+    camera_options.seed = seed + static_cast<std::uint32_t>(i);
+    bot->camera = std::make_unique<realsense_srf::sim::SimulatedRealSense>(camera_options);
+    simulator.add_plugin(*bot->camera, slot);  // 장면 = 월드 (SceneSource: 모양 + 열기구 + 로봇들)
+    world.add_robot_mesh(*bot->sim.robot, std::make_shared<const render::RobotMesh>(bot->sim.engine.robot_description, mesh_dir), bot->sim.joints);
 
-  // 장면: 월드 (한 번 만든다) + 로봇 (URDF 메시, 걸음마다 관절값으로 놓는다). 진실 화면과 카메라가 같이 쓴다
-  const std::vector<render::Instance> world_instances = sim::build_world_instances();
-  std::vector<render::Instance> balloon = sim::build_balloon_instances();  // 옮길 수 있다 (걸음 스레드만 만진다)
-  const render::RobotMesh robot_mesh(bot.engine.robot_description, std::string(MULTI_CONTROL_DESCRIPTION_DIR) + "/turtlebot3_description/urdf");
-  sim::SharedScene shared_scene;
-  shared_scene.holonomic = bot.holonomic;
-  shared_scene.lidar = bot.lidar != nullptr;
-  shared_scene.edit = [](const std::string& json) {  // Ctrl+마우스 (view/scene_edit): 이 ws 에서 옮길 수 있는 것은 열기구뿐 (끌기 = 자리 · Shift+끌기 = 높이)
-    if (json.find("\"id\":" + std::to_string(sim::kBalloonId)) == std::string::npos || json.find("\"hold\":false") != std::string::npos) return;
-    const auto number = [&json](const std::string& key) -> std::optional<double> {
-      const auto at = json.find("\"" + key + "\":");
+    // engine: 로봇이 정한 설정에 지도 폴더 · 명령줄에서 바꾼 것만 더하고, 하드웨어 시뮬 장치를 넣는다
+    auto& engine = bot->sim.engine;
+    engine.maps_directory = context.artifacts_directory() + "/maps";
+    if (const auto topic = args.value("--points-topic")) engine.points_topic = *topic;  // "" = 클라우드를 안 쓴다 (터틀봇의 라이다만 — 비교용)
+    engine.surface_voxel_size = scene::world().voxel;
+    if (flies && !scene::world().room && !scene::world().arena) engine.points_min_height = 0.2, engine.points_max_height = 3.0;  // 마을 위의 드론: 바닥은 빼고 집 · 빌딩 벽이 2D 지도가 된다
+    engine.points_min_height = args.get("--points-min-height", engine.points_min_height);
+    engine.points_max_height = args.get("--points-max-height", engine.points_max_height);
+    // turtlebot-camera: 라이다 장치를 engine 에 안 넣는다 (장치는 몸에 붙어 있다 — URDF 의 라이다 모양도 그대로)
+    lds03_srf::LdsDevice* lidar = bot->spec.kind == "turtlebot-camera" ? nullptr : bot->sim.lidar.get();
+    bot->engine = std::make_unique<multi_control::Engine>(context, bot->sim.opencr.get(), lidar, engine, bot->camera.get());
+    bot->ui = std::make_unique<Node>(context, "sim_ui");
+    if (bot->sim.lidar3d) bot->lidar3d = std::make_unique<Lidar3dWorker>(*bot->ui, noisy, seed + static_cast<std::uint32_t>(i));
+    if (bot->sim.ui) bot->panel = bot->sim.ui(bot->spec.name);
+    bots.push_back(std::move(bot));
+  }
+
+  // 진실 화면의 장면 (실시간 60 Hz) · 로봇마다 진실값 · 3D 라이다 (10 Hz). 시뮬레이션 스레드 (100 Hz 걸음)
+  srf_simulator::SharedScene shared_scene;
+  if (scene::world().arena) shared_scene.view_distance = 5.5;      // 경기장: 네 대가 한눈에
+  else if (!scene::world().room) shared_scene.view_distance = 9.0;  // 마을: 지붕 · 빌딩이 한눈에 들어오게
+  // Ctrl+끌기: 이 ws 에서 옮길 수 있는 것은 열기구뿐 (끌기 = 자리 · Shift+끌기 = 높이). 월드는 시뮬레이션 스레드만 만진다
+  shared_scene.edits.move = [&simulator](int id, double x, double y) {
+    if (id != multi_control::sim::kBalloonId) return;
+    simulator.runner().post([x, y](srf_simulator::World&) { scene::move_balloon(x, y, std::nullopt); });
+  };
+  shared_scene.edits.lift = [&simulator](int id, double z, bool hold) {
+    if (id != multi_control::sim::kBalloonId || !hold) return;
+    simulator.runner().post([z](srf_simulator::World&) { scene::move_balloon(std::nullopt, std::nullopt, z); });
+  };
+  shared_scene.edits.liftable = [](int id) { return id == multi_control::sim::kBalloonId; };
+  // sim/balloon (첫 로봇 App): 열기구 옮기기 ({"x":…,"y":…,"z":…}) — 창의 Ctrl+끌기와 같은 길. sim_check 가 옮긴 물체 자국을 본다
+  const auto balloon_subscription = bots.front()->ui->subscribe<msgs::String>("sim/balloon", [&simulator](const msgs::String& m) {
+    const auto number = [&m](const std::string& key) -> std::optional<double> {
+      const auto at = m.data.find("\"" + key + "\":");
       if (at == std::string::npos) return std::nullopt;
-      return std::strtod(json.c_str() + at + key.size() + 3, nullptr);
+      return std::strtod(m.data.c_str() + at + key.size() + 3, nullptr);
     };
-    scene::move_balloon(number("x"), number("y"), number("z"));
-  };
-  if (!scene::world().room) shared_scene.view_distance = 9.0;  // 마을: 지붕 · 빌딩이 한눈에 들어오게
-  Node ui(context, "sim_ui");  // 진실값 · 3D 라이다 · 창의 조종을 낸다
-  // sim/balloon: 열기구 옮기기 ({"id":9000,"x":…,"y":…,"z":…} — 창의 Ctrl+끌기와 같은 길). sim_check 가 옮긴 물체 자국을 본다
-  const auto balloon_subscription = ui.subscribe<msgs::String>("sim/balloon", [&shared_scene](const msgs::String& m) { shared_scene.edit(m.data); });
-
-  // 3D 라이다는 자기 스레드에서 쏜다 (한 바퀴에 수십 ms — 시뮬레이션 걸음을 막지 않게): 걸음이 자리 · 시각을 넘기고, 밀리면 최신 것만 남는다
-  struct Shot {
-    SimulatorLidar3d::Mount lidar;
-    double stamp = 0.0;
-  };
-  std::mutex shot_mutex;
-  std::condition_variable shot_ready;
-  std::optional<Shot> shot;
-  bool lidar_stop = false;
-  std::thread lidar_thread([&] {
-    for (;;) {
-      std::unique_lock<std::mutex> lock(shot_mutex);
-      shot_ready.wait(lock, [&] { return shot.has_value() || lidar_stop; });
-      if (lidar_stop) return;
-      const Shot now = *shot;
-      shot.reset();
-      lock.unlock();
-      ui.publish("lidar/points", lidar.scan(now.lidar, now.stamp), QOS_SENSOR_DATA);
-    }
+    const auto x = number("x"), y = number("y"), z = number("z");
+    simulator.runner().post([x, y, z](srf_simulator::World&) { scene::move_balloon(x, y, z); });
   });
-  srf_simulator::Simulator simulator(context, world, *robot);
   int step = 0;
-  simulator.runner().add_listener([&](srf_simulator::World& current) {  // 100 Hz 걸음
-    const bool sense = ++step % 10 == 0;  // 카메라 · 3D 라이다 · 진실값 10 Hz
+  simulator.runner().add_listener([&](srf_simulator::World& current) {
+    const bool sense = ++step % 10 == 0;  // 3D 라이다 · 진실값 10 Hz
     const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    const bool show = wall >= shared_scene.next_wall;  // 화면에 넘기는 장면은 실시간 60 Hz 까지 (배속을 올려도)
-    if (!sense && !show) return;
-    const auto joints = bot.joints();
-    const render::Pose lift = render::Pose::translation(0.0, 0.0, robot->z);  // 드론: 떠 있는 높이
-    std::vector<render::Instance> instances = world_instances;
-    sim::place_balloon(balloon);
-    instances.insert(instances.end(), balloon.begin(), balloon.end());
-    const std::size_t robot_begin = instances.size();
-    robot_mesh.add_instances(robot->pose, joints, instances);
-    for (std::size_t i = robot_begin; i < instances.size(); ++i) instances[i].pose = lift * instances[i].pose;
     if (sense) {
-      camera.capture(instances, lift * robot_mesh.link_pose("camera_rgb_optical_frame", robot->pose, joints), current.time());  // 토픽 · 포인트 클라우드는 RealSenseNode 가
-      if (bot.lidar3d) {
-        {
-          std::lock_guard<std::mutex> lock(shot_mutex);
-          shot = Shot{SimulatorLidar3d::Mount{robot->pose.x, robot->pose.y, robot->z + 0.07, robot->pose.theta}, current.time()};
-        }
-        shot_ready.notify_one();
+      for (auto& bot : bots) {
+        const auto* robot = bot->sim.robot;
+        if (bot->lidar3d) bot->lidar3d->shoot(SimulatorLidar3d::Mount{robot->pose.x, robot->pose.y, robot->z + 0.07, robot->pose.theta}, current.time());
+        char text[200];
+        std::snprintf(text, sizeof(text), R"({"robot":{"x":%.4f,"y":%.4f,"z":%.4f,"yaw":%.5f}})", robot->pose.x, robot->pose.y, robot->z, robot->pose.theta);
+        bot->ui->publish("sim/truth", msgs::String{text});
       }
-      char text[200];
-      std::snprintf(text, sizeof(text), R"({"robot":{"x":%.4f,"y":%.4f,"z":%.4f,"yaw":%.5f}})", robot->pose.x, robot->pose.y, robot->z, robot->pose.theta);
-      ui.publish("sim/truth", msgs::String{text});
     }
-    if (show) {
-      shared_scene.next_wall = wall + 1.0 / 60.0;
-      std::lock_guard<std::mutex> lock(shared_scene.mutex);
-      shared_scene.instances = std::move(instances);
+    if (wall < shared_scene.next_wall) return;  // 화면에 넘기는 장면은 실시간 60 Hz 까지 (배속을 올려도)
+    shared_scene.next_wall = wall + 1.0 / 60.0;
+    std::vector<render::Instance> instances;
+    world.add_render_instances(instances, true);
+    std::vector<srf_simulator::SharedScene::Label> labels;
+    for (auto& bot : bots) {  // 로봇 머리 위에 이름 (GPU 화면)
+      const auto* robot = bot->sim.robot;
+      labels.push_back({{robot->pose.x, robot->pose.y, robot->z + 0.45}, bot->spec.name});
     }
+    std::lock_guard<std::mutex> lock(shared_scene.mutex);
+    shared_scene.instances = std::move(instances);
+    shared_scene.labels = std::move(labels);
   });
+
   simulator.start();
   simulator.runner().set_speed(speed);
-  if (!engine.start()) {
-    std::fprintf(stderr, "[multi_control_sim] engine 시작 실패\n");
-    return 1;
+  for (auto& bot : bots) {
+    if (!bot->engine->start()) {
+      std::fprintf(stderr, "[multi_control_sim] %s engine 시작 실패\n", bot->spec.name.c_str());
+      return 1;
+    }
   }
-  std::printf("[multi_control_sim] 월드 %s (3D 지도 칸 %.0f cm)\n", world_name.c_str(), scene::world().voxel * 100);
-  std::printf("[multi_control_sim] 로봇 %s · peer 0.0.0.0:%d · 지도 폴더 %s\n", kind.c_str(), port, maps.c_str());
-  std::printf("[multi_control_sim] cartographer: scan=%s points=%s (높이 %.2f ~ %.2f m 가 2D 지도로)\n", !bot.lidar || bot.engine.scan_topic.empty() ? "(끔)" : bot.engine.scan_topic.c_str(),
-              bot.engine.points_topic.empty() ? "(끔)" : bot.engine.points_topic.c_str(), bot.engine.points_min_height, bot.engine.points_max_height);
-  std::printf("[multi_control_sim] noise: body[%s] camera[%s] lidar3d[%s]\n", noisy ? "on" : "off", camera.noise_summary().c_str(),
-              bot.lidar3d ? lidar.noise_summary().c_str() : "없음");
+  std::printf("[multi_control_sim] 월드 %s (3D 지도 칸 %.0f cm) · 로봇 %zu 대\n", world_name.c_str(), scene::world().voxel * 100, bots.size());
+  for (std::size_t i = 0; i < bots.size(); ++i) {
+    const auto& bot = *bots[i];
+    std::printf("[multi_control_sim]   %s (%s) · peer 0.0.0.0:%d · 지도 %s · cartographer scan=%s points=%s · camera[%s]%s\n", bot.spec.name.c_str(), bot.spec.kind.c_str(),
+                port0 + static_cast<int>(i), bot.sim.engine.maps_directory.c_str(),
+                bot.spec.kind == "turtlebot-camera" || !bot.sim.lidar ? "(끔)" : bot.sim.engine.scan_topic.c_str(),
+                bot.sim.engine.points_topic.empty() ? "(끔)" : bot.sim.engine.points_topic.c_str(), bot.camera->noise_summary().c_str(),
+                bot.lidar3d ? (" lidar3d[" + bot.lidar3d->noise_summary() + "]").c_str() : "");
+  }
   std::fflush(stdout);
 
   if (headless) {
     int signal = 0;
     sigwait(&stop_signals, &signal);
-  } else {  // 진실 화면 + 오른쪽 패널 (카메라 color · depth, 조종 단추, 로봇마다의 패널) — recycling-ws 의 창과 같은 짜임
-    std::vector<QWidget*> panels{new CameraPanel(camera, bot.camera_title), new DrivePanel(ui, bot.holonomic)};
-    if (bot.panel) panels.push_back(bot.panel());
-    auto* camera_view = new QLabel;  // 도구줄의 CAM (C): 진실 화면 ↔ 카메라 영상 크게
-    camera_view->setMinimumSize(640, 480);
-    camera_view->setAlignment(Qt::AlignCenter);
-    camera_view->setStyleSheet("background:#000;color:#ddd;");
-    auto* camera_timer = new QTimer(camera_view);
-    QObject::connect(camera_timer, &QTimer::timeout, camera_view, [&camera, camera_view] {
-      if (const auto frame = camera.snapshot_color()) {
-        const QImage source(frame->data.data(), static_cast<int>(frame->width), static_cast<int>(frame->height), static_cast<int>(frame->step), QImage::Format_RGB888);
-        camera_view->setPixmap(QPixmap::fromImage(source.copy()).scaled(camera_view->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
-      }
-    });
-    camera_timer->start(50);
-    sim::SimulatorWindow window(shared_scene, simulator.snapshots(), ui, "cmd_vel_teleop", panels, camera_view,
-                                [&simulator](double next) { simulator.runner().set_speed(next); }, speed);
-    window.setWindowTitle(QString::fromStdString("multi-control simulator — " + kind));
-    window.setAttribute(Qt::WA_ShowWithoutActivating);  // 켜질 때 포커스를 가져가지 않는다 (recycling-ws 와 같다 — 터미널에 치던 키가 창으로 가지 않게)
+  } else {  // 진실 화면 + 오른쪽 탭 (로봇마다 카메라 · 팔) — 위쪽 메뉴에서 로봇 고르기
+    srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), *bots.front()->ui, "cmd_vel_teleop", nullptr,
+                                      [&simulator](double next) { simulator.runner().set_speed(next); }, speed);
+    window.setWindowTitle(QString::fromStdString("multi-control simulator — " + std::to_string(bots.size()) + " robot(s), " + world_name));
+    window.setAttribute(Qt::WA_ShowWithoutActivating);  // 켜질 때 포커스를 가져가지 않는다 (터미널에 치던 키가 창으로 가지 않게)
+    window.set_simulation(&simulator.host());
+    realsense_srf::sim::RealSenseSimUiPlugin cameras;  // 붙은 시뮬 RealSense 전부 (탭 이름 = D435 <로봇 이름>)
+    window.add_plugin(cameras);
+    for (auto& bot : bots) {
+      if (bot->panel) window.add_plugin(*bot->panel);
+    }
+    window.resize(1500, 900);
     window.show();
-    if (const auto path = args.value("--screenshot")) {  // 4 초 뒤 창을 그림으로 저장하고 끝낸다 (확인용)
-      QTimer::singleShot(4000, &window, [&window, path] {
+    if (const auto path = args.value("--screenshot")) {  // 6 초 뒤 창을 그림으로 저장하고 끝낸다 (확인용)
+      QTimer::singleShot(6000, &window, [&window, path] {
         window.grab().save(QString::fromStdString(*path));
         QApplication::quit();
       });
     }
     application->exec();
   }
-  engine.stop();
+  for (auto& bot : bots) bot->engine->stop();
+  for (auto& bot : bots) bot->camera->stop();
   simulator.stop();
-  {
-    std::lock_guard<std::mutex> lock(shot_mutex);
-    lidar_stop = true;
-  }
-  shot_ready.notify_one();
-  lidar_thread.join();
-  app.shutdown();
+  for (auto& bot : bots) bot->lidar3d.reset();
+  for (auto& bot : bots) bot->app->shutdown();
   return 0;
 }

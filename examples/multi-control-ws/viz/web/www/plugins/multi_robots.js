@@ -4,7 +4,7 @@ import { alias, setAlias, label } from './robot_names.js';
 // Robots 탭 (멀티 로봇): 붙은 로봇 목록 · 표시 이름 · 로봇별 2D / 3D 뷰 등록 (레고처럼 — 처음엔 아무 뷰도 없다) · 상단 로봇 배지.
 //   로봇 뷰를 열면 코어가 그 로봇을 "보는 로봇" 으로 삼는다: 화면 · 지도 · 경로 · 보내는 명령 (Initialpose · 목표 · 지도 불러오기) 이 그 로봇 것만.
 //   등록한 뷰와 표시 이름은 이 브라우저에 저장한다.
-const SELF = 'multi_control_viz_web';
+const SELF = 'viz';  // 이 viz 자신의 App 이름 (viz/web/main.cpp)
 const LIVE_MS = 5000;
 const VIEWS_KEY = 'srf.robotViews';
 const ALL = '*';  // 모든 로봇을 같이 그리는 뷰
@@ -121,7 +121,16 @@ export function init(host) {
   });
   for (const mode of ['map', '3d']) button(bar, `${mode === '3d' ? '3D' : '2D'} 맵 열기 (여러 로봇)`, () => openView(ALL, mode));
   bar.append(found);
-  setTimeout(() => restoreViews(ALL, ALL), 0);
+  // 여러 로봇 2D 맵 · 3D 맵은 메인 탭으로 늘 연다 (Robots 탭 바로 뒤)
+  setTimeout(() => {
+    restoreViews(ALL, ALL);
+    let after = view.tab;
+    for (const mode of ['map', '3d']) {
+      openView(ALL, mode, false);
+      const tab = [...views.values()].find((item) => item.robot === ALL && item.mode === mode)?.tab;
+      if (tab) after.after(tab), after = tab;
+    }
+  }, 0);
 
   function render() {
     const now = Date.now();

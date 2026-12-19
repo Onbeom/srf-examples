@@ -1,0 +1,14 @@
+# image는 이 YAML과 같은 폴더에 있는 지도 파일입니다. Gazebo 월드와 Nav2가 같은 지도를 사용합니다.
+image: arena_1216_final.pgm
+mode: trinary
+# 픽셀 한 칸의 길이(m)입니다. 40칸이 1 m입니다.
+resolution: 0.025
+# 아래 세 줄은 지도 원점의 [x(m), y(m), yaw(rad)]입니다. 그림의 위쪽 행일수록 지도 y가 커집니다.
+origin:
+- -0.431
+- -0.782
+- 0.0
+# negate가 0이면 검은색 쪽이 점유 영역입니다. 두 임계값 사이는 미확인으로 읽습니다.
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

@@ -8,6 +8,7 @@
 
 #include "srf_engine/math.hpp"
 #include "srf_simulator/robots/turtlebot_manipulator/turtlebot_manipulator.hpp"
+#include "srf_simulator/scene/sim_ui_plugin.hpp"
 
 class ArmPanel final : public QWidget {
  public:
@@ -38,4 +39,19 @@ class ArmPanel final : public QWidget {
       layout->addWidget(slider);
     }
   }
+};
+
+// 화면 플러그인: 창 오른쪽에 "<로봇 이름> · 팔" 탭으로 붙인다 (로봇마다 하나)
+class ArmPanelPlugin final : public srf_simulator::SimUiPlugin {
+ public:
+  ArmPanelPlugin(srf_simulator::TurtleBotManipulator& robot, std::string robot_name)
+      : srf_simulator::SimUiPlugin({"multi_control.arm_panel." + robot_name, robot_name + " arm", "1.0", {}}), robot_(robot), name_(std::move(robot_name)) {}
+  void initialize(srf_simulator::SimWindowHost& host) override {  // 그 로봇을 고르면 보인다
+    srf_simulator::RobotSlot* slot = host.simulation() != nullptr ? host.simulation()->find_robot(name_) : nullptr;
+    host.add_tab(new ArmPanel(robot_), QString::fromStdString(name_ + " · 팔"), false, slot);
+  }
+
+ private:
+  srf_simulator::TurtleBotManipulator& robot_;
+  std::string name_;
 };

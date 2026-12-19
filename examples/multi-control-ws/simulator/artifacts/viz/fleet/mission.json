@@ -1,0 +1,46 @@
+{
+  "about": "lessons 21 (reassignment): four robots each reach G1..G4 once. J17's owner is decided before sending (keep = A keeps it, reassign = earliest finish, handoff added once to a new owner).",
+  "map": "arena_1216_final",
+  "graph": "graph.yaml",
+  "speed": 0.185,
+  "handoff": 3,
+  "robots": [
+    {
+      "key": "A",
+      "name": "waffle1",
+      "home": "home1",
+      "yaw": 0.0,
+      "backlog": 6,
+      "order": "J17",
+      "goal": "goal1"
+    },
+    {
+      "key": "B",
+      "name": "waffle2",
+      "home": "home2",
+      "yaw": 3.14159265,
+      "backlog": 9,
+      "order": "J19",
+      "goal": "goal3"
+    },
+    {
+      "key": "C",
+      "name": "waffle3",
+      "home": "home3",
+      "yaw": 0.0,
+      "backlog": 0,
+      "order": "J18",
+      "goal": "goal2"
+    },
+    {
+      "key": "D",
+      "name": "waffle4",
+      "home": "home4",
+      "yaw": 3.14159265,
+      "backlog": 0,
+      "order": "J20",
+      "goal": "goal4"
+    }
+  ],
+  "reassign_order": "J17"
+}

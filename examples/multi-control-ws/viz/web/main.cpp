@@ -1,11 +1,17 @@
 // multi-control ws 의 웹 Viz: 지도 · TF · 로봇 · odom · SLAM 패널 (지도 저장) · Navigation (목표 찍기 · 경로 · costmap) · 텔레옵 + 3D 지도 (map_surface).
 //   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.js)
 #include <cstdio>
+#include <filesystem>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "lds03_srf_web_plugin.hpp"
+#include "nodes/dispatcher/dispatcher_node.hpp"
+#include "nodes/traffic_scheduler/traffic_scheduler_node.hpp"
+#include "srf_map/codecs.hpp"
+#include "srf_nav/codecs.hpp"
 #include "opencr_srf_web_plugin.hpp"
 #include "opencr_srf/buzzer.hpp"
 #include "realsense_srf_web_plugin.hpp"
@@ -45,12 +51,58 @@ class MultiRobotsWebPlugin final : public srf_viz::web::VizWebPlugin {
   }
 };
 
+// 미션 패널 (www/plugins/fleet.js): 배차 (DispatcherNode) 의 계획 · 시작 · 정지 · 진행 — 로봇마다 준비 (공유 지도) · 교통 (정점 · 기다림)
+class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
+ public:
+  explicit FleetWebPlugin(multi_control::DispatcherNode* dispatcher) : VizWebPlugin({"fleet", "Fleet", "/plugins/fleet.js"}), dispatcher_(dispatcher) {}
+  void configure(srf_viz::web::VizWebHost& host) override {
+    auto* d = dispatcher_;
+    const auto missing = [] {
+      srf_engine::Json out = srf_engine::Json::object();
+      out["error"] = "미션이 없다 (simulator/artifacts/viz/fleet/mission.json)";
+      return out;
+    };
+    host.rpc().add("fleet/status", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) { return d ? d->status() : missing(); });
+    host.rpc().add("fleet/plan", [d, missing](const srf_engine::Json& p, const srf_viz::web::WebRpc::Notify&) {
+      if (!d) return missing();
+      try {
+        return d->plan(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0)).to_json();
+      } catch (const std::exception& error) {
+        srf_engine::Json out = srf_engine::Json::object();
+        out["error"] = error.what();
+        return out;
+      }
+    });
+    host.rpc().add("fleet/run", [d, missing](const srf_engine::Json& p, const srf_viz::web::WebRpc::Notify&) {
+      if (!d) return missing();
+      srf_engine::Json out = srf_engine::Json::object();
+      const std::string why = d->run(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0));
+      out["ok"] = why.empty();
+      out["error"] = why;
+      return out;
+    });
+    host.rpc().add("fleet/stop", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+      if (!d) return missing();
+      d->stop();
+      srf_engine::Json out = srf_engine::Json::object();
+      out["ok"] = true;
+      return out;
+    });
+  }
+
+ private:
+  multi_control::DispatcherNode* dispatcher_;
+};
+
 int main(int argc, char** argv) {
   // --drone: 바퀴 로봇용 teleop 대신 드론용 teleop_drone (옆 · 위아래) 을 붙인다. 나머지 인자는 srf-viz 가 읽는다
+  //   --artifacts DIR: App 파일의 뿌리 (기본 simulator/artifacts — 로봇 App 들과 나란히) — 이 App 의 폴더 = DIR/viz (공유 지도 · 그래프 · 미션 · 기록)
   bool drone = false;
+  std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS_DIR;
   std::vector<char*> rest{argv[0]};
   for (int i = 1; i < argc; ++i) {
     if (std::string(argv[i]) == "--drone") drone = true;
+    else if (std::string(argv[i]) == "--artifacts" && i + 1 < argc) artifacts = argv[++i];
     else rest.push_back(argv[i]);
   }
   argc = static_cast<int>(rest.size());
@@ -72,8 +124,48 @@ int main(int argc, char** argv) {
   // 멀티 로봇: Robots 탭에서 로봇별 2D / 3D 뷰를 등록하면 코어가 그 로봇을 "보는 로봇" 으로 삼는다 — 아래 지도 · TF · odom · SLAM · Navigation
   //   플러그인은 보는 로봇의 데이터만 받고, 보내는 명령 (지도 불러오기 · Initialpose · 목표) 도 그 로봇에게만 간다 (app.js setFocusRobot).
   //   Teleop 도 다른 패널처럼 고른 로봇에게만 (로봇 여럿인데 안 고르면 아무것도 안 보낸다). Apps 는 모든 로봇을 함께 본다. 장치 패널 (OpenCR · LDS-03 · RealSense · Camera) 은 패널 위 "로봇" 에서 고른 로봇 것.
+  srf_engine::net::PeerNetworkOptions network;
+  network.name = "viz";  // App 이름 = 파일 폴더 이름 (artifacts/viz)
+  if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port);
+  network.token = options.token;
+  if (options.peer_port != 0) {  // 로봇이 붙어 오는 자리 (같은 토큰). 앱 이름은 로봇이 호스트명으로 밝힌다
+    network.host = "0.0.0.0";
+    network.port = options.peer_port;
+    network.announce = false;
+    network.relay = false;  // viz 는 가운데 허브지만 로봇끼리 토픽을 넘기지 않는다 (한 로봇의 cmd_vel 이 다른 로봇을 몰았다)
+  }
+  srf_engine::Context::Options app_options;
+  app_options.name = network.name;
+  app_options.network = std::move(network);
+  app_options.artifacts_directory = artifacts;  // → <artifacts>/viz (없으면 만든다)
+  opencr_srf::register_buzzer_codecs();
+  srf_nav::register_codecs();  // 교통 관제가 로봇의 navigate_to_pose 를 부른다
+  srf_map::register_codecs();  // 배차가 로봇의 map_catalog 를 부른다
+
+  // 관제 (중앙 서버) 노드 — App 이 만들고 가진다 (이 App 의 fleet/ 에 그래프 · 미션이 있을 때): 교통 관제 → 배차 (배차가 교통 관제를 쓴다. App 은 반대 차례로 지운다)
+  multi_control::DispatcherNode* dispatcher = nullptr;
+  srf_engine::App app(
+      [&dispatcher](srf_engine::Context& context) {
+        std::vector<std::unique_ptr<srf_engine::Node>> nodes;
+        const std::string fleet_dir = context.artifacts_directory() + "/fleet";
+        try {
+          const auto mission = multi_control::fleet::Mission::load(fleet_dir + "/mission.json");
+          auto traffic = std::make_unique<multi_control::TrafficSchedulerNode>(context, multi_control::fleet::Graph::load(fleet_dir + "/" + mission.graph));
+          auto dispatch = std::make_unique<multi_control::DispatcherNode>(context, *traffic, mission, context.artifacts_directory());
+          dispatcher = dispatch.get();
+          nodes.push_back(std::move(traffic));
+          nodes.push_back(std::move(dispatch));
+          std::printf("[viz-web] 관제: 지도 %s · 로봇 %zu 대 (%s)\n", mission.map.c_str(), mission.robots.size(), fleet_dir.c_str());
+        } catch (const std::exception& error) {
+          std::fprintf(stderr, "[viz-web] 관제 없음: %s\n", error.what());
+        }
+        return nodes;
+      },
+      app_options);
+
   srf_viz::web::VizWebPluginRegistry registry;
   registry.add("multi_robots", [] { return std::make_unique<MultiRobotsWebPlugin>(); });  // 처음 탭: 로봇 목록 · 로봇별 뷰 등록
+  registry.add("fleet", [d = dispatcher] { return std::make_unique<FleetWebPlugin>(d); });  // 미션 패널 (배차 · 교통)
   srf_map::viz::register_web_plugins(registry, {"map", "markers"});
   srf_tf::viz::register_web_plugins(registry, {"tf"});
   srf_localization::viz::register_web_plugins(registry, {"odometry"});
@@ -85,18 +177,6 @@ int main(int argc, char** argv) {
   realsense_srf::viz::register_web_plugin(registry);
   options.forward_topics = {{"map_name", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED}};  // SLAM 패널이 보는 지금 지도 이름
 
-  srf_engine::net::PeerNetworkOptions network;
-  network.name = "multi_control_viz_web";
-  if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port);
-  network.token = options.token;
-  if (options.peer_port != 0) {  // 로봇이 붙어 오는 자리 (같은 토큰). 앱 이름은 로봇이 호스트명으로 밝힌다
-    network.host = "0.0.0.0";
-    network.port = options.peer_port;
-    network.announce = false;
-    network.relay = false;  // viz 는 가운데 허브지만 로봇끼리 토픽을 넘기지 않는다 (한 로봇의 cmd_vel 이 다른 로봇을 몰았다)
-  }
-  srf_engine::App app(nullptr, network);
-  opencr_srf::register_buzzer_codecs();
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   // OpenCR 패널의 Beep: 보는 로봇의 buzzer 서비스 (rpc "app" → 그 로봇에게만, web_rpc)
   web.rpc().add("buzzer", [&context = app.context()](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {

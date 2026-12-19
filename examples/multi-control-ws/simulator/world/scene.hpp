@@ -13,6 +13,11 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <fstream>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -45,6 +50,7 @@ struct Balloon {
 };
 struct World {
   bool room = true;  // false = town
+  bool arena = false;  // 경기장 (lessons 20 · 21 의 arena_1216_final): 지도 PGM 의 벽 · 평평한 바닥 (room · town 의 굴곡 · 무늬를 쓰지 않는다)
   std::vector<Box> boxes;
   std::vector<Cylinder> cylinders;
   std::vector<Roof> roofs;
@@ -118,6 +124,59 @@ inline World make_town() {
   };
   return w;
 }
+// arena: lessons 20 · 21 의 경기장 (4.8 × 4.4 m, 일방통행 순환로 · 주차 칸). 벽 = 지도 (arena/arena_1216_final.pgm, 0.025 m/칸, 원점 (−0.431, −0.782)) 의
+//   점유 칸 (검정) 을 가로 구간으로 잘라 세로로 같은 구간끼리 이어 붙인 사각형 — 레슨의 arena_map.wall_boxes 와 같다. 높이 0.21 m (Gazebo 월드와 같다).
+//   월드 좌표 = 지도 좌표 (출발점 H1 ~ H4 · 목적지 G1 ~ G4 를 그대로 쓴다)
+inline World make_arena() {
+  World w;
+  w.room = false;
+  w.arena = true;
+  const std::string dir = MULTI_CONTROL_ARENA_DIR;
+  constexpr double kOriginX = -0.431, kOriginY = -0.782, kStep = 0.025, kOccupied = 0.65, kWall = 0.21;
+  std::ifstream file(dir + "/arena_1216_final.pgm", std::ios::binary);
+  std::string magic;
+  int width = 0, height = 0, maxval = 0;
+  file >> magic;
+  const auto next_number = [&file](int& out) {  // # 주석 건너뛰기
+    while (file >> std::ws && file.peek() == '#') file.ignore(4096, '\n');
+    file >> out;
+  };
+  next_number(width), next_number(height), next_number(maxval);
+  file.get();
+  std::vector<unsigned char> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+  if (magic != "P5" || maxval != 255 || !file.read(reinterpret_cast<char*>(pixels.data()), static_cast<std::streamsize>(pixels.size())))
+    throw std::runtime_error("arena 지도를 읽지 못했다: " + dir + "/arena_1216_final.pgm");
+  const auto solid = [&](int col, int j) {  // j = 아래에서 위로 센 줄 (그림의 위쪽 행이 지도 y 가 크다)
+    if (col >= width || j >= height) return false;
+    return 1.0 - pixels[static_cast<std::size_t>(height - 1 - j) * static_cast<std::size_t>(width) + static_cast<std::size_t>(col)] / 255.0 > kOccupied;
+  };
+  std::map<std::pair<int, int>, int> active;  // 가로 구간 (시작 칸, 끝 칸) → 시작 줄
+  for (int j = 0; j <= height; ++j) {
+    std::set<std::pair<int, int>> spans;
+    int start = -1;
+    for (int col = 0; col <= width; ++col) {
+      const bool s = solid(col, j);
+      if (s && start < 0) start = col;
+      if (!s && start >= 0) spans.insert({start, col}), start = -1;
+    }
+    for (auto it = active.begin(); it != active.end();) {  // 이번 줄에 없는 구간: 사각형을 닫는다
+      if (spans.count(it->first) != 0) {
+        ++it;
+        continue;
+      }
+      const double x0 = kOriginX + it->first.first * kStep, x1 = kOriginX + it->first.second * kStep;
+      const double y0 = kOriginY + it->second * kStep, y1 = kOriginY + j * kStep;
+      w.boxes.push_back({(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, kWall, Tex::Concrete});
+      it = active.erase(it);
+    }
+    for (const auto& span : spans) active.emplace(span, j);
+  }
+  w.x0 = kOriginX - 0.3, w.x1 = kOriginX + width * kStep + 0.3, w.y0 = kOriginY - 0.3, w.y1 = kOriginY + height * kStep + 0.3;
+  w.top = kWall, w.ground_max = 0.0;
+  w.ground_cell = 0.1, w.ground_pixel = 0.01, w.side_texel = 0.005, w.drone_altitude = 0.3, w.voxel = 0.02;
+  return w;
+}
+
 inline World& current() {
   static World w = make_room();
   return w;
@@ -137,10 +196,10 @@ inline void move_balloon(std::optional<double> x, std::optional<double> y, std::
   b.x = nx, b.y = ny, b.z = nz;
 }
 
-// "room" · "town". 모르는 이름이면 false (그대로 둔다). 다른 것을 만들기 전에 한 번 부른다
+// "room" · "town" · "arena". 모르는 이름이면 false (그대로 둔다). 다른 것을 만들기 전에 한 번 부른다
 inline bool select(const std::string& name) {
-  if (name != "room" && name != "town") return false;
-  current() = name == "room" ? make_room() : make_town();
+  if (name != "room" && name != "town" && name != "arena") return false;
+  current() = name == "room" ? make_room() : name == "town" ? make_town() : make_arena();
   return true;
 }
 // room 바닥의 큰 굴곡: 풀 언덕 (가우스) 과 경사로 (x 로 올라간다)
@@ -153,6 +212,7 @@ inline double mound(double x, double y) {
 }
 inline bool on_ramp(double x, double y) { return std::abs(x - kRampX) <= kRampHx && std::abs(y - kRampY) <= kRampHy; }
 inline double ground(double x, double y) {
+  if (world().arena) return 0.0;  // 경기장: 평평한 바닥
   if (!world().room) return 0.008 * std::sin(0.9 * x + 0.4) * std::cos(0.7 * y);  // town: 거의 평평 (완만한 물결 ±8 mm)
   double h = 0.012 * std::sin(1.7 * x + 0.3) * std::cos(1.3 * y) + 0.005 * std::sin(4.1 * x + 2.3 * y) + kMoundHeight * mound(x, y);
   if (on_ramp(x, y)) h = std::max(h, kRampHeight * (x - (kRampX - kRampHx)) / (2 * kRampHx));
@@ -197,7 +257,14 @@ inline Color town_ground_color(double x, double y) {
   return scaled({70, 140, 65}, 0.75 + 0.45 * hash(cell(x, 0.05), cell(y, 0.05)));
 }
 
+// 경기장 바닥: 밝은 회청색 판 + 0.5 m 격자 (레슨의 Gazebo 바닥과 같은 색)
+inline Color arena_ground_color(double x, double y) {
+  const bool line = within(x + 1.0, 0.5) < 0.006 || within(y + 1.0, 0.5) < 0.006;
+  return line ? Color{198, 209, 218} : scaled({220, 229, 235}, 0.97 + 0.05 * hash(cell(x, 0.05), cell(y, 0.05)));
+}
+
 inline Color ground_color(double x, double y) {
+  if (world().arena) return arena_ground_color(x, y);
   if (!world().room) return town_ground_color(x, y);
   if (on_ramp(x, y)) return cell(x + y, 0.08) % 2 != 0 ? Color{235, 200, 30} : Color{35, 35, 35};  // 경사로: 노랑 · 검정 빗금
   Color c;

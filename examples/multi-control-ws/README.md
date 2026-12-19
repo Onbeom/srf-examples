@@ -6,19 +6,21 @@
 - 로봇이 viz 서버로 붙어 간다 (`SRF_VIZ_SERVER=<PC>:9100`, 로봇의 `run.sh`). 로봇 쪽은 9000 으로도 기다린다.
 
 ```
-./run-simulators.sh        # robot1 :9000 · robot2 :9001, 창 없이 (NAMES="a b" PORT0=9200 로 바꾼다)
+./run-simulators.sh        # 시뮬레이터 하나에 robot1 :9000 · robot2 :9001 (월드 하나, 창) — ROBOTS="t1:turtlebot,d1:drone@0;1.5" PORT0=9200 로 바꾼다, --headless 면 창 없이
 ./run-viz-web.sh           # http://localhost:8080/  (로봇 접속 :9100)
 ./stop-simulator.sh
 ```
 
-시뮬레이터 하나씩 직접 띄울 때 (포트 · 지도 폴더만 다르게 주면 한 PC 에서 여러 대):
+시뮬레이터를 직접 띄울 때: 로봇 목록 (`이름:종류[@x;y;yaw]`, 쉼표로) 을 주면 **월드 하나에 여러 대**가 들어간다. 로봇마다 App 이 하나씩 (앱 이름 = 로봇 이름, 포트는 `--port` 부터 하나씩) — viz 에는 실기 여러 대처럼 보이고, 로봇끼리 부딪히고 서로의 라이다 · 카메라에 보인다.
 
 ```
-SRF_VIZ_SERVER=127.0.0.1:9100 ./build/multi_control_simulator --headless --world room --name robot1 --port 9000 --maps /tmp/maps1
-SRF_VIZ_SERVER=127.0.0.1:9100 ./build/multi_control_simulator --headless --world room --name robot2 --port 9001 --maps /tmp/maps2
+SRF_VIZ_SERVER=127.0.0.1:9100 ./build/multi_control_simulator --robots "t1:turtlebot,t2:turtlebot-manipulator@1.5;0;3.14,d1:drone@0;1.5" --port 9000
 ```
 
-`--world room|town` (드론은 town) · `--name` · `--port` · `--maps` (지도 폴더). 같은 월드에서 여러 대를 보려면 `--world` 를 같게 준다.
+진실 화면 위쪽 메뉴에서 로봇을 고르면 따라가기 (F) · 라이다 점 (L) · 키보드 조종 (WASD, 드론은 U/O · I/K) 이 그 로봇으로 간다. 오른쪽 탭 = 로봇마다 카메라 (`D435 <이름>`) · 팔.
+종류: `turtlebot` · `turtlebot-camera` · `turtlebot-manipulator` · `drone` · `drone-lidar`. 로봇 하나는 예전처럼 `--robot 종류 --name 이름` 도 된다.
+
+`--world room|town|arena` (드론만이면 town, arena = 레슨 20 · 21 경기장) · `--port` · `--artifacts` (기본 `simulator/artifacts` — 로봇마다 그 아래 `<이름>/`, 지도는 `<이름>/maps`. viz 중앙 서버 (App 이름 `viz`) 는 `simulator/artifacts/viz`).
 
 ## viz 에서 보이는 것
 

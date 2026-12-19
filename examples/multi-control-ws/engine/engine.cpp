@@ -165,12 +165,14 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, l
   Params local{{"global_frame", std::string("odom")}, {"robot_base_frame", base}, {"rolling_window", true}, {"resolution", 0.05}, {"update_frequency", 10.0},
                {"robot_radius", radius}, {"footprint", footprint}, {"cost_scaling_factor", 1.0},
                {"width", o.flies ? 3.0 : 1.0}, {"height", o.flies ? 3.0 : 1.0}, {"inflation_radius", o.flies ? 0.3 : 0.1},
-               {"plugins", std::vector<std::string>{"voxel_layer", "inflation_layer"}}};
+               // 바퀴 로봇 (recycling-ws 와 같다): 라이다가 있으면 장애물 층 없이 부풀림만 — 쌓인 3D 지도의 벽을 넣으면 좁은 길 (경기장 주차 칸) 에서
+               //   RPP 가 "앞 경로가 벽에 닿는다" 로 거부했다. 장애물은 global costmap (지도) 으로 planner 가 돈다. 카메라만이면 지금 보는 뎁스 구름만
+               {"plugins", o.flies || lidar_ == nullptr ? std::vector<std::string>{"voxel_layer", "inflation_layer"} : std::vector<std::string>{"inflation_layer"}}};
   if (o.flies) {
     global.insert(voxels.begin(), voxels.end()), local.insert(voxels.begin(), voxels.end());
-  } else {  // 바퀴 로봇의 local: 카메라가 쌓은 3D 지도 (map_surface) 에서 몸 높이 구간의 점을 바닥에 찌부려 장애물로 (높이 층 없이 2D) — 2D 지도와 같은 구간
-    local.insert({{"point_cloud_sources", std::vector<std::string>{srf_engine::MAP_SURFACE_TOPIC_NAME}}, {"min_obstacle_height", o.points_min_height},
-                  {"max_obstacle_height", o.points_max_height}, {"z_voxels", std::int64_t{0}}});
+  } else if (lidar_ == nullptr) {  // 카메라만인 바퀴 로봇의 local (recycling-ws 와 같다): 지금 보는 뎁스 구름 — 매 장 바꿔 넣어 지금 보이는 것만 남는다 (2D)
+    local.insert({{"point_cloud_sources", std::vector<std::string>{"camera_points"}}, {"camera_points.topic", o.camera_points_topic},
+                  {"cloud_min_range", 0.3}, {"min_obstacle_height", 0.05}, {"max_obstacle_height", 0.5}, {"z_voxels", std::int64_t{0}}});
   }
   // costmap 은 planner · controller 가 참조한다 — 먼저 넣어 (~Engine 이 뒤부터 지운다) 늦게 지운다
   auto& global_costmap = static_cast<srf_nav::CostmapNode&>(*nodes_.emplace_back(std::make_unique<srf_nav::CostmapNode>(context, "global_costmap", global)));
@@ -180,9 +182,9 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, l
       Params{{"planner_plugins", std::vector<std::string>{"GridBased", "Theta", "Smac2D", "SmacHybrid"}},
              {"GridBased.plugin", std::string("nav2_navfn_planner::NavfnPlanner")}, {"Theta.plugin", std::string("nav2_theta_star_planner::ThetaStarPlanner")},
              {"Smac2D.plugin", std::string("nav2_smac_planner::SmacPlanner2D")}, {"SmacHybrid.plugin", std::string("nav2_smac_planner::SmacPlannerHybrid")},
-             {"SmacHybrid.minimum_turning_radius", 0.2}, {"keep_altitude", o.flies}}));
+             {"SmacHybrid.minimum_turning_radius", 0.2}, {"keep_altitude", o.flies}, {"plan_3d", o.flies}}));  // 바퀴 로봇은 2D 로 찾는다 (recycling-ws 와 같다)
   Params controller{{"controller_plugins", std::vector<std::string>{"FollowPath"}}, {"cmd_vel_topic", std::string("cmd_vel_nav")}, {"controller_frequency", 50.0},
-                    {"progress_checker.movement_time_allowance", 30.0}, {"general_goal_checker.xy_goal_tolerance", 0.20},
+                    {"progress_checker.movement_time_allowance", 60.0}, {"general_goal_checker.xy_goal_tolerance", 0.20},
                     {"general_goal_checker.yaw_goal_tolerance", 0.35}, {"max_linear_accel", 0.0}, {"max_angular_accel", 0.0}};
   // RPP (recycling-ws 와 같은 값): 제자리 회전으로 출발 · 천천히 돈다 (빠른 회전은 localization 을 깬다). 드론도 같다 — 앞을 보고 간다 (옆 이동은 텔레옵만)
   controller.insert({{"FollowPath.plugin", std::string("nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController")},

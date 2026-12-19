@@ -4,9 +4,11 @@
 //   바닥: 굴곡을 그대로 담은 격자 메시 + 구운 무늬 (마루 · 타일 · 러그 · 풀 언덕 · 경사로 빗금)        상자 · 원기둥: 면마다 무늬 (벽돌 · 포스터 · 책장 …)
 #include <vector>
 
-#include "render/scene_renderer.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
 
 namespace multi_control::sim {
+
+namespace render = srf_simulator::render;
 
 // 움직이지 않는 것 전부. 한 번 만들어 두고 복사해 쓴다 (메시 · 텍스처는 공유된다)
 [[nodiscard]] std::vector<render::Instance> build_world_instances();

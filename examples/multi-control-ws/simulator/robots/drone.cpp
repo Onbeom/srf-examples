@@ -39,7 +39,7 @@ class DroneBridgeNode final : public Node {
 SimRobot make_drone(const RobotArgs& a, bool lidar3d) {
   SimRobot r;
   auto* drone = static_cast<srf_simulator::Drone*>(a.world.add(std::make_unique<srf_simulator::Drone>(a.noisy, 42U, a.args.get("--altitude", scene::world().drone_altitude)), a.start));
-  r.robot = drone;
+  r.robot = drone;  // 카메라 장착 자리 (CameraMount) 는 드론이 구현한다 — 떠 있는 높이까지
   r.drivers.push_back(std::make_unique<DroneBridgeNode>(a.context, *drone));
   r.engine.robot_description = read_urdf("drone.urdf");
   r.engine.points_topic = lidar3d ? "lidar/points" : POINTS_TOPIC_NAME;
@@ -49,8 +49,7 @@ SimRobot make_drone(const RobotArgs& a, bool lidar3d) {
   }
   r.joints = [] { return std::map<std::string, double>{}; };  // 움직이는 관절이 없다
   r.lidar3d = lidar3d;
-  r.holonomic = true;
-  r.engine.flies = true;  // 주행을 3D 로 (높이 층 costmap · 고도 · 옆 이동)
-  r.camera_title = "드론 카메라 (30° 아래를 본다)";
+  r.engine.flies = true;  // 주행을 3D 로 (높이 층 costmap · 고도 · 옆 이동). 진실 화면의 옆 · 위아래 키는 Drone::holonomic
+
   return r;
 }

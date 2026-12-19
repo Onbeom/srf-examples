@@ -1,0 +1,260 @@
+#include "nodes/dispatcher/dispatcher_node.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <vector>
+
+#include "srf_engine/context.hpp"
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/net/net_peer.hpp"
+#include "srf_engine/net/origin.hpp"
+#include "srf_engine/util/base64.hpp"
+#include "srf_map/map_srv.hpp"
+
+namespace multi_control {
+
+namespace {
+constexpr std::size_t kChunk = 192 * 1024;  // put_map_file 한 번에 (로봇 쪽 한계 256 KiB 안)
+
+std::vector<std::uint8_t> read_file(const std::string& path) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file) throw std::runtime_error("읽지 못했다: " + path);
+  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
+// 로봇마다의 markers.yaml: 출발점 = start 마커 (map_catalog 가 불러온 뒤 initialpose 로 알린다)
+std::string start_markers(const fleet::Vertex& home, double yaw) {
+  std::ostringstream out;
+  out << "# srf map markers (map_marker) — viz 중앙 서버 (dispatcher) 가 이 로봇의 출발점으로 만들었다\n"
+      << "markers:\n  - name: " << home.name << "\n    kind: home\n    frame_id: map\n"
+      << "    position: [" << home.x << ", " << home.y << ", 0]\n"
+      << "    orientation: [0, 0, " << std::sin(yaw / 2.0) << ", " << std::cos(yaw / 2.0) << "]\n"
+      << "    properties: {role: start}\n";
+  return out.str();
+}
+}  // namespace
+
+DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts)
+    : Node(context, "dispatcher"), traffic_(traffic), mission_(std::move(mission)), artifacts_(std::move(artifacts)) {
+  for (const auto& spec : mission_.robots) robots_[spec.name].spec = spec;
+  thread_ = std::thread([this] { loop(); });
+}
+
+DispatcherNode::~DispatcherNode() {
+  stop_ = true;
+  thread_.join();
+}
+
+double DispatcherNode::now_wall() const { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+fleet::Plan DispatcherNode::plan(const std::string& policy, double handoff) const { return fleet::make_plan(mission_, traffic_.graph(), policy, handoff); }
+
+std::string DispatcherNode::run(const std::string& policy, double handoff) {
+  fleet::Plan plan;
+  try {
+    plan = this->plan(policy, handoff);
+  } catch (const std::exception& error) {
+    return error.what();
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (run_ && !run_->finished) return "미션이 이미 돌고 있다";
+  for (const auto& [name, robot] : robots_) {
+    if (robot.state != "ready") return name + " 이 아직 준비되지 않았다 (" + robot.state + ")";
+  }
+  const auto traffic = traffic_.status();
+  for (const auto& [name, robot] : robots_) {
+    if (traffic[name]["at"].as_string() != robot.spec.home || !traffic[name]["heading"].as_string().empty())
+      return name + " 이 출발점 (" + robot.spec.home + ") 에 서 있지 않다 — 로봇을 출발점에 두고 다시";
+  }
+  Run r;
+  r.plan = std::move(plan);
+  r.start = now_wall();
+  char stamp[32];
+  const std::time_t t = std::time(nullptr);
+  std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", std::localtime(&t));
+  r.folder = artifacts_ + "/runs/" + std::string(stamp) + "_" + policy;
+  run_ = std::move(r);
+  std::printf("[dispatcher] 미션 시작 %s (인계 %.0f 초) — %s 담당 %s\n", policy.c_str(), handoff, mission_.reassign_order.c_str(), run_->plan.owner.c_str());
+  return {};
+}
+
+void DispatcherNode::stop() {
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (run_ && !run_->finished) run_->finished = true;
+  }
+  traffic_.cancel_all();
+}
+
+void DispatcherNode::reset_robot(const std::string& name) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (auto it = robots_.find(name); it != robots_.end()) it->second.state = "waiting", it->second.next_try = 0.0;
+}
+
+void DispatcherNode::setup(Robot& robot) {
+  const std::string name = robot.spec.name;
+  const std::string folder = artifacts_ + "/maps/" + mission_.map;
+  const auto& graph = traffic_.graph();
+  const int home = graph.find(robot.spec.home);
+  if (home < 0) throw std::runtime_error("graph 에 출발점 " + robot.spec.home + " 이 없다");
+  const auto to = srf_engine::net::app_named(name);  // 아래 서비스는 이 로봇의 map_catalog 에게만
+  const auto put = [&](const std::string& file, const std::vector<std::uint8_t>& data) {
+    for (std::size_t offset = 0; offset == 0 || offset < data.size(); offset += kChunk) {
+      const std::size_t size = std::min(kChunk, data.size() - offset);
+      srf_engine::Json request = srf_engine::Json::object();
+      request["name"] = mission_.map, request["file"] = file, request["offset"] = static_cast<double>(offset);
+      request["data"] = srf_engine::base64::encode(data.data() + offset, size);
+      request["last"] = offset + size >= data.size();
+      const auto reply = context().services().call<srf_engine::msgs::String, srf_engine::msgs::String>("map_catalog/put_map_file", srf_engine::msgs::String{request.dump()}, to);
+      const auto parsed = srf_engine::Json::parse(reply.data);
+      if (!parsed || !(*parsed)["ok"].as_bool()) throw std::runtime_error(file + " 넣기 실패: " + reply.data);
+      if (offset + size >= data.size()) break;
+    }
+  };
+  for (const char* file : {"map.yaml", "map.pgm", "map.id"}) put(file, read_file(folder + "/" + file));
+  const std::string markers = start_markers(graph.vertices()[static_cast<std::size_t>(home)], robot.spec.yaw);
+  put("markers.yaml", std::vector<std::uint8_t>(markers.begin(), markers.end()));
+  srf_map::LoadMapRequest load;
+  load.map_url = mission_.map;  // 지도 · localization · start 마커 → initialpose
+  const auto loaded = context().services().call<srf_map::LoadMapRequest, srf_map::LoadMapResponse>("map_catalog/load_map", load, to);
+  if (loaded.result != srf_map::LoadMapResponse::RESULT_SUCCESS) throw std::runtime_error("load_map 실패 (result " + std::to_string(loaded.result) + ")");
+}
+
+std::vector<fleet::Job> DispatcherNode::due_jobs_locked() {
+  std::vector<fleet::Job> due;
+  if (!run_ || run_->finished) return due;
+  const double t = now_wall() - run_->start;
+  for (const auto& job : run_->plan.jobs) {
+    if (run_->sent.count(job.order) != 0 || t + 1e-9 < job.release) continue;
+    run_->sent[job.order] = t;  // 보낸 것으로 적어 둔다 (못 넘기면 지운다)
+    due.push_back(job);
+  }
+  return due;
+}
+
+void DispatcherNode::release(const fleet::Job& job) {  // 잠금 밖: 교통 관제가 도착 콜백을 바로 부를 수 있다
+  const std::string order = job.order;
+  const bool ok = traffic_.assign(job.robot, job.goal, order, [this, order] {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!run_ || run_->arrived.count(order) != 0) return;
+    run_->arrived[order] = now_wall() - run_->start;
+    std::printf("[dispatcher] %s 도착 +%.1f 초\n", order.c_str(), run_->arrived[order]);
+    if (run_->arrived.size() == run_->plan.jobs.size()) finish_run_locked();
+  });
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!run_) return;
+  if (!ok) {
+    run_->sent.erase(order);  // 다음 걸음에 다시
+    return;
+  }
+  std::printf("[dispatcher] +%.1f 초 %s 전송 %s → %s\n", run_->sent[order], order.c_str(), job.robot.c_str(), job.goal.c_str());
+}
+
+void DispatcherNode::finish_run_locked() {
+  run_->finished = true;
+  double last = 0.0, first = 1e9;
+  for (const auto& [order, at] : run_->arrived) last = std::max(last, at), first = std::min(first, at);
+  srf_engine::Json result = srf_engine::Json::object();
+  result["plan"] = run_->plan.to_json();
+  srf_engine::Json sent = srf_engine::Json::object(), arrived = srf_engine::Json::object();
+  for (const auto& [order, at] : run_->sent) sent[order] = at;
+  for (const auto& [order, at] : run_->arrived) arrived[order] = at;
+  result["sent"] = std::move(sent);
+  result["arrived"] = std::move(arrived);
+  result["last"] = last;
+  result["spread"] = last - first;
+  try {
+    std::filesystem::create_directories(run_->folder);
+    std::ofstream(run_->folder + "/result.json") << result.dump() << "\n";
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "[dispatcher] 기록 실패: %s\n", error.what());
+  }
+  std::printf("[dispatcher] 미션 끝: 마지막 완료 +%.1f 초 (편차 %.1f 초) → %s\n", last, last - first, run_->folder.c_str());
+}
+
+void DispatcherNode::loop() {
+  while (!stop_) {
+    std::vector<std::string> connected;
+    if (const auto* network = context().peer_network()) {
+      for (const auto& peer : network->peers()) connected.push_back(peer.name);
+    }
+    std::vector<std::string> todo, gone;
+    std::vector<fleet::Job> due;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      const double t = now_wall();
+      for (auto& [name, robot] : robots_) {
+        const bool here = std::find(connected.begin(), connected.end(), name) != connected.end();
+        if (!here) {
+          if (robot.state != "waiting") robot.state = "waiting", robot.detail = "연결 끊김", gone.push_back(name);
+          continue;
+        }
+        if ((robot.state == "waiting" || robot.state == "error") && t >= robot.next_try) robot.state = "map", todo.push_back(name);
+      }
+      due = due_jobs_locked();
+      if (!gone.empty() && run_ && !run_->finished) run_->finished = true;  // 미션 중에 로봇이 빠지면 멈춘다
+    }
+    for (const auto& name : gone) traffic_.remove(name);
+    for (const auto& job : due) release(job);
+    for (const auto& name : todo) {  // 지도 배포 · 불러오기 (잠금 밖 — 서비스 호출이 몇 초 걸린다)
+      Robot copy;
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        copy = robots_[name];
+      }
+      std::string error;
+      try {
+        setup(copy);
+      } catch (const std::exception& e) {
+        error = e.what();
+      }
+      if (error.empty()) traffic_.place(name, copy.spec.home);
+      std::lock_guard<std::mutex> lock(mutex_);
+      auto& robot = robots_[name];
+      robot.state = error.empty() ? "ready" : "error";
+      robot.detail = error.empty() ? "공유 지도 " + mission_.map + " · 출발점 " + copy.spec.home : error;
+      robot.next_try = now_wall() + 5.0;
+      std::printf("[dispatcher] %s: %s\n", name.c_str(), robot.detail.c_str());
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  }
+}
+
+srf_engine::Json DispatcherNode::status() const {
+  srf_engine::Json out = srf_engine::Json::object();
+  const auto traffic = traffic_.status();
+  std::lock_guard<std::mutex> lock(mutex_);
+  srf_engine::Json robots = srf_engine::Json::array();
+  for (const auto& spec : mission_.robots) {
+    const auto& robot = robots_.at(spec.name);
+    srf_engine::Json r = srf_engine::Json::object();
+    r["key"] = spec.key, r["name"] = spec.name, r["home"] = spec.home, r["state"] = robot.state, r["detail"] = robot.detail;
+    r["traffic"] = traffic[spec.name];
+    robots.push(std::move(r));
+  }
+  out["robots"] = std::move(robots);
+  out["map"] = mission_.map;
+  if (run_) {
+    srf_engine::Json run = srf_engine::Json::object();
+    run["plan"] = run_->plan.to_json();
+    run["elapsed"] = run_->finished ? 0.0 : now_wall() - run_->start;
+    run["finished"] = run_->finished;
+    srf_engine::Json sent = srf_engine::Json::object(), arrived = srf_engine::Json::object();
+    for (const auto& [order, at] : run_->sent) sent[order] = at;
+    for (const auto& [order, at] : run_->arrived) arrived[order] = at;
+    run["sent"] = std::move(sent);
+    run["arrived"] = std::move(arrived);
+    run["folder"] = run_->folder;
+    out["run"] = std::move(run);
+  }
+  return out;
+}
+
+}  // namespace multi_control

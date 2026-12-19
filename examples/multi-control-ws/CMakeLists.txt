@@ -46,35 +46,33 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
     set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_multi_control_wrap_libs}")
   endif()
 endif()
+# 하드웨어 레포의 시뮬 플러그인 (srf-simulator · Qt 뒤에 더해야 그 타깃을 본다): RealSense (+ 화면 탭) · LDS-03 · OpenCR
+add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)
+add_subdirectory(${_libs}/lds03-srf/sim lds03_srf_sim_build)
+add_subdirectory(${_libs}/opencr-srf/sim opencr_srf_sim_build)
+
+# 시뮬레이터: 월드 하나에 로봇 여러 대 (로봇마다 App). 렌더 · 진실 화면 = srf-simulator (render · scene), 장치 = 하드웨어 레포의 sim/
 add_executable(multi_control_simulator simulator/main.cpp
-  simulator/world/scene_world.cpp
-  simulator/render/scene_renderer.cpp simulator/render/gpu_renderer.cpp
-  simulator/robots/turtlebot.cpp simulator/robots/turtlebot_manipulator.cpp simulator/robots/drone.cpp
-  simulator/hardwares/realsense/simulator_realsense.cpp
-  simulator/view/scene_view.cpp simulator/view/gpu_scene_view.cpp)
+  simulator/world/scene_world.cpp simulator/world/multi_control_world.cpp
+  simulator/robots/turtlebot.cpp simulator/robots/turtlebot_manipulator.cpp simulator/robots/drone.cpp)
 target_include_directories(multi_control_simulator PRIVATE simulator)
-target_link_libraries(multi_control_simulator PRIVATE multi_control_engine srf_simulator::assets srf_tf::srf_tf Qt6::Widgets
-  opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(multi_control_simulator PRIVATE multi_control_engine srf_simulator::assets srf_simulator::scene srf_tf::srf_tf Qt6::Widgets
+  opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
+  opencr_srf::sim lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt)
 target_compile_definitions(multi_control_simulator PRIVATE SRF_SIMULATOR_DATA="${_libs}/srf-simulator/data"
   MULTI_CONTROL_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
-  MULTI_CONTROL_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps")
+  MULTI_CONTROL_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/artifacts"
+  MULTI_CONTROL_ARENA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/world/arena")
 target_compile_options(multi_control_simulator PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET Qt6::OpenGLWidgets)  # 진실 화면을 GPU (OpenGL) 로 — 없으면 CPU 렌더러만
-  target_link_libraries(multi_control_simulator PRIVATE Qt6::OpenGLWidgets)
-  target_compile_definitions(multi_control_simulator PRIVATE MULTI_CONTROL_HAS_OPENGL=1)
-endif()
-find_package(OpenGL QUIET COMPONENTS OpenGL EGL)  # 카메라 GPU 렌더 (render/gpu_renderer.cpp): EGL — 없으면 CPU 만
-if(OpenGL_OpenGL_FOUND AND OpenGL_EGL_FOUND)
-  target_link_libraries(multi_control_simulator PRIVATE OpenGL::OpenGL OpenGL::EGL)
-  target_compile_definitions(multi_control_simulator PRIVATE MULTI_CONTROL_GPU_EGL)
-endif()
 
-# 4) 웹 Viz: 지도 · TF · SLAM 패널 · 텔레옵 + map_surface (3D 탭) — ./run-viz-web.sh
 foreach(lib srf-map srf-tf srf-localization srf-nav realsense-srf lds03-srf opencr-srf)  # 라이브러리마다의 viz/ (두 번 더해도 된다)
   add_subdirectory(${_libs}/${lib}/viz ${CMAKE_CURRENT_BINARY_DIR}/${lib}_viz)
 endforeach()
-add_executable(multi_control_viz_web viz/web/main.cpp)
-target_link_libraries(multi_control_viz_web PRIVATE srf_viz::web srf_map::viz_web srf_tf::viz_web srf_localization::viz_web srf_nav::viz_web realsense_srf::viz_web lds03_srf::viz_web opencr_srf::viz_web)
-target_compile_definitions(multi_control_viz_web PRIVATE MULTI_CONTROL_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/viz/web/www")
+# viz 중앙 서버 (관제): 배차 · 교통 관제 노드 (viz/nodes/ — 노드마다 폴더) + 웹. App 이름 viz, 파일 = simulator/artifacts/viz (공유 지도 · 그래프 · 미션)
+add_executable(multi_control_viz_web viz/web/main.cpp viz/nodes/fleet/fleet.cpp viz/nodes/dispatcher/dispatcher_node.cpp viz/nodes/traffic_scheduler/traffic_scheduler_node.cpp)
+target_include_directories(multi_control_viz_web PRIVATE viz)
+target_link_libraries(multi_control_viz_web PRIVATE srf_nav::srf_nav srf_map::srf_map srf_viz::web srf_map::viz_web srf_tf::viz_web srf_localization::viz_web srf_nav::viz_web realsense_srf::viz_web lds03_srf::viz_web opencr_srf::viz_web)
+target_compile_definitions(multi_control_viz_web PRIVATE MULTI_CONTROL_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/viz/web/www"
+  MULTI_CONTROL_VIZ_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/artifacts")
 target_compile_options(multi_control_viz_web PRIVATE -Wall -Wextra -Wpedantic)
 
