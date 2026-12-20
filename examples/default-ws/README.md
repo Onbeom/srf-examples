@@ -601,7 +601,7 @@ ctest --test-dir build --output-on-failure
 
 - full MoveIt 2 (OMPL planning scene, collision world) — 지금은 URDF 체인 + 자체 플러그인
 - 파라미터/서비스/액션의 네트워크 전달, rosbag
-- Cartographer 전체 기능(loop closure, submap) — 현재는 scan matching + occupancy map 수준
+- Cartographer 의 전역 loop 탐색 — srf-cartographer 는 submap + 2D pose graph 로 loop closure 를 하지만, loop 후보는 지금 추정 자세 둘레 (±0.6 m, ±20°) 에서만 찾는다
 
 지금은 **실기 SLAM + nav2 주행 + Multi Goal + control MoveIt 팔 계획/실행 + 원격 Viz**까지
 `default-ws` 안에서 동작한다.
