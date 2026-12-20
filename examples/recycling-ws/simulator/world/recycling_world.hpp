@@ -17,6 +17,7 @@
 
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/render/scene_source.hpp"
+#include "srf_simulator/objects/cardboard_box/cardboard_box.hpp"
 #include "srf_simulator/world.hpp"
 
 namespace srf_recycling_ws::sim {
@@ -212,15 +213,11 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
 
   // 박스: 20.5 x 20.5 cm, 두께 7 cm 골판지 상자를 세워 둔다. 물품처럼 아무 방향으로 놓이고, 밀면 밀리고 돈다 (분리수거 대상은 아니다).
   static constexpr double kObstacleWidth = 0.205, kObstacleThickness = 0.07, kObstacleHeight = 0.205;
+  // 박스 = 월드 물체 srf_simulator::CardboardBox (다른 물건과 같은 Solid — 물리 몸 · 끌기 · 돌리기 · 그리기를 Solid 가 한다).
+  //   여기 Obstacle 은 그 자리를 읽기만 하는 요약 (도구 · 배치 검사 · 기록용, after_step 마다 다시 채운다)
   struct Obstacle {
     double x = 0.0, y = 0.0;
     double yaw = 0.0;  // 넓은 면(20.5 cm)이 향하는 방향 (rad). 다른 물품처럼 아무 각도로 돈다
-    std::string body;  // 3D 물리 몸 이름 (자유 상자 — 밀리면 밀린다)
-    double z = 0.0;  // 가운데 높이 (물리에서 — 넘어지면 낮아진다)
-    std::array<double, 4> q{1.0, 0.0, 0.0, 0.0};  // 물리 자세 (넘어짐도 그대로 그린다)
-    bool synced = false;
-    unsigned seed = 0;  // 상자 겉모양 (srf-simulator CardboardBox — 색 · 테이프 · 눌린 자국)
-    std::shared_ptr<const std::vector<srf_simulator::render::Instance>> look;  // 그 seed 의 화면 조각 (상자 바닥 가운데 기준, 한 번 만든다)
     [[nodiscard]] static constexpr double half_w() { return kObstacleWidth / 2; }
     [[nodiscard]] static constexpr double half_t() { return kObstacleThickness / 2; }
     // 점 (px, py) 에서 상자 바깥면까지 거리 (안쪽이면 0)
@@ -230,7 +227,7 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
       return std::hypot(std::max(std::abs(lx) - half_w(), 0.0), std::max(std::abs(ly) - half_t(), 0.0));
     }
   };
-  [[nodiscard]] const std::vector<Obstacle>& obstacles() const { return obstacles_; }
+  [[nodiscard]] const std::vector<Obstacle>& obstacles() const { return obstacle_view_; }
   static constexpr int kObstacleIdBase = 10000;  // 렌더 물체 번호: 물품은 1.., 박스는 10000 + 순번 (학습 데이터가 정답 상자를 뽑는다)
   void add_obstacle_instances(std::vector<srf_simulator::render::Instance>& out) const;  // 골판지 상자 (물품과 따로 그려 가려짐 계산에 쓴다)
   // 사람이 손으로 장면을 고친다 (viz 에서 Ctrl+드래그 · 시뮬레이션 스레드에서 부른다). 로봇이 들고 있는 물품은 안 건드린다.
@@ -243,6 +240,8 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
   bool tip_item(int id, bool lying);  // 눕히기 / 세우기 (눕는 물품만: 원기둥·우유팩). 바닥에 닿는 크기가 바뀐다
   bool rotate_obstacle(int index, double yaw);
   bool move_obstacle(int index, double x, double y);
+  bool lift_obstacle(int index, double z);         // 들어 올린 높이에 놓는다 (놓으면 물리로 떨어진다)
+  bool tip_obstacle(int index, bool lying);        // 넓은 면이 바닥에 닿게 눕히기 / 세우기
   [[nodiscard]] int obstacle_collisions() const { return obstacle_collisions_; }
   [[nodiscard]] int wall_collisions() const { return wall_collisions_; }
   bool remove_obstacle(int index);
@@ -276,7 +275,9 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
   void build_facility();                                                // facility.cpp
   void place_obstacles(const SceneConfig& config, std::mt19937& rng);
   [[nodiscard]] bool clear_of_robot(double x, double y, double r) const;  // 지금 로봇 자리에서 r 밖  // recycling_world.cpp
-  void rebuild_obstacle_walls();  // obstacles_ → 물리 상자 몸 (편집·재배치 뒤 다시 놓는다)
+  srf_simulator::CardboardBox* add_box(unsigned seed, double x, double y, double yaw);  // 월드에 박스 물체를 더한다
+  void remove_box(std::size_t index);                                                   // 박스 물체와 그 물리 몸을 지운다
+  void refresh_obstacle_view();                                                         // obstacle_view_ = 박스들의 지금 자리
   void after_step() override;     // 물리 뒤: 박스 자리를 받아 오고, 로봇 몸이 박스·벽에 새로 닿으면 감점
   void forget_item_body(const RecyclableItem& item);  // 물품을 지우기 전에 물리 몸도 지운다
   void place_item_body(RecyclableItem& item);          // 필드대로 몸을 놓는다 (속도 0)
@@ -288,7 +289,9 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
   RecyclingLayout layout_;
   SceneConfig scene_;
   std::vector<srf_simulator::render::Instance> static_instances_;
-  std::vector<Obstacle> obstacles_;      // randomize 가 seed 마다 다시 놓는다
+  std::vector<srf_simulator::CardboardBox*> obstacles_;  // 월드의 박스 물체 (월드가 가진다) — randomize 가 seed 마다 다시 놓는다
+  std::vector<Obstacle> obstacle_view_;
+  std::set<std::string> box_touch_;  // 로봇이 닿은 것 중 박스 몸 이름
   std::map<std::string, std::string> touch_link_;  // 닿은 대상 → 닿은 로봇 링크 (진단 로그)
   std::map<std::string, double> last_touch_;  // 로봇 몸이 박스·벽에 마지막으로 닿은 시각 (새로 닿을 때만 센다)
   int obstacle_collisions_ = 0;          // 로봇 몸이 박스에 부딪힌 횟수 (감점)

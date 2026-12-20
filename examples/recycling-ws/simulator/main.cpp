@@ -501,6 +501,8 @@ int main(int argc, char** argv) {
         const int index = static_cast<int>(r["index"].as_int(-1));
         if (action == "rotate") world.rotate_obstacle(index, r["yaw"].as_double(0.0));
         else if (action == "move") world.move_obstacle(index, x, y);
+        else if (action == "lift") world.lift_obstacle(index, r["z"].as_double());
+        else if (action == "tip") world.tip_obstacle(index, r["lying"].as_bool(true));
         else if (action == "remove") world.remove_obstacle(index);
         else if (action == "add") world.add_obstacle(x, y, r["yaw"].as_double(0.0));
       } else {
@@ -538,7 +540,7 @@ int main(int argc, char** argv) {
       static const char* const kinds[] = {"can", "pet", "paper"};
       edit_json(std::string("{\"action\":\"add\",\"kind\":\"item\",\"category\":\"") + kinds[(*next)++ % 3] + "\",\"x\":" + num(x) + ",\"y\":" + num(y) + "}");
     };
-    edits.liftable = [](int id) { return id < kObstacleIdBase; };  // 박스는 바닥에 서 있다
+    edits.liftable = [](int) { return true; };  // 박스도 물품처럼 들어 올린다 (놓으면 떨어진다)
   }
   ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>("sim/edit", [edit_json](const srf_engine::msgs::String& request) {
     edit_json(request.data);
