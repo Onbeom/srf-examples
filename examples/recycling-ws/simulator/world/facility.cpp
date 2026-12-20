@@ -5,6 +5,9 @@
 #include <random>
 #include <vector>
 
+#include "srf_simulator/objects/acrylic_wall/acrylic_wall.hpp"
+#include "srf_simulator/objects/solid/texture_path.hpp"
+#include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/render/textures.hpp"
 #include "world/recycling_world.hpp"
 
@@ -57,11 +60,11 @@ void RecyclingWorld::build_facility() {
 
   // ---- 바닥: 미로 둘레 1 m 까지 같은 바닥 ----
   const double margin = 1.0;
-  // 바닥은 실제 카펫 사진 (타일 한 장 ≈ 0.6 m). 출발 구역은 따로 칠하지 않는다 (도면의 연두색은 구역 표시용).
+  // 바닥은 실제 카펫 사진 (srf-simulator carpet_floor, 타일 한 장 ≈ 0.6 m). 출발 구역은 따로 칠하지 않는다 (도면의 연두색은 구역 표시용).
   const float repeat = static_cast<float>((hx + 2 * margin) / 0.6);
   // 실물 카펫은 사진보다 어둡다 (주변광을 올려 옆면을 밝힌 만큼 바닥 텍스처를 낮춘다 — 실기 녹화의 바닥 평균 120~144)
   // 색: 실기 손목 영상 (2026-12-14) 바닥 평균 (104, 108, 108) — 시뮬 채도 0.6 을 거쳐 그렇게 나오게 R 을 조금 낮춘다 (예전 0.52 회색은 23 % 밝았다)
-  Material carpet = tex("photo/carpet-floor/floor", repeat, static_cast<float>((hy + 2 * margin) / 0.6), {0.39F, 0.42F, 0.42F}, 0.02F, 8.0F);
+  Material carpet = tex(srf_simulator::texture_path("carpet_floor"), repeat, static_cast<float>((hy + 2 * margin) / 0.6), {0.39F, 0.42F, 0.42F}, 0.02F, 8.0F);
   // 실기 손목 D435 (2026-12-14) 같은 거리 바닥과 맞춘다: 사진 텍스처 무늬가 실기 영상보다 거칠어 대비 0.7 배 (렌즈 흐림 0.7 px 과 같이)
   carpet.texture = with_contrast(carpet.texture, 0.7F);
   // 카펫은 평평하지 않다 (사용자 2026-12-14): 바닥 굴곡 ±3 mm (40 ~ 100 cm 물결 셋) + 카펫 결 ±1.5 mm (4 cm 칸마다). 그리기만 (컬러 · 깊이가 같은 바닥을 본다),
@@ -115,14 +118,22 @@ void RecyclingWorld::build_facility() {
   add_box(hx, hy / 2, 0.001, b, hy, 0.0008, tape);
 
   // ---- 벽판 (충돌·라이다) ----
-  // 약간 반사가 있는 회색 아크릴 판 (실물 사진을 흐려 만든 텍스처 + 높은 광택)
-  const Material panel = tex("photo/acrylic-wall/wall", 1, 1, {1, 1, 1}, 0.85F, 140);  // 실물은 더 파랗다 → 텍스처를 파랗게 만들었다
+  // 약간 파란 회색 아크릴 판: srf-simulator 아크릴 벽판 (AcrylicWall — 실물 사진 + 높은 광택) 의 모양을 그대로 그린다
   const double t = L.wall_thickness;
+  std::vector<srf_simulator::RobotVisual> visuals;
+  std::vector<srf_simulator::render::Instance> panels;
   for (const auto& w : L.walls) {
     const double len = std::hypot(w.x1 - w.x0, w.y1 - w.y0);
     const bool horizontal = std::abs(w.y1 - w.y0) < 1e-9;
     const double cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2;
-    add_box(cx, cy, wh / 2, horizontal ? len : t, horizontal ? t : len, wh, panel, true);
+    srf_simulator::AcrylicWall panel(len, wh, t);
+    panel.pose = {cx, cy, horizontal ? 0.0 : kPi / 2};
+    visuals.clear();
+    panel.visuals(visuals);
+    panels.clear();
+    srf_simulator::render::add_visual_instances(visuals, -1, panels);
+    for (const auto& instance : panels) add_static(instance);
+    add_wall({cx, cy, (horizontal ? len : t) / 2, (horizontal ? t : len) / 2, wh});
   }
   // ---- 기둥 ----
   //   벽판과 벽판을 잇는 곳: 파란 3D 프린트 연결 기둥 (나사 박힌 플라스틱).

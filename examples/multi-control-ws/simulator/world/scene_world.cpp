@@ -6,6 +6,8 @@
 #include <map>
 #include <memory>
 
+#include "srf_simulator/objects/solid/texture_path.hpp"
+#include "srf_simulator/render/textures.hpp"
 #include "world/scene.hpp"
 
 namespace multi_control::sim {
@@ -52,8 +54,9 @@ void quad(render::Mesh& mesh, const std::array<F3, 4>& p, const std::array<F3, 4
 render::Instance terrain() {
   const scene::World& w = scene::world();
   const double x0 = w.x0, x1 = w.x1, y0 = w.y0, y1 = w.y1, pixel = w.ground_pixel;
-  const auto texture = bake(static_cast<int>((x1 - x0) / pixel), static_cast<int>((y1 - y0) / pixel),
-                            [=](int i, int j) { return scene::ground_color(x0 + (i + 0.5) * pixel, y1 - (j + 0.5) * pixel); });
+  const auto texture = w.arena ? nullptr
+                               : bake(static_cast<int>((x1 - x0) / pixel), static_cast<int>((y1 - y0) / pixel),
+                                      [=](int i, int j) { return scene::ground_color(x0 + (i + 0.5) * pixel, y1 - (j + 0.5) * pixel); });
   auto mesh = std::make_shared<render::Mesh>();
   const int nx = static_cast<int>(std::lround((x1 - x0) / w.ground_cell)), ny = static_cast<int>(std::lround((y1 - y0) / w.ground_cell));
   const auto vertex = [=](double x, double y, F3& p, F3& n, UV& t) {
@@ -71,6 +74,12 @@ render::Instance terrain() {
     }
   }
   mesh->finish();
+  if (w.arena) {  // 경기장: 분리수거 미로와 같은 카펫 (srf-simulator carpet_floor — 실물 사진, 한 장 ≈ 0.6 m 되풀이)
+    render::Material carpet = render::solid({0.39F, 0.42F, 0.42F}, 0.02F, 8.0F);
+    carpet.texture = srf_simulator::textures::get(srf_simulator::texture_path("carpet_floor"));
+    carpet.uv_scale = {static_cast<float>((x1 - x0) / 0.6), static_cast<float>((y1 - y0) / 0.6)};
+    return {mesh, render::Pose{}, carpet};
+  }
   return {mesh, render::Pose{}, textured(texture)};
 }
 
@@ -186,6 +195,7 @@ void roof(const scene::Roof& r, std::vector<render::Instance>& instances) {
 std::vector<render::Instance> build_world_instances() {
   std::vector<render::Instance> instances{terrain()};
   for (const auto& b : scene::world().boxes) {
+    if (scene::world().arena) break;  // 경기장 벽은 아크릴 벽판 물체 (srf-simulator AcrylicWall) 가 그린다 — MultiControlWorld
     if (b.base <= 0) instances.push_back(box(b));  // 떠 있는 상자 (열기구 바구니) 는 build_balloon_instances 가
   }
   for (const auto& c : scene::world().cylinders) instances.push_back(cylinder(c));

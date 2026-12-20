@@ -1,8 +1,11 @@
 #include "world/multi_control_world.hpp"
 
+#include <algorithm>
 #include <array>
 
+#include "srf_simulator/objects/acrylic_wall/acrylic_wall.hpp"
 #include "srf_simulator/objects/obstacle/obstacle.hpp"
+#include "srf_simulator/render/scene_source.hpp"
 #include "world/scene.hpp"
 
 namespace multi_control::sim {
@@ -14,6 +17,11 @@ MultiControlWorld::MultiControlWorld() : world_instances_(build_world_instances(
     srf_simulator::Wall wall{box.x, box.y, box.hx, box.hy, box.h};
     wall.lidar_visible = box.h > kLidar;
     add_wall(wall);
+    if (scene::world().arena) {  // 경기장 벽: 분리수거 미로와 같은 아크릴 벽판 (긴 쪽이 판의 길이)
+      const bool along_x = box.hx >= box.hy;
+      add(std::make_unique<srf_simulator::AcrylicWall>(2 * std::max(box.hx, box.hy), box.h, 2 * std::min(box.hx, box.hy)),
+          srf_engine::msgs::Pose2D{box.x, box.y, along_x ? 0.0 : 1.5707963267948966});
+    }
   }
   for (const auto& roof : scene::world().roofs) add_wall(srf_simulator::Wall{roof.x, roof.y, roof.hx, roof.hy, roof.base + roof.rise});  // 지붕: 마루 높이의 상자로 막는다 (넉넉하게)
   if (scene::world().room) {
@@ -25,6 +33,14 @@ MultiControlWorld::MultiControlWorld() : world_instances_(build_world_instances(
   }
   for (const auto& cyl : scene::world().cylinders)  // 원기둥 · 언덕: 원 충돌 (높이가 라이다 아래면 라이다는 못 본다)
     add(std::make_unique<srf_simulator::CylinderObstacle>(cyl.r, cyl.h, std::array<double, 3>{0.5, 0.5, 0.6}), srf_engine::msgs::Pose2D{cyl.x, cyl.y, 0.0});
+  // 고정 물체 (아크릴 벽판 …) 의 모양: 움직이지 않으니 한 번 만들어 월드 모양에 더한다
+  std::vector<srf_simulator::RobotVisual> visuals;
+  for (const auto& object : objects()) {
+    if (!object || !object->is_static) continue;
+    visuals.clear();
+    object->visuals(visuals);
+    render::add_visual_instances(visuals, -1, world_instances_);
+  }
 }
 
 void MultiControlWorld::add_robot_mesh(const srf_simulator::SimulatorRobot& robot, std::shared_ptr<const render::RobotMesh> mesh,

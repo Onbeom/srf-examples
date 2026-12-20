@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""직접 찍은 사진(photos/<폴더>/orig*.jpg) → 시뮬레이터 텍스처(photos/<폴더>/<이름>.png).
+"""직접 찍은 사진(photos/<폴더>/orig*.jpg) → 시뮬레이터 텍스처.
+  공용 물건 (srf-simulator 기본 물건: 코카-콜라 캔 · 포켓몬 소다 PET · 에몽 우유팩 · 아크릴 벽 · 카펫 바닥) 의 그림은
+  srf-simulator data/textures/<이름>.jpg (투명이 있는 PET 둘레는 .png) 로 줄여서 낸다. 나머지는 photos/<폴더>/<이름>.png.
 
   tools/.venv/bin/python simulator/assets/make_textures.py
 
@@ -13,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent / "photos"
+LIB = Path(__file__).resolve().parents[4] / "libs" / "srf-simulator" / "data" / "textures"
 
 
 def load(path):
@@ -62,31 +65,38 @@ def save(im, path, size=None):
     print("→", path, im.size)
 
 
+def save_lib(im, name, size):
+    """srf-simulator 기본 물건의 그림: 줄여서 (불투명은 JPEG, 투명이 있으면 PNG)"""
+    im = im.resize(size, Image.LANCZOS)
+    path = LIB / (name + (".png" if im.mode == "RGBA" else ".jpg"))
+    if im.mode == "RGBA":
+        im.save(path, optimize=True)
+    else:
+        im.convert("RGB").save(path, quality=85, optimize=True)
+    print("→", path.relative_to(LIB.parents[2]), im.size, f"{path.stat().st_size // 1024} KB")
+
+
 def main():
-    # 코카-콜라 250ml 캔: 위·아래 알루미늄 테를 뺀 몸통
-    save(wrap(crop("coca-cola-250ml/orig_front.jpg", (0.375, 0.20, 0.645, 0.715)),
-              crop("coca-cola-250ml/orig_back.jpg", (0.335, 0.20, 0.600, 0.745))), "coca-cola-250ml/can_wrap.png")
+    # 코카-콜라 250ml 캔: 위·아래 알루미늄 테를 뺀 몸통 (한 바퀴)
+    save_lib(wrap(crop("coca-cola-250ml/orig_front.jpg", (0.375, 0.20, 0.645, 0.715)),
+                  crop("coca-cola-250ml/orig_back.jpg", (0.335, 0.20, 0.600, 0.745))), "coca_cola_250ml_wrap", (512, 256))
     # 포켓몬 몬스터볼 소다 220ml: 어깨 아래 몸통 (장난감 마개는 시뮬레이터에 없다)
     pet = wrap(crop("pokemon-monsterball-soda-220ml/orig_front.jpg", (0.365, 0.30, 0.600, 0.700)),
                crop("pokemon-monsterball-soda-220ml/orig_back.jpg", (0.355, 0.30, 0.590, 0.690)))
-    save(clear_alpha(pet), "pokemon-monsterball-soda-220ml/pet_wrap.png")
+    save_lib(clear_alpha(pet), "pokemon_soda_220ml_wrap", (512, 256))
     bare = crop("pokemon-monsterball-soda-220ml/orig_bare.jpg", (0.345, 0.36, 0.615, 0.820))
-    save(clear_alpha(wrap(bare, bare), floor=45), "pokemon-monsterball-soda-220ml/pet_bare_wrap.png")
-    # 남양 에몽 190ml: 앞면 · 옆면 (뒷면 사진은 없어 앞면을, 왼쪽은 오른쪽 옆면을 쓴다)
-    for folder, front, side in (
-        ("namyang-chocoemong-190ml", (0.355, 0.185, 0.615, 0.640), (0.325, 0.245, 0.550, 0.705)),
-        ("namyang-malchaemong-190ml", (0.355, 0.200, 0.625, 0.760), (0.345, 0.235, 0.570, 0.765)),
+    save_lib(clear_alpha(wrap(bare, bare), floor=45), "pokemon_soda_220ml_bare_wrap", (512, 256))
+    # 남양 에몽 190ml: 앞면 · 옆면 (뒷면 사진은 없어 물건이 앞면을, 왼쪽은 오른쪽 옆면을 쓴다)
+    for name, folder, front, side in (
+        ("choco_emong_190ml", "namyang-chocoemong-190ml", (0.355, 0.185, 0.615, 0.640), (0.325, 0.245, 0.550, 0.705)),
+        ("matcha_emong_190ml", "namyang-malchaemong-190ml", (0.355, 0.200, 0.625, 0.760), (0.345, 0.235, 0.570, 0.765)),
     ):
-        f = crop(f"{folder}/orig_front.jpg", front)
-        s = crop(f"{folder}/orig_side.jpg", side)
-        save(f, f"{folder}/front.png", (250, 550))
-        save(f, f"{folder}/back.png", (250, 550))
-        save(s, f"{folder}/right.png", (185, 550))
-        save(s, f"{folder}/left.png", (185, 550))
+        save_lib(crop(f"{folder}/orig_front.jpg", front), f"{name}_front", (250, 550))
+        save_lib(crop(f"{folder}/orig_side.jpg", side), f"{name}_side", (185, 550))
     # 바닥 카펫 (반복 무늬): 가운데 정사각
-    save(crop("carpet-floor/orig.jpg", (0.10, 0.25, 0.90, 0.85)), "carpet-floor/floor.png", (512, 512))
+    save_lib(crop("carpet-floor/orig.jpg", (0.10, 0.25, 0.90, 0.85)), "carpet_floor", (512, 512))
     # 아크릴 벽 패널
-    save(crop("acrylic-wall/orig.jpg", (0.02, 0.33, 0.91, 0.78)), "acrylic-wall/wall.png", (1024, 512))
+    save_lib(crop("acrylic-wall/orig.jpg", (0.02, 0.33, 0.91, 0.78)), "acrylic_wall", (512, 256))
     # 골판지 장애물: 큰 면 · 옆면 · 무늬 없는 면
     save(crop("cardboard-obstacle/orig_big.jpg", (0.01, 0.33, 0.95, 0.94)), "cardboard-obstacle/big.png", (1024, 660))
     save(crop("cardboard-obstacle/orig_side.jpg", (0.22, 0.04, 0.65, 0.95)), "cardboard-obstacle/side.png", (300, 640))

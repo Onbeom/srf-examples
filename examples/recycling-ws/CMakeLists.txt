@@ -143,7 +143,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     simulator/world/facility.cpp)
   target_include_directories(srf_recycling_ws_sim_world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
   # 3D 렌더러 · 텍스처는 srf-simulator (srf_simulator::render — CPU 래스터 + GPU EGL/CGL). 텍스처 생성에 QImage/QPainter 를 쓴다
-  target_link_libraries(srf_recycling_ws_sim_world PUBLIC srf_engine::srf_engine srf_map::srf_map srf_simulator::srf_simulator srf_simulator::render Qt6::Gui)
+  target_link_libraries(srf_recycling_ws_sim_world PUBLIC srf_engine::srf_engine srf_map::srf_map srf_simulator::srf_simulator srf_simulator::render srf_simulator::assets Qt6::Gui)  # assets: 물품 · 벽 · 카펫 (srf-simulator 기본 물건)
   target_compile_options(srf_recycling_ws_sim_world PRIVATE -Wall -Wextra -Wpedantic)
   # 사진 텍스처 폴더: RecyclingWorld 가 srf_simulator::textures::set_root("photo", …) 로 알린다
   target_compile_definitions(srf_recycling_ws_sim_world PRIVATE SRF_RECYCLING_WS_PHOTO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/assets/photos")
