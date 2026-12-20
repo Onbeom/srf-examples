@@ -258,7 +258,7 @@ void RecyclableItem::add_body(srf_simulator::Physics& physics) const {
   const SoftSpec soft_k = soft_spec(*this);
   const double node_mass = soft_k.k > 0 ? std::min(0.0005, total * 0.02) : 0.0;  // 노드 8 개 몫 (껍질이 움직일 관성)
   const Skin skin = soft_k.k > 0 ? make_skin(*this) : Skin{};
-  // 충돌 형상: 부품 메시마다 볼록 껍질 (캔 몸통·페트 5각 몸통·어깨·목·뚜껑·종이팩 상자·찌그러진 모양 그대로).
+  // 충돌 형상: 부품 메시를 모은 볼록 껍질 하나 (캔 · 페트 · 종이팩 겉모양 그대로, 찌그러진 모양 포함).
   //   무게는 부품 부피(경계 상자) 비율로 나눈다 — 관성·무게 중심은 MuJoCo 가 형상에서 계산한다
   std::vector<double> volumes(parts.size(), 0.0);
   double volume_sum = 0.0;
@@ -294,9 +294,10 @@ void RecyclableItem::add_body(srf_simulator::Physics& physics) const {
         vertices.push_back(static_cast<float>(w.z));
       }
     }
-    // 종이팩: 판 (0.8 mm) 여러 장이라 부품마다 껍질이면 속이 빈다 — 쥐는 힘에 패드가 판을 뚫고 안에 들어가 손가락이 안쪽 벽에 걸린 채
-    //   열어도 안 떨어졌다 (사용자 2026-12-14). 부품을 다 모아 속이 찬 볼록 껍질 하나로 (무게도 그 하나에)
-    if (category == Category::Paper) {
+    // 부품을 다 모아 속이 찬 볼록 껍질 하나로 (무게도 그 하나에):
+    //   종이팩은 판 (0.8 mm) 여러 장이라 부품마다 껍질이면 속이 빈다 — 쥐는 힘에 패드가 판을 뚫고 안에 들어가 손가락이 안쪽 벽에 걸린 채
+    //   열어도 안 떨어졌다 (사용자 2026-12-14). 캔 · PET 도 srf-simulator 물건의 뚜껑 판 · 따는 금 · 점자 같은 납작한 부품은 홀로 껍질이 되지 않는다 (qhull 실패)
+    {
       paper_all.insert(paper_all.end(), vertices.begin(), vertices.end());
       if (k + 1 < parts.size()) continue;
       vertices = paper_all;
