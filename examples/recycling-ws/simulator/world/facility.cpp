@@ -5,7 +5,7 @@
 #include <random>
 #include <vector>
 
-#include "srf_simulator/objects/acrylic_wall/acrylic_wall.hpp"
+#include "srf_simulator/objects/acrylic_wall/acrylic_maze.hpp"
 #include "srf_simulator/objects/solid/texture_path.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/render/textures.hpp"
@@ -117,50 +117,25 @@ void RecyclingWorld::build_facility() {
   add_box(0.0, hy / 2, 0.001, b, hy, 0.0008, tape);
   add_box(hx, hy / 2, 0.001, b, hy, 0.0008, tape);
 
-  // ---- 벽판 (충돌·라이다) ----
-  // 약간 파란 회색 아크릴 판: srf-simulator 아크릴 벽판 (AcrylicWall — 실물 사진 + 높은 광택) 의 모양을 그대로 그린다
-  const double t = L.wall_thickness;
+  // ---- 벽판 · 기둥 (충돌·라이다) ----
+  // srf-simulator 아크릴 미로: 약간 파란 회색 아크릴 판 (AcrylicWall) + 기둥 (판 둘 이상이 만나면 파란 연결 기둥, 하나만 닿는 끝은 알루미늄 프로파일)
+  std::vector<srf_simulator::MazeSegment> segments;
+  for (const auto& w : L.walls) segments.push_back({w.x0, w.y0, w.x1, w.y1});
+  srf_simulator::AcrylicMazeOptions maze_options;
+  maze_options.wall_height = wh;
+  maze_options.thickness = L.wall_thickness;
+  maze_options.pillar_size = L.pillar_size;
+  maze_options.max_panel = 10.0;  // 판은 레이아웃에 적힌 그대로
+  const auto maze = srf_simulator::build_acrylic_maze(segments, maze_options);
   std::vector<srf_simulator::RobotVisual> visuals;
-  std::vector<srf_simulator::render::Instance> panels;
-  for (const auto& w : L.walls) {
-    const double len = std::hypot(w.x1 - w.x0, w.y1 - w.y0);
-    const bool horizontal = std::abs(w.y1 - w.y0) < 1e-9;
-    const double cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2;
-    srf_simulator::AcrylicWall panel(len, wh, t);
-    panel.pose = {cx, cy, horizontal ? 0.0 : kPi / 2};
+  for (const auto& object : maze.objects) {
     visuals.clear();
-    panel.visuals(visuals);
-    panels.clear();
-    srf_simulator::render::add_visual_instances(visuals, -1, panels);
-    for (const auto& instance : panels) add_static(instance);
-    add_wall({cx, cy, (horizontal ? len : t) / 2, (horizontal ? t : len) / 2, wh});
+    object->visuals(visuals);
+    std::vector<srf_simulator::render::Instance> parts;
+    srf_simulator::render::add_visual_instances(visuals, -1, parts);
+    for (const auto& instance : parts) add_static(instance);
   }
-  // ---- 기둥 ----
-  //   벽판과 벽판을 잇는 곳: 파란 3D 프린트 연결 기둥 (나사 박힌 플라스틱).
-  //   벽 하나만 닿는 곳 (안쪽 칸막이 I1·I2 의 튀어나온 끝): 알루미늄 프로파일 (각 면 가운데 T 홈).
-  const Material connector = srf_simulator::render::solid({0.08F, 0.22F, 0.92F}, 0.35F, 60);
-  const Material aluminum = srf_simulator::render::solid({0.78F, 0.80F, 0.83F}, 0.7F, 90);
-  const Material slot = srf_simulator::render::solid({0.30F, 0.31F, 0.33F}, 0.2F, 20);
-  const auto walls_at = [&](double px, double py) {
-    int n = 0;
-    for (const auto& w : L.walls) {
-      n += (std::hypot(w.x0 - px, w.y0 - py) < 1e-6) + (std::hypot(w.x1 - px, w.y1 - py) < 1e-6);
-    }
-    return n;
-  };
-  const double ps = L.pillar_size, h = wh + 0.005;
-  for (const auto& [px, py] : L.pillars) {
-    if (walls_at(px, py) != 1) {
-      add_box(px, py, wh / 2, ps, ps, h, connector, true);
-      continue;
-    }
-    add_box(px, py, wh / 2, ps, ps, h, aluminum, true);
-    const double groove = ps * 0.2, inset = ps / 2 + 0.0005;  // 홈: 폭 = 한 변의 1/5, 면에서 살짝 밖에 어두운 띠로
-    add_box(px + inset, py, wh / 2, 0.001, groove, h, slot);
-    add_box(px - inset, py, wh / 2, 0.001, groove, h, slot);
-    add_box(px, py + inset, wh / 2, groove, 0.001, h, slot);
-    add_box(px, py - inset, wh / 2, groove, 0.001, h, slot);
-  }
+  for (const auto& wall : maze.walls) add_wall(wall);
 
   // ---- AprilTag (수거함 구역 표지) ----
   for (const auto& tag : L.tags) {

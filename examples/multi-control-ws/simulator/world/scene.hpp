@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "srf_engine/math.hpp"
+#include "srf_simulator/objects/acrylic_wall/acrylic_maze.hpp"
 #include "srf_engine/msgs.hpp"
 
 namespace scene {
@@ -52,6 +53,7 @@ struct World {
   bool room = true;  // false = town
   bool arena = false;  // 경기장 (lessons 20 · 21 의 arena_1216_final): 지도 PGM 의 벽 · 평평한 바닥 (room · town 의 굴곡 · 무늬를 쓰지 않는다)
   std::vector<Box> boxes;
+  std::vector<srf_simulator::MazeSegment> maze;  // 경기장: 아크릴 벽 중심선 (판 · 기둥은 srf-simulator build_acrylic_maze — boxes 는 그 충돌 상자)
   std::vector<Cylinder> cylinders;
   std::vector<Roof> roofs;
   std::vector<Balloon> balloons;
@@ -150,29 +152,45 @@ inline World make_arena() {
     if (col >= width || j >= height) return false;
     return 1.0 - pixels[static_cast<std::size_t>(height - 1 - j) * static_cast<std::size_t>(width) + static_cast<std::size_t>(col)] / 255.0 > kOccupied;
   };
-  std::map<std::pair<int, int>, int> active;  // 가로 구간 (시작 칸, 끝 칸) → 시작 줄
-  for (int j = 0; j <= height; ++j) {
-    std::set<std::pair<int, int>> spans;
-    int start = -1;
-    for (int col = 0; col <= width; ++col) {
-      const bool s = solid(col, j);
-      if (s && start < 0) start = col;
-      if (!s && start >= 0) spans.insert({start, col}), start = -1;
-    }
-    for (auto it = active.begin(); it != active.end();) {  // 이번 줄에 없는 구간: 사각형을 닫는다
-      if (spans.count(it->first) != 0) {
-        ++it;
-        continue;
+  // 지도의 벽 = 2 칸 (5 cm) 두께 선. 두 줄 (가로) · 두 열 (세로) 이 모두 찬 구간 (4 칸 이상) 이 벽 하나 — 중심선은 두 줄 사이
+  std::vector<srf_simulator::MazeSegment> horizontal, vertical;
+  const auto runs = [&](bool rows, int lines, int cells, std::vector<srf_simulator::MazeSegment>& out) {
+    for (int a = 0; a + 1 < lines; ++a) {
+      int start = -1;
+      for (int b = 0; b <= cells; ++b) {
+        const bool both = b < cells && (rows ? solid(b, a) && solid(b, a + 1) : solid(a, b) && solid(a + 1, b));
+        if (both && start < 0) start = b;
+        if (!both && start >= 0) {
+          if (b - start >= 4) {
+            const double c = (rows ? kOriginY : kOriginX) + (a + 1) * kStep, from = (rows ? kOriginX : kOriginY) + start * kStep, to = (rows ? kOriginX : kOriginY) + b * kStep;
+            out.push_back(rows ? srf_simulator::MazeSegment{from, c, to, c} : srf_simulator::MazeSegment{c, from, c, to});
+          }
+          start = -1;
+        }
       }
-      const double x0 = kOriginX + it->first.first * kStep, x1 = kOriginX + it->first.second * kStep;
-      const double y0 = kOriginY + it->second * kStep, y1 = kOriginY + j * kStep;
-      w.boxes.push_back({(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, kWall, Tex::Concrete});
-      it = active.erase(it);
     }
-    for (const auto& span : spans) active.emplace(span, j);
+  };
+  runs(true, height, width, horizontal);
+  runs(false, width, height, vertical);
+  // 끝을 만나는 벽의 중심선에 붙인다 (모서리 · T 자): 그림의 벽 끝은 상대 벽의 바깥 가장자리까지 그려져 있다. 붙을 곳이 없는 끝은 그대로 (자유 끝)
+  const auto snap = [&](double& end, double other, const std::vector<srf_simulator::MazeSegment>& cross, bool cross_vertical) {
+    for (const auto& c : cross) {
+      const double at = cross_vertical ? c.x0 : c.y0, lo = cross_vertical ? std::min(c.y0, c.y1) : std::min(c.x0, c.x1), hi = cross_vertical ? std::max(c.y0, c.y1) : std::max(c.x0, c.x1);
+      if (std::abs(end - at) <= 1.5 * kStep && other >= lo - kStep && other <= hi + kStep) end = at;
+    }
+  };
+  for (auto& h : horizontal) snap(h.x0, h.y0, vertical, true), snap(h.x1, h.y0, vertical, true);
+  for (auto& v : vertical) snap(v.y0, v.x0, horizontal, false), snap(v.y1, v.x0, horizontal, false);
+  w.maze = horizontal;
+  w.maze.insert(w.maze.end(), vertical.begin(), vertical.end());
+  srf_simulator::AcrylicMazeOptions maze_options;
+  maze_options.wall_height = kWall;
+  for (const auto& wall : srf_simulator::build_acrylic_maze(w.maze, maze_options).walls) {  // 판 · 기둥 충돌 상자 (축에 맞춘 것만 — 지도 벽은 가로 · 세로)
+    const bool turned = std::abs(std::sin(wall.yaw)) > 0.5;
+    w.boxes.push_back({wall.center_x, wall.center_y, turned ? wall.half_y : wall.half_x, turned ? wall.half_x : wall.half_y, wall.height, Tex::Concrete});
   }
   w.x0 = kOriginX - 0.3, w.x1 = kOriginX + width * kStep + 0.3, w.y0 = kOriginY - 0.3, w.y1 = kOriginY + height * kStep + 0.3;
-  w.top = kWall, w.ground_max = 0.0;
+  w.top = kWall + 0.005, w.ground_max = 0.0;
   w.ground_cell = 0.1, w.ground_pixel = 0.01, w.side_texel = 0.005, w.drone_altitude = 0.3, w.voxel = 0.02;
   return w;
 }

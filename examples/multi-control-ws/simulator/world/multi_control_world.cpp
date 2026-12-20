@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 
-#include "srf_simulator/objects/acrylic_wall/acrylic_wall.hpp"
+#include "srf_simulator/objects/acrylic_wall/acrylic_maze.hpp"
 #include "srf_simulator/objects/obstacle/obstacle.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 #include "world/scene.hpp"
@@ -17,10 +17,14 @@ MultiControlWorld::MultiControlWorld() : world_instances_(build_world_instances(
     srf_simulator::Wall wall{box.x, box.y, box.hx, box.hy, box.h};
     wall.lidar_visible = box.h > kLidar;
     add_wall(wall);
-    if (scene::world().arena) {  // 경기장 벽: 분리수거 미로와 같은 아크릴 벽판 (긴 쪽이 판의 길이)
-      const bool along_x = box.hx >= box.hy;
-      add(std::make_unique<srf_simulator::AcrylicWall>(2 * std::max(box.hx, box.hy), box.h, 2 * std::min(box.hx, box.hy)),
-          srf_engine::msgs::Pose2D{box.x, box.y, along_x ? 0.0 : 1.5707963267948966});
+  }
+  if (scene::world().arena) {  // 경기장 벽: 분리수거 미로와 같은 아크릴 판 + 기둥 (충돌 상자는 위 boxes 로 이미 넣었다 — 같은 모양)
+    srf_simulator::AcrylicMazeOptions maze_options;
+    maze_options.wall_height = scene::world().top - 0.005;
+    auto maze = srf_simulator::build_acrylic_maze(scene::world().maze, maze_options);
+    for (auto& object : maze.objects) {
+      const auto at = object->pose;
+      add(std::move(object), at);
     }
   }
   for (const auto& roof : scene::world().roofs) add_wall(srf_simulator::Wall{roof.x, roof.y, roof.hx, roof.hy, roof.base + roof.rise});  // 지붕: 마루 높이의 상자로 막는다 (넉넉하게)
