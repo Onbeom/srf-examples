@@ -1,9 +1,8 @@
 #pragma once
 
-// 프로젝트 3 폐쇄형 분리수거 미로 월드 (2.4 × 2.0 m, MuJoCo 물리).
-//   벽판·기둥·칸막이, 동쪽 벽 앞 캔·페트·종이 수거함 3개 (AprilTag), 길을 막는 골판지 상자.
-//   미션 물품(캔·페트·종이)은 미로 안 임의 위치·방향 (시드 재현).
-//   진실 판정: 물품마다 어디 있는지(작업 영역·들림·어느 수거함·바닥), 낙하 기록, 로봇 몸이 상자·벽에 닿은 감점.
+// 프로젝트 3 분리수거 미션 월드: 시설 (srf_simulator::worlds::RecyclingFacilityWorld — 미로 · 수거함 · 박스) 을 상속해 물품 (캔·페트·종이) 을 더한다.
+//   미션 물품은 미로 안 임의 위치·방향 (시드 재현).
+//   진실 판정: 물품마다 어디 있는지(작업 영역·들림·어느 수거함·바닥), 낙하 기록 (시설의 벽·박스 감점은 시설이 센다).
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -16,9 +15,7 @@
 #include <vector>
 
 #include "srf_simulator/render/scene_renderer.hpp"
-#include "srf_simulator/render/scene_source.hpp"
-#include "srf_simulator/objects/cardboard_box/cardboard_box.hpp"
-#include "srf_simulator/world.hpp"
+#include "srf_simulator/worlds/recycling_facility_world.hpp"
 
 namespace srf_recycling_ws::sim {
 
@@ -30,93 +27,6 @@ const char* category_name(Category category);  // "can" | "pet" | "paper" | "unk
 std::optional<Category> parse_category(const std::string& text);
 const char* scene_name(Scene scene);
 std::optional<Scene> parse_scene(const std::string& text);
-
-struct Rect {
-  double min_x = 0.0;
-  double min_y = 0.0;
-  double max_x = 0.0;
-  double max_y = 0.0;
-  [[nodiscard]] bool contains(double x, double y, double margin = 0.0) const {
-    return x >= min_x + margin && x <= max_x - margin && y >= min_y + margin && y <= max_y - margin;
-  }
-  [[nodiscard]] double center_x() const { return (min_x + max_x) / 2; }
-  [[nodiscard]] double center_y() const { return (min_y + max_y) / 2; }
-};
-
-struct BinSpec {
-  Category category = Category::Can;
-  double x = 0.0;  // 안쪽 중심
-  double y = 0.0;
-  double inner_x = 0.1888;  // 안쪽 깊이 (실측 바깥 195 mm − 벽 3.1 mm × 2)
-  double inner_y = 0.2388;  // 안쪽 폭 (실측 바깥 245 mm − 벽 3.1 mm × 2)
-  double height = 0.16;     // 실측 높이 160 mm
-  double wall = 0.0031;     // 실측 벽 두께 3.1 mm
-  srf_simulator::render::Color color{0.8F, 0.2F, 0.2F};
-  double lip = 0.025;       // 입구(앞) 턱 높이 25 mm
-  [[nodiscard]] Rect inner() const { return {x - inner_x / 2, y - inner_y / 2, x + inner_x / 2, y + inner_y / 2}; }
-};
-
-// 폐쇄형 분리수거 미로의 벽판 하나 (중심선 양 끝점, m).
-struct WallSeg {
-  double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
-};
-
-// 수거함에 붙이는 AprilTag (tag36h11). 텍스처는 simulator/assets/photos/apriltag-36h11/tag<id>.png
-struct TagSpec {
-  int id = 0;
-  double x = 0.0, y = 0.0, z = 0.0;
-  double yaw = 0.0;      // 태그가 바라보는 방향 (법선)
-  double size = 0.10;    // 흰 여백까지 한 변
-};
-
-// 미션 배치: 프로젝트 3 폐쇄형 분리수거 미로 (2.4 x 2.0 m, 원점은 테이프 외곽 왼쪽 아래).
-// 바깥 벽 12장 + 안쪽 칸막이 2장(I1·I2) + 기둥 14개. 출발 구역에서 +X 로 출발하고, 동쪽 벽 앞에 캔·페트·종이 수거함 3개.
-struct RecyclingLayout {
-  double hall_x = 2.4;
-  double hall_y = 2.0;
-  double wall_height = 0.30;   // 벽판 높이 (가정 — 실제 판 높이를 알면 바꾼다)
-  double wall_thickness = 0.012;
-  double pillar_size = 0.04;
-  Rect robot_cell{0.10, 0.10, 0.75, 0.90};  // 출발 구역 (연두색 바닥)
-  Rect work_area{0.12, 0.12, 2.05, 1.88};   // 분리수거 물품이 흩뿌려지는 미로 안쪽 (출발 구역·벽 주변은 place_items 가 뺀다)
-  srf_engine::msgs::Pose2D robot_start{0.55, 0.55, 0.0};
-  srf_engine::msgs::Pose2D work_approach{1.10, 0.55, 0.0};  // 물품 찾으러 가는 첫 자리. 출발 자리(robot_home 0.55,0.55)와 0.35 m 넘게 떨어져야 "근처 마커"가 둘로 헷갈리지 않는다
-  std::vector<WallSeg> walls{
-      {0.075, 0.05, 0.82, 0.05}, {0.82, 0.05, 1.575, 0.05}, {1.575, 0.05, 2.325, 0.05},      // 남 S1~S3
-      {0.075, 1.95, 0.82, 1.95}, {0.82, 1.95, 1.575, 1.95}, {1.575, 1.95, 2.325, 1.95},      // 북 N1~N3
-      {0.075, 0.05, 0.075, 0.80}, {0.075, 0.80, 0.075, 1.20}, {0.075, 1.20, 0.075, 1.95},    // 서 W1~W3
-      {2.325, 0.05, 2.325, 0.80}, {2.325, 0.80, 2.325, 1.20}, {2.325, 1.20, 2.325, 1.95},    // 동 E1~E3
-      {0.82, 1.95, 0.82, 1.55},                                                                 // 안쪽 I2 (북쪽에서 내려온다)
-      {1.575, 0.05, 1.575, 0.455},                                                              // 안쪽 I1 (남쪽에서 올라온다)
-  };
-  std::vector<std::pair<double, double>> pillars{
-      {0.075, 0.05}, {0.82, 0.05}, {1.575, 0.05}, {2.325, 0.05}, {0.075, 1.95}, {0.82, 1.95}, {1.575, 1.95}, {2.325, 1.95},
-      {0.075, 0.80}, {0.075, 1.20}, {2.325, 0.80}, {2.325, 1.20}, {0.82, 1.55}, {1.575, 0.455},
-  };
-  // 수거함: 동쪽 벽 앞 (E1 캔 · E2 페트 · E3 종이), 실측 바깥 깊이 195 x 폭 245 x 높이 160 mm, 벽 3.1 mm, 입구 턱 25 mm 의 흰 상자. 종류는 안쪽 뒷벽의 AprilTag 로 구분한다.
-  std::vector<BinSpec> bins{
-      {Category::Can, 2.20, 0.50, 0.1888, 0.2388, 0.16, 0.0031, {0.93F, 0.93F, 0.92F}},
-      {Category::Pet, 2.20, 1.00, 0.1888, 0.2388, 0.16, 0.0031, {0.93F, 0.93F, 0.92F}},
-      {Category::Paper, 2.20, 1.50, 0.1888, 0.2388, 0.16, 0.0031, {0.93F, 0.93F, 0.92F}},
-  };
-  // AprilTag (tag36h11): 수거함 안쪽 뒷벽(동쪽) 가운데 위쪽, 서쪽(수거함 입구 쪽)을 본다. ID 30 캔 · 31 페트병 · 32 종이팩
-  std::vector<TagSpec> tags{
-      {30, 2.2939, 0.50, 0.10, 3.14159265358979323846, 0.057},
-      {31, 2.2939, 1.00, 0.10, 3.14159265358979323846, 0.057},
-      {32, 2.2939, 1.50, 0.10, 3.14159265358979323846, 0.057},
-  };
-
-  // 점 (x,y) 에서 벽판·기둥·바깥 경계까지 가장 가까운 거리 (m). 물품·로봇을 놓을 자리 검사에 쓴다.
-  [[nodiscard]] double wall_clearance(double x, double y) const {
-    double best = std::min({x, y, hall_x - x, hall_y - y});
-    for (const auto& w : walls) {
-      const double dx = w.x1 - w.x0, dy = w.y1 - w.y0;
-      const double t = std::clamp(((x - w.x0) * dx + (y - w.y0) * dy) / (dx * dx + dy * dy), 0.0, 1.0);
-      best = std::min(best, std::hypot(x - (w.x0 + t * dx), y - (w.y0 + t * dy)));
-    }
-    return best;
-  }
-};
 
 struct SceneConfig {
   Scene scene = Scene::Normal;
@@ -202,35 +112,14 @@ class RecyclableItem final : public VisualObject {
 // 물품 모양을 만든다 (종류에 맞는 여러 변형 중 하나). items.cpp
 void build_item(RecyclableItem& item, std::mt19937& rng);
 
-class RecyclingWorld final : public srf_simulator::World, public srf_simulator::render::SceneSource {
+class RecyclingWorld final : public srf_simulator::worlds::RecyclingFacilityWorld {
  public:
-  explicit RecyclingWorld(RecyclingLayout layout = {});
+  explicit RecyclingWorld(srf_simulator::worlds::RecyclingFacilityLayout layout = {});
 
-  // 미션 물품·상자를 지우고 장면 설정대로 새로 놓는다 (시뮬레이션 스레드에서 부른다).
+  // 미션 물품을 지우고 장면 설정대로 새로 놓는다 (박스는 장면 설정의 수만큼 시설 쪽에서 다시 놓는다). 시뮬레이션 스레드에서 부른다.
   void randomize(const SceneConfig& config);
 
-  [[nodiscard]] const RecyclingLayout& layout() const { return layout_; }
-
-  // 박스: 20.5 x 20.5 cm, 두께 7 cm 골판지 상자를 세워 둔다. 물품처럼 아무 방향으로 놓이고, 밀면 밀리고 돈다 (분리수거 대상은 아니다).
-  static constexpr double kObstacleWidth = 0.205, kObstacleThickness = 0.07, kObstacleHeight = 0.205;
-  // 박스 = 월드 물체 srf_simulator::CardboardBox (다른 물건과 같은 Solid — 물리 몸 · 끌기 · 돌리기 · 그리기를 Solid 가 한다).
-  //   여기 Obstacle 은 그 자리를 읽기만 하는 요약 (도구 · 배치 검사 · 기록용, after_step 마다 다시 채운다)
-  struct Obstacle {
-    double x = 0.0, y = 0.0;
-    double yaw = 0.0;  // 넓은 면(20.5 cm)이 향하는 방향 (rad). 다른 물품처럼 아무 각도로 돈다
-    [[nodiscard]] static constexpr double half_w() { return kObstacleWidth / 2; }
-    [[nodiscard]] static constexpr double half_t() { return kObstacleThickness / 2; }
-    // 점 (px, py) 에서 상자 바깥면까지 거리 (안쪽이면 0)
-    [[nodiscard]] double distance(double px, double py) const {
-      const double c = std::cos(yaw), s = std::sin(yaw);
-      const double lx = c * (px - x) + s * (py - y), ly = -s * (px - x) + c * (py - y);
-      return std::hypot(std::max(std::abs(lx) - half_w(), 0.0), std::max(std::abs(ly) - half_t(), 0.0));
-    }
-  };
-  [[nodiscard]] const std::vector<Obstacle>& obstacles() const { return obstacle_view_; }
-  static constexpr int kObstacleIdBase = 10000;  // 렌더 물체 번호: 물품은 1.., 박스는 10000 + 순번 (학습 데이터가 정답 상자를 뽑는다)
-  void add_obstacle_instances(std::vector<srf_simulator::render::Instance>& out) const;  // 골판지 상자 (물품과 따로 그려 가려짐 계산에 쓴다)
-  // 사람이 손으로 장면을 고친다 (viz 에서 Ctrl+드래그 · 시뮬레이션 스레드에서 부른다). 로봇이 들고 있는 물품은 안 건드린다.
+  // 사람이 손으로 물품을 고친다 (viz 에서 Ctrl+드래그 · 시뮬레이션 스레드에서 부른다). 로봇이 들고 있는 물품은 안 건드린다.
   bool move_item(int id, double x, double y);
   bool remove_item(int id);
   int add_item(Category category, double x, double y);  // 새 물품 번호, 못 놓으면 0
@@ -238,23 +127,14 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
   bool lift_item(int id, double z, bool hold);
   bool rotate_item(int id, double yaw);
   bool tip_item(int id, bool lying);  // 눕히기 / 세우기 (눕는 물품만: 원기둥·우유팩). 바닥에 닿는 크기가 바뀐다
-  bool rotate_obstacle(int index, double yaw);
-  bool move_obstacle(int index, double x, double y);
-  bool lift_obstacle(int index, double z);         // 들어 올린 높이에 놓는다 (놓으면 물리로 떨어진다)
-  bool tip_obstacle(int index, bool lying);        // 넓은 면이 바닥에 닿게 눕히기 / 세우기
-  [[nodiscard]] int obstacle_collisions() const { return obstacle_collisions_; }
-  [[nodiscard]] int wall_collisions() const { return wall_collisions_; }
-  bool remove_obstacle(int index);
-  bool add_obstacle(double x, double y, double yaw = 0.0);
+
   [[nodiscard]] const SceneConfig& scene() const { return scene_; }
   [[nodiscard]] std::vector<const RecyclableItem*> items() const;
-  [[nodiscard]] const BinSpec* bin_containing(const RecyclableItem& item) const;
+  [[nodiscard]] const srf_simulator::worlds::BinSpec* bin_containing(const RecyclableItem& item) const;
   [[nodiscard]] std::string truth_json(double time) const;
-  // 렌더링용: 미로·수거함·상자·물품 (로봇 제외).
+  // 렌더링용: 미로·수거함·상자 (시설) 다음에 물품. opaque = 진실 뷰
   void add_render_instances(std::vector<srf_simulator::render::Instance>& out, bool opaque = false) const override;
 
-  // 시뮬레이터 진실 지도 (벽·설비를 resolution 칸으로) — SLAM 대신 연습용. 실물은 SLAM으로 만든다.
-  [[nodiscard]] srf_engine::msgs::OccupancyGrid truth_map(double resolution = 0.05) const;
   // 미션 배치에서 만든 마커·구역 (작업 영역·수거함·태그·접근 자세·감속 구역) — 학습 데이터 라벨에 쓴다 (지도 마커는 artifacts/srf_recycling_ws/maps)
   [[nodiscard]] srf_engine::msgs::MapMarkers default_markers() const;
 
@@ -266,39 +146,18 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
     bool full = false;
   };
   [[nodiscard]] std::vector<BinStatus> bin_status() const;
-  // 시설 만들기에서 쓴다 (facility.cpp)
-  void add_static(const srf_simulator::render::Instance& instance) { static_instances_.push_back(instance); }
-  void add_box(double cx, double cy, double cz, double sx, double sy, double sz, const srf_simulator::render::Material& material,
-               bool collide = false);
 
  private:
-  void build_facility();                                                // facility.cpp
-  void place_obstacles(const SceneConfig& config, std::mt19937& rng);
-  [[nodiscard]] bool clear_of_robot(double x, double y, double r) const;  // 지금 로봇 자리에서 r 밖  // recycling_world.cpp
-  srf_simulator::CardboardBox* add_box(unsigned seed, double x, double y, double yaw);  // 월드에 박스 물체를 더한다
-  void remove_box(std::size_t index);                                                   // 박스 물체와 그 물리 몸을 지운다
-  void refresh_obstacle_view();                                                         // obstacle_view_ = 박스들의 지금 자리
-  void after_step() override;     // 물리 뒤: 박스 자리를 받아 오고, 로봇 몸이 박스·벽에 새로 닿으면 감점
+  void place_items(const std::vector<Category>& list, std::mt19937& rng);
+  [[nodiscard]] int count_in(const srf_simulator::worlds::BinSpec& bin) const;
+  RecyclableItem* find_item(int id);
   void forget_item_body(const RecyclableItem& item);  // 물품을 지우기 전에 물리 몸도 지운다
   void place_item_body(RecyclableItem& item);          // 필드대로 몸을 놓는다 (속도 0)
-  RecyclableItem* find_item(int id);
-  void place_items(const std::vector<Category>& list, std::mt19937& rng);
-  [[nodiscard]] int count_in(const BinSpec& bin) const;
 
   int next_item_id_ = 1;
-  RecyclingLayout layout_;
+  int next_item_body_ = 0;  // 물품 물리 몸 이름 번호
   SceneConfig scene_;
-  std::vector<srf_simulator::render::Instance> static_instances_;
-  std::vector<srf_simulator::CardboardBox*> obstacles_;  // 월드의 박스 물체 (월드가 가진다) — randomize 가 seed 마다 다시 놓는다
-  std::vector<Obstacle> obstacle_view_;
-  std::set<std::string> box_touch_;  // 로봇이 닿은 것 중 박스 몸 이름
-  std::map<std::string, std::string> touch_link_;  // 닿은 대상 → 닿은 로봇 링크 (진단 로그)
-  std::map<std::string, double> last_touch_;  // 로봇 몸이 박스·벽에 마지막으로 닿은 시각 (새로 닿을 때만 센다)
-  int obstacle_collisions_ = 0;          // 로봇 몸이 박스에 부딪힌 횟수 (감점)
-  int wall_collisions_ = 0;              // 로봇 몸이 벽·기둥·회수통에 부딪힌 횟수 (감점)
-  int next_box_serial_ = 0;
-  std::set<int> manual_hold_;            // 사람이 Shift+끌기로 띄워 둔 물품 (로봇이 든 것과 구분한다)
-  std::size_t fixed_wall_count_ = 0;     // 고정 벽(미로·수거함) 수: 그 뒤는 장애물
+  std::set<int> manual_hold_;  // 사람이 Shift+끌기로 띄워 둔 물품 (로봇이 든 것과 구분한다)
 };
 
 }  // namespace srf_recycling_ws::sim
