@@ -29,14 +29,21 @@ std::vector<std::uint8_t> read_file(const std::string& path) {
   return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
 
-// 로봇마다의 markers.yaml: 출발점 = start 마커 (map_catalog 가 불러온 뒤 initialpose 로 알린다)
-std::string start_markers(const fleet::Vertex& home, double yaw) {
+// 로봇마다의 markers.yaml: 출발점 = start 마커 (map_catalog 가 불러온 뒤 initialpose 로 알린다) + 목적지 G1 ~ G4 (그래프의 goal 정점 — 레슨 경기장의 G 표지)
+//   목적지는 어느 로봇이든 갈 수 있어 모든 로봇 지도에 같은 넷을 찍는다
+std::string robot_markers(const fleet::Vertex& home, double yaw, const std::vector<fleet::Vertex>& vertices) {
   std::ostringstream out;
-  out << "# srf map markers (map_marker) — viz 중앙 서버 (dispatcher) 가 이 로봇의 출발점으로 만들었다\n"
+  out << "# srf map markers (map_marker) — viz 중앙 서버 (dispatcher) 가 이 로봇의 출발점 · 목적지로 만들었다\n"
       << "markers:\n  - name: " << home.name << "\n    kind: home\n    frame_id: map\n"
       << "    position: [" << home.x << ", " << home.y << ", 0]\n"
       << "    orientation: [0, 0, " << std::sin(yaw / 2.0) << ", " << std::cos(yaw / 2.0) << "]\n"
       << "    properties: {role: start}\n";
+  for (const auto& vertex : vertices) {
+    if (vertex.name.rfind("goal", 0) != 0) continue;
+    out << "  - name: G" << vertex.name.substr(4) << "\n    kind: goal\n    frame_id: map\n"
+        << "    position: [" << vertex.x << ", " << vertex.y << ", 0]\n    orientation: [0, 0, 0, 1]\n"
+        << "    properties: {vertex: " << vertex.name << "}\n";
+  }
   return out.str();
 }
 }  // namespace
@@ -119,7 +126,7 @@ void DispatcherNode::setup(Robot& robot) {
     }
   };
   for (const char* file : {"map.yaml", "map.pgm", "map.id"}) put(file, read_file(folder + "/" + file));
-  const std::string markers = start_markers(graph.vertices()[static_cast<std::size_t>(home)], robot.spec.yaw);
+  const std::string markers = robot_markers(graph.vertices()[static_cast<std::size_t>(home)], robot.spec.yaw, graph.vertices());
   put("markers.yaml", std::vector<std::uint8_t>(markers.begin(), markers.end()));
   srf_map::LoadMapRequest load;
   load.map_url = mission_.map;  // 지도 · localization · start 마커 → initialpose
