@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "engine/engine.hpp"
+#include "srf_simulator/robots/robot_descriptions.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
 #include "srf_engine/context.hpp"
@@ -32,6 +33,7 @@ struct SimRobot {
   points_map_surface::EngineOptions engine;                  // 이 로봇의 engine 설정 (모델 · 바퀴 · cartographer 입력). 지도 폴더 · 카메라 화각은 main 이 채운다
   // 관절값 (URDF 의 관절 이름 → 값): 로봇을 그릴 때 (render::RobotMesh) 쓴다 — 카메라 자리도 URDF 에서 나온다 (camera_rgb_optical_frame)
   std::function<std::map<std::string, double>()> joints;
+  std::string camera_link = "camera_rgb_optical_frame";  // URDF 의 카메라 광학 프레임 (팔 달린 로봇 = 그리퍼 위 카메라)
   bool lidar3d = false;    // lidar_link (몸 위 7 cm) 에서 3D 라이다 → lidar/points
   bool holonomic = false;  // 옆걸음 · 오르내림도 된다 (조종 단추 · 키가 늘어난다)
   std::string camera_title;
@@ -51,12 +53,10 @@ SimRobot make_turtlebot_manipulator(const RobotArgs& a);  // 2D 라이다 + 팔,
 SimRobot make_drone(const RobotArgs& a, bool lidar3d);    // 카메라 (30° 아래) [+ 3D 라이다]
 
 // srf-simulator/data 의 URDF 본문 (xacro 의 이름 앞머리는 비운다)
-inline std::string read_urdf(const std::string& name) {
-  std::ifstream file(std::string(SRF_SIMULATOR_DATA) + "/" + name);
+// 이 앱의 몸 설명 (engine/description/points_map_surface_description — srf-simulator 가 주는 로봇 URDF 를 복사해 고친 것)
+inline std::string read_app_urdf(const std::string& relative) {
+  std::ifstream file(std::string(POINTS_MAP_SURFACE_DESCRIPTION_DIR) + "/points_map_surface_description/" + relative);
   std::stringstream text;
   text << file.rdbuf();
-  std::string urdf = text.str();
-  const std::string prefix = "$" "{namespace}";
-  for (std::size_t at; (at = urdf.find(prefix)) != std::string::npos;) urdf.erase(at, prefix.size());
-  return urdf;
+  return text.str();
 }

@@ -368,7 +368,7 @@ engine/
 ├── main.cpp                 real-robot binary entry → run_engine(…, "full")
 ├── run.cpp · run.hpp        arguments · env vars → Context · devices · Engine (real robot)
 ├── engine.cpp · engine.hpp  Engine: options → node assembly · start / stop
-├── description/             URDF · SRDF · meshes (turtlebot3_manipulation_description)
+├── description/             URDF · SRDF · meshes (srf_recycling_ws_description)
 └── nodes/
     ├── status/              robot_status
     ├── model_config.hpp     read · write artifacts/srf_recycling_ws/configs/ml/model.json

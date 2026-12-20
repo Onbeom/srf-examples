@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "engine/engine.hpp"
+#include "srf_simulator/robots/robot_descriptions.hpp"
 #include "lds03_srf/sim/simulated_lds.hpp"
 #include "opencr_srf/sim/simulated_opencr.hpp"
 #include "srf_engine/context.hpp"
@@ -51,12 +52,10 @@ SimRobot make_turtlebot_manipulator(const RobotArgs& a);  // 2D 라이다 + 팔,
 SimRobot make_drone(const RobotArgs& a, bool lidar3d);    // 카메라 (30° 아래) [+ 3D 라이다]
 
 // srf-simulator/data 의 URDF 본문 (xacro 의 이름 앞머리는 비운다)
-inline std::string read_urdf(const std::string& name) {
-  std::ifstream file(std::string(SRF_SIMULATOR_DATA) + "/" + name);
+// 이 앱의 몸 설명 (engine/description/multi_control_description — srf-simulator 가 주는 로봇 URDF 를 복사해 고친 것)
+inline std::string read_app_urdf(const std::string& relative) {
+  std::ifstream file(std::string(MULTI_CONTROL_DESCRIPTION_DIR) + "/multi_control_description/" + relative);
   std::stringstream text;
   text << file.rdbuf();
-  std::string urdf = text.str();
-  const std::string prefix = "$" "{namespace}";
-  for (std::size_t at; (at = urdf.find(prefix)) != std::string::npos;) urdf.erase(at, prefix.size());
-  return urdf;
+  return text.str();
 }

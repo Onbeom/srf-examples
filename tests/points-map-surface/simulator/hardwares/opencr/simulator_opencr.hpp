@@ -1,6 +1,6 @@
 #pragma once
 
-// 시뮬레이터 로봇 (srf_simulator::TurtleBot, 팔이 있으면 TurtleBotManipulator) 을 OpenCR 실기 장치처럼 보이게 하는 어댑터 (recycling-ws 의 SimulatorOpenCr 자리).
+// 시뮬레이터 로봇 (srf_simulator::robotis::TurtleBot3WafflePi, 팔이 있으면 TurtleBotManipulator) 을 OpenCR 실기 장치처럼 보이게 하는 어댑터 (recycling-ws 의 SimulatorOpenCr 자리).
 // 바퀴 미끄러짐 · 엔코더 · IMU 잡음은 로봇 모델이 만든다 — 여기는 실기 OpenCR 처럼 값만 전달한다.
 #include <algorithm>
 #include <array>
@@ -13,12 +13,12 @@
 #include <string>
 
 #include "opencr_srf/opencr_device.hpp"
-#include "srf_simulator/robots/turtlebot/turtlebot.hpp"
-#include "srf_simulator/robots/turtlebot_manipulator/turtlebot_manipulator.hpp"
+#include "srf_simulator/robots/robotis/turtlebot3_waffle_pi/turtlebot3_waffle_pi.hpp"
+#include "srf_simulator/robots/robotis/turtlebot3_manipulation/turtlebot3_manipulation.hpp"
 
 class SimulatorOpenCr final : public opencr_srf::OpenCrDevice {
  public:
-  explicit SimulatorOpenCr(srf_simulator::TurtleBot& robot, srf_simulator::TurtleBotManipulator* arm = nullptr) : robot_(robot), arm_(arm) {
+  explicit SimulatorOpenCr(srf_simulator::robotis::TurtleBot3WafflePi& robot, srf_simulator::robotis::TurtleBot3Manipulation* arm = nullptr) : robot_(robot), arm_(arm) {
     robot_.set_imu_callback([this](const srf_engine::msgs::Imu& imu) {
       std::lock_guard<std::mutex> lock(imu_mutex_);
       imu_ = imu;
@@ -48,7 +48,8 @@ class SimulatorOpenCr final : public opencr_srf::OpenCrDevice {
   [[nodiscard]] opencr_srf::ArmStatus arm_status() const override {
     opencr_srf::ArmStatus status;
     if (arm_ == nullptr) return status;  // 팔 없음
-    status.position = arm_->arm_positions();
+    const auto measured = arm_->arm_state().position;  // 잰 관절 넷 + 그리퍼
+    for (std::size_t i = 0; i < status.position.size() && i < measured.size(); ++i) status.position[i] = measured[i];
     status.temperature.fill(30.0);
     status.error.fill(0);
     status.present = true;
@@ -76,8 +77,8 @@ class SimulatorOpenCr final : public opencr_srf::OpenCrDevice {
   [[nodiscard]] const std::string& port() const override { return port_; }
 
  private:
-  srf_simulator::TurtleBot& robot_;
-  srf_simulator::TurtleBotManipulator* arm_;
+  srf_simulator::robotis::TurtleBot3WafflePi& robot_;
+  srf_simulator::robotis::TurtleBot3Manipulation* arm_;
   std::atomic<bool> connected_{true};
   std::string port_ = "sim";
   std::chrono::steady_clock::time_point started_{std::chrono::steady_clock::now()};

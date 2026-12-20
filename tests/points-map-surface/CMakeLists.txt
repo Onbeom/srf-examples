@@ -31,10 +31,9 @@ add_executable(points_map_surface_simulator simulator/main.cpp
   simulator/hardwares/realsense/simulator_realsense.cpp
   simulator/view/scene_view.cpp simulator/view/gpu_scene_view.cpp)
 target_include_directories(points_map_surface_simulator PRIVATE simulator)
-target_link_libraries(points_map_surface_simulator PRIVATE points_map_surface_engine srf_simulator::assets srf_tf::srf_tf Qt6::Widgets
+target_link_libraries(points_map_surface_simulator PRIVATE points_map_surface_engine srf_simulator::assets srf_simulator::robots srf_tf::srf_tf Qt6::Widgets
   opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
-target_compile_definitions(points_map_surface_simulator PRIVATE SRF_SIMULATOR_DATA="${_libs}/srf-simulator/data"
-  POINTS_MAP_SURFACE_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
+target_compile_definitions(points_map_surface_simulator PRIVATE POINTS_MAP_SURFACE_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
   POINTS_MAP_SURFACE_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps")
 target_compile_options(points_map_surface_simulator PRIVATE -Wall -Wextra -Wpedantic)
 if(TARGET Qt6::OpenGLWidgets)  # 진실 화면을 GPU (OpenGL) 로 — 없으면 CPU 렌더러만

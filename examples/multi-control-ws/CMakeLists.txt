@@ -56,11 +56,10 @@ add_executable(multi_control_simulator simulator/main.cpp
   simulator/world/scene_world.cpp simulator/world/multi_control_world.cpp
   simulator/robots/turtlebot.cpp simulator/robots/turtlebot_manipulator.cpp simulator/robots/drone.cpp)
 target_include_directories(multi_control_simulator PRIVATE simulator)
-target_link_libraries(multi_control_simulator PRIVATE multi_control_engine srf_simulator::assets srf_simulator::scene srf_tf::srf_tf Qt6::Widgets
+target_link_libraries(multi_control_simulator PRIVATE multi_control_engine srf_simulator::assets srf_simulator::robots srf_simulator::scene srf_tf::srf_tf Qt6::Widgets
   opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
   opencr_srf::sim lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt)
-target_compile_definitions(multi_control_simulator PRIVATE SRF_SIMULATOR_DATA="${_libs}/srf-simulator/data"
-  MULTI_CONTROL_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
+target_compile_definitions(multi_control_simulator PRIVATE MULTI_CONTROL_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
   MULTI_CONTROL_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/artifacts"
   MULTI_CONTROL_ARENA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/world/arena")
 target_compile_options(multi_control_simulator PRIVATE -Wall -Wextra -Wpedantic)

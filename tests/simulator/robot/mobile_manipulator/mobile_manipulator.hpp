@@ -8,8 +8,9 @@
 #include <string>
 #include <vector>
 
-#include "robot/mobile_manipulator/robot_builder.hpp"
-#include "robot/mobile_manipulator/ur_arm.hpp"
+#include "robot/mobile_manipulator/arm_tool.hpp"
+#include "srf_simulator/robots/robot_builder.hpp"
+#include "srf_simulator/robots/universal_robots/ur_arm.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_simulator/physics.hpp"
 #include "srf_simulator/mounts/camera_mount.hpp"
@@ -17,8 +18,8 @@
 
 namespace scenario {
 
-// 바퀴 달린 이동 매니퓰레이터 (3D 물리 MuJoCo): 차동 구동 바닥 (구동 바퀴 둘 + 보조 바퀴 둘) 위에 기둥.
-//   기둥 위 = 큰 팔 (UR5e, 6축) · 기둥 양옆 받침 = 작은 팔 둘 (UR3e, 6축씩). 팔 셋 끝마다 2손가락 그리퍼, 그리퍼 위 브래킷에 깊이 카메라
+// 바퀴 달린 이동 매니퓰레이터 (3D 물리 MuJoCo): 차동 구동 바닥 (구동 바퀴 둘 + 보조 바퀴 둘) 위에 기둥 — srf-simulator 가 주는 UR 팔의 조합.
+//   기둥 위 = 큰 팔 (UR5e, 6축) · 기둥 양옆 받침 = 작은 팔 둘 (UR3e, 6축씩) (srf_simulator::universal_robots). 팔 셋 끝마다 2손가락 그리퍼, 그리퍼 위 브래킷에 깊이 카메라
 //   (큰 팔 = 컬러 + 깊이, 작은 팔 = 깊이). 카메라는 손가락이 화면에 안 들어오게 바깥으로 기울어 있다 (ur_arm.hpp).
 //   관절 이름: 팔 접두사 (arm_ · left_ · right_) + shoulder_pan · shoulder_lift · elbow · wrist_1 · wrist_2 · wrist_3, 그리퍼 = 접두사 + gripper
 //   (손가락이 벌어진 거리 m, 0 = 닫힘). IMU 하나 = 바닥 가운데. World::enable_physics() 를 먼저 켜야 한다.
@@ -95,10 +96,10 @@ class MobileManipulator : public srf_simulator::SimulatorRobot {
   bool attached_ = false;
   srf_engine::msgs::Twist command_;
   std::array<double, 2> wheel_target_{};  // 왼쪽 · 오른쪽 바퀴 각속도 (rad/s)
-  std::array<UrArm, 3> arms_;
+  std::array<ArmTool, 3> arms_;  // 팔마다의 도구 (그리퍼 · 카메라) 이름
   mutable std::mutex mutex_;  // 아래 값들: tick (시뮬레이션 스레드) 이 쓰고 화면 · 읽는 쪽이 읽는다
   std::map<std::string, double> target_;
-  std::vector<GeomVisual> geoms_;
+  std::vector<srf_simulator::GeomVisual> geoms_;
   std::vector<srf_simulator::RobotVisual> visuals_;
   std::map<std::string, double> joints_;
   std::map<std::string, double> all_joints_;  // 몸의 모든 hinge · slide 관절

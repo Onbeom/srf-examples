@@ -53,7 +53,7 @@
 #include "srf_simulator/scene/scene_view.hpp"
 
 #ifndef SRF_RECYCLING_WS_URDF_PATH
-#define SRF_RECYCLING_WS_URDF_PATH "engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
+#define SRF_RECYCLING_WS_URDF_PATH "engine/description/srf_recycling_ws_description/urdf/turtlebot3_manipulation.urdf"
 #endif
 #ifndef SRF_RECYCLING_WS_ARTIFACTS_DIR
 #define SRF_RECYCLING_WS_ARTIFACTS_DIR "artifacts"

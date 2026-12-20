@@ -7,7 +7,7 @@
 #include <string>
 
 #include "robot/mobile_manipulator/mobile_manipulator.hpp"
-#include "robot/mobile_manipulator/urdf_export.hpp"
+#include "srf_simulator/robots/urdf_export.hpp"
 #include "srf_simulator/world.hpp"
 
 int main(int argc, char** argv) {
@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
   world.enable_physics();
   world.add(std::make_unique<scenario::MobileManipulator>(), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0});
   world.step(0.002);  // 첫 tick 에 몸을 MuJoCo 에 붙인다
-  const std::string urdf = scenario::export_urdf(world.physics()->model(), "mm_base", "mobile_manipulator");
+  const std::string urdf = srf_simulator::export_urdf(world.physics()->model(), "mm_base", "mobile_manipulator");
   if (urdf.empty()) {
     std::fprintf(stderr, "몸을 찾지 못했다 (mm_base)\n");
     return 1;

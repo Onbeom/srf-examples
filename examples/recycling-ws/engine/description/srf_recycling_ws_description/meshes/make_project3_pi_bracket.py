@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """프로젝트 3: 순정 Waffle Pi 카메라 브라켓을 뒤집어 3층 윗면에 단 모양의 메시를 만든다.
 
-입력  turtlebot3_waffle_pi/base.stl        (순정: 브라켓이 3층 아래에 발을 두고 판이 위로 솟아 있다)
+입력  srf-simulator robotis/turtlebot3_description/meshes/bases/waffle_pi_base.stl        (순정: 브라켓이 3층 아래에 발을 두고 판이 위로 솟아 있다)
 출력  turtlebot3_waffle_pi/base_project3.stl   브라켓·카메라·나사를 뺀 차체
       mount/project3_pi_bracket.stl            뒤집은 브라켓 + 카메라 (base 와 같은 좌표계)
 
@@ -22,7 +22,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / "turtlebot3_waffle_pi" / "base.stl"
+SRC = HERE.parents[5] / "libs/srf-simulator/data/robots/robotis/turtlebot3_description/meshes/bases/waffle_pi_base.stl"  # 순정 Waffle Pi 차체 (srf-simulator)
 OUT_BASE = HERE / "turtlebot3_waffle_pi" / "base_project3.stl"
 OUT_BRACKET = HERE / "mount" / "project3_pi_bracket.stl"
 X_OFFSET = -64.0  # URDF base_link visual 의 x 오프셋 (mm). 메시 좌표 -> base_link 좌표 (구분용, 변환은 메시 좌표에서 한다)

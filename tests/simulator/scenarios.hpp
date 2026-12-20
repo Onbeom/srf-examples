@@ -14,7 +14,7 @@
 #include "srf_engine/msgs.hpp"
 #include "srf_simulator/robots/drone/drone.hpp"
 #include "robot/mobile_manipulator/mobile_manipulator.hpp"
-#include "srf_simulator/robots/turtlebot/turtlebot.hpp"
+#include "srf_simulator/robots/robotis/turtlebot3_waffle_pi/turtlebot3_waffle_pi.hpp"
 #include "srf_simulator/world.hpp"
 #include "worlds/coworking_world.hpp"
 #include "worlds/office_world.hpp"
@@ -67,9 +67,9 @@ inline std::vector<Scenario> all() {
       "turtlebot_wall", "터틀봇: 0.2 m/s 로 곧장 — 벽에 막혀 서고 (뚫지 않는다) 옆으로 새지 않는다", 8.0,
       [](World& world) -> SimulatorRobot* {
         world.add_wall({1.2, 0.0, 0.05, 1.0, 0.5});
-        return static_cast<SimulatorRobot*>(world.add(std::make_unique<TurtleBot>(), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0}));
+        return static_cast<SimulatorRobot*>(world.add(std::make_unique<robotis::TurtleBot3WafflePi>(), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0}));
       },
-      [](SimulatorRobot& robot, double) { static_cast<TurtleBot&>(robot).set_command({{0.2, 0.0, 0.0}, {0.0, 0.0, 0.0}}); },
+      [](SimulatorRobot& robot, double) { static_cast<robotis::TurtleBot3WafflePi&>(robot).set_command({{0.2, 0.0, 0.0}, {0.0, 0.0, 0.0}}); },
       [](SimulatorRobot& robot) {
         if (robot.pose.x < 0.6) return std::string("움직이지 않았다: x = ") + std::to_string(robot.pose.x);
         if (robot.pose.x > 1.15) return std::string("벽을 뚫었다: x = ") + std::to_string(robot.pose.x);

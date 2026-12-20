@@ -10,6 +10,9 @@
 namespace scenario {
 
 using namespace srf_simulator;
+using srf_simulator::universal_robots::build_ur_arm;
+using srf_simulator::universal_robots::ur_joint_range;
+using srf_simulator::universal_robots::UrArmSpec;
 
 namespace {
 
@@ -36,6 +39,10 @@ const UrArmSpec& spec_for(std::size_t arm) {
   static const UrArmSpec big = UrArmSpec::ur5e(), small = UrArmSpec::ur3e();
   return arm == 0 ? big : small;
 }
+const ArmToolSpec& tool_for(std::size_t arm) {
+  static const ArmToolSpec big = ArmToolSpec::robotiq_2f85_d435(), small = ArmToolSpec::small_d405();
+  return arm == 0 ? big : small;
+}
 
 // 이름 → (한계, 처음 값)
 struct Range {
@@ -51,7 +58,7 @@ const std::map<std::string, Range>& ranges() {
         r.stand = arm == 0 ? kMainStand[j] : arm == 1 ? kLeftStand[j] : kRightStand[j];
         out[std::string(kPrefixes[arm]) + kUrJoints[j]] = r;
       }
-      out[std::string(kPrefixes[arm]) + "gripper"] = {0.0, spec_for(arm).finger_stroke, spec_for(arm).finger_stroke * 0.6};
+      out[std::string(kPrefixes[arm]) + "gripper"] = {0.0, tool_for(arm).finger_stroke, tool_for(arm).finger_stroke * 0.6};
     }
     return out;
   }();
@@ -85,7 +92,7 @@ MobileManipulator::JointLimit MobileManipulator::joint_limit(const std::string& 
 }
 
 std::string MobileManipulator::arm_prefix(Camera arm) { return kPrefixes[static_cast<std::size_t>(arm)]; }
-double MobileManipulator::camera_vertical_fov_deg(Camera camera) { return spec_for(static_cast<std::size_t>(camera)).camera_vertical_fov_deg; }
+double MobileManipulator::camera_vertical_fov_deg(Camera camera) { return tool_for(static_cast<std::size_t>(camera)).camera_vertical_fov_deg; }
 
 MobileManipulator::MobileManipulator() {
   radius = 0.35;
@@ -131,9 +138,11 @@ void MobileManipulator::attach_physics(Physics& physics) {
   }
 
   // 팔 셋: 큰 팔 (UR5e) = 기둥 위, 작은 팔 (UR3e) = 양옆 받침 위
-  arms_[0] = build_ur_arm(b, base, kPrefixes[0], spec_for(0), {0, 0, kMastHeight});
-  arms_[1] = build_ur_arm(b, base, kPrefixes[1], spec_for(1), {0.0, 0.17, kSideMount});
-  arms_[2] = build_ur_arm(b, base, kPrefixes[2], spec_for(2), {0.0, -0.17, kSideMount});
+  const Vec3 mounts[3] = {{0, 0, kMastHeight}, {0.0, 0.17, kSideMount}, {0.0, -0.17, kSideMount}};
+  for (std::size_t i = 0; i < 3; ++i) {  // UR 팔 (srf-simulator) + 이 로봇의 도구 (그리퍼 · 카메라) 를 플랜지에
+    const auto arm = build_ur_arm(b, base, kPrefixes[i], spec_for(i), mounts[i]);
+    arms_[i] = build_arm_tool(b, arm.flange, kPrefixes[i], tool_for(i), spec_for(i).scale());
+  }
 
   physics.changed();
   std::string error;

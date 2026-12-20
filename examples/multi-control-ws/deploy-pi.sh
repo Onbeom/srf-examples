@@ -22,7 +22,7 @@ export SRF_VIZ_SERVER="${SRF_VIZ_SERVER:-@VIZ_SERVER@}"  # PC 의 viz-web (./run
 export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"  # librealsense2 (시스템에 없는 로봇도 뜬다)
 export SRF_RECYCLING_WS_ARTIFACTS_DIR="$PWD/artifacts"  # App 파일 뿌리 — 엔진은 artifacts/<App 이름 = 로봇 이름>/ (maps · configs · schedule) 를 쓴다
 if [ -d artifacts/maps ] && [ ! -e "artifacts/$SRF_ROBOT_NAME/maps" ]; then mkdir -p "artifacts/$SRF_ROBOT_NAME" && mv artifacts/maps "artifacts/$SRF_ROBOT_NAME/maps"; fi  # 예전 자리의 지도를 App 폴더로 (한 번)
-exec ./build/srf_recycling_ws_real --urdf "$PWD/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf" "$@"
+exec ./build/srf_recycling_ws_real --urdf "$PWD/engine/description/srf_recycling_ws_description/urdf/turtlebot3_manipulation.urdf" "$@"
 EOF
 for host in "$@"; do
   dst='~/multi-control-ws'

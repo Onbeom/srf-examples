@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
   const std::unique_ptr<lds03_srf::LdsDevice> unused_lidar = kind == "turtlebot-camera" ? std::move(sim_robot.lidar) : nullptr;
   srf_simulator::SimulatorRobot* robot = sim_robot.robot;
   if (sim_robot.engine.robot_description.empty()) {
-    std::fprintf(stderr, "URDF 를 읽지 못했다: %s\n", SRF_SIMULATOR_DATA);
+    std::fprintf(stderr, "URDF 를 읽지 못했다 (%s)\n", srf_simulator::robots_directory().c_str());
     return 1;
   }
   // engine: 로봇이 정한 설정에 지도 폴더 · 카메라 화각 · 명령줄에서 바꾼 것만 더하고, 대역 장치를 넣는다
@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
   // 장면: 월드 (한 번 만든다) + 로봇 (URDF 메시, 걸음마다 관절값으로 놓는다). 진실 화면과 카메라가 같이 쓴다
   const std::vector<render::Instance> world_instances = sim::build_world_instances();
   std::vector<render::Instance> balloon = sim::build_balloon_instances();  // 옮길 수 있다 (걸음 스레드만 만진다)
-  const render::RobotMesh robot_mesh(bot.engine.robot_description, std::string(POINTS_MAP_SURFACE_DESCRIPTION_DIR) + "/turtlebot3_description/urdf");
+  const render::RobotMesh robot_mesh(bot.engine.robot_description, srf_simulator::robots_directory() + "/robotis/turtlebot3_description/urdf");
   sim::SharedScene shared_scene;
   shared_scene.holonomic = bot.holonomic;
   shared_scene.lidar = bot.lidar != nullptr;
@@ -206,7 +206,7 @@ int main(int argc, char** argv) {
     robot_mesh.add_instances(robot->pose, joints, instances);
     for (std::size_t i = robot_begin; i < instances.size(); ++i) instances[i].pose = lift * instances[i].pose;
     if (sense) {
-      camera.capture(instances, lift * robot_mesh.link_pose("camera_rgb_optical_frame", robot->pose, joints), current.time());  // 토픽 · 포인트 클라우드는 RealSenseNode 가
+      camera.capture(instances, lift * robot_mesh.link_pose(bot.camera_link, robot->pose, joints), current.time());  // 토픽 · 포인트 클라우드는 RealSenseNode 가
       if (bot.lidar3d) {
         {
           std::lock_guard<std::mutex> lock(shot_mutex);

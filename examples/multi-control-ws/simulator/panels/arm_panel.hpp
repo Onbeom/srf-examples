@@ -7,13 +7,13 @@
 #include <QWidget>
 
 #include "srf_engine/math.hpp"
-#include "srf_simulator/robots/turtlebot_manipulator/turtlebot_manipulator.hpp"
+#include "srf_simulator/robots/robotis/turtlebot3_manipulation/turtlebot3_manipulation.hpp"
 #include "srf_simulator/scene/sim_ui_plugin.hpp"
 
 class ArmPanel final : public QWidget {
  public:
-  explicit ArmPanel(srf_simulator::TurtleBotManipulator& robot) {
-    using Robot = srf_simulator::TurtleBotManipulator;
+  explicit ArmPanel(srf_simulator::robotis::TurtleBot3Manipulation& robot) {
+    using Arm = srf_simulator::robotis::OpenManipulatorX;  // 슬라이더 범위 = 순정 관절 한계
     static const char* const names[5] = {"joint1 (돌리기)", "joint2 (어깨)", "joint3 (팔꿈치)", "joint4 (손목)", "그리퍼"};
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -23,9 +23,9 @@ class ArmPanel final : public QWidget {
       auto* slider = new QSlider(Qt::Horizontal);
       slider->setRange(0, 1000);
       slider->setFocusPolicy(Qt::NoFocus);
-      slider->setValue(static_cast<int>((target[i] - Robot::kLower[i]) / (Robot::kUpper[i] - Robot::kLower[i]) * 1000));
+      slider->setValue(static_cast<int>((target[i] - Arm::kLower[i]) / (Arm::kUpper[i] - Arm::kLower[i]) * 1000));
       const auto show = [=](int value) {
-        const double v = Robot::kLower[i] + (Robot::kUpper[i] - Robot::kLower[i]) * value / 1000.0;
+        const double v = Arm::kLower[i] + (Arm::kUpper[i] - Arm::kLower[i]) * value / 1000.0;
         label->setText(i < 4 ? QString("%1  %2°").arg(names[i]).arg(v * 180.0 / srf_engine::math::kPi, 0, 'f', 0) : QString("%1  %2 mm").arg(names[i]).arg(v * 1000.0, 0, 'f', 0));
         return v;
       };
@@ -44,7 +44,7 @@ class ArmPanel final : public QWidget {
 // 화면 플러그인: 창 오른쪽에 "<로봇 이름> · 팔" 탭으로 붙인다 (로봇마다 하나)
 class ArmPanelPlugin final : public srf_simulator::SimUiPlugin {
  public:
-  ArmPanelPlugin(srf_simulator::TurtleBotManipulator& robot, std::string robot_name)
+  ArmPanelPlugin(srf_simulator::robotis::TurtleBot3Manipulation& robot, std::string robot_name)
       : srf_simulator::SimUiPlugin({"multi_control.arm_panel." + robot_name, robot_name + " arm", "1.0", {}}), robot_(robot), name_(std::move(robot_name)) {}
   void initialize(srf_simulator::SimWindowHost& host) override {  // 그 로봇을 고르면 보인다
     srf_simulator::RobotSlot* slot = host.simulation() != nullptr ? host.simulation()->find_robot(name_) : nullptr;
@@ -52,6 +52,6 @@ class ArmPanelPlugin final : public srf_simulator::SimUiPlugin {
   }
 
  private:
-  srf_simulator::TurtleBotManipulator& robot_;
+  srf_simulator::robotis::TurtleBot3Manipulation& robot_;
   std::string name_;
 };

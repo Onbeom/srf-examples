@@ -3,7 +3,7 @@
 Mission workspace for Project 3, built on SRF. The robot drives a **closed maze (2.4 × 2.0 m)**, finds cans, PET bottles and paper cartons on the floor, picks them up,
 drops each into one of **3 bins by type** along the east wall, then returns to its start position. It steers around cardboard boxes blocking the way; the robot body touching a box or wall costs points.
 
-- Robot: ROBOTIS TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) + **wrist RealSense D435** — [`engine/description/turtlebot3_manipulation_description`](engine/description/turtlebot3_manipulation_description/README.md)
+- Robot: ROBOTIS TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) + **wrist RealSense D435** — [`engine/description/srf_recycling_ws_description`](engine/description/srf_recycling_ws_description/README.md)
   (the front-facing Pi camera on the chassis only has a slot in the URDF; the engine and simulator currently have no driver or topic for it)
 - New machine setup (build · venv · models · AI servers · deploying to pak): [documents/setup.md](documents/setup.md)
 - Docs index: [documents/README.md](documents/README.md) — mission flow [mission.md](documents/mission.md) · architecture [architecture.md](documents/architecture.md) · engine [engine.md](documents/engine.md) · project brief [brief.md](documents/brief.md)
