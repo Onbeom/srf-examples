@@ -3,7 +3,7 @@
 //   카메라만: cartographer 는 재구성 노드의 points 만.   3D 라이다: cartographer 는 라이다 클라우드를 points 입력으로 받는다 (카메라는 map_surface 의 색)
 //   --altitude M: 떠서 지키는 높이 (기본: 월드가 정한다 — room 0.3 · town 1.0)
 #include "robots/robot.hpp"
-#include "world/scene.hpp"
+#include "world/world_profile.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_simulator/robots/drone/drone.hpp"
 #include "srf_tf/tf_topics.hpp"
@@ -38,8 +38,8 @@ class DroneBridgeNode final : public Node {
 
 SimRobot make_drone(const RobotArgs& a, bool lidar3d) {
   SimRobot r;
-  auto* drone = static_cast<srf_simulator::robots::Drone*>(a.world.add(std::make_unique<srf_simulator::robots::Drone>(a.noisy, 42U, a.args.get("--altitude", scene::world().drone_altitude)), a.start));
-  r.robot = drone;
+  auto* drone = static_cast<srf_simulator::robots::Drone*>(a.world.add(std::make_unique<srf_simulator::robots::Drone>(a.noisy, 42U, a.args.get("--altitude", a.profile.drone_altitude)), a.start));
+  r.robot = drone;  // 카메라 장착 자리 (CameraMount) 는 드론이 구현한다 — 떠 있는 높이까지
   r.drivers.push_back(std::make_unique<DroneBridgeNode>(a.context, *drone));
   r.engine.robot_description = srf_simulator::robots::robot_description("drone_description/urdf/drone.urdf");
   r.engine.points_topic = lidar3d ? "lidar/points" : POINTS_TOPIC_NAME;
@@ -49,8 +49,7 @@ SimRobot make_drone(const RobotArgs& a, bool lidar3d) {
   }
   r.joints = [] { return std::map<std::string, double>{}; };  // 움직이는 관절이 없다
   r.lidar3d = lidar3d;
-  r.holonomic = true;
-  r.engine.flies = true;  // 주행을 3D 로 (높이 층 costmap · 고도 · 옆 이동)
-  r.camera_title = "드론 카메라 (30° 아래를 본다)";
+  r.engine.flies = true;  // 주행을 3D 로 (높이 층 costmap · 고도 · 옆 이동). 진실 화면의 옆 · 위아래 키는 Drone::holonomic
+
   return r;
 }

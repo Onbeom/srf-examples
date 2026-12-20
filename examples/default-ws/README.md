@@ -405,7 +405,7 @@ Pi에 D435를 붙이면 `srf_default_ws_real`이 `librealsense2`를 찾았을 �
 `REALSENSE_SRF_LIBREALSENSE_ROOT` (realsense-srf 의 CMake 변수), `CMAKE_PREFIX_PATH`, `PKG_CONFIG_PATH`로 위치를 지정한다.
 ROS 패키지 경로를 CMake가 자동으로 뒤지지 않는다.
 
-자세한 확인/권한/트러블슈팅: [documents/realsense-D435](../documents/realsense-D435/README.md)
+자세한 확인/권한/트러블슈팅: [realsense-srf](../../libs/realsense-srf/README.md)
 
 ## Viz-web 토픽 구독 / MoveIt 조작
 

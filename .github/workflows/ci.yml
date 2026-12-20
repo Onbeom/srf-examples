@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# 서브모듈 (libs/*) 이 바뀐 채로 올라오거나 헤더 하나가 빠져도 여기서 걸린다: 깨끗한 체크아웃 → 전체 빌드 → 테스트.
+# 첫 빌드는 MuJoCo 를 받아 빌드해서 오래 걸린다 (그래서 시간 제한을 넉넉히).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  tests:
+    name: tests/ (ctest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config git zlib1g-dev libjpeg-dev \
+            qt6-base-dev qt6-base-private-dev qt6-shadertools-dev libqt6opengl6-dev libqt6openglwidgets6 \
+            libgl1-mesa-dev libegl1-mesa-dev
+      - name: build and run tests/
+        run: tests/run.sh
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  examples:
+    name: examples/${{ matrix.ws }} (build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: [default-ws, multi-control-ws, recycling-ws]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config git zlib1g-dev libjpeg-dev \
+            qt6-base-dev qt6-base-private-dev qt6-shadertools-dev libqt6opengl6-dev libqt6openglwidgets6 \
+            libgl1-mesa-dev libegl1-mesa-dev
+      - name: build
+        working-directory: examples/${{ matrix.ws }}
+        run: ./build.sh all

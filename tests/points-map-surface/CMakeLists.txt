@@ -13,38 +13,34 @@ target_link_libraries(points_map_surface_engine PUBLIC srf_engine::srf_engine PR
   opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 target_compile_options(points_map_surface_engine PRIVATE -Wall -Wextra -Wpedantic)
 
-# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — examples/recycling-ws/simulator 와 같은 짜임 (./run-simulator.sh):
+# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — recycling-ws/simulator 와 같은 짜임 (./run-simulator.sh):
 #    world (월드 → 메시) · render (3D 렌더러, CPU · GPU) · robots (로봇마다 파일 하나) · hardwares (실기 장치의 대역) · view (진실 화면 · 창) · panels
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OPTIONAL_COMPONENTS OpenGLWidgets)
-# macOS SDK 에는 AGL.framework 가 없다 — Qt 가 WrapOpenGL 에 다시 넣는 것을 걷어낸다 (tests/simulator · recycling-ws 와 같은 처리)
+# macOS SDK 에는 AGL.framework 가 없다 — Qt 가 WrapOpenGL 에 다시 넣는 것을 걷어낸다 (recycling-ws 와 같은 처리)
 if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
-  get_target_property(_wrap_gl_libs WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
-  if(_wrap_gl_libs)
-    list(FILTER _wrap_gl_libs EXCLUDE REGEX "AGL")
-    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_wrap_gl_libs}")
+  get_target_property(_points_map_surface_wrap_libs WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+  if(_points_map_surface_wrap_libs)
+    list(FILTER _points_map_surface_wrap_libs EXCLUDE REGEX "AGL")
+    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_points_map_surface_wrap_libs}")
   endif()
 endif()
+# 하드웨어 레포의 시뮬 플러그인 (srf-simulator · Qt 뒤에 더해야 그 타깃을 본다): RealSense (+ 화면 탭) · LDS-03 · OpenCR
+add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)
+add_subdirectory(${_libs}/lds03-srf/sim lds03_srf_sim_build)
+add_subdirectory(${_libs}/opencr-srf/sim opencr_srf_sim_build)
+
+# 시뮬레이터: 월드 하나에 로봇 여러 대 (로봇마다 App). 렌더 · 진실 화면 = srf-simulator (render · scene), 장치 = 하드웨어 레포의 sim/
 add_executable(points_map_surface_simulator simulator/main.cpp
-  simulator/world/scene_world.cpp
-  simulator/render/scene_renderer.cpp simulator/render/gpu_renderer.cpp
-  simulator/robots/turtlebot.cpp simulator/robots/turtlebot_manipulator.cpp simulator/robots/drone.cpp
-  simulator/hardwares/realsense/simulator_realsense.cpp
-  simulator/view/scene_view.cpp simulator/view/gpu_scene_view.cpp)
+  simulator/world/points_map_surface_world.cpp
+  simulator/robots/turtlebot.cpp simulator/robots/turtlebot_manipulator.cpp simulator/robots/drone.cpp)
 target_include_directories(points_map_surface_simulator PRIVATE simulator)
-target_link_libraries(points_map_surface_simulator PRIVATE points_map_surface_engine srf_simulator::assets srf_simulator::robots srf_tf::srf_tf Qt6::Widgets
-  opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
+target_link_libraries(points_map_surface_simulator PRIVATE points_map_surface_engine srf_simulator::assets srf_simulator::robots srf_simulator::scene srf_tf::srf_tf Qt6::Widgets
+  opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
+  opencr_srf::sim lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt)
 target_compile_definitions(points_map_surface_simulator PRIVATE POINTS_MAP_SURFACE_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
+  POINTS_MAP_SURFACE_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts"
   POINTS_MAP_SURFACE_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps")
 target_compile_options(points_map_surface_simulator PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET Qt6::OpenGLWidgets)  # 진실 화면을 GPU (OpenGL) 로 — 없으면 CPU 렌더러만
-  target_link_libraries(points_map_surface_simulator PRIVATE Qt6::OpenGLWidgets)
-  target_compile_definitions(points_map_surface_simulator PRIVATE POINTS_MAP_SURFACE_HAS_OPENGL=1)
-endif()
-find_package(OpenGL QUIET COMPONENTS OpenGL EGL)  # 카메라 GPU 렌더 (render/gpu_renderer.cpp): EGL — 없으면 CPU 만
-if(OpenGL_OpenGL_FOUND AND OpenGL_EGL_FOUND)
-  target_link_libraries(points_map_surface_simulator PRIVATE OpenGL::OpenGL OpenGL::EGL)
-  target_compile_definitions(points_map_surface_simulator PRIVATE POINTS_MAP_SURFACE_GPU_EGL)
-endif()
 
 # 4) 웹 Viz: 지도 · TF · SLAM 패널 · 텔레옵 + map_surface (3D 탭) — ./run-viz-web.sh
 foreach(lib srf-map srf-tf srf-localization srf-nav realsense-srf lds03-srf opencr-srf)  # 라이브러리마다의 viz/ (두 번 더해도 된다)

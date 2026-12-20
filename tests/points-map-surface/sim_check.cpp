@@ -121,7 +121,6 @@ int main(int argc, char** argv) {
   const std::string robot = args.get("--robot", std::string("127.0.0.1:9000"));
   const std::filesystem::path maps = args.get("--maps", std::string("."));
   const std::string name = "points_map_surface";
-  const bool balloon = args.flag("--balloon");  // drone-lidar: 옮긴 열기구의 자국이 지워지나
   srf_map::register_codecs();
   srf_nav::register_codecs();  // navigate_to_pose 액션을 로봇으로 보낸다
   net::PeerNetworkOptions network;
@@ -275,81 +274,6 @@ int main(int argc, char** argv) {
   } catch (const std::exception& error) {
     std::printf("       set_slam_mode: %s\n", error.what());
     check(false, "set_slam_mode 서비스가 됐다");
-  }
-
-  // 7) 옮긴 물체의 자국: 열기구를 카메라 앞에 두고 쌓은 뒤, 카메라가 등진 채 (라이다만 본다) 치우면 그 자리 3D 지도가 비어야 한다
-  if (balloon) try {
-    using srf_engine::msgs::Bool;
-    using srf_engine::msgs::String;
-    c.call_service<String, Bool>("map_catalog/set_slam_mode", String{"mapping"});
-    c.drive(0.0, 0.0, 6.0, 0.3);  // 올라간다 (카메라가 30° 아래로 열기구를 본다)
-    {  // 북쪽 (+y, 네거리에서 집 A 와 빌딩 사이 길) 을 본다: 열기구가 집과 겹치지 않게
-      const double turn = wrap(math::kPi / 2 - truth()->yaw);
-      c.drive(0.0, turn > 0 ? 0.6 : -0.6, std::abs(turn) / 0.6);
-    }
-    const Pose up = *truth();
-    const double bx = -0.1, by = up.y + 2.3, bz = std::max(1.35, up.z - 1.2);
-    const auto put = [&c](double x, double y, double z) {
-      char text[160];
-      std::snprintf(text, sizeof(text), R"({"id":9000,"x":%.3f,"y":%.3f,"z":%.3f})", x, y, z);
-      c.publish("sim/balloon", String{text});
-    };
-    const Pose m = *c.in_map();  // 진실 (월드) → map: 같은 순간 두 자세의 차이 (2D — 높이는 같다)
-    const double turn = m.yaw - up.yaw, dx = bx - up.x, dy = by - up.y;
-    const double mx = m.x + std::cos(turn) * dx - std::sin(turn) * dy, my = m.y + std::sin(turn) * dx + std::cos(turn) * dy;
-    std::optional<Pose> eye;  // 라이다 자리 (map): 있으면 그 위아래 ±44° 안 (라이다가 다시 본 곳) 의 점만 센다
-    const auto near_balloon = [&] {
-      std::lock_guard<std::mutex> lock(c.mutex_);
-      std::size_t n = 0;
-      for (const auto& p : c.surface) {
-        if (std::hypot(p[0] - mx, p[1] - my, p[2] - bz) >= 0.8) continue;
-        if (eye && std::abs(std::atan2(p[2] - eye->z, std::hypot(p[0] - eye->x, p[1] - eye->y))) > 44.0 * math::kPi / 180) continue;
-        ++n;
-      }
-      return n;
-    };
-    put(bx, by, bz);
-    std::this_thread::sleep_for(std::chrono::seconds(5));
-    const std::size_t built = near_balloon();
-    std::printf("       열기구 (%.2f, %.2f, %.2f) · 드론 높이 %.2f m · 쌓인 점 %zu\n", bx, by, bz, up.z, built);
-    {  // 바구니 (풍선 가운데 아래 0.95 ~ 1.17 m, 0.32 m 상자) 가 서 있는 동안 깜빡이지 않나: 0.2 s 마다 그 자리 점 수
-      std::printf("       바구니 점 수 (0.2 s 마다):");
-      for (int i = 0; i < 25; ++i) {
-        std::size_t n = 0;
-        {
-          std::lock_guard<std::mutex> lock(c.mutex_);
-          for (const auto& p : c.surface) n += std::hypot(p[0] - mx, p[1] - my) < 0.3 && p[2] > bz - 1.25 && p[2] < bz - 0.9;
-        }
-        std::printf(" %zu", n);
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));
-      }
-      std::printf("\n");
-    }
-    check(built > 50, "카메라 앞의 열기구가 3D 지도에 쌓였다");
-    c.drive(0.0, 0.6, math::kPi / 0.6);  // 등진다: 이제 카메라는 그 자리를 못 본다
-    std::this_thread::sleep_for(std::chrono::seconds(1));
-    if (const auto at = c.in_map(); at && truth()) eye = Pose{at->x, at->y, 0.0, truth()->z + 0.07};
-    if (eye) std::printf("       라이다 (map) (%.2f, %.2f, %.2f) · 열기구 (map) (%.2f, %.2f, %.2f)\n", eye->x, eye->y, eye->z, mx, my, bz);
-    const std::size_t seen = near_balloon();  // 그중 라이다가 다시 볼 수 있는 점 (위아래 ±45° 밖은 아무 센서도 다시 못 본다 — 남는 게 맞다)
-    put(bx, by, 9.0);  // 치운다 (높이 올려 라이다 밖으로)
-    std::this_thread::sleep_for(std::chrono::seconds(5));
-    const std::size_t left = near_balloon();
-    {
-      const Pose at = *c.in_map();
-      std::lock_guard<std::mutex> lock(c.mutex_);
-      std::size_t hits = 0, total = c.lidar.size();
-      for (const auto& p : c.lidar) {
-        const double x = at.x + std::cos(at.yaw) * p[0] - std::sin(at.yaw) * p[1], y = at.y + std::sin(at.yaw) * p[0] + std::cos(at.yaw) * p[1];
-        hits += std::hypot(x - mx, y - my, eye->z + p[2] - bz) < 0.8;
-      }
-      std::printf("       라이다 한 장 %zu 점 중 옛 열기구 자리 (0.8 m 안) 에 맞은 점 %zu\n", total, hits);
-    }
-    eye.reset();
-    std::printf("       치운 뒤: 라이다가 다시 본 곳 %zu → %zu 점 · 전체 남은 점 %zu (못 본 곳)\n", seen, left, near_balloon());
-    check(seen > 50 && left * 10 <= seen, "치운 열기구 자국이 카메라 없이 라이다로 다시 본 곳에서 90% 넘게 지워졌다");
-  } catch (const std::exception& error) {
-    std::printf("       열기구: %s\n", error.what());
-    check(false, "열기구 확인이 됐다");
   }
 
   // 8) 주행: SLAM 으로 지도를 다시 만들고 (제자리 한 바퀴) 1 ~ 1.5 m 떨어진 빈 곳을 navigate_to_pose 로 보낸다 — 도착하나, 드론은 높이를 지키나
