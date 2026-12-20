@@ -219,6 +219,8 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
     double z = 0.0;  // 가운데 높이 (물리에서 — 넘어지면 낮아진다)
     std::array<double, 4> q{1.0, 0.0, 0.0, 0.0};  // 물리 자세 (넘어짐도 그대로 그린다)
     bool synced = false;
+    unsigned seed = 0;  // 상자 겉모양 (srf-simulator CardboardBox — 색 · 테이프 · 눌린 자국)
+    std::shared_ptr<const std::vector<srf_simulator::render::Instance>> look;  // 그 seed 의 화면 조각 (상자 바닥 가운데 기준, 한 번 만든다)
     [[nodiscard]] static constexpr double half_w() { return kObstacleWidth / 2; }
     [[nodiscard]] static constexpr double half_t() { return kObstacleThickness / 2; }
     // 점 (px, py) 에서 상자 바깥면까지 거리 (안쪽이면 0)

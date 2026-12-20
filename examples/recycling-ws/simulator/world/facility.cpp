@@ -1,4 +1,4 @@
-// 프로젝트 3 폐쇄형 분리수거 미로 (정적): 바닥·테이프·벽판·기둥(파란 연결 기둥·끝은 알루미늄 프로파일)·출발 구역·AprilTag.
+// 프로젝트 3 폐쇄형 분리수거 미로 (정적): 바닥·테이프·벽판·기둥(파란 연결 기둥·끝은 알루미늄 프로파일)·출발 구역.
 // 좌표: 미로 (0,0)~(2.4,2.0) m, 원점은 테이프 외곽 왼쪽 아래. 출발 구역은 서쪽 아래, 수거함은 동쪽 벽 앞.
 #include <cmath>
 #include <memory>
@@ -47,10 +47,6 @@ std::shared_ptr<const srf_simulator::render::Texture> with_contrast(const std::s
   return out;
 }
 
-// 벽에 붙이는 판: 법선이 yaw 방향 (글씨가 바로 읽히게).
-Pose facing(double x, double y, double z, double yaw) {
-  return Pose::translation(x, y, z) * Pose::yaw(yaw + kPi / 2) * Pose::axis_angle({1, 0, 0}, kPi / 2);
-}
 
 }  // namespace
 
@@ -137,11 +133,7 @@ void RecyclingWorld::build_facility() {
   }
   for (const auto& wall : maze.walls) add_wall(wall);
 
-  // ---- AprilTag (수거함 구역 표지) ----
-  for (const auto& tag : L.tags) {
-    Material m = tex("photo/apriltag-36h11/tag" + std::to_string(tag.id), 1, 1, {1, 1, 1}, 0.0F, 1.0F);
-    add_static({srf_simulator::render::make_quad(tag.size, tag.size), facing(tag.x, tag.y, tag.z, tag.yaw), m});
-  }
+  // AprilTag (수거함 구역 표지) 는 수거함 (srf-simulator RecyclingBin) 이 안쪽 뒷벽에 붙인다 — recycling_world.cpp
 }
 
 }  // namespace srf_recycling_ws::sim

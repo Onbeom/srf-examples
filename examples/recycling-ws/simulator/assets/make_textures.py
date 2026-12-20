@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """직접 찍은 사진(photos/<폴더>/orig*.jpg) → 시뮬레이터 텍스처.
   공용 물건 (srf-simulator 기본 물건: 코카-콜라 캔 · 포켓몬 소다 PET · 에몽 우유팩 · 아크릴 벽 · 카펫 바닥) 의 그림은
-  srf-simulator data/textures/<이름>.jpg (투명이 있는 PET 둘레는 .png) 로 줄여서 낸다. 나머지는 photos/<폴더>/<이름>.png.
+  srf-simulator data/textures/<이름>.jpg (투명이 있는 PET 둘레는 .png) 로 줄여서 낸다 (골판지 상자 포함 — 모두 공용).
 
   tools/.venv/bin/python simulator/assets/make_textures.py
 
@@ -97,10 +97,10 @@ def main():
     save_lib(crop("carpet-floor/orig.jpg", (0.10, 0.25, 0.90, 0.85)), "carpet_floor", (512, 512))
     # 아크릴 벽 패널
     save_lib(crop("acrylic-wall/orig.jpg", (0.02, 0.33, 0.91, 0.78)), "acrylic_wall", (512, 256))
-    # 골판지 장애물: 큰 면 · 옆면 · 무늬 없는 면
-    save(crop("cardboard-obstacle/orig_big.jpg", (0.01, 0.33, 0.95, 0.94)), "cardboard-obstacle/big.png", (1024, 660))
-    save(crop("cardboard-obstacle/orig_side.jpg", (0.22, 0.04, 0.65, 0.95)), "cardboard-obstacle/side.png", (300, 640))
-    save(crop("cardboard-obstacle/orig_big.jpg", (0.10, 0.40, 0.60, 0.80)), "cardboard-obstacle/plain.png", (256, 256))
+    # 골판지 상자 (CardboardBox): 큰 면 · 옆면 · 무늬 없는 면 (위아래)
+    save_lib(crop("cardboard-obstacle/orig_big.jpg", (0.01, 0.33, 0.95, 0.94)), "cardboard_big", (512, 330))
+    save_lib(crop("cardboard-obstacle/orig_side.jpg", (0.22, 0.04, 0.65, 0.95)), "cardboard_side", (150, 320))
+    save_lib(crop("cardboard-obstacle/orig_big.jpg", (0.10, 0.40, 0.60, 0.80)), "cardboard_plain", (256, 256))
 
 
 if __name__ == "__main__":

@@ -7,6 +7,9 @@
 #include <random>
 #include <sstream>
 
+#include "srf_simulator/objects/cardboard_box/cardboard_box.hpp"
+#include "srf_simulator/objects/recycling_bin/recycling_bin.hpp"
+#include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/render/textures.hpp"
 
 namespace srf_recycling_ws::sim {
@@ -560,29 +563,22 @@ void RecyclableItem::tick(double time, double dt) {
 // ---- 월드 ----
 
 RecyclingWorld::RecyclingWorld(RecyclingLayout layout) : layout_(std::move(layout)) {
-  srf_simulator::textures::set_root("photo", SRF_RECYCLING_WS_PHOTO_DIR, ".png");  // 직접 찍은 사진을 자른 텍스처 (simulator/assets/photos)
   enable_physics();  // 3D 물리 (MuJoCo): 벽·회수통은 고정 상자, 물품·박스는 자유 몸, 로봇은 URDF
   build_facility();
-  // 수거함: 옆·뒤 벽 3개 + 입구 낮은 턱 (충돌·라이다) + 바닥
-  for (const auto& bin : layout_.bins) {
-    const double hx = bin.inner_x / 2, hy = bin.inner_y / 2, wt = bin.wall;
-    srf_simulator::render::Material outside = srf_simulator::render::solid({bin.color[0], bin.color[1], bin.color[2]}, 0.15F, 30);  // 흰 3D 프린트 상자
-    // 앞(서쪽, 로봇이 보는 쪽)은 열려 있다: 양옆 + 뒤(동쪽) 세 벽
-    const std::array<srf_simulator::Wall, 3> walls{{
-        {bin.x, bin.y - hy - wt / 2, hx + wt, wt / 2, bin.height},
-        {bin.x, bin.y + hy + wt / 2, hx + wt, wt / 2, bin.height},
-        {bin.x + hx + wt / 2, bin.y, wt / 2, hy, bin.height},
-    }};
-    for (const auto& wall : walls) {
-      add_wall(wall);
-      add_box(wall.center_x, wall.center_y, wall.height / 2, wall.half_x * 2, wall.half_y * 2, wall.height, outside);
-    }
-    srf_simulator::Wall lip{bin.x - hx - wt / 2, bin.y, wt / 2, hy, bin.lip};  // 입구(앞) 낮은 턱
-    lip.lidar_visible = false;  // 라이다(12.2 cm)보다 낮다: 입구는 열려 있어 라이다가 안쪽 뒷벽까지 봐야 한다
-    add_wall(lip);
-    add_box(lip.center_x, lip.center_y, lip.height / 2, lip.half_x * 2, lip.half_y * 2, lip.height, outside);
-    const srf_simulator::render::Color dark{bin.color[0] * 0.92F, bin.color[1] * 0.92F, bin.color[2] * 0.92F};
-    add_box(bin.x, bin.y, 0.003, bin.inner_x, bin.inner_y, 0.006, srf_simulator::render::solid(dark));
+  // 수거함: srf-simulator RecyclingBin (옆·뒤 벽 3개 + 입구 낮은 턱 + 바닥 + 안쪽 뒷벽 AprilTag). 앞 (서쪽, 로봇이 보는 쪽) 이 열려 있다
+  for (std::size_t i = 0; i < layout_.bins.size(); ++i) {
+    const auto& bin = layout_.bins[i];
+    int tag = 0;  // 이 수거함 안쪽 뒷벽의 태그 (레이아웃의 태그 중 이 수거함 자리에 있는 것)
+    for (const auto& t : layout_.tags)
+      if (std::abs(t.y - bin.y) < 0.05 && std::abs(t.x - bin.x) < bin.inner_x) tag = t.id;
+    srf_simulator::RecyclingBin object(tag, static_cast<unsigned>(i) + 1U, bin.inner_x, bin.inner_y, bin.height);
+    object.pose = {bin.x, bin.y, 0.0};
+    std::vector<srf_simulator::RobotVisual> visuals;
+    object.visuals(visuals);
+    std::vector<srf_simulator::render::Instance> parts;
+    srf_simulator::render::add_visual_instances(visuals, -1, parts);
+    for (const auto& instance : parts) add_static(instance);
+    for (const auto& wall : object.walls()) add_wall(wall);
   }
   fixed_wall_count_ = walls().size();
   std::string error;
@@ -676,6 +672,7 @@ void RecyclingWorld::place_obstacles(const SceneConfig& config, std::mt19937& rn
   for (int i = 0; i < count; ++i) {
     for (int attempt = 0; attempt < 300; ++attempt) {
       Obstacle o;
+      o.seed = static_cast<unsigned>(rng());
       o.yaw = (unit(rng) * 2 - 1) * kPi;  // 다른 물품처럼 아무 방향
       o.x = area.min_x + unit(rng) * (area.max_x - area.min_x);
       o.y = area.min_y + unit(rng) * (area.max_y - area.min_y);
@@ -927,6 +924,7 @@ bool RecyclingWorld::remove_obstacle(int index) {
 
 bool RecyclingWorld::add_obstacle(double x, double y, double yaw) {
   Obstacle o;
+  o.seed = static_cast<unsigned>(next_box_serial_) * 7919U;
   o.x = x;
   o.y = y;
   o.yaw = yaw;
@@ -1198,33 +1196,26 @@ srf_engine::msgs::MapMarkers RecyclingWorld::default_markers() const {
   return m;
 }
 
-// 박스: 골판지 상자 (큰 면 · 좁은 면 · 위아래 면은 실제 사진에서 만든 텍스처). 지역 좌표 x = 큰 면 방향.
+// 박스: srf-simulator 골판지 상자 (CardboardBox — 실물 사진 면, seed 마다 색 · 테이프 · 눌린 자국). 지역 좌표 x = 큰 면 방향
 void RecyclingWorld::add_obstacle_instances(std::vector<srf_simulator::render::Instance>& out) const {
-  {
-
-    const auto textured = [](const char* name) {
-      srf_simulator::render::Material m = srf_simulator::render::solid({1, 1, 1}, 0.04F, 12.0F);
-      m.texture = srf_simulator::textures::get(name);
-      return m;
-    };
-    static const auto big = srf_simulator::render::make_box(kObstacleWidth, 0.002, kObstacleHeight);
-    static const auto side = srf_simulator::render::make_box(0.002, kObstacleThickness, kObstacleHeight);
-    static const auto cap = srf_simulator::render::make_box(kObstacleWidth, kObstacleThickness, 0.002);
-    static const srf_simulator::render::Material big_m = textured("photo/cardboard-obstacle/big"), side_m = textured("photo/cardboard-obstacle/side"),
-                                  cap_m = textured("photo/cardboard-obstacle/plain");
-    const double t = kObstacleThickness / 2, w = kObstacleWidth / 2;
-    int index = 0;
-    for (const auto& o : obstacles_) {
-      const int id = kObstacleIdBase + index++;
-      // 가운데 기준: 물리가 알려 준 자세 (밀려 넘어진 것도 그대로). 아직 물리가 안 돌았으면 바닥에 세운 자세
-      const Pose base = o.synced ? pose_of({o.x, o.y, o.z, o.q}) : Pose::translation(o.x, o.y, kObstacleHeight / 2) * Pose::yaw(o.yaw);
-      const double hh = kObstacleHeight / 2;
-      out.push_back({big, base * Pose::translation(0, t - 0.001, 0), big_m, id});
-      out.push_back({big, base * Pose::translation(0, -t + 0.001, 0), big_m, id});
-      out.push_back({side, base * Pose::translation(w - 0.001, 0, 0), side_m, id});
-      out.push_back({side, base * Pose::translation(-w + 0.001, 0, 0), side_m, id});
-      out.push_back({cap, base * Pose::translation(0, 0, hh - 0.001), cap_m, id});
-      out.push_back({cap, base * Pose::translation(0, 0, -hh + 0.001), cap_m, id});
+  int index = 0;
+  for (const auto& o : obstacles_) {
+    const int id = kObstacleIdBase + index++;
+    if (!o.look) {  // 그 seed 의 모양을 한 번 만든다 (렌더 메시 캐시가 같은 메시를 쓰게)
+      auto look = std::make_shared<std::vector<srf_simulator::render::Instance>>();
+      std::vector<srf_simulator::RobotVisual> visuals;
+      srf_simulator::CardboardBox(o.seed, o.seed % 4U == 0U, kObstacleWidth, kObstacleThickness, kObstacleHeight).visuals(visuals);  // 넷 중 하나는 찌그러진 상자
+      visuals.erase(std::remove_if(visuals.begin(), visuals.end(), [](const srf_simulator::RobotVisual& v) { return v.decal; }), visuals.end());
+      srf_simulator::render::add_visual_instances(visuals, -1, *look);
+      const_cast<Obstacle&>(o).look = std::move(look);
+    }
+    // 가운데 기준: 물리가 알려 준 자세 (밀려 넘어진 것도 그대로). 아직 물리가 안 돌았으면 바닥에 세운 자세
+    const Pose base = (o.synced ? pose_of({o.x, o.y, o.z, o.q}) : Pose::translation(o.x, o.y, kObstacleHeight / 2) * Pose::yaw(o.yaw)) *
+                      Pose::translation(0, 0, -kObstacleHeight / 2);
+    for (const auto& part : *o.look) {
+      out.push_back(part);
+      out.back().pose = base * part.pose;
+      out.back().id = id;
     }
   }
 }
@@ -1241,6 +1232,7 @@ void RecyclingWorld::add_render_instances(std::vector<srf_simulator::render::Ins
     // 3D truth 뷰: 유리·비닐 같은 투명 재질도 불투명하게 그려 뒤가 비쳐 보이지 않게 한다.
     for (auto& instance : out) {
       if (instance.material.see_through) continue;  // 투명 PET 병은 비친다
+      if (instance.material.blend == srf_simulator::render::Blend::Multiply) continue;  // 접촉 그림자 판은 그림자로 (불투명으로 바꾸면 흰 판이 된다)
       instance.material.blend = srf_simulator::render::Blend::Opaque;
       instance.material.opacity = 1.0F;
     }
