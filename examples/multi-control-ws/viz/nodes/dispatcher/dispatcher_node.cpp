@@ -51,6 +51,12 @@ std::string robot_markers(const fleet::Vertex& home, double yaw, const std::vect
 DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts)
     : Node(context, "dispatcher"), traffic_(traffic), mission_(std::move(mission)), artifacts_(std::move(artifacts)) {
   for (const auto& spec : mission_.robots) robots_[spec.name].spec = spec;
+  odom_sub_ = subscribe<srf_engine::msgs::Odometry>("odom", [this](const srf_engine::msgs::Odometry& message) {
+    const double t = static_cast<double>(message.header.stamp);
+    double current = robot_clock_.load();
+    while (t > current && !robot_clock_.compare_exchange_weak(current, t)) {
+    }
+  });
   thread_ = std::thread([this] { loop(); });
 }
 
@@ -60,6 +66,11 @@ DispatcherNode::~DispatcherNode() {
 }
 
 double DispatcherNode::now_wall() const { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+double DispatcherNode::now_mission() const {
+  const double clock = robot_clock_.load();
+  return clock > 0.0 ? clock : now_wall();
+}
 
 fleet::Plan DispatcherNode::plan(const std::string& policy, double handoff) const { return fleet::make_plan(mission_, traffic_.graph(), policy, handoff); }
 
@@ -82,7 +93,7 @@ std::string DispatcherNode::run(const std::string& policy, double handoff) {
   }
   Run r;
   r.plan = std::move(plan);
-  r.start = now_wall();
+  r.start = now_mission();
   char stamp[32];
   const std::time_t t = std::time(nullptr);
   std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", std::localtime(&t));
@@ -137,7 +148,7 @@ void DispatcherNode::setup(Robot& robot) {
 std::vector<fleet::Job> DispatcherNode::due_jobs_locked() {
   std::vector<fleet::Job> due;
   if (!run_ || run_->finished) return due;
-  const double t = now_wall() - run_->start;
+  const double t = now_mission() - run_->start;
   for (const auto& job : run_->plan.jobs) {
     if (run_->sent.count(job.order) != 0 || t + 1e-9 < job.release) continue;
     run_->sent[job.order] = t;  // 보낸 것으로 적어 둔다 (못 넘기면 지운다)
@@ -151,7 +162,7 @@ void DispatcherNode::release(const fleet::Job& job) {  // 잠금 밖: 교통 관
   const bool ok = traffic_.assign(job.robot, job.goal, order, [this, order] {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!run_ || run_->arrived.count(order) != 0) return;
-    run_->arrived[order] = now_wall() - run_->start;
+    run_->arrived[order] = now_mission() - run_->start;
     std::printf("[dispatcher] %s 도착 +%.1f 초\n", order.c_str(), run_->arrived[order]);
     if (run_->arrived.size() == run_->plan.jobs.size()) finish_run_locked();
   });
@@ -251,7 +262,7 @@ srf_engine::Json DispatcherNode::status() const {
   if (run_) {
     srf_engine::Json run = srf_engine::Json::object();
     run["plan"] = run_->plan.to_json();
-    run["elapsed"] = run_->finished ? 0.0 : now_wall() - run_->start;
+    run["elapsed"] = run_->finished ? 0.0 : now_mission() - run_->start;
     run["finished"] = run_->finished;
     srf_engine::Json sent = srf_engine::Json::object(), arrived = srf_engine::Json::object();
     for (const auto& [order, at] : run_->sent) sent[order] = at;

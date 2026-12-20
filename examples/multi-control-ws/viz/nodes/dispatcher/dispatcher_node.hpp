@@ -53,6 +53,11 @@ class DispatcherNode final : public srf_engine::Node {
   void release(const fleet::Job& job);        // 교통 관제에 넘긴다 (잠금 밖)
   void finish_run_locked();
   [[nodiscard]] double now_wall() const;
+  // 미션 시계: 로봇들의 시각 (odom 의 stamp — 시뮬레이터면 시뮬 시각, 실기면 실제 시각). 로봇 소식이 없으면 벽시계.
+  //   시뮬레이터가 실시간보다 느리게 돌아도 (예: 0.76 배) 도착 시각 · 내보내는 때가 로봇이 실제로 겪은 시간으로 잰다
+  [[nodiscard]] double now_mission() const;
+  std::atomic<double> robot_clock_{0.0};  // 받은 odom stamp 중 가장 늦은 것
+  srf_engine::Subscription<srf_engine::msgs::Odometry> odom_sub_;
 
   TrafficSchedulerNode& traffic_;
   fleet::Mission mission_;
