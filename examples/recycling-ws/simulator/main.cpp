@@ -434,10 +434,10 @@ int main(int argc, char** argv) {
     truth.items = std::move(items);
   });
   ui_node.create_service<srf_engine::msgs::String, srf_engine::msgs::String>(
-      "recycling/reset", [&simulator, &truth, &ui_node, &context](const srf_engine::msgs::String& request) {
+      "recycling/reset", [&simulator, &truth, &ui_node, &context, robot_model](const srf_engine::msgs::String& request) {
         // {"seed":7,"scene":"multi","target":"can","items":5} — 빠진 값은 지금 값을 쓴다.
         const srf_engine::Json request_json = srf_engine::Json::parse(request.data).value_or(srf_engine::Json::object());
-        simulator.runner().post([request_json, &truth](srf_simulator::World& current) {
+        simulator.runner().post([request_json, &truth, robot_model](srf_simulator::World& current) {
           auto& recycling = static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current);
           auto config = recycling.scene();
           const srf_engine::Json& r = request_json;
@@ -452,13 +452,13 @@ int main(int argc, char** argv) {
           if (r["robot_home"].as_bool(false) && recycling.physics() != nullptr) {
             const auto start = recycling.layout().robot_start;
             auto& physics = *recycling.physics();
-            const int id = physics.body("base_footprint");
+            const int id = physics.body(robot_model->body);  // 로봇이 정한 물리 몸 이름 (로봇마다 앞머리가 붙는다)
             if (id >= 0) {
               srf_simulator::Pose3D pose = physics.body_pose(id);
               pose.x = start.x;
               pose.y = start.y;
               pose.q = {std::cos(start.theta / 2.0), 0.0, 0.0, std::sin(start.theta / 2.0)};
-              physics.place("base_footprint", pose);
+              physics.place(robot_model->body, pose);
             }
           }
           truth.next_time = 0.0;  // 다음 스텝에 진실값을 다시 만든다

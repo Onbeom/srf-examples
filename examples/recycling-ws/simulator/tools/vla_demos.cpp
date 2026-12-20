@@ -485,12 +485,12 @@ int main(int argc, char** argv) {
   const auto teleport = [&](const srf_engine::msgs::Pose2D& p) {
     robot->pose = p;
     if (auto* physics = world.physics()) {
-      if (const int id = physics->body("base_footprint"); id >= 0) {
+      if (const int id = physics->body(robot->body)  /* 로봇이 정한 물리 몸 이름 */; id >= 0) {
         srf_simulator::Pose3D pose = physics->body_pose(id);
         pose.x = p.x;
         pose.y = p.y;
         pose.q = {std::cos(p.theta / 2.0), 0.0, 0.0, std::sin(p.theta / 2.0)};
-        physics->place("base_footprint", pose);
+        physics->place(robot->body, pose);
       }
     }
   };
