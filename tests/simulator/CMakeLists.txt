@@ -1,8 +1,8 @@
 # simulator ws: libs/srf-simulator 를 바꿀 때 보는 시험 — 시나리오 (scenarios.hpp: 월드 + 로봇 + 명령 + 판정) 를 창 없이 (ctest) 도, 창으로 실시간으로도 돌린다
 set(_libs ${PROJECT_SOURCE_DIR}/../libs)
 
-# 시나리오가 쓰는 로봇 · 월드 (robot/<이름>/ — 클래스마다 폴더 하나, worlds/ — 월드마다 파일 하나). 사무실 물건은 srf-simulator 기본 제공 (srf_simulator::assets)
-file(GLOB _scenario_sources CONFIGURE_DEPENDS robot/*/*.cpp worlds/*.cpp)
+# 시나리오가 쓰는 로봇 (robot/<이름>/ — 클래스마다 폴더 하나). 사무실 물건은 srf-simulator 기본 제공 (srf_simulator::assets)
+file(GLOB _scenario_sources CONFIGURE_DEPENDS robot/*/*.cpp)
 add_library(simulator_scenario_assets STATIC ${_scenario_sources})
 target_include_directories(simulator_scenario_assets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(simulator_scenario_assets PUBLIC srf_simulator::assets)

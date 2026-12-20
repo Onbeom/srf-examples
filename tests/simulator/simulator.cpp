@@ -100,10 +100,10 @@ SRF_TEST(mobile_manipulator_urdf_matches_body) {
 #include <algorithm>
 #include <typeinfo>
 
-#include "worlds/coworking_world.hpp"
+#include "srf_simulator/worlds/coworking_world.hpp"
 
 SRF_TEST(coworking_objects_rest_still) {
-  scenario::CoworkingWorld world(7);
+  srf_simulator::worlds::CoworkingWorld world(7);
   struct Sample {
     double x, y, z, yaw;
   };
@@ -143,7 +143,7 @@ SRF_TEST(coworking_objects_rest_still) {
 
 // 화면에서 끌어 다른 물건과 겹치는 자리로 옮기면 가지 않는다 (튀어 오르지 않는다): 의자를 책상 다리 판 자리로 옮겨 본다
 SRF_TEST(dragging_into_furniture_does_not_launch) {
-  scenario::CoworkingWorld world(7);
+  srf_simulator::worlds::CoworkingWorld world(7);
   for (int i = 0; i < 500; ++i) world.step(0.002);
   srf_simulator::WorldObject* chair = nullptr;
   srf_simulator::WorldObject* desk = nullptr;

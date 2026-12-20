@@ -16,8 +16,8 @@
 #include "robot/mobile_manipulator/mobile_manipulator.hpp"
 #include "srf_simulator/robots/robotis/turtlebot3_waffle_pi/turtlebot3_waffle_pi.hpp"
 #include "srf_simulator/world.hpp"
-#include "worlds/coworking_world.hpp"
-#include "worlds/office_world.hpp"
+#include "srf_simulator/worlds/coworking_world.hpp"
+#include "srf_simulator/worlds/office_world.hpp"
 
 namespace scenario {
 
@@ -87,7 +87,7 @@ inline std::vector<Scenario> all() {
         if (why.empty()) why = expect_near("x", 1.0, robot.pose.x, 0.1);
         return why;
       },
-      [] { return std::make_unique<OfficeWorld>(); }});
+      [] { return std::make_unique<srf_simulator::worlds::OfficeWorld>(); }});
 
   list.push_back({
       "coworking_stand", "코워킹 사무실 (22 x 14 m, 사진을 보고 재구성): 이동 매니퓰레이터를 곡선 책상 뒤 (9, 5.3) 에 세워 둔다 — 5 초 동안 넘어지지 않는다", 5.0,
@@ -99,7 +99,7 @@ inline std::vector<Scenario> all() {
         if (why.empty() && human.upright() < 0.97) why = "몸통이 기울었다: upright = " + std::to_string(human.upright());
         return why;
       },
-      [] { return std::make_unique<CoworkingWorld>(); }});
+      [] { return std::make_unique<srf_simulator::worlds::CoworkingWorld>(); }});
 
   list.push_back({
       "mobile_stand", "이동 매니퓰레이터: 5 초 동안 서 있다 — 팔마다 6축, IMU 정지, 카메라 셋은 그리퍼 위에서 앞을 보고 손가락 끝이 화면 (세로 화각) 밖에 있다", 5.0,

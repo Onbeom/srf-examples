@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
   srf_engine::Context& context = *context_holder;
   srf_engine::Node ui_node(context, "sim_ui");
 
-  auto world = std::make_unique<srf_simulator::MazeWorld>(pucks, seed);
+  auto world = std::make_unique<srf_simulator::worlds::MazeWorld>(pucks, seed);
   auto robot_holder = std::make_unique<srf_default_ws::sim::WafflePiArm>(noisy, seed, SRF_DEFAULT_WS_URDF_PATH);
   auto* robot_model = static_cast<srf_default_ws::sim::WafflePiArm*>(
       world->add(std::move(robot_holder)));
