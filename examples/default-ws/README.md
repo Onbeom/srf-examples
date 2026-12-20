@@ -292,7 +292,7 @@ SRF_DEFAULT_WS_VIZ_HOST=10.2.150.138 ./run-viz-web.sh
 
 Isaac `rl_maze` 정책(52관측 → 2행동, nav 50Hz)을 Pi에서 ONNX Runtime으로 실행한다.
 
-- 모델 폴더: `artifacts/models/rl_nav_controller/<name>/`에 `*.onnx` + `*.onnx.data`
+- 모델 폴더: `artifacts/srf_default_ws/models/rl_nav_controller/<name>/`에 `*.onnx` + `*.onnx.data`
   (기본 `rl_maze`: `policy.onnx` + `policy.onnx.data`)
 - `RlNavController`는 독립 노드가 아니라 **`NavControllerPlugin` 구현**이다.
   `controller_server`의 `FollowPath.plugin="rl_nav_controller::RlNavController"`로 선택된다.
@@ -376,7 +376,7 @@ OpenCR/LDS/D435 장치처럼 감싼다.
 160×120 RGB8 color와 160×120 16UC1 depth를 만든다. 실기 D435와 같은 `RealSenseSensor`를 거쳐
 `camera/color/image_raw` / `camera/depth/image_rect_raw`로 발행되므로,
 Qt `CameraPanel`과 웹 Viz **Camera** 탭이 같은 데이터를 본다.
-정적 map을 미리 발행하지 않는다. 지도는 `--slam` 매핑으로 만들거나 `artifacts/maps`의
+정적 map을 미리 발행하지 않는다. 지도는 `--slam` 매핑으로 만들거나 `artifacts/srf_default_ws/maps`의
 저장 맵을 로드해서 `map_server`/Cartographer가 만들고, URDF는 시뮬레이터용
 `simulator/robot/urdf` 복제본을 쓴다.
 
@@ -543,7 +543,7 @@ default-ws/
 │   ├── nodes/robot_status.cpp/.hpp # arm_status/diagnostics, 팔 서비스
 │   ├── nodes/rl_nav_controller.cpp/.hpp # NavControllerPlugin (RL + fallback)
 │   ├── ml/onnx_policy.cpp/.hpp  # ONNX Runtime (CUDA/CoreML → CPU)
-│   ├── ml/model_catalog.hpp     # artifacts/models/rl_nav_controller 스캔
+│   ├── ml/model_catalog.hpp     # artifacts/srf_default_ws/models/rl_nav_controller 스캔
 │   └── description/urdf/turtlebot3_real.urdf
 ├── simulator/                   # PC 전용 default-ws 시뮬레이터 (Pi 미빌드)
 │   ├── hardwares/opencr/        # SimulatorOpenCr 스텁
@@ -553,8 +553,8 @@ default-ws/
 ├── viz/
 │   ├── qt/                      # PC Qt Viz 앱 + 프로젝트 플러그인 (main.cpp, plugins/)
 │   └── web/                     # PC 웹 Viz 앱 + 프로젝트 JS 플러그인 (main.cpp, www/plugins/)
-├── artifacts/models/rl_nav_controller/<name>/  # policy.onnx + policy.onnx.data
-├── artifacts/maps/
+├── artifacts/srf_default_ws/models/rl_nav_controller/<name>/  # policy.onnx + policy.onnx.data
+├── artifacts/srf_default_ws/maps/
 └── tests/                       # 앱 시험 (드라이버 시험은 각 드라이버 레포에)
 ```
 

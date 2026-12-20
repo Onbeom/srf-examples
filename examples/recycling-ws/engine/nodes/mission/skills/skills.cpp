@@ -5,11 +5,6 @@
 #include <fstream>
 #include <sstream>
 
-#include "srf_engine/util/env.hpp"
-
-#ifndef SRF_RECYCLING_WS_CONFIG_DIR
-#define SRF_RECYCLING_WS_CONFIG_DIR "artifacts/configs"
-#endif
 
 namespace srf_recycling_ws {
 
@@ -171,8 +166,8 @@ srf_engine::Json SkillBoard::json(double now) const {
   return out;
 }
 
-std::string arm_poses_path() {
-  return (std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CONFIG_DIR", SRF_RECYCLING_WS_CONFIG_DIR)) / "poses" / "manipulator.json").string();
+std::string arm_poses_path(const std::filesystem::path& configs) {
+  return (configs / "poses" / "manipulator.json").string();
 }
 
 std::vector<ArmPose> parse_arm_poses(const std::string& text, std::string& error) {
@@ -194,8 +189,8 @@ std::vector<ArmPose> parse_arm_poses(const std::string& text, std::string& error
 
 namespace {
 template <typename T>
-std::vector<T> load_from_poses_file(std::vector<T> (*parse)(const std::string&, std::string&), std::string& error) {
-  const auto path = arm_poses_path();
+std::vector<T> load_from_poses_file(const std::filesystem::path& configs, std::vector<T> (*parse)(const std::string&, std::string&), std::string& error) {
+  const auto path = arm_poses_path(configs);
   std::ifstream in(path);
   if (!in) return error = path + " 을 못 읽었다", std::vector<T>{};
   std::stringstream text;
@@ -206,7 +201,7 @@ std::vector<T> load_from_poses_file(std::vector<T> (*parse)(const std::string&, 
 }
 }  // namespace
 
-std::vector<ArmPose> load_arm_poses(std::string& error) { return load_from_poses_file(parse_arm_poses, error); }
+std::vector<ArmPose> load_arm_poses(const std::filesystem::path& configs, std::string& error) { return load_from_poses_file(configs, parse_arm_poses, error); }
 
 std::vector<ArmAction> parse_arm_actions(const std::string& text, std::string& error) {
   std::vector<ArmAction> out;
@@ -238,7 +233,7 @@ std::vector<ArmAction> parse_arm_actions(const std::string& text, std::string& e
   return out;
 }
 
-std::vector<ArmAction> load_arm_actions(std::string& error) { return load_from_poses_file(parse_arm_actions, error); }
+std::vector<ArmAction> load_arm_actions(const std::filesystem::path& configs, std::string& error) { return load_from_poses_file(configs, parse_arm_actions, error); }
 
 const ArmAction* find_action(const std::vector<ArmAction>& actions, const std::string& name) {
   for (const auto& a : actions)

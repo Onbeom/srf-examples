@@ -10,7 +10,7 @@ Wrist RealSense image ──▶ object_detector ──POST /detect/<model>──
                           │  object boxes + AprilTags → 3D via depth → tracks · map markers
                           ▼
                     mission_manager (rules: search → lock on → pick → drop)
-                          │ pick method (policy artifacts/configs/policy/mission/*.yaml)
+                          │ pick method (policy artifacts/srf_recycling_ws/configs/policy/mission/*.yaml)
                           ├─ script (default) : IK to the position measured during lock on
                           ├─ vla              : vla_pilot ──POST /act/<run>/<step>──▶ vla_server :8766 (SmolVLA, 10 Hz)
                           └─ claude           : ──POST /<provider>/vla──▶ cloude_ai_server :8769 (Claude · OpenCode, once)
@@ -50,7 +50,7 @@ Wrist RealSense image ──▶ object_detector ──POST /detect/<model>──
 
 It is **imitation learning (behavior cloning)**. There is no reward and no loop where the policy learns by trial. It regresses to copy the (observation, action) pairs the teacher produced.
 "How to recover when things drift" is added with DART: while recording demos, noise is occasionally injected into the executed actions, while the target stays the teacher's clean action.
-Because it learns from simulator data only, a gap to the real robot remains (images · physics · arm zero). The arm zero is compensated without retraining via `artifacts/configs/offset/real_vla_gripper_offset.json`.
+Because it learns from simulator data only, a gap to the real robot remains (images · physics · arm zero). The arm zero is compensated without retraining via `artifacts/srf_recycling_ws/configs/offset/real_vla_gripper_offset.json`.
 
 ## 5. The simulator produces the training data
 

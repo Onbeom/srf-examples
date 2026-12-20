@@ -20,11 +20,13 @@ export HOSTNAME  # bash 변수를 환경변수로 — 앱 이름 = 로봇 이름
 export SRF_ROBOT_NAME="${SRF_ROBOT_NAME:-$HOSTNAME}"  # recycling-ws 엔진은 이 변수를 읽는다
 export SRF_VIZ_SERVER="${SRF_VIZ_SERVER:-@VIZ_SERVER@}"  # PC 의 viz-web (./run-viz-web.sh, 피어 포트 9100). 꺼졌다 켜져도 1초마다 다시 붙는다
 export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"  # librealsense2 (시스템에 없는 로봇도 뜬다)
-exec ./build/srf_recycling_ws_real --urdf "$PWD/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf" --maps "$PWD/artifacts/maps" "$@"
+export SRF_RECYCLING_WS_ARTIFACTS_DIR="$PWD/artifacts"  # App 파일 뿌리 — 엔진은 artifacts/<App 이름 = 로봇 이름>/ (maps · configs · schedule) 를 쓴다
+if [ -d artifacts/maps ] && [ ! -e "artifacts/$SRF_ROBOT_NAME/maps" ]; then mkdir -p "artifacts/$SRF_ROBOT_NAME" && mv artifacts/maps "artifacts/$SRF_ROBOT_NAME/maps"; fi  # 예전 자리의 지도를 App 폴더로 (한 번)
+exec ./build/srf_recycling_ws_real --urdf "$PWD/engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf" "$@"
 EOF
 for host in "$@"; do
   dst='~/multi-control-ws'
-  ssh "$host" "mkdir -p $dst/build $dst/bin $dst/lib $dst/artifacts/maps $dst/engine"
+  ssh "$host" "mkdir -p $dst/build $dst/bin $dst/lib $dst/artifacts $dst/engine"
   rsync -az --delete "$rw/engine/description" "$host:multi-control-ws/engine/"
   fw="${host#*@}"; fw="${fw%%.*}"; [ -d "$here/firmware/$fw" ] || fw=pak  # 로봇 이름 폴더 (없으면 pak)
   rsync -az --delete --exclude build "$here/firmware/$fw/" "$host:multi-control-ws/firmware/"  # OpenCR 펌웨어 소스 (이 ws 의 복사본) — 컴파일 · 업로드는 로봇 안에서 (firmware/README.md)

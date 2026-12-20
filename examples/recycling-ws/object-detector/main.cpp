@@ -45,7 +45,7 @@
 #define SRF_RECYCLING_WS_URDF_PATH "engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
 #endif
 #ifndef SRF_RECYCLING_WS_CALIBRATION_DIR
-#define SRF_RECYCLING_WS_CALIBRATION_DIR "artifacts/configs"
+#define SRF_RECYCLING_WS_CALIBRATION_DIR "artifacts/srf_recycling_ws/configs"
 #endif
 
 namespace {
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
   side_layout->addWidget(reset_button);
   // 검출기 모델: 목록은 노드가 3 s 마다 읽는 서버 /health 의 "models", 고르면 select_model (model.json 에 남는다)
   auto* model_box = new QComboBox;
-  model_box->setToolTip("검출 서버 (detect_server) 의 모델 — 고르면 artifacts/configs/ml/model.json 에 남는다");
+  model_box->setToolTip("검출 서버 (detect_server) 의 모델 — 고르면 artifacts/srf_recycling_ws/configs/ml/model.json 에 남는다");
   QObject::connect(model_box, &QComboBox::activated, [detector_ptr, model_box](int index) {
     const auto name = model_box->itemData(index).toString().toStdString();
     if (!name.empty()) (void)detector_ptr->select_model(name);

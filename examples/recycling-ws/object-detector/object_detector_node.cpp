@@ -57,7 +57,7 @@ srf_engine::Json ObjectDetectorNode::select_model(const std::string& name) {
     options_.detect_url = server_base(options_.detect_url) + "/detect/" + name;
   }
   std::string error;
-  if (!set_configured_model("detector", name, error)) logger().warn("ObjectDetector: model.json: %s", error.c_str());  // 이번 실행에는 바뀌었다
+  if (!set_configured_model(configs_dir(this->context()), "detector", name, error)) logger().warn("ObjectDetector: model.json: %s", error.c_str());  // 이번 실행에는 바뀌었다
   logger().info("ObjectDetector: 검출기 모델 → %s", name.c_str());
   out["name"] = name;
   publish_status(std::nullopt);
@@ -70,9 +70,9 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
   // 쓸 서버 · 모델: model.json 이 있으면 그것 (viz 에서 고른 것 — 다시 켜도 그대로. 서버에 기본 모델이 없다 — 주소 끝 /detect/<모델>)
   default_base_ = server_base(options_.detect_url);
   {
-    const auto chosen = configured_value("detector", "url");
+    const auto chosen = configured_value(configs_dir(this->context()), "detector", "url");
     const std::string base = chosen.empty() ? default_base_ : server_base(chosen);
-    if (const auto model = configured_model("detector"); !model.empty()) options_.detect_url = base + "/detect/" + model;
+    if (const auto model = configured_model(configs_dir(this->context()), "detector"); !model.empty()) options_.detect_url = base + "/detect/" + model;
     else if (!chosen.empty()) options_.detect_url = base + "/detect";
   }
   const auto load_ignore = [this](const std::string& path, const char* camera) {
@@ -173,7 +173,7 @@ ObjectDetectorNode::ObjectDetectorNode(srf_engine::Context& context, Options opt
         options_.detect_url = base + (at == std::string::npos ? std::string("/detect") : options_.detect_url.substr(at));
       }
       std::string error;
-      out["ok"] = set_configured_value("detector", "url", base, error);
+      out["ok"] = set_configured_value(configs_dir(this->context()), "detector", "url", base, error);
       if (!error.empty()) out["error"] = error;
       out["url"] = base;
       publish_status(std::nullopt);

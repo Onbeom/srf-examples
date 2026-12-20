@@ -2,7 +2,7 @@
 # 시뮬레이터 (진실 화면 창) 와 웹 Viz 를 함께 띄운다 → http://localhost:8080/   (끝내기: Ctrl-C 또는 ./stop-simulator.sh)
 #   ./run-simulator-vizweb.sh
 #   ./run-simulator-vizweb.sh --robot drone-lidar
-#   PORT=9000 WEB_PORT=8080 MAPS=<폴더>   로그: /tmp/multi_control_simulator.log · /tmp/multi_control_viz_web.log
+#   PORT=9000 WEB_PORT=8080   (로봇 App 파일: simulator/artifacts/<로봇 이름>/)   로그: /tmp/multi_control_simulator.log · /tmp/multi_control_viz_web.log
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 build="$here/build"
@@ -20,7 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-"$build/multi_control_simulator" --port "$port" --maps "${MAPS:-$here/artifacts/maps}" "$@" > /tmp/multi_control_simulator.log 2>&1 &
+"$build/multi_control_simulator" --port "$port" "$@" > /tmp/multi_control_simulator.log 2>&1 &
 sim_pid=$!
 for _ in $(seq 1 150); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break; sleep 0.2; done  # 로봇 포트가 열릴 때까지
 

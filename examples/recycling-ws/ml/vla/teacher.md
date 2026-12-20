@@ -22,7 +22,7 @@ One line in episodes.jsonl (success · reason · fail_phase · pick distribution
 - Only target positions where the mission pick can plan both the above pose and the grasp pose are used.
 - **The base stays still** (wheel actions always 0). Approaching is the mission code's job, so it is not in the demos.
 - **Pick = the mission MoveIt pick** (the scripted pick in skill_pick_depth, `engine/nodes/mission/skills/pick.cpp`): values are read as-is from the mission policy file
-  (`pick` in `artifacts/configs/policy/mission/<SRF_MISSION_POLICY, default default>.yaml`) — they are not repeated in teacher.json.
+  (`pick` in `artifacts/srf_recycling_ws/configs/policy/mission/<SRF_MISSION_POLICY, default default>.yaml`) — they are not repeated in teacher.json.
   - Grasp point: above the object center, height from `grip_height` (`engine/nodes/mission/grasp.hpp`, the same function as the mission) — standing items `standing_grip_below_m` below the top, lying items at 30 % of their height (`lie_z_*`).
   - Wrist: up to 4 reachable angles, ordered by closeness to `wrist_standing_deg` (standing) or `wrist_lying_deg` (lying) (`wrist_order`, same as mission arm_to) → IK · collision (finger ↔ floor excluded) → engine MoveIt trajectory (`plan_trajectory`, joint space — mission arm_to uses cartesian=false).
   - To the above pose (`pre_grasp_m`) with `grip_open` · `arm_fast` → descend with `arm_sweep` → joints held, `grip_closed` · 0.5 s → up with `arm_sweep` × 0.5. Each motion ends after trajectory time + 0.5 s (like the engine's joint_trajectory_controller, it does not check arrival).

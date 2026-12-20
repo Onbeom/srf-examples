@@ -62,8 +62,8 @@
 #ifndef SRF_RECYCLING_WS_URDF_PATH
 #define SRF_RECYCLING_WS_URDF_PATH "engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
 #endif
-#ifndef SRF_RECYCLING_WS_MAPS_DIR
-#define SRF_RECYCLING_WS_MAPS_DIR "maps"
+#ifndef SRF_RECYCLING_WS_ARTIFACTS_DIR
+#define SRF_RECYCLING_WS_ARTIFACTS_DIR "artifacts"
 #endif
 
 namespace {
@@ -126,7 +126,7 @@ void usage() {
                "  --camera-width/height: D435 depth stream 크기 (기본 640x360 — color 와 같은 16:9), --camera-color-width/height: color stream 크기 (기본 640x360), --camera-fps: 두 stream 공통 (기본 30)\n"
                "  --camera-color-decimation: color 를 더 줄이는 배율 (기본 1: 640x360 그대로 JPEG)\n"
                "  --camera-depth-decimation: depth 축소 배율 (기본 1: 640x360 그대로)\n"
-               "env: OPENCR_PORT (/dev/opencr), LIDAR_PORT (auto), SRF_RECYCLING_WS_SERVER_PORT (9000), SRF_RECYCLING_WS_MAPS_DIR,\n"
+               "env: OPENCR_PORT (/dev/opencr), LIDAR_PORT (auto), SRF_RECYCLING_WS_SERVER_PORT (9000), SRF_RECYCLING_WS_ARTIFACTS_DIR (App 파일 뿌리 → <뿌리>/<App 이름>/), SRF_RECYCLING_WS_MAPS_DIR,\n"
                "     SRF_RECYCLING_WS_SCAN_TOPIC (scan), SRF_RECYCLING_WS_IMU_TOPIC (imu), SRF_RECYCLING_WS_CAMERA (1), SRF_RECYCLING_WS_CAMERA_SERIAL,\n"
                "     SRF_RECYCLING_WS_CAMERA_RATE (5), SRF_RECYCLING_WS_CAMERA_DEPTH_RATE (2), SRF_RECYCLING_WS_EXECUTOR_THREADS (10),\n"
                "     SRF_RECYCLING_WS_DETECT_URL (http://127.0.0.1:8768/detect/<모델>, 검출기 서버: 물체·회수통 bbox + AprilTag — 모델 없으면 viz 에서 고른다)\n";
@@ -201,7 +201,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     opencr_port = args.get("--opencr", srf_engine::env::get("OPENCR_PORT", "/dev/opencr"));
     lidar_port = args.get("--lidar", srf_engine::env::get("LIDAR_PORT", ""));
     urdf_path = args.get("--urdf", SRF_RECYCLING_WS_URDF_PATH);
-    maps_dir = args.get("--maps", srf_engine::env::get("SRF_RECYCLING_WS_MAPS_DIR", SRF_RECYCLING_WS_MAPS_DIR));
+    maps_dir = args.get("--maps", srf_engine::env::get("SRF_RECYCLING_WS_MAPS_DIR", ""));  // 없으면 이 App 폴더의 maps/ (Context 를 만든 뒤)
     startup_map = args.get("--map", std::string());  // 없으면 마지막 지도 (maps/map.json)
     server_port = args.get("--port", srf_engine::env::get("SRF_RECYCLING_WS_SERVER_PORT", 9000));
     enable_lidar = !args.flag("--no-lidar");
@@ -275,6 +275,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   options.name = app_name;
   options.executor_threads = static_cast<std::size_t>(executor_threads);
   options.time_source = std::make_shared<srf_engine::SystemTimeSource>();
+  options.artifacts_directory = srf_engine::env::get("SRF_RECYCLING_WS_ARTIFACTS_DIR", SRF_RECYCLING_WS_ARTIFACTS_DIR);  // → <뿌리>/<App 이름>/ (configs · maps · schedule)
   if (server_port > 0) {
     options.network.name = app_name;
     options.network.host = "0.0.0.0";
@@ -290,6 +291,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     options.network.socket_send_buffer = 128 * 1024;
   }
   srf_engine::Context context(options);
+  if (maps_dir.empty()) maps_dir = (std::filesystem::path(context.artifacts_directory()) / "maps").string();
 
   // bag 녹화: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽도 담는다.
   std::unique_ptr<srf::bag::Recorder> recorder;
@@ -372,7 +374,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   srf_recycling_ws::EngineOptions engine_options;
   engine_options.urdf_path = urdf_path;
   engine_options.maps_dir = maps_dir;
-  // 영속: 스케줄 (artifacts/schedule/), 마지막 지도·위치 (maps/map.json) — 다시 켜면 그 지도·그 자리에서 이어서
+  // 영속: 스케줄 (<App 폴더>/schedule/), 마지막 지도·위치 (maps/map.json) — 다시 켜면 그 지도·그 자리에서 이어서
   engine_options.schedule_dir =
       srf_engine::env::get("SRF_RECYCLING_WS_SCHEDULE_DIR", (std::filesystem::path(maps_dir) / ".." / "schedule").lexically_normal().string());
   engine_options.map_state_file = (std::filesystem::path(maps_dir) / "map.json").lexically_normal().string();

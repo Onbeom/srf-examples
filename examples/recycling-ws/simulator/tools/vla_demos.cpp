@@ -300,7 +300,7 @@ int main(int argc, char** argv) {
   }
 
   const TeacherConfig teacher = load_teacher(teacher_path);
-  // 집기 값 (그리퍼 · 쥘 높이 · 손목 · 위 높이 · 속도) 은 실기 미션과 같은 정책 파일 (artifacts/configs/policy/mission/<SRF_MISSION_POLICY>.yaml 의 pick)
+  // 집기 값 (그리퍼 · 쥘 높이 · 손목 · 위 높이 · 속도) 은 실기 미션과 같은 정책 파일 (artifacts/srf_recycling_ws/configs/policy/mission/<SRF_MISSION_POLICY>.yaml 의 pick)
   const auto policy = srf_recycling_ws::load_mission_policy(srf_engine::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR), srf_engine::env::get("SRF_MISSION_POLICY", "default"));
   for (const auto& w : policy.warnings) std::cerr << "[vla_demos] 정책 " << policy.policy.name << ": " << w << "\n";
   const auto& pick = policy.policy.pick;

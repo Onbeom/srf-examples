@@ -2,7 +2,7 @@
 # Pi (pak) 용 srf_recycling_ws_real 을 이 PC 에서 크로스 컴파일한다 (Docker, Ubuntu 26.04 arm64 multiarch).
 #   ./tools/cross/build-pi.sh            → examples/recycling-ws/build-aarch64/srf_recycling_ws_real (strip 한 것: .../srf_recycling_ws_real.stripped)
 #   PI_HOST=pak (기본) — librealsense2 (Pi 의 /usr/local, 소스 빌드) 를 처음 한 번 여기서 가져온다
-#   PI_ROOT=/home/pak/srf-robot (기본) — Pi 에 놓을 자리. 바이너리에 박히는 기본 경로 (URDF · artifacts/maps · artifacts/models) 가
+#   PI_ROOT=/home/pak/srf-robot (기본) — Pi 에 놓을 자리. 바이너리에 박히는 기본 경로 (URDF · artifacts 뿌리 — 로봇 App 폴더는 artifacts/<App 이름>/) 가
 #     PI_ROOT/examples/recycling-ws/... 가 되도록 소스를 컨테이너 안 그 경로에 붙여 빌드한다 (deploy-pi.sh 가 같은 자리에 놓는다)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

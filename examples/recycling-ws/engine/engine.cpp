@@ -18,9 +18,7 @@
 
 #include "srf_engine/control/control_manager.hpp"
 #include "srf_engine/util/env.hpp"
-#ifndef SRF_RECYCLING_WS_CALIBRATION_DIR
-#define SRF_RECYCLING_WS_CALIBRATION_DIR "artifacts/configs"
-#endif
+#include "nodes/artifacts.hpp"
 #include "srf_engine/control/controller_manager_node.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_point_cloud_reconstruction/nodes/point_cloud_reconstruction_node.hpp"
@@ -160,7 +158,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   if (options_.enable_camera) {
     {  // 손목 RealSense 깊이 가공 (realsense-srf DepthProcessorNode, 사용자 2026-12-14) — 로봇 고유값만 여기서 넘긴다:
        //   바닥 맞춤 · 몸 상자는 거르기 설정 (*_realsense_ignore.json depth: …), 그리퍼 마스크는 그리퍼 벌림에 따라 장마다
-      const std::filesystem::path calibration = srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR);
+      const std::filesystem::path calibration = calibration_dir(context_);
       detector::DepthIgnore cfg;
       {
         std::ifstream in(calibration / options_.detect_ignore_realsense);
@@ -192,7 +190,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
     }
     // 물체 검출 (object_detector — YOLO 종류 · TSDF 3D 마커) 은 로봇 밖 PC 의 object-detector 프로그램이 한다 (사용자 2026-12-15).
     //   같은 노드 이름 · 서비스 · 토픽이라 미션은 그대로 — PC 가 로봇에 붙어 있어야 물체가 나온다
-    vla_pilot_ = std::make_unique<VlaPilotNode>(context_, (std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR)) / options_.aim_offset).string());  // 영상만 들고 있다가 미션이 vla_pick 을 부를 때만 서버에 묻는다
+    vla_pilot_ = std::make_unique<VlaPilotNode>(context_, (calibration_dir(context_) / options_.aim_offset).string());  // 영상만 들고 있다가 미션이 vla_pick 을 부를 때만 서버에 묻는다
   }
   mission_manager_ = std::make_unique<MissionManagerNode>(context_, options_.aim_offset,
                                                      options_.camera_color_hfov_deg);  // 분리수거 미션 (documents/strategy-2v.md)
@@ -291,10 +289,10 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
         {"controller_manager.action",
          std::string("joint_trajectory_controller/follow_joint_trajectory")},
         {"controller_manager.manual_controller", std::string("")}};  // 손 조작 컨트롤러를 끄지 않는다 (joint_state_mux 가 고른다)
-    {  // 이름 붙은 팔 자세 (stow · cruise …) — artifacts/configs/poses/manipulator.json 을 moveit_planner 에 (preset 이름으로 찾는다)
+    {  // 이름 붙은 팔 자세 (stow · cruise …) — artifacts/srf_recycling_ws/configs/poses/manipulator.json 을 moveit_planner 에 (preset 이름으로 찾는다)
       std::string error;
       std::vector<std::string> names;
-      for (const auto& pose : load_arm_poses(error)) {
+      for (const auto& pose : load_arm_poses(configs_dir(context_), error)) {
         names.push_back(pose.name);
         moveit_parameters["poses." + pose.name] = std::vector<double>(pose.joints.begin(), pose.joints.end());
       }

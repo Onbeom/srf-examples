@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <netinet/in.h>
@@ -63,8 +64,8 @@
 #ifndef SRF_DEFAULT_WS_URDF_PATH
 #define SRF_DEFAULT_WS_URDF_PATH "engine/description/urdf/turtlebot3_real.urdf"
 #endif
-#ifndef SRF_DEFAULT_WS_MAPS_DIR
-#define SRF_DEFAULT_WS_MAPS_DIR "maps"
+#ifndef SRF_DEFAULT_WS_ARTIFACTS_DIR
+#define SRF_DEFAULT_WS_ARTIFACTS_DIR "artifacts"
 #endif
 
 namespace {
@@ -122,7 +123,7 @@ void usage() {
                "  --camera-width/height: D435 stream 크기 (기본 640x480@15)\n"
                "  --camera-color-decimation: color 축소 배율 (기본 2 -> 320x240 JPEG)\n"
                "  --camera-depth-decimation: depth 축소 배율 (기본 4 -> 160x120)\n"
-               "env: OPENCR_PORT (/dev/opencr), LIDAR_PORT (auto), SRF_DEFAULT_WS_SERVER_PORT (9000), SRF_DEFAULT_WS_MAPS_DIR,\n"
+               "env: OPENCR_PORT (/dev/opencr), LIDAR_PORT (auto), SRF_DEFAULT_WS_SERVER_PORT (9000), SRF_DEFAULT_WS_ARTIFACTS_DIR (App 파일 뿌리 → <뿌리>/<App 이름>/), SRF_DEFAULT_WS_MAPS_DIR,\n"
                "     SRF_DEFAULT_WS_SCAN_TOPIC (scan), SRF_DEFAULT_WS_IMU_TOPIC (imu), SRF_DEFAULT_WS_CAMERA (1), SRF_DEFAULT_WS_CAMERA_SERIAL,\n"
                "     SRF_DEFAULT_WS_CAMERA_RATE (5), SRF_DEFAULT_WS_CAMERA_DEPTH_RATE (2), SRF_DEFAULT_WS_EXECUTOR_THREADS (10),\n"
                "     SRF_DEFAULT_WS_GRASP_DETECTOR (1), SRF_DEFAULT_WS_OLLAMA_URL, SRF_DEFAULT_WS_OLLAMA_MODEL, SRF_DEFAULT_WS_LLM_MODE (llm|hybrid|rule),\n"
@@ -169,7 +170,7 @@ int main(int argc, char** argv) {
     opencr_port = args.get("--opencr", srf_engine::env::get("OPENCR_PORT", "/dev/opencr"));
     lidar_port = args.get("--lidar", srf_engine::env::get("LIDAR_PORT", ""));
     urdf_path = args.get("--urdf", SRF_DEFAULT_WS_URDF_PATH);
-    maps_dir = args.get("--maps", srf_engine::env::get("SRF_DEFAULT_WS_MAPS_DIR", SRF_DEFAULT_WS_MAPS_DIR));
+    maps_dir = args.get("--maps", srf_engine::env::get("SRF_DEFAULT_WS_MAPS_DIR", ""));  // 없으면 이 App 폴더의 maps/ (Context 를 만든 뒤)
     server_port = args.get("--port", srf_engine::env::get("SRF_DEFAULT_WS_SERVER_PORT", 9000));
     enable_lidar = !args.flag("--no-lidar");
     enable_camera = srf_engine::env::flag("SRF_DEFAULT_WS_CAMERA", true) && !args.flag("--no-camera");
@@ -225,6 +226,7 @@ int main(int argc, char** argv) {
   options.name = "srf_default_ws";
   options.executor_threads = static_cast<std::size_t>(executor_threads);
   options.time_source = std::make_shared<srf_engine::SystemTimeSource>();
+  options.artifacts_directory = srf_engine::env::get("SRF_DEFAULT_WS_ARTIFACTS_DIR", SRF_DEFAULT_WS_ARTIFACTS_DIR);  // → <뿌리>/<App 이름>/ (maps · models)
   if (server_port > 0) {
     options.network.name = "srf_default_ws";
     options.network.host = "0.0.0.0";
@@ -235,6 +237,7 @@ int main(int argc, char** argv) {
     options.network.announce = announce;
   }
   srf_engine::Context context(options);
+  if (maps_dir.empty()) maps_dir = (std::filesystem::path(context.artifacts_directory()) / "maps").string();
 
   // bag 녹화: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽도 담는다.
   std::unique_ptr<srf::bag::Recorder> recorder;

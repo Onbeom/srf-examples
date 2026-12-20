@@ -29,7 +29,7 @@ import websocket
 ROOT = Path(__file__).resolve().parents[2]
 SRF = ROOT.parent / "libs" / "srf" / ("build-mac" if sys.platform == "darwin" else "build") / "srf"  # paths.sh 의 SRF_BUILD_DIR 과 같다
 KOREAN = {"can": "캔 ", "pet": "페트 ", "paper": "종이 ", "all": ""}  # all: "분리수거해" (세 종류 모두 한 번에)
-MAP = ROOT / "artifacts" / "maps" / "recycling_facility"
+MAP = ROOT / "artifacts" / "srf_recycling_ws" / "maps" / "recycling_facility"
 
 
 def load_map():

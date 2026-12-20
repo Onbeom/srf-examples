@@ -20,7 +20,7 @@ drops each into one of **3 bins by type** along the east wall, then returns to i
 | AI servers (PC) | `tools/`, `ml/` | Detection :8768 · VLA :8766 · AI API gateway :8769 — the robot calls them over HTTP ([ml/README.md](ml/README.md)) |
 | Data | `data-maker/`, `simulator/tools/` | Collecting real-robot photos · labeling · auto-labeled simulator data · VLA demonstration recording |
 | Hardware drivers | `../../libs/opencr-srf/`, `../../libs/lds03-srf/`, `../../libs/realsense-srf/` (submodules) | Each device with its sensor / control node — OpenCR (wheels, arm, IMU, buzzer + [firmware](../../libs/opencr-srf/firmware/README.md)), LDS-03 lidar, RealSense D435 |
-| Maps · config | `artifacts/maps/`, `artifacts/configs/` | Maps + markers; mission policy, arm poses, model selection, detection filtering |
+| Maps · config | `artifacts/srf_recycling_ws/maps/`, `artifacts/srf_recycling_ws/configs/` | Maps + markers; mission policy, arm poses, model selection, detection filtering |
 
 The robot stack, simulator stand-ins and web Viz skeleton were taken from `default-ws` and are maintained separately in this project. The framework itself is the `srf` submodule one level up.
 
@@ -51,7 +51,7 @@ Detailed flow, retries and judging: [documents/mission.md](documents/mission.md)
 4. It drives to the spot in front of that type's bin (`bin_3x_approach` marker), closes in using the lidar and drops the item. Bin positions are **known from map markers** (not detected).
 5. Once all three types are in, it returns to `robot_home` and folds the arm.
 
-Commands: `분리수거해` (sort the recycling) · `중지` (stop) · `중지하고 처음위치로` (stop and return to start) — from the web Viz 분리수거 panel. The policy (speed, distances, VLA on/off, etc.) is chosen from `artifacts/configs/policy/mission/*.yaml` and reloaded on every command.
+Commands: `분리수거해` (sort the recycling) · `중지` (stop) · `중지하고 처음위치로` (stop and return to start) — from the web Viz 분리수거 panel. The policy (speed, distances, VLA on/off, etc.) is chosen from `artifacts/srf_recycling_ws/configs/policy/mission/*.yaml` and reloaded on every command.
 
 ## Simulator — Project 3 maze
 
@@ -105,8 +105,8 @@ Ground truth · test tools:
 
 ## Maps · markers
 
-Both the simulator and the real robot pick the map at startup in this order: `--map` > `artifacts/maps/map.json` (last map) > `recycling_facility`.
-`recycling_facility` is a **ground-truth map** of the simulator layout drawn at 5 cm (for practice); for the real maze, build one with SLAM. Details: [artifacts/maps/README.md](artifacts/maps/README.md)
+Both the simulator and the real robot pick the map at startup in this order: `--map` > `artifacts/srf_recycling_ws/maps/map.json` (last map) > `recycling_facility`.
+`recycling_facility` is a **ground-truth map** of the simulator layout drawn at 5 cm (for practice); for the real maze, build one with SLAM. Details: [artifacts/srf_recycling_ws/maps/README.md](artifacts/srf_recycling_ws/maps/README.md)
 
 | Marker · zone | Meaning |
 |---|---|
@@ -129,7 +129,7 @@ The robot (Pi) does not run models; it calls servers on the PC over HTTP. Detail
 | VLM · LLM | 8766 · 8767 | **No caller** (only the scripts remain) | `run-vlm-server.sh` · `run-llm-server.sh` |
 
 - VLA and VLM both use 8766, so they cannot run together on one PC.
-- Models in use: `artifacts/configs/ml/model.json` (change them in the web Viz Object Detector · VLA panels and the nodes rewrite it).
+- Models in use: `artifacts/srf_recycling_ws/configs/ml/model.json` (change them in the web Viz Object Detector · VLA panels and the nodes rewrite it).
 - `./status-ai-servers.sh` (detection only by default), `./stop-ai-servers.sh` (does not stop cloude).
 
 ## Real robot

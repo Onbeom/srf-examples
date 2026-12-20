@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -21,6 +22,7 @@
 #include <vector>
 
 #include "srf_engine/util/args.hpp"
+#include "srf_engine/util/env.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
@@ -47,8 +49,8 @@
 #ifndef SRF_DEFAULT_WS_URDF_PATH
 #define SRF_DEFAULT_WS_URDF_PATH "simulator/robot/urdf/turtlebot3_real.urdf"
 #endif
-#ifndef SRF_DEFAULT_WS_MAPS_DIR
-#define SRF_DEFAULT_WS_MAPS_DIR "artifacts/maps"
+#ifndef SRF_DEFAULT_WS_ARTIFACTS_DIR
+#define SRF_DEFAULT_WS_ARTIFACTS_DIR "artifacts"
 #endif
 
 namespace {
@@ -156,11 +158,13 @@ int main(int argc, char** argv) {
   std::signal(SIGTERM, request_stop);
 
   srf_engine::Context::Options context_options;
-  context_options.name = "srf_default_ws_sim";
+  // App 이름 = 실기 엔진과 같은 로봇 이름 (시뮬 로봇도 그 로봇) — 파일 폴더 = artifacts/srf_default_ws/ (maps · models)
+  context_options.name = "srf_default_ws";
+  context_options.artifacts_directory = srf_engine::env::get("SRF_DEFAULT_WS_ARTIFACTS_DIR", SRF_DEFAULT_WS_ARTIFACTS_DIR);
   context_options.executor_threads = 10;
   context_options.time_source = std::make_shared<srf_engine::SimulatedTimeSource>();
   if (port > 0) {
-    context_options.network.name = "srf_default_ws_sim";
+    context_options.network.name = context_options.name;
     context_options.network.host = "0.0.0.0";
     context_options.network.port = static_cast<std::uint16_t>(port);
     context_options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
@@ -205,7 +209,7 @@ int main(int argc, char** argv) {
 
   srf_default_ws::EngineOptions options;
   options.urdf_path = SRF_DEFAULT_WS_URDF_PATH;
-  options.maps_dir = SRF_DEFAULT_WS_MAPS_DIR;
+  options.maps_dir = (std::filesystem::path(context.artifacts_directory()) / "maps").string();
   options.enable_moveit = true;
   // 맵 목록/로드/저장은 SLAM 여부와 무관하게 항상 쓸 수 있어야 한다.
   options.enable_map = true;

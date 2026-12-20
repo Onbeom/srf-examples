@@ -22,8 +22,8 @@ Neural networks only do "image → answer"; the engine code decides whether to t
 
 ### What the engine filters out (`object_detector.cpp:445-458`, `:679-700`)
 
-1. **Gripper mask** — the robot's own gripper as seen by the wrist camera. If the measured polygon closest to the current gripper opening (`artifacts/configs/detector/<real|sim>_realsense_gripper_ignore_mask.json`) covers more than 60 % of the box (or contour, if there is one), the detection is dropped (`gripper_mask.hpp`, `detect_ignore.hpp:19`).
-2. **Per-class filtering** — `artifacts/configs/detector/<real|sim>_realsense_ignore.json`: boxes that are too small or too large, disabled classes (`detect_ignore.hpp`).
+1. **Gripper mask** — the robot's own gripper as seen by the wrist camera. If the measured polygon closest to the current gripper opening (`artifacts/srf_recycling_ws/configs/detector/<real|sim>_realsense_gripper_ignore_mask.json`) covers more than 60 % of the box (or contour, if there is one), the detection is dropped (`gripper_mask.hpp`, `detect_ignore.hpp:19`).
+2. **Per-class filtering** — `artifacts/srf_recycling_ws/configs/detector/<real|sim>_realsense_ignore.json`: boxes that are too small or too large, disabled classes (`detect_ignore.hpp`).
 3. **Own arm** — the arm links are projected onto the image via TF; if that line enters a box at more than 2 points, that box detection is dropped (items are kept, since the arm is reaching for them).
 4. Before promoting to a marker, these are excluded: anything on top of the robot body · items within 10 cm of the fingertips · items within 20 cm of a box (a box corner misread as an item) · anything inside a map wall or more than 25 cm outside a cell · **items inside a bin zone** (already delivered). If the size measured from depth exceeds 16 cm, it is treated as a box rather than an item.
 
@@ -69,7 +69,7 @@ Mission → `vla_pilot` (action `vla_pick`, `mission_manager.cpp:2562-2637`):
 
 Mission-side judgement: while VLA runs, the gripper grasp is checked every 0.5 s, and **after 2 consecutive grasps VLA is cut off** and the hand is raised 8 cm. Even if VLA reports `done`, it only counts as success once the grasp is confirmed. If it fails to grasp 3 times (`pick.vla.attempts`) and `fallback` is set, it falls back to a scripted pick.
 
-Joint offset: `vla_joint_offset_rad` in `artifacts/configs/offset/<real|sim>_vla_gripper_offset.json` — the zero-point difference between the training (sim) arm and the real arm. Reloaded on every pick. The real-robot value is currently 0.
+Joint offset: `vla_joint_offset_rad` in `artifacts/srf_recycling_ws/configs/offset/<real|sim>_vla_gripper_offset.json` — the zero-point difference between the training (sim) arm and the real arm. Reloaded on every pick. The real-robot value is currently 0.
 
 ## AI plan server (Claude · OpenCode)
 

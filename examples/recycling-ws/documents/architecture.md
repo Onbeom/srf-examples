@@ -63,7 +63,7 @@ flowchart TB
 ```
 
 - Only one wheel command and one arm command go out, chosen by priority muxes (teleop 100 > mission 50 > servo 40 / Nav2 · MoveIt 10). Rationale and details: [software-architecture/05](software-architecture/05-communication-and-cancel.md).
-- Localization: EKF (odom) + Cartographer (map); at startup the robot resumes the last map and pose from `artifacts/maps/map.json`.
+- Localization: EKF (odom) + Cartographer (map); at startup the robot resumes the last map and pose from `artifacts/srf_recycling_ws/maps/map.json`.
 
 ## 4. Data · model flow
 
@@ -75,6 +75,6 @@ flowchart LR
   DEMO["simulator/tools/vla_demos.cpp<br/>(ground-truth teacher, --pick-only)"] --> LR["ml/vla/to_lerobot.py"] --> TR["lerobot-train (smolvla_base)"] --> RUN["artifacts/ml/vla/runs/#lt;run#gt;/checkpoints"] --> VS["VLA server :8766"]
 ```
 
-- `artifacts/configs/ml/model.json` decides which models are used. Details: [ml/README.md](../ml/README.md), [data-maker/README.md](../data-maker/README.md).
+- `artifacts/srf_recycling_ws/configs/ml/model.json` decides which models are used. Details: [ml/README.md](../ml/README.md), [data-maker/README.md](../data-maker/README.md).
 - VLA input: RealSense color + depth, state 9 (4 joints · gripper position · gripper current · target xyz). Output: a 50-step action chunk (2 velocities · 4 joints · gripper · done).
   If the model's state size differs from the engine's, the server rejects it — check this when changing the VLA run in `model.json`.

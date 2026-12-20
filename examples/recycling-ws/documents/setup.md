@@ -89,7 +89,7 @@ Without `tools/.venv` it runs on the system `python3`.
 | Detector | `artifacts/models/detector/<name>/detector.onnx` (+ `classes.json` …) | `tools/detector.py` — any folder containing `detector.onnx` is a selectable model |
 | SmolVLA checkpoint | `artifacts/ml/vla/runs/<run>/checkpoints/<step>/pretrained_model` | `tools/vla_server.py` — model name is `<run>/<step>` |
 | Hugging Face cache | `artifacts/ml/hf-cache` | `tools/run-vla.sh` uses it as `HF_HOME` (`HF_HUB_OFFLINE=1`) |
-| Model selection | `artifacts/configs/ml/model.json` (in git) | Engine — the robot rewrites it when you pick in viz |
+| Model selection | `artifacts/srf_recycling_ws/configs/ml/model.json` (in git) | Engine — the robot rewrites it when you pick in viz |
 | SAM checkpoints (labeler) | `artifacts/models/sam2/…` · `artifacts/models/sam/…` | [data-studio README](https://github.com/dooboostore-robotics/data-studio#readme) |
 
 ```bash
@@ -124,7 +124,7 @@ SRF_MISSION_POLICY=vla-local ./run-simulator-vizweb.sh     # with a different po
 ```
 
 - The simulator's detector URL is `SRF_RECYCLING_WS_DETECT_URL` (default `http://127.0.0.1:8768/detect`).
-- Mission policies `artifacts/configs/policy/mission/*.yaml`: `default` (scripted pick) · `vla` (pa200 VLA) · `vla-local` (this PC's VLA `127.0.0.1:8766`). The default comes from `SRF_MISSION_POLICY` (`default` if unset); you can also pick one in viz's recycling tab.
+- Mission policies `artifacts/srf_recycling_ws/configs/policy/mission/*.yaml`: `default` (scripted pick) · `vla` (pa200 VLA) · `vla-local` (this PC's VLA `127.0.0.1:8766`). The default comes from `SRF_MISSION_POLICY` (`default` if unset); you can also pick one in viz's recycling tab.
 - Simulated detection is late and sometimes misses, like the real robot: `SRF_SIM_DETECT_LATENCY` (0.55 s) · `SRF_SIM_DETECT_DROP` (0.30) · `SRF_SIM_DETECT_FLIP` (0.08).
 
 ## 7. Deploying to pak (robot) — from the PC
@@ -137,7 +137,7 @@ SRF_MISSION_POLICY=vla-local ./run-simulator-vizweb.sh     # with a different po
 ```
 
 - `PI_HOST` (default `pak`, ssh name) · `PI_ROOT` (default `/home/pak/srf-robot`). Passwordless ssh into `pak` is required.
-- Deployed: `build/srf_recycling_ws_real` (stripped) · `bin/srf` · `engine/description/` · `artifacts/maps/` (existing files not overwritten) · `artifacts/configs/` (newer files edited on pak not overwritten) · `run.sh`.
+- Deployed: `build/srf_recycling_ws_real` (stripped) · `bin/srf` · `engine/description/` · `artifacts/srf_recycling_ws/maps/` (existing files not overwritten) · `artifacts/srf_recycling_ws/configs/` (newer files edited on pak not overwritten) · `run.sh`.
 - Start the engine on pak: `cd ~/srf-robot/recycling-ws && ./run.sh` (`ship-pak.sh` starts it with logs in `artifacts/logs/engine.log`).
 - `run.sh` calls the detector at `http://pa200.local:8768/detect` (change with `SRF_RECYCLING_WS_DETECT_URL`) → `pa200.local` must resolve on pak ([network.md](network.md)).
 - Web viz runs on the PC with `./run-viz-web.sh` (connects to pak.local:9000). `ship-pak.sh` tells you at the end if viz changed.

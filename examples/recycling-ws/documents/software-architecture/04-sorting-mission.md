@@ -143,7 +143,7 @@ viz buttons such as `줍기 (VLA)` (Pick (VLA)) and `줍기 (Claude)` (Pick (Cla
 
 ## Key parameters
 
-`artifacts/configs/policy/mission/default.yaml` (descriptions and ranges in `schema.yaml`, code defaults in `engine/nodes/mission/mission_policy.hpp`).
+`artifacts/srf_recycling_ws/configs/policy/mission/default.yaml` (descriptions and ranges in `schema.yaml`, code defaults in `engine/nodes/mission/mission_policy.hpp`).
 
 | Value | Default | Meaning |
 |---|---|---|
@@ -169,6 +169,6 @@ viz buttons such as `줍기 (VLA)` (Pick (VLA)) and `줍기 (Claude)` (Pick (Cla
 | `pick.planner.max_turn_deg` / `max_forward_m` | 15 / 0.06 | AI body adjustment limits |
 | `deliver.bin_stop_m` / `inside_margin_m` / `backoff_m` | 0.17 / 0.01 / 0.30 | Placing |
 
-Other config files: arm poses `artifacts/configs/poses/manipulator.json`, model and server choices `artifacts/configs/ml/model.json`, aiming and VLA joint offsets `artifacts/configs/offset/<real|sim>_vla_gripper_offset.json`, detection filtering and gripper masks `artifacts/configs/detector/`.
+Other config files: arm poses `artifacts/srf_recycling_ws/configs/poses/manipulator.json`, model and server choices `artifacts/srf_recycling_ws/configs/ml/model.json`, aiming and VLA joint offsets `artifacts/srf_recycling_ws/configs/offset/<real|sim>_vla_gripper_offset.json`, detection filtering and gripper masks `artifacts/srf_recycling_ws/configs/detector/`.
 
 [Previous: boundaries with the AI servers](03-ai-responsibilities.md) · [Next: communication and cancel](05-communication-and-cancel.md)

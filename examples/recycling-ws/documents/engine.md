@@ -76,7 +76,7 @@ flowchart TB
 - With CMake 4.x, `build.sh` adds `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` (so old dependencies' `cmake_minimum_required` doesn't fail).
 - `CMakeLists.txt` pulls in `../../libs/srf-engine` as a subproject to build `srf_engine::srf_engine`. **RealSense** is included only when both librealsense2 and libjpeg are found (`SRF_RECYCLING_WS_HAS_REALSENSE`). Otherwise it builds without the camera and the camera is off at run time (`engine/run.cpp:364`).
 - The **ROS 2 bridge** is optional: `--ros2` works only when built with `-DSRF_RECYCLING_WS_WITH_ROS2=ON`.
-- Default paths are baked into the binary (`target_compile_definitions` in `CMakeLists.txt`): URDF · SRDF · `artifacts/maps` · `artifacts/configs/policy/mission` · `artifacts/configs` · `artifacts/models`.
+- Default paths are baked into the binary (`target_compile_definitions` in `CMakeLists.txt`): URDF · SRDF · `artifacts/srf_recycling_ws/maps` · `artifacts/srf_recycling_ws/configs/policy/mission` · `artifacts/srf_recycling_ws/configs` · `artifacts/models`.
 - Simulator and data-tool targets are not built on Linux ARM (Pi).
 
 ### Cross-build and deploy to the Pi (`tools/cross/`)
@@ -86,7 +86,7 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 | Script | What it does |
 |---|---|
 | `tools/cross/build-pi.sh` | Runs `./build.sh robot && ./build.sh tools` inside a Docker image (`Dockerfile`, Ubuntu 26.04 + aarch64 toolchain `aarch64.cmake`) → `build-aarch64/srf_recycling_ws_real.stripped`. librealsense2 is fetched once from the Pi's `/usr/local` (source build) into `~/.cache/srf-cross/pi` |
-| `tools/cross/deploy-pi.sh` | Copies the binary · `srf` · `engine/description` · `artifacts/maps` (not overwritten if present) · `artifacts/configs` (not overwritten if the Pi's file is newer) and `run.sh` to `PI_HOST:PI_ROOT/recycling-ws/` |
+| `tools/cross/deploy-pi.sh` | Copies the binary · `srf` · `engine/description` · `artifacts/srf_recycling_ws/maps` (not overwritten if present) · `artifacts/srf_recycling_ws/configs` (not overwritten if the Pi's file is newer) and `run.sh` to `PI_HOST:PI_ROOT/recycling-ws/` |
 | `tools/cross/ship-pak.sh [ref]` | Checks out committed code (`origin/main` by default) separately → cross-build → deploy → restarts the Pi engine and checks that `ObjectDetectorNode: ready` appears in the log |
 
 - Defaults: `PI_HOST=pak`, `PI_ROOT=/home/pak/srf-robot`. The source is mounted at the `PI_ROOT` path inside the container, so the default paths baked into the binary are also correct on the Pi.
@@ -111,7 +111,7 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 | `--opencr PORT` | `OPENCR_PORT` | `/dev/opencr` | OpenCR serial |
 | `--lidar PORT` | `LIDAR_PORT` | `/dev/tb3_lidar`, else `/dev/ttyUSB0` | LDS-03 serial |
 | `--port N` | `SRF_RECYCLING_WS_SERVER_PORT` | 9000 | Peer port viz connects to (0 = off) |
-| `--maps DIR` | `SRF_RECYCLING_WS_MAPS_DIR` | `artifacts/maps` | Map folder |
+| `--maps DIR` | `SRF_RECYCLING_WS_MAPS_DIR` | `artifacts/srf_recycling_ws/maps` | Map folder |
 | `--map NAME` | — | Last map (`maps/map.json`) | Map to load at startup |
 | `--slam` | — | off (`idle`) | Run cartographer in `mapping` |
 | `--no-lidar` · `--no-camera` | `SRF_RECYCLING_WS_CAMERA=0` | on | Disable a device |
@@ -131,10 +131,10 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 | `--record PATH` | — | — | Record all topics to MCAP (`srf bag info/play`) |
 | `--ros2` · `--ros2-namespace NS` | `SRF_RECYCLING_WS_ROS2` · `_ROS2_NAMESPACE` | off | ROS 2 bridge (ROS `/cmd_vel` arrives as `cmd_vel_teleop`) |
 | — | `SRF_RECYCLING_WS_DETECT_URL` | `http://127.0.0.1:8768/detect` | Detector server URL |
-| — | `SRF_RECYCLING_WS_CONFIG_DIR` · `_CALIBRATION_DIR` · `_POLICY_DIR` | `artifacts/configs…` baked in at build time | Config file locations |
+| — | `SRF_RECYCLING_WS_CONFIG_DIR` · `_CALIBRATION_DIR` · `_POLICY_DIR` | `artifacts/srf_recycling_ws/configs…` baked in at build time | Config file locations |
 
 - Peer network: viz teleop sends on `cmd_vel`, but the robot receives it as `cmd_vel_teleop` (`receive_remap`). So large camera frames don't block commands on slow Wi-Fi, messages over 32 KiB are fragmented and the send buffer is 128 KiB (`engine/run.cpp:281-287`).
-- At startup the real robot **resumes the last map and pose** (`map_restore = map_and_pose`, file `artifacts/maps/map.json`). With `--slam` it does not.
+- At startup the real robot **resumes the last map and pose** (`map_restore = map_and_pose`, file `artifacts/srf_recycling_ws/maps/map.json`). With `--slam` it does not.
 - Stopping: `./stop.sh` on the Pi — sends SIGINT to `build/srf_recycling_ws_real` (and `_data_engine`), then SIGKILL if it hasn't exited within 5 s.
 
 ### data-maker profile
@@ -214,7 +214,7 @@ Names without parentheses are SRF node names. They are toggled by the `enable_*`
 | `robot_state_publisher` | srf | `robot_state_publisher` | URDF → TF |
 | `ekf_filter_node` | srf | always | Wheel linear · angular velocity + IMU gyro → `odom → base_footprint` TF (50 Hz) |
 | `cartographer_node` | srf | `map` | Scan matching: builds a map with `--slam`, otherwise localization only (`idle`) → `map → odom` TF |
-| `map_server` · `map_saver` | srf | `map` | Read · write maps in `artifacts/maps/` |
+| `map_server` · `map_saver` | srf | `map` | Read · write maps in `artifacts/srf_recycling_ws/maps/` |
 | `map_marker` | srf | `map` | Map markers · zones (`markers.yaml`) |
 | `map_catalog` | srf | `map` | Map list · switch · save, restore last map · pose |
 | `global_costmap` · `local_costmap` | srf (Nav2) | `nav2` | Static map · lidar obstacles · keepout · inflation · speed zones / 1×1 m around the body |
@@ -272,7 +272,7 @@ flowchart LR
 
 - Joints: `joint1~4` + `gripper_left_joint` (gripper in m per finger, −0.010 = fully closed to 0.019).
 - Joint limits (`engine/nodes/mission/mission_policy.hpp:25-26`): joint1–3 ±π, joint4 −1.79–2.04 rad. Shared by MoveIt and `arm_servo`.
-- MoveIt parameters: joint velocity 0.35 rad/s · acceleration 1.0, Cartesian moves 0.08 m/s, minimum end-effector height −0.005 m in base_link (down to 5 mm above the floor — to pick up objects on the floor). Named poses are read from `artifacts/configs/poses/manipulator.json`.
+- MoveIt parameters: joint velocity 0.35 rad/s · acceleration 1.0, Cartesian moves 0.08 m/s, minimum end-effector height −0.005 m in base_link (down to 5 mm above the floor — to pick up objects on the floor). Named poses are read from `artifacts/srf_recycling_ws/configs/poses/manipulator.json`.
 
 ---
 
@@ -325,9 +325,9 @@ Published by the recycling nodes (details in each node's doc):
 
 ---
 
-## 10. Config files (`artifacts/configs/`)
+## 10. Config files (`artifacts/srf_recycling_ws/configs/`)
 
-The location can be changed with environment variables (`SRF_RECYCLING_WS_CONFIG_DIR` · `SRF_RECYCLING_WS_CALIBRATION_DIR` for `artifacts/configs`, `SRF_RECYCLING_WS_POLICY_DIR` for `artifacts/configs/policy/mission`). These are values kept outside the code so they can be changed without retraining.
+The location can be changed with environment variables (`SRF_RECYCLING_WS_CONFIG_DIR` · `SRF_RECYCLING_WS_CALIBRATION_DIR` for `artifacts/srf_recycling_ws/configs`, `SRF_RECYCLING_WS_POLICY_DIR` for `artifacts/srf_recycling_ws/configs/policy/mission`). These are values kept outside the code so they can be changed without retraining.
 
 | File | Read by | When | Content |
 |---|---|---|---|
@@ -371,7 +371,7 @@ engine/
 ├── description/             URDF · SRDF · meshes (turtlebot3_manipulation_description)
 └── nodes/
     ├── status/              robot_status
-    ├── model_config.hpp     read · write artifacts/configs/ml/model.json
+    ├── model_config.hpp     read · write artifacts/srf_recycling_ws/configs/ml/model.json
     ├── server_health.hpp    AI server /health check
     ├── mission/             mission_manager · skills · policies
     ├── detect/              object_detector

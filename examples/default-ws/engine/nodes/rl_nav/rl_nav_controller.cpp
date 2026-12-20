@@ -17,7 +17,7 @@
 #include "ml/model_catalog.hpp"
 
 #ifndef SRF_DEFAULT_WS_MODELS_DIR
-#define SRF_DEFAULT_WS_MODELS_DIR "artifacts/models"
+#define SRF_DEFAULT_WS_MODELS_DIR "artifacts/srf_default_ws/models"
 #endif
 
 namespace srf_default_ws {
@@ -68,7 +68,8 @@ void RlNavController::configure(srf_engine::Node& node, const std::string& name)
   // 토픽 이름 · 모델 경로 (켤 때 정한다) 는 읽기 전용 — model (이름) · enable · fallback · 수치는 바꾸면 바로
   model_path_ = node_->declare_parameter<std::string>(prefix("model_path"), "", srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true});
   models_directory_ = node_->declare_parameter<std::string>(
-      prefix("models_directory"), std::string(SRF_DEFAULT_WS_MODELS_DIR) + "/rl_nav_controller");
+      prefix("models_directory"),  // 이 App 폴더 (<artifacts>/<App 이름>/models/rl_nav_controller) — artifacts 를 안 쓰는 App 은 빌드 때 정한 로봇 폴더
+      (node_->context().artifacts_directory().empty() ? std::string(SRF_DEFAULT_WS_MODELS_DIR) : node_->context().artifacts_directory() + "/models") + "/rl_nav_controller");
   model_ = node_->declare_parameter<std::string>(
       prefix("model"), "rl_maze", nullptr,
       [this](const std::string& value) { on_model_value(value); });

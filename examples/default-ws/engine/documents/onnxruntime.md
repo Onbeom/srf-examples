@@ -164,7 +164,7 @@ CUDAExecutionProvider → CoreMLExecutionProvider → CPUExecutionProvider
 
 - RL Nav 탭에서 provider/runtime/policy/fallback/model을 표시한다.
 - `Reload`는 `rl_nav_controller/reload` 서비스를 호출한다.
-- 모델 목록은 `artifacts/models/rl_nav_controller/`를 스캔한다.
+- 모델 목록은 `artifacts/srf_default_ws/models/rl_nav_controller/`를 스캔한다.
 
 ### 빌드 설정
 

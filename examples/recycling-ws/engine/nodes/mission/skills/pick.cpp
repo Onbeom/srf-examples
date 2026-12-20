@@ -31,7 +31,7 @@ bool MissionManagerNode::vla_pick(Handle& handle, int generation, const std::str
   const auto word = kWord.find(category);
   srf_engine::Json goal = srf_engine::Json::object();
   goal["task"] = "pick up the " + (word != kWord.end() ? word->second : category.empty() ? std::string("object") : category);
-  const std::string chosen = configured_value("vla", "url");  // viz VLA 패널에서 고른 서버 (model.json vla.url), 없으면 정책 파일의 서버
+  const std::string chosen = configured_value(configs_dir(this->context()), "vla", "url");  // viz VLA 패널에서 고른 서버 (model.json vla.url), 없으면 정책 파일의 서버
   goal["url"] = chosen.empty() ? pol_.pick.vla.url : chosen;
   srf_engine::Json target = srf_engine::Json::array();
   for (const double v : {at.x, at.y, at.z}) target.push(v);
@@ -39,7 +39,7 @@ bool MissionManagerNode::vla_pick(Handle& handle, int generation, const std::str
   goal["execute_steps"] = pol_.pick.vla.execute_steps;
   goal["hz"] = pol_.pick.vla.hz;
   goal["timeout_s"] = pol_.pick.vla.timeout_s;
-  logger().info("MissionManager: [VLA] %s (%s) 대상 (base_link, 지금 깊이) %.3f, %.3f, %.3f · 모델 %s", name.c_str(), category.c_str(), at.x, at.y, at.z, configured_model("vla").c_str());
+  logger().info("MissionManager: [VLA] %s (%s) 대상 (base_link, 지금 깊이) %.3f, %.3f, %.3f · 모델 %s", name.c_str(), category.c_str(), at.x, at.y, at.z, configured_model(configs_dir(this->context()), "vla").c_str());
   publish_status("running", "pick_depth", name + " VLA 로 집는다");
   std::shared_ptr<srf_engine::ClientGoalHandle<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>> h;
   try {

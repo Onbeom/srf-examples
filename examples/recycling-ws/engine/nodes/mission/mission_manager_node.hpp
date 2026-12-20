@@ -135,7 +135,7 @@ std::vector<srf_engine::msgs::MapMarker> new_markers(const srf_engine::msgs::Map
 
 class MissionManagerNode final : public srf_engine::Node {
  public:
-  // aim_offset: artifacts/configs/ 아래 그리퍼 조준 offset 파일 (시뮬레이터는 sim_ 것)
+  // aim_offset: artifacts/srf_recycling_ws/configs/ 아래 그리퍼 조준 offset 파일 (시뮬레이터는 sim_ 것)
   // camera: 손목 RealSense 화각 (object_detector 와 같은 값 — 치우기 전 depth 로 크기를 잰다)
   // camera_hfov_deg: 손목 RealSense 컬러 수평 화각 (트래킹이 화면 자리를 각도로 바꾼다)
   explicit MissionManagerNode(srf_engine::Context& context, std::string aim_offset = "offset/real_vla_gripper_offset.json", double camera_hfov_deg = 70.36);
@@ -330,10 +330,10 @@ class MissionManagerNode final : public srf_engine::Node {
   std::atomic<bool> holding_base_{false};  // 치우는 중: 팔이 움직이는 동안도 cmd_vel_recycle 로 세워 둔다
   bool head_held_ = false;  // 미션이 고개를 직접 쥐었다 (arm_joint_command_mission) — 다음 MoveIt 동작 전에 mux timeout (0.5 s) 만큼 놓는다
   std::string aim_offset_file_;
-  std::array<double, 2> aim_offset_px_{0.0, 0.0};  // artifacts/configs/<aim_offset_file_> (명령마다 다시 읽는다)
+  std::array<double, 2> aim_offset_px_{0.0, 0.0};  // artifacts/srf_recycling_ws/configs/<aim_offset_file_> (명령마다 다시 읽는다)
   double pet_standing_pull_m_ = 0.0;               // 같은 파일 pet_standing_pull_m — 선 페트 집기 자리를 몸 쪽으로 (깊이 카메라마다 다르다)
   std::mutex poses_mutex_;      // poses_ 바꾸기 · skills/status 읽기 (스킬 코드는 그 스킬만 바꾸니 그냥 읽는다)
-  std::vector<ArmPose> poses_;  // 팔 자세 (artifacts/configs/poses/manipulator.json — 명령마다 다시 읽는다)
+  std::vector<ArmPose> poses_;  // 팔 자세 (artifacts/srf_recycling_ws/configs/poses/manipulator.json — 명령마다 다시 읽는다)
   std::vector<ArmAction> actions_;  // 팔 행동 (같은 파일의 actions — 자세를 차례로)
   SkillBoard skills_;
   srf_engine::Timer skills_timer_;            // skills/status 1 초마다
@@ -343,7 +343,7 @@ class MissionManagerNode final : public srf_engine::Node {
   std::atomic<int> arm_moving_{0};                // arm() (MoveIt) 이 팔을 움직이는 중 — 주행 트래킹이 비켜 준다
   std::atomic<double> drive_track_sent_{-1e9};    // 주행 트래킹이 arm_servo 에 마지막으로 낸 때 (로봇 시간) — arm() 이 mux 가 풀릴 때까지 기다린다
   std::chrono::steady_clock::time_point joints_at_{};  // 마지막 joint_states (mutex_) — 끊겼다 다시 오면 OpenCR 가 다시 켜진 것 → 수납
-  MissionPolicy pol_;      // 지금 명령의 정책 (run() 이 명령마다 artifacts/configs/policy/mission/<이름>.yaml 에서 다시 읽는다)
+  MissionPolicy pol_;      // 지금 명령의 정책 (run() 이 명령마다 artifacts/srf_recycling_ws/configs/policy/mission/<이름>.yaml 에서 다시 읽는다)
   std::vector<std::pair<srf_engine::msgs::Point, int>> pushed_at_;  // 쓸어 본 자리 (map) · 횟수 — 같은 자리가 또 막히면 그만
   srf_tf::Buffer tf_buffer_;
   std::unique_ptr<srf_tf::TransformListener> tf_listener_;

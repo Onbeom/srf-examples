@@ -16,8 +16,8 @@ For the concepts (why it is split this way), see [CONCEPTS.md](CONCEPTS.md).
 | LLM (Ollama gateway) | Chat → text | No training | `tools/llm_server.py` (:8767) | None |
 
 - Evidence: the engine nodes are only `engine/nodes/{detect,mission,nav,status,vla}`, and no code in engine, viz or tests calls `:8767` or `/query`.
-- The default pick is the **scripted pick** (`pick.vla.enabled: false`, `pick.planner.mode: script` in `artifacts/configs/policy/mission/default.yaml`). VLA and the AI API are selectable alternatives; on failure they fall back to the scripted pick (`pick.vla.fallback: true`).
-- Model names to use are in `artifacts/configs/ml/model.json` (`{"detector": {"model": …}, "vla": {"model": "<run>/<step>"}}`) — selecting one in viz makes the node rewrite this file (`engine/nodes/model_config.hpp`).
+- The default pick is the **scripted pick** (`pick.vla.enabled: false`, `pick.planner.mode: script` in `artifacts/srf_recycling_ws/configs/policy/mission/default.yaml`). VLA and the AI API are selectable alternatives; on failure they fall back to the scripted pick (`pick.vla.fallback: true`).
+- Model names to use are in `artifacts/srf_recycling_ws/configs/ml/model.json` (`{"detector": {"model": …}, "vla": {"model": "<run>/<step>"}}`) — selecting one in viz makes the node rewrite this file (`engine/nodes/model_config.hpp`).
 
 ## Folders
 
@@ -68,7 +68,7 @@ The AI API server (`tools/cloude`) uses only the standard library — without `t
 - Start scripts launch with `nohup` and write the PID to `artifacts/run/<name>.pid`. Stop scripts use the PID file, or, if it is missing, find and stop the process listening on that port.
 - Common environment variables: `SRF_RECYCLING_WS_AI_BIND` (default `0.0.0.0` — the robot connects over the LAN), `SRF_RECYCLING_WS_AI_DEVICE` (`auto|cuda|gpu|mps|cpu`), `SRF_RECYCLING_WS_AI_PYTHON`.
 - Server log line format, from `tools/server_log.py`: `time [server] REQUEST|RESPONSE|ERROR|EVENT {json}`; image base64 is logged as its length only.
-- Other tools: `tools/gripper-mask/` — measures where the gripper appears in the wrist image and produces the detection ignore-mask JSON (`artifacts/configs/detector/{real,sim}_realsense_gripper_ignore_mask.json`) (steps in the header comment of `make_mask.py`).
+- Other tools: `tools/gripper-mask/` — measures where the gripper appears in the wrist image and produces the detection ignore-mask JSON (`artifacts/srf_recycling_ws/configs/detector/{real,sim}_realsense_gripper_ignore_mask.json`) (steps in the header comment of `make_mask.py`).
 
 ## Output locations
 

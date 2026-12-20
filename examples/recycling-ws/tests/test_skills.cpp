@@ -64,7 +64,7 @@ SRF_TEST(skills_continuous_stop) {
 SRF_TEST(skills_arm_poses_file) {
   using namespace srf_recycling_ws;
   std::string error;
-  const auto poses = load_arm_poses(error);  // artifacts/configs/poses/manipulator.json
+  const auto poses = load_arm_poses(SRF_RECYCLING_WS_CONFIG_DIR, error);  // artifacts/srf_recycling_ws/configs/poses/manipulator.json
   CHECK(error.empty());
   CHECK(find_pose(poses, "stow") != nullptr);
   CHECK(find_pose(poses, "cruise") != nullptr);
@@ -91,7 +91,7 @@ SRF_TEST(skills_arm_poses_file) {
   CHECK_NEAR(1.2, (*find_action(via, "pull")->steps[0].joints)[1], 1e-12);
   CHECK_EQ(std::string("close"), find_action(via, "pull")->steps[0].grip);
   error.clear();
-  CHECK(find_action(load_arm_actions(error), "push_middle_left") != nullptr);
+  CHECK(find_action(load_arm_actions(SRF_RECYCLING_WS_CONFIG_DIR, error), "push_middle_left") != nullptr);
   CHECK(error.empty());
   CHECK(find_skill("action") != nullptr);
   CHECK(find_skill("grip_check") != nullptr && find_skill("grip_check")->continuous && find_skill("grip_check")->uses.empty());

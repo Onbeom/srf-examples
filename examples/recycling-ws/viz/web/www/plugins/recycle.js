@@ -91,11 +91,11 @@ export function init(host) {
   }, 'danger')).title = '하던 미션 중지 (그 자리에 선다)';
   tidy(button(controls, '중지하고 처음 위치로', () => start('중지하고 처음위치로'))).title = '하던 미션을 멈추고 출발 자리 (robot_home) 로';
 
-  // 미션 정책 (artifacts/configs/policy/mission/*.yaml — 로봇이 recycle/policies 로 알려 준다) · VLA 실패 시 (pick.vla.fallback 덮어쓰기)
+  // 미션 정책 (artifacts/srf_recycling_ws/configs/policy/mission/*.yaml — 로봇이 recycle/policies 로 알려 준다) · VLA 실패 시 (pick.vla.fallback 덮어쓰기)
   //   명령 문장에 " policy=이름 fallback=on|off" 를 붙인다 (mission_manager run)
   const policySelect = select(row(body, '미션 정책'));
   const fallbackSelect = select(row(body, 'VLA 실패 시'), [{ value: 'policy', label: '정책대로' }, { value: 'on', label: '스크립트 집기로 (fallback)' }, { value: 'off', label: '넘긴다' }]);
-  policySelect.title = '분리수거 명령에 쓸 미션 정책 파일 (artifacts/configs/policy/mission/<이름>.yaml)';
+  policySelect.title = '분리수거 명령에 쓸 미션 정책 파일 (artifacts/srf_recycling_ws/configs/policy/mission/<이름>.yaml)';
   fallbackSelect.title = 'VLA 로 못 집었을 때: 스크립트 집기 (lock on 부터) 로 다시 하거나 그 물체를 넘긴다';
   fallbackSelect.value = 'policy';  // 열 때마다 정책대로 (브라우저에 기억하지 않는다 — 사용자 2026-12-09)
   let policies = [];

@@ -254,7 +254,7 @@ class RecyclingWorld final : public srf_simulator::World, public srf_simulator::
 
   // 시뮬레이터 진실 지도 (벽·설비를 resolution 칸으로) — SLAM 대신 연습용. 실물은 SLAM으로 만든다.
   [[nodiscard]] srf_engine::msgs::OccupancyGrid truth_map(double resolution = 0.05) const;
-  // 미션 배치에서 만든 마커·구역 (작업 영역·수거함·태그·접근 자세·감속 구역) — 학습 데이터 라벨에 쓴다 (지도 마커는 artifacts/maps)
+  // 미션 배치에서 만든 마커·구역 (작업 영역·수거함·태그·접근 자세·감속 구역) — 학습 데이터 라벨에 쓴다 (지도 마커는 artifacts/srf_recycling_ws/maps)
   [[nodiscard]] srf_engine::msgs::MapMarkers default_markers() const;
 
   // 수거함마다 든 물품 수 (--bin-capacity 넘으면 full)

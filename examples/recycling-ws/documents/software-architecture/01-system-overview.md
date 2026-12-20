@@ -23,7 +23,7 @@ HTTP servers on the PC
 └─ tools/cloude/cloude_ai_server.py :8769  POST /<provider>/vla  grasp point and joint sequence via Claude · OpenCode
 ```
 
-Sources: node creation `engine/engine.cpp:126-146` (object_detector, vla_pilot, mission_manager), `:398` (nav_cell_planner). Default server addresses: `object_detector.hpp:44` (`127.0.0.1:8768/detect`), `mission_policy.hpp:181` (VLA `pa200.local:8766/act`), `:191` (AI `10.42.0.31:8769/opencode-go/vla`). The server and model chosen in viz are saved in `artifacts/configs/ml/model.json` and survive restarts (`engine/nodes/model_config.hpp`).
+Sources: node creation `engine/engine.cpp:126-146` (object_detector, vla_pilot, mission_manager), `:398` (nav_cell_planner). Default server addresses: `object_detector.hpp:44` (`127.0.0.1:8768/detect`), `mission_policy.hpp:181` (VLA `pa200.local:8766/act`), `:191` (AI `10.42.0.31:8769/opencode-go/vla`). The server and model chosen in viz are saved in `artifacts/srf_recycling_ws/configs/ml/model.json` and survive restarts (`engine/nodes/model_config.hpp`).
 
 ## Who owns what
 

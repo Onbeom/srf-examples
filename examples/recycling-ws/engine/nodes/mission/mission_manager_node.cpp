@@ -23,12 +23,6 @@
 #include "srf_engine/util/http.hpp"
 #include "srf_engine/util/json.hpp"
 
-#ifndef SRF_RECYCLING_WS_CALIBRATION_DIR
-#define SRF_RECYCLING_WS_CALIBRATION_DIR "artifacts/configs"
-#endif
-#ifndef SRF_RECYCLING_WS_POLICY_DIR
-#define SRF_RECYCLING_WS_POLICY_DIR "artifacts/configs/policy/mission"
-#endif
 
 namespace srf_recycling_ws {
 
@@ -75,7 +69,7 @@ std::vector<srf_engine::msgs::Pose2D> search_route(const srf_engine::msgs::MapMa
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-// 판단 문턱 · 시간 · 속도 · 거리 · 기능 켜고 끄기는 정책 파일 (pol_, artifacts/configs/policy/mission/) — 여기는 로봇 사양만
+// 판단 문턱 · 시간 · 속도 · 거리 · 기능 켜고 끄기는 정책 파일 (pol_, artifacts/srf_recycling_ws/configs/policy/mission/) — 여기는 로봇 사양만
 // 손목 카메라 화면 세로 가운데에 r (base_link) 앞 바닥 물체가 오는 고개 (joint4, 보는 자세 joint2·3) — 시뮬 눈 검출 1,800 장의 가운데값 (2026-12-07)
 double head_tilt_for(double r, const Table& k) {  // k = 정책 head.tilt_table [[거리, joint4], …] (거리 오름차순)
   if (k.empty()) return 0.9;
@@ -345,8 +339,8 @@ MissionManagerNode::MissionManagerNode(srf_engine::Context& context, std::string
   });
   {
     std::string why;
-    poses_ = load_arm_poses(why);
-    actions_ = load_arm_actions(why);
+    poses_ = load_arm_poses(configs_dir(this->context()), why);
+    actions_ = load_arm_actions(configs_dir(this->context()), why);
     if (!why.empty()) logger().warn("MissionManager: [자세] %s", why.c_str());
   }
   server_ = std::make_unique<Server>(
@@ -366,8 +360,8 @@ MissionManagerNode::MissionManagerNode(srf_engine::Context& context, std::string
       },
       5);  // 감지 · 주행 트래킹 (카메라만) 은 팔 · 바퀴 스킬과 같이 돈다 + 켜질 때 수납
   // 정책 파일 목록 (viz 분리수거 탭의 선택 상자): {"default": 시작 정책, "policies": [{name, vla, url, fallback, warnings}]}
-  create_service<srf_engine::msgs::String, srf_engine::msgs::String>("recycle/policies", [](const srf_engine::msgs::String&) {
-    const std::string dir = srf_engine::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR);
+  create_service<srf_engine::msgs::String, srf_engine::msgs::String>("recycle/policies", [this](const srf_engine::msgs::String&) {
+    const std::string dir = policy_dir(this->context()).string();
     std::vector<std::string> names;
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec))
@@ -640,8 +634,8 @@ srf_engine::msgs::String MissionManagerNode::run_skill(Handle& handle, const std
   logger().info("MissionManager: 명령 %s (\"%s\")", command.c_str(), text.c_str());
   {
     std::string why;  // 팔 자세: 명령마다 다시 읽는다
-    auto poses = load_arm_poses(why);
-    auto actions = load_arm_actions(why);
+    auto poses = load_arm_poses(configs_dir(this->context()), why);
+    auto actions = load_arm_actions(configs_dir(this->context()), why);
     if (!why.empty()) logger().warn("MissionManager: [자세] %s", why.c_str());
     std::lock_guard<std::mutex> lock(poses_mutex_);
     poses_ = std::move(poses);
@@ -659,7 +653,7 @@ srf_engine::msgs::String MissionManagerNode::run_skill(Handle& handle, const std
       return text.substr(from, end == std::string::npos ? std::string::npos : end - from);
     };
     const std::string name = arg("policy").value_or(srf_engine::env::get("SRF_MISSION_POLICY", "default"));
-    const std::string dir = srf_engine::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR);
+    const std::string dir = policy_dir(this->context()).string();
     try {
       auto loaded = load_mission_policy(dir, name);
       for (const auto& w : loaded.warnings) logger().warn("MissionManager: [정책] %s", w.c_str());
@@ -673,7 +667,7 @@ srf_engine::msgs::String MissionManagerNode::run_skill(Handle& handle, const std
       pol_ = MissionPolicy{};
     }
     {  // 그리퍼 조준 offset — 다시 학습하지 않고 고치는 값 (없으면 0)
-      const auto path = std::filesystem::path(srf_engine::env::get("SRF_RECYCLING_WS_CALIBRATION_DIR", SRF_RECYCLING_WS_CALIBRATION_DIR)) / aim_offset_file_;
+      const auto path = calibration_dir(this->context()) / aim_offset_file_;
       std::ifstream in(path);
       std::stringstream text_in;
       text_in << in.rdbuf();
@@ -688,7 +682,7 @@ srf_engine::msgs::String MissionManagerNode::run_skill(Handle& handle, const std
       logger().info("MissionManager: [정책] 명령이 pick.vla.fallback=%s 로 덮어씀", *fallback == "on" ? "true" : "false");
     }
     // 집기 방식 (viz VLA 패널, model.json planner.mode = script|vla|claude, 사용자 2026-12-11) — 정책 위에, 명령 (vla · planner) 아래
-    if (const auto m = configured_value("planner", "mode"); m == "script" || m == "vla" || m == "claude") {
+    if (const auto m = configured_value(configs_dir(this->context()), "planner", "mode"); m == "script" || m == "vla" || m == "claude") {
       pol_.pick.vla.enabled = m == "vla";
       pol_.pick.planner.mode = m == "claude" ? "claude" : "script";
       logger().info("MissionManager: [정책] model.json 집기 방식 %s → pick.vla.enabled=%s · pick.planner.mode=%s", m.c_str(), pol_.pick.vla.enabled ? "true" : "false",

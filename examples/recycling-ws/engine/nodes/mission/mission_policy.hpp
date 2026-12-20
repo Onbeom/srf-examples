@@ -3,8 +3,8 @@
 // 미션 정책: 판단에 쓰는 문턱 · 시간 · 속도 · 거리 · 기능 켜고 끄기를 코드 밖 YAML 로 (사용자 지시 2026-12-08:
 //   "정책을 바꿀 때마다 소스 코드를 고치지 말고 정책 파일을 읽어 처리하게"). 로봇 사양 (팔 링크 · 관절 한계 · 카메라 화각) 은 코드에 둔다.
 //
-//   artifacts/configs/policy/mission/schema.yaml  — 항목 · 형 · 기본값 · 범위 · 설명 (JSON Schema 방식)
-//   artifacts/configs/policy/mission/<이름>.yaml   — 값. "extends: 다른이름" (또는 [a, b]) 으로 부모를 먼저 읽고 깊이 덮어쓴다
+//   artifacts/srf_recycling_ws/configs/policy/mission/schema.yaml  — 항목 · 형 · 기본값 · 범위 · 설명 (JSON Schema 방식)
+//   artifacts/srf_recycling_ws/configs/policy/mission/<이름>.yaml   — 값. "extends: 다른이름" (또는 [a, b]) 으로 부모를 먼저 읽고 깊이 덮어쓴다
 //
 // 분리수거 명령마다 다시 읽는다 (빌드 · 배포 없이 파일만 고치고 다시 시작). 읽은 정책 이름 · 이어진 파일 · 기본값과 다른 값을 로그에 남긴다.
 

@@ -164,27 +164,27 @@ VlaPilotNode::VlaPilotNode(srf_engine::Context& context, std::string offset_path
         out["ok"] = false;
         out["error"] = "pick_mode 는 script · vla · claude · \"\"";
       } else {
-        out["ok"] = set_configured_value("planner", "mode", m, error);
+        out["ok"] = set_configured_value(configs_dir(this->context()), "planner", "mode", m, error);
         if (!error.empty()) out["error"] = error;
       }
       return srf_engine::msgs::String{out.dump()};
     }
     if (req["planner_url"].is_string()) {  // Claude 쥘 곳 서버 · 모델 ({"planner_url": ".../<provider>/<model>/vla"}) — model.json planner.url, 줍기 (Claude) 가 쓴다 (사용자 2026-12-11)
       srf_engine::Json out = srf_engine::Json::object();
-      out["ok"] = set_configured_value("planner", "url", req["planner_url"].as_string(), error);
+      out["ok"] = set_configured_value(configs_dir(this->context()), "planner", "url", req["planner_url"].as_string(), error);
       if (!error.empty()) out["error"] = error;
       return srf_engine::msgs::String{out.dump()};
     }
     if (req["name"].as_string().empty()) {  // 서버만 고른다 ({"url"}) — 다시 켜도 이 서버 (model.json vla.url), 집기도 이 서버로 (사용자 2026-12-11)
       srf_engine::Json out = srf_engine::Json::object();
-      out["ok"] = set_configured_value("vla", "url", req["url"].as_string(), error);
+      out["ok"] = set_configured_value(configs_dir(this->context()), "vla", "url", req["url"].as_string(), error);
       if (!error.empty()) out["error"] = error;
       return srf_engine::msgs::String{out.dump()};
     }
     const auto response = srf_engine::http::post_json(server_base(req["url"].as_string()) + "/load/" + req["name"].as_string(), "{}", 10.0);
     if (response.ok && srf_engine::Json::parse(response.body).value_or(srf_engine::Json::object())["ok"].as_bool()) {
       // 다시 켜도 이 모델 · 이 서버 (model.json)
-      if (!set_configured_model("vla", req["name"].as_string(), error) || !set_configured_value("vla", "url", req["url"].as_string(), error))
+      if (!set_configured_model(configs_dir(this->context()), "vla", req["name"].as_string(), error) || !set_configured_value(configs_dir(this->context()), "vla", "url", req["url"].as_string(), error))
         logger().warn("VlaPilot: model.json: %s", error.c_str());
     }
     if (!response.body.empty()) return srf_engine::msgs::String{response.body};
@@ -200,11 +200,11 @@ VlaPilotNode::VlaPilotNode(srf_engine::Context& context, std::string offset_path
       std::set<std::string> urls;  // 정책 파일들의 VLA 서버 + 지금 쓰는 것
       if (progress_["url"].is_string() && !progress_["url"].as_string().empty()) urls.insert(progress_["url"].as_string());
       lock.unlock();
-      if (const auto chosen = configured_value("vla", "url"); !chosen.empty()) urls.insert(chosen);  // viz 에서 고른 서버
-      const std::string dir = srf_engine::env::get("SRF_RECYCLING_WS_POLICY_DIR", SRF_RECYCLING_WS_POLICY_DIR);
+      if (const auto chosen = configured_value(configs_dir(this->context()), "vla", "url"); !chosen.empty()) urls.insert(chosen);  // viz 에서 고른 서버
+      const std::string dir = policy_dir(this->context()).string();
       std::error_code ec;
       std::set<std::string> planner_urls;  // Claude 쥘 곳 서버: 정책 파일들의 pick.planner.url + model.json 에 고른 것
-      if (const auto chosen = configured_value("planner", "url"); !chosen.empty()) planner_urls.insert(chosen);
+      if (const auto chosen = configured_value(configs_dir(this->context()), "planner", "url"); !chosen.empty()) planner_urls.insert(chosen);
       std::string planner_default;
       for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
         if (entry.path().extension() != ".yaml" || entry.path().stem() == "schema") continue;
@@ -222,7 +222,7 @@ VlaPilotNode::VlaPilotNode(srf_engine::Context& context, std::string offset_path
         planners[h["url"].as_string()] = std::move(h);
       }
       srf_engine::Json servers = srf_engine::Json::object();
-      const std::string want = configured_model("vla");
+      const std::string want = configured_model(configs_dir(this->context()), "vla");
       for (const auto& url : urls) {
         auto h = server_health(url);
         const std::string base = h["url"].as_string();
@@ -274,7 +274,7 @@ bool VlaPilotNode::ask(const std::string& url, const std::string& task, const st
   }
   if (!color || !depth) return error = std::string("카메라 영상이 없다:") + (color ? "" : " realsense") + (depth ? "" : " depth"), false;
   // 모델은 주소 경로로 (tools/vla_server.py — detect_server 와 같은 꼴): <서버>/act/<run>/<step>, 모델은 model.json 의 vla
-  const std::string model = configured_model("vla");
+  const std::string model = configured_model(configs_dir(this->context()), "vla");
   Pending p{model.empty() ? url : server_base(url) + "/act/" + model, vla_request(task, state, *color, *depth), now()};
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -317,13 +317,13 @@ void VlaPilotNode::publish_status() {
     out = progress_;
     out["last"] = srf_engine::Json::parse(last_).value_or(srf_engine::Json());
     out["servers"] = srf_engine::Json::parse(servers_).value_or(srf_engine::Json::object());
-    out["model"] = configured_model("vla");  // 로봇이 쓸 모델 (model.json) — 서버의 name 은 그 서버가 마지막에 올린 것이라 다를 수 있다
-    out["chosen"] = configured_value("vla", "url");  // viz 에서 고른 서버 (model.json) — 없으면 "" (정책 파일의 서버)
+    out["model"] = configured_model(configs_dir(this->context()), "vla");  // 로봇이 쓸 모델 (model.json) — 서버의 name 은 그 서버가 마지막에 올린 것이라 다를 수 있다
+    out["chosen"] = configured_value(configs_dir(this->context()), "vla", "url");  // viz 에서 고른 서버 (model.json) — 없으면 "" (정책 파일의 서버)
     srf_engine::Json planner = srf_engine::Json::object();  // Claude 쥘 곳: 서버마다 /health · 집기가 쓸 주소 (model.json planner.url, 없으면 정책)
     planner["servers"] = srf_engine::Json::parse(planner_servers_).value_or(srf_engine::Json::object());
-    const auto planner_chosen = configured_value("planner", "url");
+    const auto planner_chosen = configured_value(configs_dir(this->context()), "planner", "url");
     planner["chosen"] = planner_chosen.empty() ? planner_default_ : planner_chosen;
-    planner["mode"] = configured_value("planner", "mode");  // 집기 방식 (model.json) — "" 이면 정책대로
+    planner["mode"] = configured_value(configs_dir(this->context()), "planner", "mode");  // 집기 방식 (model.json) — "" 이면 정책대로
     out["planner"] = planner;
     out["req_at"] = req_at_ms_;
     out["req_ms"] = req_ms_;

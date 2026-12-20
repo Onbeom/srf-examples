@@ -10,7 +10,7 @@ Compiled from a direct reading of the source code during the full docs refresh o
 
 ## 2. Real-robot picking (in progress)
 - [ ] Real-robot VLA pick success — latest: joint1 offset ±0.05 both failed → cause is closing too late; `execute_steps` 5 → 2, gripper opening 17.5 mm.
-- [ ] `vla=smolvla-v10/020000` in `artifacts/configs/ml/model.json` is the 13-state format, but `vla_pilot` sends 9 state values → enabling it as-is makes the server return 400. Match it to the run used on the real robot.
+- [ ] `vla=smolvla-v10/020000` in `artifacts/srf_recycling_ws/configs/ml/model.json` is the 13-state format, but `vla_pilot` sends 9 state values → enabling it as-is makes the server return 400. Match it to the run used on the real robot.
 - [ ] Re-measure the grasp-detection current `hold_current_a` 0.30 A on the real Dynamixel.
 
 ## 3. Real data (simulator → real gap)
@@ -22,7 +22,7 @@ The detector and VLA, trained on synthetic simulator data, have never been evalu
 
 ## 4. Mismatches with the code (found during analysis, not fixed)
 - [ ] The VLA (`tools/vla_server.py`) and VLM servers both use 8766 — they cannot run together on one PC. The `stop-vla-server.sh` comment says 8765.
-- [ ] Comments in `ml/vla/setting-venv.sh` · `train-smolvla.sh` · `artifacts/configs/policy/mission/vla-local.yaml` point to a nonexistent `serve_smolvla.py`.
+- [ ] Comments in `ml/vla/setting-venv.sh` · `train-smolvla.sh` · `artifacts/srf_recycling_ws/configs/policy/mission/vla-local.yaml` point to a nonexistent `serve_smolvla.py`.
 - [ ] `data-maker/make-vlm-data.sh` calls a nonexistent build target `srf_recycling_ws_real_steps`. `./build.sh data-engine` builds `srf_recycling_ws_real`.
 - [ ] `data-maker/run-maker.sh` · `stop-maker.sh` look only in `build/`, so they fail on Mac (`build-mac/`). The maker `--help` defaults (0.05 · 1.0) differ from the code (0.12 · 0.6).
 - [ ] data-maker arm commands go straight to `arm_joint_command` — in the engine that is the `joint_state_mux` output topic, so they may collide (check on the real robot).
@@ -35,6 +35,6 @@ The detector and VLA, trained on synthetic simulator data, have never been evalu
 
 ## 5. To delete — what remains (old sorting-facility leftover code was removed on 2026-12-11)
 - [ ] The `sim_graspable` topic and `sim/deck_free` service with no consumers, and the unused `EngineOptions.schedule_dir`.
-- [ ] Old maps `artifacts/maps/map_2026112*` (do not match the current maze).
+- [ ] Old maps `artifacts/srf_recycling_ws/maps/map_2026112*` (do not match the current maze).
 - [ ] `ml/*.sh` (`make-vla-data.sh` etc.) — old copies of the `ml/vla` · `ml/vlm` scripts. The old VLA head code (`ml/vla/data.py` etc.) cannot read the current demo format.
 - [ ] If the Pi camera is not used, also `data-maker`'s default `pi_required=true` and `--pi-camera-*` in `run-engine.sh`.

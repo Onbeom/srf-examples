@@ -119,8 +119,8 @@ else()
 endif()
 target_compile_definitions(srf_default_ws_real PRIVATE
   SRF_DEFAULT_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/urdf/turtlebot3_real.urdf"
-  SRF_DEFAULT_WS_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps"
-  SRF_DEFAULT_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/models"
+  SRF_DEFAULT_WS_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts"  # App 파일 뿌리 — 로봇 App 폴더 = artifacts/<App 이름>/ (maps · models)
+  SRF_DEFAULT_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/srf_default_ws/models"
 )
 if(SRF_DEFAULT_WS_BUILD_RL_NAV)
   target_compile_definitions(srf_default_ws_real PRIVATE SRF_DEFAULT_WS_ENABLE_RL_NAV=1)
@@ -207,8 +207,8 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   endif()
   target_compile_definitions(srf_default_ws_simulator PRIVATE
     SRF_DEFAULT_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/simulator/robot/urdf/turtlebot3_real.urdf"
-    SRF_DEFAULT_WS_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps"
-    SRF_DEFAULT_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/models")
+    SRF_DEFAULT_WS_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts"  # App 파일 뿌리 — 로봇 App 폴더 = artifacts/<App 이름>/ (maps · models)
+    SRF_DEFAULT_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/srf_default_ws/models")
   target_compile_options(srf_default_ws_simulator PRIVATE -Wall -Wextra -Wpedantic)
   if(SRF_DEFAULT_WS_BUILD_RL_NAV)
     target_sources(srf_default_ws_simulator PRIVATE
@@ -263,7 +263,7 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
   endif()
   target_compile_definitions(srf_default_ws_tests PRIVATE
     SRF_DEFAULT_WS_URDF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/urdf/turtlebot3_real.urdf"
-    SRF_DEFAULT_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/models")
+    SRF_DEFAULT_WS_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/srf_default_ws/models")
   if(SRF_DEFAULT_WS_RL_NAV_FOUND)
     target_include_directories(srf_default_ws_tests PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
     target_link_libraries(srf_default_ws_tests PRIVATE ${ONNXRUNTIME_LIBRARY})

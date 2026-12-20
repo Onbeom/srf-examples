@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <filesystem>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -51,15 +52,15 @@ class SkillBoard {
   srf_engine::Json rejected_;
 };
 
-// 팔 자세 (artifacts/configs/poses/manipulator.json — 엔진 · 미션 · MoveIt · viz 가 같이 읽는다)
+// 팔 자세 (artifacts/srf_recycling_ws/configs/poses/manipulator.json — 엔진 · 미션 · MoveIt · viz 가 같이 읽는다)
 struct ArmPose {
   std::string name, title;
   std::array<double, 4> joints{};
   std::string grip;  // open · close · "" (그대로)
 };
-std::string arm_poses_path();
+std::string arm_poses_path(const std::filesystem::path& configs);  // <configs>/poses/manipulator.json
 std::vector<ArmPose> parse_arm_poses(const std::string& text, std::string& error);
-std::vector<ArmPose> load_arm_poses(std::string& error);
+std::vector<ArmPose> load_arm_poses(const std::filesystem::path& configs, std::string& error);
 const ArmPose* find_pose(const std::vector<ArmPose>& poses, const std::string& name);
 std::string pose_missing(const std::vector<ArmPose>& poses, const std::string& name);  // "자세 없음: <이름> (있는 것: …)"
 
@@ -77,7 +78,7 @@ struct ArmAction {
   std::vector<ArmStep> steps;
 };
 std::vector<ArmAction> parse_arm_actions(const std::string& text, std::string& error);
-std::vector<ArmAction> load_arm_actions(std::string& error);
+std::vector<ArmAction> load_arm_actions(const std::filesystem::path& configs, std::string& error);
 const ArmAction* find_action(const std::vector<ArmAction>& actions, const std::string& name);
 
 }  // namespace srf_recycling_ws

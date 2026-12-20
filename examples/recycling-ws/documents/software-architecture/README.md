@@ -46,7 +46,7 @@ flowchart LR
 
 - **One mission node makes the decisions.** `mission_manager` owns target selection, ordering, retries and success judgement. The AI servers only answer "what is in this image" (detection) and "what is the next arm motion" (VLA, AI plan). That way the mission rules stay the same when the AI is swapped out or turned off.
 - **Every feature is a skill.** A skill declares the resources it uses (arm, wheels, gripper, camera), and a later request whose resources overlap is rejected (`engine/nodes/mission/skills/skills.cpp:16-36`, `:65-76`). This prevents two commands from moving the same arm at once.
-- **Numbers live outside the code.** Thresholds, timings and speeds are in the policy YAML (`artifacts/configs/policy/mission/`), arm poses in `artifacts/configs/poses/manipulator.json`, model and server choices in `artifacts/configs/ml/model.json`. They are reloaded on every command, so they can be tuned on the real robot without a rebuild.
+- **Numbers live outside the code.** Thresholds, timings and speeds are in the policy YAML (`artifacts/srf_recycling_ws/configs/policy/mission/`), arm poses in `artifacts/srf_recycling_ws/configs/poses/manipulator.json`, model and server choices in `artifacts/srf_recycling_ws/configs/ml/model.json`. They are reloaded on every command, so they can be tuned on the real robot without a rebuild.
 - **AI output is never trusted as-is.** VLA actions are clipped to joint limits and velocity caps, AI-plan joints get range and floor checks before moving, and grasps are re-checked using gripper current and position.
 - **Map for far, eyes for near.** Routes use map markers and cell paths; right before grasping, the wrist camera image is measured again.
 

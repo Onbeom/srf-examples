@@ -12,7 +12,7 @@ The robot drives around a closed maze arena, finds and picks **one can, one PET 
 
 ## 2. Arena and map markers
 
-The arena is defined by one map (`artifacts/maps/recycling_facility/markers.yaml`; the currently selected map is `artifacts/maps/map.json`) and the markers on it. The robot **does not look for bins with the camera** — it knows where the bins are from map markers.
+The arena is defined by one map (`artifacts/srf_recycling_ws/maps/recycling_facility/markers.yaml`; the currently selected map is `artifacts/srf_recycling_ws/maps/map.json`) and the markers on it. The robot **does not look for bins with the camera** — it knows where the bins are from map markers.
 
 | Marker | Meaning | Where the mission uses it |
 |---|---|---|
@@ -38,7 +38,7 @@ A command is a single goal string for action `recycle`: a sentence or a JSON ski
 
 Arguments that can be appended to a command sentence (`mission_manager.cpp:697-751`):
 
-- `policy=name` — policy file `artifacts/configs/policy/mission/<name>.yaml` (if absent, the `SRF_MISSION_POLICY` environment variable; default `default`)
+- `policy=name` — policy file `artifacts/srf_recycling_ws/configs/policy/mission/<name>.yaml` (if absent, the `SRF_MISSION_POLICY` environment variable; default `default`)
 - `vla=on|off` — whether to hand grasping to the VLA server
 - `planner=claude|script` — whether to ask the AI server where to grasp before grasping
 - `fallback=on|off` — whether to fall back to a scripted pick when VLA fails to grasp
@@ -107,9 +107,9 @@ Phase names are published as `phase` on `recycle/status` (`mission_manager.cpp:2
 
 Decision thresholds, timings, speeds, distances and feature toggles are in a YAML policy. **It is reloaded on every recycling command**, so editing the file is enough — no rebuild (`engine/nodes/mission/mission_policy.hpp:3-9`).
 
-- `artifacts/configs/policy/mission/schema.yaml` — fields, types, defaults, ranges
+- `artifacts/srf_recycling_ws/configs/policy/mission/schema.yaml` — fields, types, defaults, ranges
 - `default.yaml` — all values · `vla.yaml` (extends default, VLA picking on) · `vla-local.yaml` (extends vla, server 127.0.0.1)
-- For the pick method, `planner.mode` (script · vla · claude) in `artifacts/configs/ml/model.json`, chosen in the viz VLA panel, overrides the policy, and command arguments override that (`mission_manager.cpp:734-751`)
+- For the pick method, `planner.mode` (script · vla · claude) in `artifacts/srf_recycling_ws/configs/ml/model.json`, chosen in the viz VLA panel, overrides the policy, and command arguments override that (`mission_manager.cpp:734-751`)
 
 Key values are in [doc 04](software-architecture/04-sorting-mission.md#key-parameters).
 

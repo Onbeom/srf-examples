@@ -55,8 +55,8 @@
 #ifndef SRF_RECYCLING_WS_URDF_PATH
 #define SRF_RECYCLING_WS_URDF_PATH "engine/description/turtlebot3_manipulation_description/urdf/turtlebot3_manipulation.urdf"
 #endif
-#ifndef SRF_RECYCLING_WS_MAPS_DIR
-#define SRF_RECYCLING_WS_MAPS_DIR "artifacts/maps"
+#ifndef SRF_RECYCLING_WS_ARTIFACTS_DIR
+#define SRF_RECYCLING_WS_ARTIFACTS_DIR "artifacts"
 #endif
 
 namespace {
@@ -245,11 +245,13 @@ int main(int argc, char** argv) {
   std::signal(SIGTERM, request_stop);
 
   srf_engine::Context::Options context_options;
-  context_options.name = "srf_recycling_ws_sim";
+  // App 이름 = 실기 엔진과 같은 로봇 이름 (시뮬 로봇도 그 로봇) — 파일 폴더 = artifacts/srf_recycling_ws/ (configs · maps · schedule)
+  context_options.name = "srf_recycling_ws";
+  context_options.artifacts_directory = srf_engine::env::get("SRF_RECYCLING_WS_ARTIFACTS_DIR", SRF_RECYCLING_WS_ARTIFACTS_DIR);
   context_options.executor_threads = 10;
   context_options.time_source = std::make_shared<srf_engine::SimulatedTimeSource>();
   if (port > 0) {
-    context_options.network.name = "srf_recycling_ws_sim";
+    context_options.network.name = context_options.name;
     context_options.network.host = "0.0.0.0";
     context_options.network.port = static_cast<std::uint16_t>(port);
     context_options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
@@ -316,13 +318,13 @@ int main(int argc, char** argv) {
 
   srf_recycling_ws::EngineOptions options;
   options.urdf_path = SRF_RECYCLING_WS_URDF_PATH;
-  // SRF_RECYCLING_WS_MAPS_DIR: 지도 폴더 (map.json 마지막 지도 · 자리도 여기) — 시뮬레이터를 하나 더 띄워 시험할 때 따로 (엔진 run 과 같은 이름)
-  const std::filesystem::path maps_dir = srf_engine::env::get("SRF_RECYCLING_WS_MAPS_DIR", SRF_RECYCLING_WS_MAPS_DIR);
+  // SRF_RECYCLING_WS_MAPS_DIR: 지도 폴더 (map.json 마지막 지도 · 자리도 여기) — 시뮬레이터를 하나 더 띄워 시험할 때 따로 (엔진 run 과 같은 이름). 없으면 이 App 폴더의 maps/
+  const std::filesystem::path maps_dir = srf_engine::env::get("SRF_RECYCLING_WS_MAPS_DIR", (std::filesystem::path(context.artifacts_directory()) / "maps").string());
   options.maps_dir = maps_dir.string();
   options.gripper_mask = "detector/sim_realsense_gripper_ignore_mask.json";
   options.aim_offset = "offset/sim_vla_gripper_offset.json";
   options.detect_ignore_realsense = "detector/sim_realsense_ignore.json";
-  // 영속: 스케줄 (artifacts/schedule/), 마지막 지도 (artifacts/maps/map.json).
+  // 영속: 스케줄 (<App 폴더>/schedule/), 마지막 지도 (<App 폴더>/maps/map.json).
   //   시뮬레이터는 켤 때마다 로봇이 출발점에 다시 놓이므로 지도만 이어 받고 위치는 출발 마커로 (restore=map).
   options.schedule_dir = (maps_dir / ".." / "schedule").lexically_normal().string();
   options.map_state_file = (maps_dir / "map.json").lexically_normal().string();

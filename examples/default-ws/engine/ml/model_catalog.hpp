@@ -6,7 +6,7 @@
 #include <vector>
 
 // RL 정책 폴더 스캔 (ONNX Runtime 없이도 테스트 가능한 순수 파일 시스템 코드).
-//   artifacts/models/rl_nav_controller/<name>/*.onnx
+//   artifacts/srf_default_ws/models/rl_nav_controller/<name>/*.onnx
 namespace srf_default_ws::ml {
 
 inline bool safe_model_name(const std::string& name) {

@@ -17,15 +17,16 @@ tools/.ort-cuda12/
 tools/cloude/.env
 
 # 학습 산출물 · 데이터 · 실행 중 생기는 것 (모델 캐시 · 데이터셋 · 체크포인트 · 로그 · 지도 상태)
+#   artifacts/<App 이름>/ = 그 App 의 파일 (configs · maps · schedule), 뿌리의 나머지는 도구 (파이썬 서버 · 학습) 의 것
 artifacts/ml/
 artifacts/models/
 artifacts/datasets/
 artifacts/data-maker*/
 artifacts/logs/
 artifacts/run/
-artifacts/schedule/
-artifacts/maps/map.json
-artifacts/maps/map.json.tmp
+artifacts/*/schedule/
+artifacts/*/maps/map.json
+artifacts/*/maps/map.json.tmp
 
 # Python
 .venv/

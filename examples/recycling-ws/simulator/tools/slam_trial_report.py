@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 out = Path(sys.argv[1])
-ref_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2] / "artifacts/maps/recycling_facility/map.pgm"
+ref_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2] / "artifacts/srf_recycling_ws/maps/recycling_facility/map.pgm"
 RES, OX, OY = 0.05, -0.5, -0.5  # recycling_facility/map.yaml
 
 f = open(ref_path, "rb"); f.readline(); line = f.readline()

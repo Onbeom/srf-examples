@@ -7,7 +7,7 @@
        VIZ_PORT=8080 ARM='[-0.0015,-1.0,0.299,0.726]' node tools/gripper-mask/sweep.mjs '[0,0.002,0.005,0.008,0.011,0.014,0.017,0.019]' > A.jsonl
        (B: joint4 만 1.05 로 — 카메라를 더 숙인다)
   2) ml/vla/.venv/bin/python tools/gripper-mask/make_depth_mask.py A.mcap A.jsonl B.mcap B.jsonl MASK.json [미리보기 폴더]
-     MASK.json (artifacts/configs/detector/{real,sim}_realsense_gripper_ignore_mask.json) 의 각 벌림 "depth" 를 덮어쓴다 (depth 영상 0~1000 좌표) — "rgb" 는 그대로
+     MASK.json (artifacts/srf_recycling_ws/configs/detector/{real,sim}_realsense_gripper_ignore_mask.json) 의 각 벌림 "depth" 를 덮어쓴다 (depth 영상 0~1000 좌표) — "rgb" 는 그대로
 """
 import json
 import sys

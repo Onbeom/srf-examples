@@ -1,4 +1,4 @@
-// 자세 스킬 (끝이 있는 것, 팔 · 그리퍼): {"skill":"pose","name":"stow"} → artifacts/configs/poses/manipulator.json 의 그 자세로.
+// 자세 스킬 (끝이 있는 것, 팔 · 그리퍼): {"skill":"pose","name":"stow"} → artifacts/srf_recycling_ws/configs/poses/manipulator.json 의 그 자세로.
 //   켜질 때 · OpenCR 가 다시 켜질 때 수납 (boot_) 도 이 스킬로
 #include <cmath>
 
