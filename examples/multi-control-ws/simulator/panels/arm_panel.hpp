@@ -12,8 +12,8 @@
 
 class ArmPanel final : public QWidget {
  public:
-  explicit ArmPanel(srf_simulator::robotis::TurtleBot3Manipulation& robot) {
-    using Arm = srf_simulator::robotis::OpenManipulatorX;  // 슬라이더 범위 = 순정 관절 한계
+  explicit ArmPanel(srf_simulator::robots::robotis::TurtleBot3Manipulation& robot) {
+    using Arm = srf_simulator::robots::robotis::OpenManipulatorX;  // 슬라이더 범위 = 순정 관절 한계
     static const char* const names[5] = {"joint1 (돌리기)", "joint2 (어깨)", "joint3 (팔꿈치)", "joint4 (손목)", "그리퍼"};
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -44,7 +44,7 @@ class ArmPanel final : public QWidget {
 // 화면 플러그인: 창 오른쪽에 "<로봇 이름> · 팔" 탭으로 붙인다 (로봇마다 하나)
 class ArmPanelPlugin final : public srf_simulator::SimUiPlugin {
  public:
-  ArmPanelPlugin(srf_simulator::robotis::TurtleBot3Manipulation& robot, std::string robot_name)
+  ArmPanelPlugin(srf_simulator::robots::robotis::TurtleBot3Manipulation& robot, std::string robot_name)
       : srf_simulator::SimUiPlugin({"multi_control.arm_panel." + robot_name, robot_name + " arm", "1.0", {}}), robot_(robot), name_(std::move(robot_name)) {}
   void initialize(srf_simulator::SimWindowHost& host) override {  // 그 로봇을 고르면 보인다
     srf_simulator::RobotSlot* slot = host.simulation() != nullptr ? host.simulation()->find_robot(name_) : nullptr;
@@ -52,6 +52,6 @@ class ArmPanelPlugin final : public srf_simulator::SimUiPlugin {
   }
 
  private:
-  srf_simulator::robotis::TurtleBot3Manipulation& robot_;
+  srf_simulator::robots::robotis::TurtleBot3Manipulation& robot_;
   std::string name_;
 };

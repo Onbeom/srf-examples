@@ -4,7 +4,7 @@
 #include "srf_simulator/robots/robotis/turtlebot3_manipulation/turtlebot3_manipulation.hpp"
 
 SimRobot make_turtlebot_manipulator(const RobotArgs& a) {
-  using Robot = srf_simulator::robotis::TurtleBot3Manipulation;
+  using Robot = srf_simulator::robots::robotis::TurtleBot3Manipulation;
   SimRobot r;
   auto* robot = static_cast<Robot*>(a.world.add(std::make_unique<Robot>(a.noisy, 42U, std::string(MULTI_CONTROL_DESCRIPTION_DIR) + "/multi_control_description/urdf/turtlebot3_manipulation.urdf"), a.start));
   r.robot = robot;

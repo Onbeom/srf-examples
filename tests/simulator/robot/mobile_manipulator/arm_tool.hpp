@@ -7,11 +7,11 @@
 
 namespace scenario {
 
-using srf_simulator::Look;
-using srf_simulator::Motor;
-using srf_simulator::Quat;
-using srf_simulator::RobotBuilder;
-using srf_simulator::Vec3;
+using srf_simulator::robots::Look;
+using srf_simulator::robots::Motor;
+using srf_simulator::robots::Quat;
+using srf_simulator::robots::RobotBuilder;
+using srf_simulator::robots::Vec3;
 
 struct ArmToolSpec {
   // 그리퍼: 하우징 반지름 · 길이, 손가락 길이 · 한쪽 행정

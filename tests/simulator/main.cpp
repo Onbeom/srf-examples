@@ -47,7 +47,7 @@ class WindowNode final : public srf_engine::Node {
         "cmd_vel",
         [&robot](const srf_engine::msgs::Twist& twist) {
           if (auto* human = dynamic_cast<scenario::MobileManipulator*>(&robot)) human->set_command(twist);
-          else if (auto* turtle = dynamic_cast<srf_simulator::robotis::TurtleBot3WafflePi*>(&robot)) turtle->set_command(twist);
+          else if (auto* turtle = dynamic_cast<srf_simulator::robots::robotis::TurtleBot3WafflePi*>(&robot)) turtle->set_command(twist);
         },
         srf_engine::QOS_COMMAND);
     // 실제 로봇 드라이버처럼 관절 위치를 joint_states 로 낸다 (50 Hz) — robot_state_publisher 가 URDF 로 TF 를 만든다

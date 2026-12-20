@@ -11,8 +11,8 @@
 
 class ArmPanel final : public QWidget {
  public:
-  explicit ArmPanel(srf_simulator::robotis::TurtleBot3Manipulation& robot) {
-    using Arm = srf_simulator::robotis::OpenManipulatorX;  // 슬라이더 범위 = 순정 관절 한계
+  explicit ArmPanel(srf_simulator::robots::robotis::TurtleBot3Manipulation& robot) {
+    using Arm = srf_simulator::robots::robotis::OpenManipulatorX;  // 슬라이더 범위 = 순정 관절 한계
     static const char* const names[5] = {"joint1 (돌리기)", "joint2 (어깨)", "joint3 (팔꿈치)", "joint4 (손목)", "그리퍼"};
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);

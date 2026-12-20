@@ -94,7 +94,7 @@ struct Action {
 
 struct Expert {
   const srf_manipulation::ArmChain& chain;
-  const srf_simulator::ArmCollision* collision = nullptr;
+  const srf_simulator::robots::ArmCollision* collision = nullptr;
 
   // 이 관절 자세가 자기·바닥 충돌 없이 설 수 있나 (닿으면 시뮬레이터 팔이 그 자리에서 멈춘다 — 실제 서보처럼)
   [[nodiscard]] bool free_of_collision(const std::array<double, 4>& q) const {
@@ -335,7 +335,7 @@ int main(int argc, char** argv) {
     std::cerr << "팔 체인 실패: " << chain_error << "\n";
     return 1;
   }
-  const srf_simulator::ArmCollision arm_collision(SRF_RECYCLING_WS_URDF_PATH, SRF_RECYCLING_WS_SRDF_PATH);
+  const srf_simulator::robots::ArmCollision arm_collision(SRF_RECYCLING_WS_URDF_PATH, SRF_RECYCLING_WS_SRDF_PATH);
   const Expert expert{*chain, &arm_collision};
   // 쥐는 자세: 원하는 높이부터 1 cm 씩 올려 가며 팔이 닿는 가장 낮은 높이 (손가락이 바닥에 닿는 자세는 IK 가 거른다)
   // 손목 하향각 (deg, 옛 회차): 0 = 위 (pregrasp) · 1 = 내리기 · 2 = 들기

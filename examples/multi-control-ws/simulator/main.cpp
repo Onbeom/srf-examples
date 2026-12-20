@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
                : bot->spec.kind == "turtlebot-manipulator"                         ? make_turtlebot_manipulator(robot_args)
                                                                                     : make_drone(robot_args, bot->spec.kind == "drone-lidar");
     if (bot->sim.engine.robot_description.empty()) {
-      std::fprintf(stderr, "URDF 를 읽지 못했다 (%s)\n", srf_simulator::robots_directory().c_str());
+      std::fprintf(stderr, "URDF 를 읽지 못했다 (%s)\n", srf_simulator::robots::robots_directory().c_str());
       return 1;
     }
     auto& slot = simulator.add_robot(*bot->sim.robot, *bot->app);  // 로봇 ↔ App
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
     // 하드웨어 시뮬: 이 로봇의 장착 자리에 붙인다
     if (bot->sim.opencr) simulator.add_plugin(*bot->sim.opencr, slot);
     if (bot->sim.lidar) simulator.add_plugin(*bot->sim.lidar, slot);
-    const std::string mesh_dir = srf_simulator::robots_directory() + "/robotis/turtlebot3_description/urdf";  // package:// 메시 (앱 사본 URDF 의 순정 부품도 srf-simulator 에서 찾는다)
+    const std::string mesh_dir = srf_simulator::robots::robots_directory() + "/robotis/turtlebot3_description/urdf";  // package:// 메시 (앱 사본 URDF 의 순정 부품도 srf-simulator 에서 찾는다)
     realsense_srf::sim::SimulatedRealSenseOptions camera_options;
     camera_options.model = realsense_srf::sim::DepthModel::d435();
     camera_options.serial = bot->spec.name;  // 탭 이름 · stats 에 로봇 이름이 나온다

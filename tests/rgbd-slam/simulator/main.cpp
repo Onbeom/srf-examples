@@ -1,7 +1,7 @@
 // rgbd-slam ws 의 시뮬레이터: 손에 든 RealSense (+ 라즈베리파이) 로 큰 사무실을 걸으며 SLAM 한다 (진실 화면 창이 뜬다, --headless 면 창 없이).
 //   points-map-surface 와 같은 짜임 (recycling-ws 와 같다) 이되 바퀴 · 라이다 · 팔이 없다:
 //   world/      월드 (scene.hpp 의 식 — office 가 기본) 를 scene_world 가 메시 · 텍스처로 만든다    render/  3D 렌더러 (CPU · GPU) — 진실 화면과 카메라가 같은 장면을 그린다
-//   robots/     handheld: 손에 든 카메라 (몸은 자유롭게 걷는 srf_simulator::Drone, odom · IMU 는 쓰지 않는다)    walker.hpp  걷는 사람 (웨이포인트 + 손 흔들림)
+//   robots/     handheld: 손에 든 카메라 (몸은 자유롭게 걷는 srf_simulator::robots::Drone, odom · IMU 는 쓰지 않는다)    walker.hpp  걷는 사람 (웨이포인트 + 손 흔들림)
 //   hardwares/  realsense (color · depth) 의 대역 — engine 에 넣으면 실기와 같은 RealSenseNode 가 탄다
 //   view/ · panels/  진실 화면 + 창 (카메라 color · depth · 조종 단추)
 //   엔진 (RealSenseNode · 재구성 · cartographer · 지도 노드 …) 은 ../engine 이 띄운다 — 여기는 장치만 만들어 넣는다.
@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
   // 걷는 사람: 시뮬레이션 걸음마다 진실 자리로 다음 명령을 낸다 (--walk off 면 안 걷는다 — 키보드 · Viz 텔레옵)
   const bool walking = walk_mode != "off" && scene::world().office;
   walk::Walker walker(walk::office_route(), args.get("--speed-walk", 0.6), walk_mode != "once", args.get("--walk-delay", 5.0));
-  auto* body = static_cast<srf_simulator::Drone*>(robot);
+  auto* body = static_cast<srf_simulator::robots::Drone*>(robot);
   srf_simulator::Simulator simulator(context, world, *robot);
   int step = 0;
   simulator.runner().add_listener([&](srf_simulator::World& current) {  // 100 Hz 걸음

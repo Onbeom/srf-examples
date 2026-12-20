@@ -14,17 +14,17 @@ The engine, simulator and viz use **the same body information (joints · links �
 - Lidar: `base_scan` is this robot's box-shaped LDS, not the stock LDS-01 cylinder
 - `ros2_control` blocks (Isaac / real hardware interfaces)
 
-Stock parts (wheels, arm links, gripper) keep `package://turtlebot3_description/...` and `package://open_manipulator_x_description/...`. The simulator finds them in srf-simulator (`srf_simulator::resolve_package_path`); this folder only holds this robot's own meshes.
+Stock parts (wheels, arm links, gripper) keep `package://turtlebot3_description/...` and `package://open_manipulator_x_description/...`. The simulator finds them in srf-simulator (`srf_simulator::robots::resolve_package_path`); this folder only holds this robot's own meshes.
 If the provided robot changes, compare it with this copy and carry the change over by hand; nothing regenerates this file.
 
-The simulator robot is `srf_recycling_ws::sim::WafflePiArm` (`simulator/robot/`), which derives from `srf_simulator::robotis::TurtleBot3Manipulation` and gives it this URDF and SRDF.
+The simulator robot is `srf_recycling_ws::sim::WafflePiArm` (`simulator/robot/`), which derives from `srf_simulator::robots::robotis::TurtleBot3Manipulation` and gives it this URDF and SRDF.
 
 ## Who uses it
 
 | File | Used by |
 |---|---|
 | `urdf/turtlebot3_manipulation.urdf` | Engine `robot_state_publisher` (TF); simulator robot body (MuJoCo) · camera rendering · data tools; viz (draws the robot from the `robot_description` published by `robot_state_publisher` + meshes). The path is baked in at build time as `SRF_RECYCLING_WS_URDF_PATH` and can be overridden on the real robot with `--urdf` |
-| `srdf/turtlebot3_manipulation.srdf` | Simulator arm self-collision checking (`srf_simulator::ArmCollision`): the table of link pairs to skip. A copy of the provided SRDF plus the pairs of this robot's own parts |
+| `srdf/turtlebot3_manipulation.srdf` | Simulator arm self-collision checking (`srf_simulator::robots::ArmCollision`): the table of link pairs to skip. A copy of the provided SRDF plus the pairs of this robot's own parts |
 | `meshes/` | `package://srf_recycling_ws_description/meshes/...` in the URDF |
 
 ## Body layout

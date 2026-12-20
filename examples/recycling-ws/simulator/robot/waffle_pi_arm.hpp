@@ -15,7 +15,7 @@ namespace srf_recycling_ws::sim {
 //   부품은 몸 설명 (engine/description/srf_recycling_ws_description — 제공 URDF 를 복사해 고친 것) 에 있고, 카메라 · 라이다 · 모터 보드 시뮬은
 //   srf_simulator/mounts 의 장착 자리 (realsense-srf/sim · lds03-srf/sim · opencr-srf/sim) 에 붙는다.
 //   잡음은 장치 시뮬이 넣는다 (몸은 진실값만 — 두 번 넣지 않게)
-class WafflePiArm final : public srf_simulator::robotis::TurtleBot3Manipulation {
+class WafflePiArm final : public srf_simulator::robots::robotis::TurtleBot3Manipulation {
  public:
   // noisy: 장치 시뮬에 잡음을 켰나 (noise_summary 에 적는다 — 몸 자체는 잡음 없이 물리로 돈다)
   WafflePiArm(bool noisy, std::optional<std::uint32_t> seed, std::string urdf_path, std::string srdf_path)

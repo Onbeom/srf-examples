@@ -14,7 +14,7 @@ using namespace srf_engine;
 // 드론과 srf 토픽을 잇는다 (비행 컨트롤러 자리): cmd_vel → 드론, 드론의 odom → odom 토픽 + TF (odom → base_footprint = 바닥에 내린 자리, → base_link = 높이)
 class DroneBridgeNode final : public Node {
  public:
-  DroneBridgeNode(Context& context, srf_simulator::Drone& drone) : Node(context, "drone_bridge"), tf_(*this) {
+  DroneBridgeNode(Context& context, srf_simulator::robots::Drone& drone) : Node(context, "drone_bridge"), tf_(*this) {
     subscribe<msgs::Twist>("cmd_vel", [&drone](const msgs::Twist& twist) { drone.set_command(twist); }, QOS_COMMAND);
     drone.set_odom_callback([this](const msgs::Odometry& odom) {
       publish("odom", odom);
@@ -38,10 +38,10 @@ class DroneBridgeNode final : public Node {
 
 SimRobot make_drone(const RobotArgs& a, bool lidar3d) {
   SimRobot r;
-  auto* drone = static_cast<srf_simulator::Drone*>(a.world.add(std::make_unique<srf_simulator::Drone>(a.noisy, 42U, a.args.get("--altitude", scene::world().drone_altitude)), a.start));
+  auto* drone = static_cast<srf_simulator::robots::Drone*>(a.world.add(std::make_unique<srf_simulator::robots::Drone>(a.noisy, 42U, a.args.get("--altitude", scene::world().drone_altitude)), a.start));
   r.robot = drone;  // 카메라 장착 자리 (CameraMount) 는 드론이 구현한다 — 떠 있는 높이까지
   r.drivers.push_back(std::make_unique<DroneBridgeNode>(a.context, *drone));
-  r.engine.robot_description = srf_simulator::robot_description("drone_description/urdf/drone.urdf");
+  r.engine.robot_description = srf_simulator::robots::robot_description("drone_description/urdf/drone.urdf");
   r.engine.points_topic = lidar3d ? "lidar/points" : POINTS_TOPIC_NAME;
   if (lidar3d) {  // 시뮬레이터 3D 라이다 (hardwares/lidar3d: ±45° · 3° 줄 · 5 m) 로 3D 지도의 옮겨진 물체 자국을 지운다
     r.engine.clear_cloud_topic = "lidar/points", r.engine.clear_miss_range = 5.0;

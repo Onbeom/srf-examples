@@ -49,16 +49,16 @@ inline std::vector<Scenario> all() {
       [](World& world) -> SimulatorRobot* {
         world.add_wall({0.6, 0.0, 0.05, 1.0, 0.10});
         world.add_wall({1.6, 0.0, 0.05, 1.0, 1.00});
-        return static_cast<SimulatorRobot*>(world.add(std::make_unique<Drone>()));
+        return static_cast<SimulatorRobot*>(world.add(std::make_unique<robots::Drone>()));
       },
       [](SimulatorRobot& robot, double t) {
-        auto& drone = static_cast<Drone&>(robot);
+        auto& drone = static_cast<robots::Drone&>(robot);
         if (t < 2.0) drone.set_command({});
         else if (t < 8.0) drone.set_command({{0.5, 0.0, 0.0}, {0.0, 0.0, 0.0}});
         else drone.set_command({{0.0, 0.0, 0.2}, {0.0, 0.0, 0.0}});
       },
       [](SimulatorRobot& robot) {
-        std::string why = expect_near("벽 앞 x", 1.55 - Drone::kBodyRadius, robot.pose.x, 2e-2);
+        std::string why = expect_near("벽 앞 x", 1.55 - robots::Drone::kBodyRadius, robot.pose.x, 2e-2);
         if (why.empty()) why = expect_near("고도 z", 0.5, robot.z, 2e-2);
         return why;
       }, {}});
@@ -67,9 +67,9 @@ inline std::vector<Scenario> all() {
       "turtlebot_wall", "터틀봇: 0.2 m/s 로 곧장 — 벽에 막혀 서고 (뚫지 않는다) 옆으로 새지 않는다", 8.0,
       [](World& world) -> SimulatorRobot* {
         world.add_wall({1.2, 0.0, 0.05, 1.0, 0.5});
-        return static_cast<SimulatorRobot*>(world.add(std::make_unique<robotis::TurtleBot3WafflePi>(), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0}));
+        return static_cast<SimulatorRobot*>(world.add(std::make_unique<robots::robotis::TurtleBot3WafflePi>(), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0}));
       },
-      [](SimulatorRobot& robot, double) { static_cast<robotis::TurtleBot3WafflePi&>(robot).set_command({{0.2, 0.0, 0.0}, {0.0, 0.0, 0.0}}); },
+      [](SimulatorRobot& robot, double) { static_cast<robots::robotis::TurtleBot3WafflePi&>(robot).set_command({{0.2, 0.0, 0.0}, {0.0, 0.0, 0.0}}); },
       [](SimulatorRobot& robot) {
         if (robot.pose.x < 0.6) return std::string("움직이지 않았다: x = ") + std::to_string(robot.pose.x);
         if (robot.pose.x > 1.15) return std::string("벽을 뚫었다: x = ") + std::to_string(robot.pose.x);

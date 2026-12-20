@@ -1,6 +1,6 @@
 #pragma once
 
-// 시뮬레이터에 올리는 "손에 든 RealSense" 하나의 설정 (robots/handheld.cpp 가 만든다): 몸 (srf_simulator::Drone — 자유롭게 걷는 몸으로 쓴다) · URDF · engine 설정.
+// 시뮬레이터에 올리는 "손에 든 RealSense" 하나의 설정 (robots/handheld.cpp 가 만든다): 몸 (srf_simulator::robots::Drone — 자유롭게 걷는 몸으로 쓴다) · URDF · engine 설정.
 // 장치는 RealSense 뿐이라 main.cpp 가 대역 카메라를 engine 에 넣는다.
 #include <fstream>
 #include <functional>
