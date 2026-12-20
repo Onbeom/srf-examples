@@ -910,8 +910,19 @@ int RecyclingWorld::add_item(Category category, double x, double y) {
 
 bool RecyclingWorld::move_obstacle(int index, double x, double y) {
   if (index < 0 || index >= static_cast<int>(obstacles_.size())) return false;
-  obstacles_[static_cast<std::size_t>(index)].x = x;
-  obstacles_[static_cast<std::size_t>(index)].y = y;
+  auto& o = obstacles_[static_cast<std::size_t>(index)];
+  o.x = x;
+  o.y = y;
+  // 끌어 옮기는 중: 있는 몸만 그 자리로 (물품과 같다). 몸을 지우고 MuJoCo 를 다시 컴파일하면 끄는 동안 계속 멈칫거렸다
+  auto& physics = *this->physics();
+  if (!o.body.empty() && physics.body(o.body) >= 0) {
+    srf_simulator::Pose3D placed;
+    placed.x = x, placed.y = y, placed.z = kObstacleHeight / 2 + 0.002;
+    placed.q = {std::cos(o.yaw / 2), 0.0, 0.0, std::sin(o.yaw / 2)};
+    physics.place(o.body, placed);
+    o.z = placed.z, o.q = placed.q, o.synced = true;
+    return true;
+  }
   rebuild_obstacle_walls();
   return true;
 }

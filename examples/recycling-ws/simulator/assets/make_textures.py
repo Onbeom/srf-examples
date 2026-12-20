@@ -58,6 +58,22 @@ def clear_alpha(im, floor=70):
     return Image.fromarray(np.dstack([np.asarray(im), alpha]), "RGBA")
 
 
+def ellipse(path, cx, cy, rx, ry):
+    """비스듬히 찍은 원 (타원 가운데 · 반지름) → 정사각 그림 (원이 그림에 꽉 차게)"""
+    return load(path).crop((cx - rx, cy - ry, cx + rx, cy + ry))
+
+
+def quad(path, corners, size):
+    """사진 속 사각형 (왼쪽 위 · 왼쪽 아래 · 오른쪽 아래 · 오른쪽 위) → 반듯한 그림"""
+    return load(path).transform(size, Image.QUAD, corners, Image.BICUBIC)
+
+
+def hue_to(im, hue):
+    """색조만 바꾼다 (0 ~ 1, 0.25 ≈ 녹색) — 밝기 · 무늬는 그대로"""
+    h, sat, v = im.convert("HSV").split()
+    return Image.merge("HSV", (h.point(lambda _: int(hue * 255)), sat, v)).convert("RGB")
+
+
 def save(im, path, size=None):
     if size:
         im = im.resize(size, Image.BICUBIC)
@@ -93,6 +109,16 @@ def main():
     ):
         save_lib(crop(f"{folder}/orig_front.jpg", front), f"{name}_front", (250, 550))
         save_lib(crop(f"{folder}/orig_side.jpg", side), f"{name}_side", (185, 550))
+    # 코카-콜라 캔 뚜껑 판 · 바닥 (사용자가 준 사진 — 비스듬히 찍어 타원인 것을 원으로 편다: 가운데 · 가로 · 세로 반지름 (화소))
+    save_lib(ellipse("coca-cola-250ml/orig_top.jpg", 434, 297, 238, 202), "coca_cola_250ml_lid", (512, 512))
+    save_lib(ellipse("coca-cola-250ml/orig_bottom.jpg", 545, 342, 200, 232), "coca_cola_250ml_bottom", (512, 512))
+    # 초코에몽 윗면 (사용자가 준 사진의 뒤쪽 왼쪽 팩 윗면, 원근을 펴서) · 말차에몽은 같은 윗면을 녹색으로 (윗면 사진이 없다)
+    top = quad("namyang-chocoemong-190ml/orig_top.jpg", (201, 151, 180, 175, 290, 181, 295, 164), (250, 185))
+    save_lib(top, "choco_emong_190ml_top", (250, 185))
+    save_lib(hue_to(top, 0.25), "matcha_emong_190ml_top", (250, 185))
+    # 우유팩 밑면 (사용자가 준 흰 팩 사진): 밝기만 남긴다 — 물건이 자기 색을 곱한다 (팩마다 바닥 색이 다르다)
+    save_lib(ImageOps.autocontrast(ImageOps.grayscale(quad("milk-carton-bottom/orig.jpg", (115, 15, 8, 150, 215, 300, 296, 172), (270, 200))), cutoff=1).convert("RGB"),
+             "emong_190ml_bottom", (270, 200))
     # 바닥 카펫 (반복 무늬): 가운데 정사각
     save_lib(crop("carpet-floor/orig.jpg", (0.10, 0.25, 0.90, 0.85)), "carpet_floor", (512, 512))
     # 아크릴 벽 패널
