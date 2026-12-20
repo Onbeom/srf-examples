@@ -13,9 +13,8 @@ target_link_libraries(rgbd_slam_engine PUBLIC srf_engine::srf_engine PRIVATE srf
   srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_cartographer::srf_cartographer srf_nav::srf_nav realsense_srf::realsense_srf)
 target_compile_options(rgbd_slam_engine PRIVATE -Wall -Wextra -Wpedantic)
 
-# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — examples/recycling-ws/simulator 와 같은 짜임 (./run-simulator.sh):
-#    world (월드 → 메시) · render (3D 렌더러, CPU · GPU) · robots (로봇마다 파일 하나) · hardwares (실기 장치의 대역) · view (진실 화면 · 창) · panels
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OPTIONAL_COMPONENTS OpenGLWidgets)
+# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — 월드 · 몸 · 렌더 · 진실 화면 · 시뮬 카메라는 라이브러리 (srf-simulator · realsense-srf/sim), 여기는 짜 맞추기만 (./run-simulator.sh)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets)
 # macOS SDK 에는 AGL.framework 가 없다 — Qt 가 WrapOpenGL 에 다시 넣는 것을 걷어낸다 (tests/simulator · recycling-ws 와 같은 처리)
 if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
   get_target_property(_wrap_gl_libs WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
@@ -24,27 +23,13 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
     set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_wrap_gl_libs}")
   endif()
 endif()
-add_executable(rgbd_slam_simulator simulator/main.cpp
-  simulator/world/scene_world.cpp
-  simulator/render/scene_renderer.cpp simulator/render/gpu_renderer.cpp
-  simulator/robots/handheld.cpp
-  simulator/hardwares/realsense/simulator_realsense.cpp
-  simulator/view/scene_view.cpp simulator/view/gpu_scene_view.cpp)
+add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)  # srf-simulator · Qt 뒤에 더해야 그 타깃을 본다
+add_executable(rgbd_slam_simulator simulator/main.cpp simulator/robots/handheld.cpp)
 target_include_directories(rgbd_slam_simulator PRIVATE simulator)
-target_link_libraries(rgbd_slam_simulator PRIVATE rgbd_slam_engine srf_simulator::assets srf_tf::srf_tf Qt6::Widgets realsense_srf::realsense_srf)
-target_compile_definitions(rgbd_slam_simulator PRIVATE SRF_SIMULATOR_DATA="${_libs}/srf-simulator/data"
-  RGBD_SLAM_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
+target_link_libraries(rgbd_slam_simulator PRIVATE rgbd_slam_engine srf_simulator::assets srf_simulator::scene realsense_srf::sim realsense_srf::sim_qt srf_tf::srf_tf Qt6::Widgets)
+target_compile_definitions(rgbd_slam_simulator PRIVATE RGBD_SLAM_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
   RGBD_SLAM_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps")
 target_compile_options(rgbd_slam_simulator PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET Qt6::OpenGLWidgets)  # 진실 화면을 GPU (OpenGL) 로 — 없으면 CPU 렌더러만
-  target_link_libraries(rgbd_slam_simulator PRIVATE Qt6::OpenGLWidgets)
-  target_compile_definitions(rgbd_slam_simulator PRIVATE RGBD_SLAM_HAS_OPENGL=1)
-endif()
-find_package(OpenGL QUIET COMPONENTS OpenGL EGL)  # 카메라 GPU 렌더 (render/gpu_renderer.cpp): EGL — 없으면 CPU 만
-if(OpenGL_OpenGL_FOUND AND OpenGL_EGL_FOUND)
-  target_link_libraries(rgbd_slam_simulator PRIVATE OpenGL::OpenGL OpenGL::EGL)
-  target_compile_definitions(rgbd_slam_simulator PRIVATE RGBD_SLAM_GPU_EGL)
-endif()
 
 # 4) 웹 Viz: 지도 · TF · SLAM 패널 (지도 저장 · 모드) · 텔레옵 + map_surface (3D 탭) · 카메라 — ./run-viz-web.sh
 foreach(lib srf-map srf-tf srf-localization srf-nav realsense-srf)  # 라이브러리마다의 viz/ (두 번 더해도 된다)

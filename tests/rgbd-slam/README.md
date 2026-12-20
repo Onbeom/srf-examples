@@ -11,7 +11,7 @@ points-map-surface 와 같은 짜임 (engine · simulator · viz/web · 스크�
 
 ## 구성
 - engine/: RealSenseNode · 재구성 · cartographer (points 만, `odom_static`, delta cost weight 0, 넓은 검색 창, `visual_topic`) · 지도 노드. odom → base_footprint 는 고정 TF (움직임을 모른다).
-- simulator/: office 월드 (scene.hpp) · handheld 로봇 (몸은 srf_simulator::Drone, 그 odom 은 안 쓴다) · walker.hpp (웨이포인트를 따라 걷고 손 흔들림) · 대역 RealSense.
+- simulator/: office 월드 (srf-simulator 의 worlds::OfficeWorld) · 렌더 · 진실 화면 · 시뮬 RealSense (realsense-srf/sim) 도 라이브러리 것 · handheld 로봇 (몸은 srf_simulator::Drone, 그 odom 은 안 쓴다) · walker.hpp (웨이포인트를 따라 걷고 손 흔들림).
 - walk_check.cpp: 진실 (sim/truth) 과 map → base_footprint 를 비교한다. rgbd_slam.cpp: 걷는 사람의 ctest.
 - 튜닝: `RGBD_SLAM_PARAMS="num_matching_points=300,min_score=0.5"` 로 cartographer 값을 덮는다 (정해지면 기본값으로 옮기고 지울 것). 매칭 점수 로그: `SRF_CARTOGRAPHER_MATCH_DEBUG=1`.
 
