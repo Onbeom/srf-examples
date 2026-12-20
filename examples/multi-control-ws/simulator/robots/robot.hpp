@@ -22,6 +22,7 @@
 #include "srf_simulator/robot.hpp"
 #include "srf_simulator/scene/sim_ui_plugin.hpp"
 #include "srf_simulator/world.hpp"
+#include "world/world_profile.hpp"
 
 struct SimRobot {
   srf_simulator::SimulatorRobot* robot = nullptr;            // 월드가 가진다
@@ -45,6 +46,7 @@ struct RobotArgs {
   srf_engine::msgs::Pose2D start;
   bool noisy;
   const srf_engine::Args& args;  // 로봇마다의 옵션 (--altitude …)
+  const multi_control::sim::WorldProfile& profile;  // 고른 월드 (드론 높이 …)
 };
 
 SimRobot make_turtlebot(const RobotArgs& a);              // 2D 라이다 + 몸 앞 카메라

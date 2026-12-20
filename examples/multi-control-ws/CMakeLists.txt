@@ -53,15 +53,14 @@ add_subdirectory(${_libs}/opencr-srf/sim opencr_srf_sim_build)
 
 # 시뮬레이터: 월드 하나에 로봇 여러 대 (로봇마다 App). 렌더 · 진실 화면 = srf-simulator (render · scene), 장치 = 하드웨어 레포의 sim/
 add_executable(multi_control_simulator simulator/main.cpp
-  simulator/world/scene_world.cpp simulator/world/multi_control_world.cpp
+  simulator/world/multi_control_world.cpp
   simulator/robots/turtlebot.cpp simulator/robots/turtlebot_manipulator.cpp simulator/robots/drone.cpp)
 target_include_directories(multi_control_simulator PRIVATE simulator)
 target_link_libraries(multi_control_simulator PRIVATE multi_control_engine srf_simulator::assets srf_simulator::robots srf_simulator::scene srf_tf::srf_tf Qt6::Widgets
   opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
   opencr_srf::sim lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt)
 target_compile_definitions(multi_control_simulator PRIVATE MULTI_CONTROL_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
-  MULTI_CONTROL_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/artifacts"
-  MULTI_CONTROL_ARENA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/world/arena")
+  MULTI_CONTROL_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/simulator/artifacts")
 target_compile_options(multi_control_simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 foreach(lib srf-map srf-tf srf-localization srf-nav realsense-srf lds03-srf opencr-srf)  # 라이브러리마다의 viz/ (두 번 더해도 된다)

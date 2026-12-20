@@ -1,50 +1,44 @@
 #include "world/multi_control_world.hpp"
 
-#include <algorithm>
-#include <array>
-
-#include "srf_simulator/objects/acrylic_wall/acrylic_maze.hpp"
-#include "srf_simulator/objects/obstacle/obstacle.hpp"
+#include "srf_simulator/objects/hot_air_balloon/hot_air_balloon.hpp"
 #include "srf_simulator/render/scene_source.hpp"
-#include "world/scene.hpp"
+#include "srf_simulator/worlds/arena_world.hpp"
+#include "srf_simulator/worlds/brick_room_world.hpp"
+#include "srf_simulator/worlds/town_world.hpp"
 
 namespace multi_control::sim {
 
-MultiControlWorld::MultiControlWorld() : world_instances_(build_world_instances()), balloon_(build_balloon_instances()) {
-  constexpr double kLidar = 0.14;  // 이보다 낮으면 터틀봇의 라이다가 지나친다 (충돌은 한다)
-  for (const auto& box : scene::world().boxes) {
-    if (box.base > 0) continue;  // shortcut: 떠 있는 것 (열기구 바구니 · 풍선) 은 충돌이 없다 — 드론이 지나간다. 부딪혀야 하면 높이가 있는 벽으로 넣는다
-    srf_simulator::Wall wall{box.x, box.y, box.hx, box.hy, box.h};
-    wall.lidar_visible = box.h > kLidar;
-    add_wall(wall);
+MultiControlWorld::MultiControlWorld(const WorldProfile& profile) : profile_(profile) {
+  if (profile.name == "room") {
+    srf_simulator::worlds::add_brick_room(*this);
+  } else if (profile.name == "town") {
+    balloon_ = srf_simulator::worlds::add_town(*this);
+  } else {
+    srf_simulator::worlds::add_arena(*this);
   }
-  if (scene::world().arena) {  // 경기장 벽: 분리수거 미로와 같은 아크릴 판 + 기둥 (충돌 상자는 위 boxes 로 이미 넣었다 — 같은 모양)
-    srf_simulator::AcrylicMazeOptions maze_options;
-    maze_options.wall_height = scene::world().top - 0.005;
-    auto maze = srf_simulator::build_acrylic_maze(scene::world().maze, maze_options);
-    for (auto& object : maze.objects) {
-      const auto at = object->pose;
-      add(std::move(object), at);
-    }
-  }
-  for (const auto& roof : scene::world().roofs) add_wall(srf_simulator::Wall{roof.x, roof.y, roof.hx, roof.hy, roof.base + roof.rise});  // 지붕: 마루 높이의 상자로 막는다 (넉넉하게)
-  if (scene::world().room) {
-    srf_simulator::Wall ramp{scene::kRampX, scene::kRampY, scene::kRampHx, scene::kRampHy, scene::kRampHeight};
-    ramp.lidar_visible = false;
-    add_wall(ramp);
-    add(std::make_unique<srf_simulator::CylinderObstacle>(scene::kMoundRadius, scene::kMoundHeight, std::array<double, 3>{0.25, 0.55, 0.25}),
-        srf_engine::msgs::Pose2D{scene::kMoundX, scene::kMoundY, 0.0});
-  }
-  for (const auto& cyl : scene::world().cylinders)  // 원기둥 · 언덕: 원 충돌 (높이가 라이다 아래면 라이다는 못 본다)
-    add(std::make_unique<srf_simulator::CylinderObstacle>(cyl.r, cyl.h, std::array<double, 3>{0.5, 0.5, 0.6}), srf_engine::msgs::Pose2D{cyl.x, cyl.y, 0.0});
-  // 고정 물체 (아크릴 벽판 …) 의 모양: 움직이지 않으니 한 번 만들어 월드 모양에 더한다
+  // 움직이지 않는 물체의 모양은 한 번만 만든다 (움직이는 것 · 로봇은 매 장면마다)
   std::vector<srf_simulator::RobotVisual> visuals;
-  for (const auto& object : objects()) {
+  for (std::size_t i = 0; i < objects().size(); ++i) {
+    const auto& object = objects()[i];
     if (!object || !object->is_static) continue;
     visuals.clear();
     object->visuals(visuals);
-    render::add_visual_instances(visuals, -1, world_instances_);
+    render::add_visual_instances(visuals, -1, static_instances_);
   }
+}
+
+void MultiControlWorld::move_balloon(std::optional<double> x, std::optional<double> y, std::optional<double> z) {
+  if (balloon_ == nullptr) return;
+  srf_engine::msgs::Pose2D at = balloon_->pose;
+  at.x = x.value_or(at.x), at.y = y.value_or(at.y);
+  balloon_->move_to(at, z.value_or(balloon_->z));
+}
+
+int MultiControlWorld::balloon_id() const {
+  for (std::size_t i = 0; i < objects().size(); ++i) {
+    if (objects()[i].get() == balloon_) return static_cast<int>(i) + 1;  // add_basic_world_instances 와 같은 번호
+  }
+  return -1;
 }
 
 void MultiControlWorld::add_robot_mesh(const srf_simulator::SimulatorRobot& robot, std::shared_ptr<const render::RobotMesh> mesh,
@@ -53,9 +47,16 @@ void MultiControlWorld::add_robot_mesh(const srf_simulator::SimulatorRobot& robo
 }
 
 void MultiControlWorld::add_render_instances(std::vector<render::Instance>& out, bool) const {
-  out.insert(out.end(), world_instances_.begin(), world_instances_.end());
-  place_balloon(balloon_);
-  out.insert(out.end(), balloon_.begin(), balloon_.end());
+  out.insert(out.end(), static_instances_.begin(), static_instances_.end());
+  // 움직이는 물체 (열기구 · 로봇 제외 — 로봇은 아래에서 URDF 메시로 그린다)
+  std::vector<srf_simulator::RobotVisual> visuals;
+  for (std::size_t i = 0; i < objects().size(); ++i) {
+    const auto& object = objects()[i];
+    if (!object || object->is_static || dynamic_cast<const srf_simulator::SimulatorRobot*>(object.get()) != nullptr) continue;
+    visuals.clear();
+    object->visuals(visuals);
+    render::add_visual_instances(visuals, static_cast<int>(i) + 1, out);
+  }
   // 로봇들: 카메라 시뮬은 자기 로봇을 한 번 더 그린다 (같은 자리 같은 메시 — 겹쳐도 그림은 같다).
   // ponytail: 자기 몸이 두 번 그려진다 (삼각형 수만큼 렌더가 더 든다) — 무거워지면 SceneSource 에 "뺄 로봇" 을 넘긴다
   for (const auto& draw : robots_) {

@@ -1,7 +1,7 @@
 // multi-control ws 의 시뮬레이터: 월드 하나에 로봇 여러 대 (진실 화면 창이 뜬다, --headless 면 창 없이).
 //   로봇 하나 = App 하나 (실기 플릿처럼 — 앱 이름 = 로봇 이름, 포트도 따로). viz 는 앱 이름으로 로봇을 가린다 (net::app_named).
 //   srf-simulator 가 로봇 ↔ App 을 묶는다 (Simulator::add_robot): 모든 App 이 한 시뮬레이션 시계를 따르고, 로봇끼리 부딪히고 서로의 센서에 보인다.
-//   world/      월드 (scene.hpp 의 식 — 굴곡 있는 바닥 · 무늬 있는 벽 · 상자 · 기둥) → MultiControlWorld (충돌 + 렌더 장면 = 모양 + 열기구 + 로봇들)
+//   world/      월드 = srf-simulator 의 provided world (BrickRoomWorld · TownWorld · ArenaWorld) → MultiControlWorld (물리 + 렌더 장면 = 물체 + 열기구 + 로봇들)
 //   robots/     로봇마다 파일 하나 (robots/robot.hpp 의 SimRobot — 몸 · 하드웨어 시뮬 장치 · engine 설정 · 화면 탭):
 //                 turtlebot (기본)       TurtleBot3: 2D 라이다 (scan) + 카메라. cartographer 는 scan + points
 //                 turtlebot-camera       TurtleBot3 에서 2D 라이다를 뺀 것: 카메라만. cartographer 는 points 만 (collision_monitor 없음)
@@ -46,8 +46,7 @@
 #include "srf_simulator/scene/shared_scene.hpp"
 #include "srf_simulator/simulator.hpp"
 #include "world/multi_control_world.hpp"
-#include "world/scene.hpp"
-#include "world/scene_world.hpp"
+#include "world/world_profile.hpp"
 
 #ifndef MULTI_CONTROL_ARTIFACTS_DIR  // CMake 가 이 ws 의 절대 경로로 넣는다
 #define MULTI_CONTROL_ARTIFACTS_DIR "simulator/artifacts"
@@ -107,10 +106,11 @@ class Lidar3dWorker {
     ready_.notify_one();
     thread_.join();
   }
-  void shoot(const SimulatorLidar3d::Mount& mount, double stamp) {
+  // rays: 이 걸음의 장면 사본 (시뮬레이션 스레드가 만든다 — 라이다 스레드는 그것만 읽는다)
+  void shoot(std::shared_ptr<const srf_simulator::RaySnapshot> rays, const SimulatorLidar3d::Mount& mount, double stamp) {
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      shot_ = Shot{mount, stamp};
+      shot_ = Shot{std::move(rays), mount, stamp};
     }
     ready_.notify_one();
   }
@@ -118,6 +118,7 @@ class Lidar3dWorker {
 
  private:
   struct Shot {
+    std::shared_ptr<const srf_simulator::RaySnapshot> rays;
     SimulatorLidar3d::Mount mount;
     double stamp = 0.0;
   };
@@ -129,7 +130,7 @@ class Lidar3dWorker {
       const Shot now = *shot_;
       shot_.reset();
       lock.unlock();
-      node_.publish("lidar/points", lidar_.scan(now.mount, now.stamp), QOS_SENSOR_DATA);
+      node_.publish("lidar/points", lidar_.scan(*now.rays, now.mount, now.stamp), QOS_SENSOR_DATA);
     }
   }
   Node& node_;
@@ -185,7 +186,8 @@ int main(int argc, char** argv) {
   bool all_fly = true;
   for (const auto& spec : specs) all_fly &= spec.kind == "drone" || spec.kind == "drone-lidar";
   const std::string world_name = args.get("--world", std::string(all_fly ? "town" : "room"));  // 드론만이면 지붕 · 빌딩이 있는 마을, 아니면 방
-  if (!scene::select(world_name)) {
+  const auto chosen = multi_control::sim::find_world_profile(world_name);
+  if (!chosen) {
     std::fprintf(stderr, "--world 는 room|town|arena\n");
     return 2;
   }
@@ -209,7 +211,8 @@ int main(int argc, char** argv) {
   }
 
   // 선언 차례 = 수명: 월드 > 로봇들 (App · 장치 플러그인) > 시뮬레이터. 시뮬레이터가 먼저 멈추고 플러그인을 정리한 뒤 로봇들이 사라진다
-  multi_control::sim::MultiControlWorld world;
+  multi_control::sim::MultiControlWorld world(*chosen);
+  const multi_control::sim::WorldProfile& profile = world.profile();
   std::vector<std::unique_ptr<Bot>> bots;
   srf_simulator::Simulator simulator(world);
   const auto time_source = std::make_shared<SimulatedTimeSource>();  // 모든 로봇 App 이 같은 시뮬레이션 시계
@@ -233,7 +236,7 @@ int main(int argc, char** argv) {
 
     // 몸 · 장치 · engine 설정 (robots/). 출발 자리 = 지도 원점: 벽면이 지도 칸의 경계에 걸리지 않게 2 cm 비키고, 로봇끼리 0.8 m 씩 띄운다
     const msgs::Pose2D start = bot->spec.start.value_or(msgs::Pose2D{0.02 + 0.8 * static_cast<double>(i), 0.02, 0.0});
-    const RobotArgs robot_args{context, world, start, noisy, args};
+    const RobotArgs robot_args{context, world, start, noisy, args, profile};
     bot->sim = bot->spec.kind == "turtlebot" || bot->spec.kind == "turtlebot-camera" ? make_turtlebot(robot_args)
                : bot->spec.kind == "turtlebot-manipulator"                         ? make_turtlebot_manipulator(robot_args)
                                                                                     : make_drone(robot_args, bot->spec.kind == "drone-lidar");
@@ -263,8 +266,8 @@ int main(int argc, char** argv) {
     auto& engine = bot->sim.engine;
     engine.maps_directory = context.artifacts_directory() + "/maps";
     if (const auto topic = args.value("--points-topic")) engine.points_topic = *topic;  // "" = 클라우드를 안 쓴다 (터틀봇의 라이다만 — 비교용)
-    engine.surface_voxel_size = scene::world().voxel;
-    if (flies && !scene::world().room && !scene::world().arena) engine.points_min_height = 0.2, engine.points_max_height = 3.0;  // 마을 위의 드론: 바닥은 빼고 집 · 빌딩 벽이 2D 지도가 된다
+    engine.surface_voxel_size = profile.voxel;
+    if (flies && profile.town) engine.points_min_height = 0.2, engine.points_max_height = 3.0;  // 마을 위의 드론: 바닥은 빼고 집 · 빌딩 벽이 2D 지도가 된다
     engine.points_min_height = args.get("--points-min-height", engine.points_min_height);
     engine.points_max_height = args.get("--points-max-height", engine.points_max_height);
     // turtlebot-camera: 라이다 장치를 engine 에 안 넣는다 (장치는 몸에 붙어 있다 — URDF 의 라이다 모양도 그대로)
@@ -278,27 +281,26 @@ int main(int argc, char** argv) {
 
   // 진실 화면의 장면 (실시간 60 Hz) · 로봇마다 진실값 · 3D 라이다 (10 Hz). 시뮬레이션 스레드 (100 Hz 걸음)
   srf_simulator::SharedScene shared_scene;
-  if (scene::world().arena) shared_scene.view_distance = 5.5;      // 경기장: 네 대가 한눈에
-  else if (!scene::world().room) shared_scene.view_distance = 9.0;  // 마을: 지붕 · 빌딩이 한눈에 들어오게
+  if (profile.view_distance > 0) shared_scene.view_distance = profile.view_distance;  // 경기장: 네 대가 한눈에 · 마을: 지붕 · 빌딩이 한눈에
   // Ctrl+끌기: 이 ws 에서 옮길 수 있는 것은 열기구뿐 (끌기 = 자리 · Shift+끌기 = 높이). 월드는 시뮬레이션 스레드만 만진다
-  shared_scene.edits.move = [&simulator](int id, double x, double y) {
-    if (id != multi_control::sim::kBalloonId) return;
-    simulator.runner().post([x, y](srf_simulator::World&) { scene::move_balloon(x, y, std::nullopt); });
+  shared_scene.edits.move = [&simulator, &world](int id, double x, double y) {
+    if (id != world.balloon_id()) return;
+    simulator.runner().post([&world, x, y](srf_simulator::World&) { world.move_balloon(x, y, std::nullopt); });
   };
-  shared_scene.edits.lift = [&simulator](int id, double z, bool hold) {
-    if (id != multi_control::sim::kBalloonId || !hold) return;
-    simulator.runner().post([z](srf_simulator::World&) { scene::move_balloon(std::nullopt, std::nullopt, z); });
+  shared_scene.edits.lift = [&simulator, &world](int id, double z, bool hold) {
+    if (id != world.balloon_id() || !hold) return;
+    simulator.runner().post([&world, z](srf_simulator::World&) { world.move_balloon(std::nullopt, std::nullopt, z); });
   };
-  shared_scene.edits.liftable = [](int id) { return id == multi_control::sim::kBalloonId; };
+  shared_scene.edits.liftable = [&world](int id) { return id == world.balloon_id(); };
   // sim/balloon (첫 로봇 App): 열기구 옮기기 ({"x":…,"y":…,"z":…}) — 창의 Ctrl+끌기와 같은 길. sim_check 가 옮긴 물체 자국을 본다
-  const auto balloon_subscription = bots.front()->ui->subscribe<msgs::String>("sim/balloon", [&simulator](const msgs::String& m) {
+  const auto balloon_subscription = bots.front()->ui->subscribe<msgs::String>("sim/balloon", [&simulator, &world](const msgs::String& m) {
     const auto number = [&m](const std::string& key) -> std::optional<double> {
       const auto at = m.data.find("\"" + key + "\":");
       if (at == std::string::npos) return std::nullopt;
       return std::strtod(m.data.c_str() + at + key.size() + 3, nullptr);
     };
     const auto x = number("x"), y = number("y"), z = number("z");
-    simulator.runner().post([x, y, z](srf_simulator::World&) { scene::move_balloon(x, y, z); });
+    simulator.runner().post([&world, x, y, z](srf_simulator::World&) { world.move_balloon(x, y, z); });
   });
   int step = 0;
   simulator.runner().add_listener([&](srf_simulator::World& current) {
@@ -307,7 +309,7 @@ int main(int argc, char** argv) {
     if (sense) {
       for (auto& bot : bots) {
         const auto* robot = bot->sim.robot;
-        if (bot->lidar3d) bot->lidar3d->shoot(SimulatorLidar3d::Mount{robot->pose.x, robot->pose.y, robot->z + 0.07, robot->pose.theta}, current.time());
+        if (bot->lidar3d) bot->lidar3d->shoot(std::make_shared<srf_simulator::RaySnapshot>(*current.physics()), SimulatorLidar3d::Mount{robot->pose.x, robot->pose.y, robot->z + 0.07, robot->pose.theta}, current.time());
         char text[200];
         std::snprintf(text, sizeof(text), R"({"robot":{"x":%.4f,"y":%.4f,"z":%.4f,"yaw":%.5f}})", robot->pose.x, robot->pose.y, robot->z, robot->pose.theta);
         bot->ui->publish("sim/truth", msgs::String{text});
@@ -335,7 +337,7 @@ int main(int argc, char** argv) {
       return 1;
     }
   }
-  std::printf("[multi_control_sim] 월드 %s (3D 지도 칸 %.0f cm) · 로봇 %zu 대\n", world_name.c_str(), scene::world().voxel * 100, bots.size());
+  std::printf("[multi_control_sim] 월드 %s (3D 지도 칸 %.0f cm) · 로봇 %zu 대\n", world_name.c_str(), profile.voxel * 100, bots.size());
   for (std::size_t i = 0; i < bots.size(); ++i) {
     const auto& bot = *bots[i];
     std::printf("[multi_control_sim]   %s (%s) · peer 0.0.0.0:%d · 지도 %s · cartographer scan=%s points=%s · camera[%s]%s\n", bot.spec.name.c_str(), bot.spec.kind.c_str(),

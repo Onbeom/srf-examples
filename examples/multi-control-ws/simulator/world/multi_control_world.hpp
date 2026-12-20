@@ -1,10 +1,11 @@
 #pragma once
-// 이 ws 의 월드: srf-simulator World (벽 · 원기둥 충돌 — 라이다 · 로봇이 부딪힌다) + 렌더 장면 (render::SceneSource).
-//   장면 = 고른 월드의 모양 (scene_world: 바닥 굴곡 · 무늬 있는 상자 …) + 열기구 + 올린 로봇들 (URDF 메시, 지금 관절값 · 높이).
+// 이 ws 의 월드: srf-simulator 의 provided world (worlds::BrickRoomWorld · TownWorld · ArenaWorld 의 내용을 add_* 로 채운다) + 렌더 장면 (render::SceneSource).
+//   장면 = 월드의 물체들 (add_basic_world_instances: 물체마다 visuals) + 올린 로봇들 (URDF 메시, 지금 관절값 · 높이).
 //   카메라 시뮬 (realsense-srf/sim) 과 진실 화면이 이 같은 장면을 그린다 — 로봇끼리 서로의 카메라에 보인다.
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,13 +13,21 @@
 #include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/robot.hpp"
 #include "srf_simulator/world.hpp"
-#include "world/scene_world.hpp"
+#include "world/world_profile.hpp"
 
 namespace multi_control::sim {
 
+namespace render = srf_simulator::render;
+
 class MultiControlWorld final : public srf_simulator::World, public render::SceneSource {
  public:
-  MultiControlWorld();  // 고른 월드 (scene::select) 의 벽 · 원기둥 · 경사로 충돌과 모양을 만든다
+  explicit MultiControlWorld(const WorldProfile& profile);  // 고른 월드를 채운다 (물리 켬)
+  [[nodiscard]] const WorldProfile& profile() const { return profile_; }
+
+  // 열기구 (town): 자리 (x, y) · 높이 (z, 풍선 가운데) 를 바꾼다 — 시뮬레이션 스레드에서 부른다 (runner().post). 없는 값은 그대로
+  void move_balloon(std::optional<double> x, std::optional<double> y, std::optional<double> z);
+  // 진실 화면에서 집는 번호 (열기구의 물체 번호 = 월드 물체 순번 + 1). 열기구가 없는 월드면 -1
+  [[nodiscard]] int balloon_id() const;
 
   // 장면에 그릴 로봇 (몸 · URDF 메시 · 관절값). 월드가 로봇을 가지지는 않는다 (World::add 로 넣은 그 로봇)
   void add_robot_mesh(const srf_simulator::SimulatorRobot& robot, std::shared_ptr<const render::RobotMesh> mesh,
@@ -33,8 +42,9 @@ class MultiControlWorld final : public srf_simulator::World, public render::Scen
     std::shared_ptr<const render::RobotMesh> mesh;
     std::function<std::map<std::string, double>()> joints;
   };
-  std::vector<render::Instance> world_instances_;  // 움직이지 않는 것 (한 번 만든다)
-  mutable std::vector<render::Instance> balloon_;  // 열기구 (scene::move_balloon 으로 옮긴다)
+  WorldProfile profile_;
+  srf_simulator::WorldObject* balloon_ = nullptr;
+  std::vector<render::Instance> static_instances_;  // 움직이지 않는 물체 (한 번 만들어 둔다)
   std::vector<RobotDraw> robots_;
 };
 
