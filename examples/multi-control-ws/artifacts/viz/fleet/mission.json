@@ -7,7 +7,7 @@
   "robots": [
     {
       "key": "A",
-      "name": "waffle1",
+      "name": "pak",
       "home": "home1",
       "yaw": 0.0,
       "backlog": 6,
@@ -16,7 +16,7 @@
     },
     {
       "key": "B",
-      "name": "waffle2",
+      "name": "pa23",
       "home": "home2",
       "yaw": 3.14159265,
       "backlog": 9,
@@ -25,7 +25,7 @@
     },
     {
       "key": "C",
-      "name": "waffle3",
+      "name": "sikpi",
       "home": "home3",
       "yaw": 0.0,
       "backlog": 0,
@@ -34,7 +34,7 @@
     },
     {
       "key": "D",
-      "name": "waffle4",
+      "name": "turtle11",
       "home": "home4",
       "yaw": 3.14159265,
       "backlog": 0,

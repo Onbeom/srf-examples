@@ -26,6 +26,8 @@ class DispatcherNode final : public srf_engine::Node {
   ~DispatcherNode() override;
 
   [[nodiscard]] fleet::Plan plan(const std::string& policy, double handoff) const;
+  [[nodiscard]] fleet::Mission present_mission() const;
+  std::string go_home();  // 빈 문자열 = 보냈다, 아니면 이유
   // 미션을 시작한다 (모든 로봇이 준비 · 서 있을 때만). 못 하면 까닭을 돌려준다 (빈 문자열 = 시작)
   std::string run(const std::string& policy, double handoff);
   void stop();  // 남은 주문을 버리고 주행을 멈춘다

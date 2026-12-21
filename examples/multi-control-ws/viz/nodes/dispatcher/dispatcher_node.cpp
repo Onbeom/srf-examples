@@ -72,7 +72,15 @@ double DispatcherNode::now_mission() const {
   return clock > 0.0 ? clock : now_wall();
 }
 
-fleet::Plan DispatcherNode::plan(const std::string& policy, double handoff) const { return fleet::make_plan(mission_, traffic_.graph(), policy, handoff); }
+// 붙어 있지 않은 로봇 (waiting) 은 빼고 짠다 — 4 대 미션을 3 대로도 돌린다 (빠진 로봇의 주문은 없다)
+fleet::Mission DispatcherNode::present_mission() const {
+  fleet::Mission mission = mission_;
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::erase_if(mission.robots, [this](const fleet::MissionRobot& r) { return robots_.at(r.name).state == "waiting"; });
+  return mission;
+}
+
+fleet::Plan DispatcherNode::plan(const std::string& policy, double handoff) const { return fleet::make_plan(present_mission(), traffic_.graph(), policy, handoff); }
 
 std::string DispatcherNode::run(const std::string& policy, double handoff) {
   fleet::Plan plan;
@@ -84,10 +92,11 @@ std::string DispatcherNode::run(const std::string& policy, double handoff) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (run_ && !run_->finished) return "미션이 이미 돌고 있다";
   for (const auto& [name, robot] : robots_) {
-    if (robot.state != "ready") return name + " 이 아직 준비되지 않았다 (" + robot.state + ")";
+    if (robot.state != "ready" && robot.state != "waiting") return name + " 이 아직 준비되지 않았다 (" + robot.state + ")";
   }
   const auto traffic = traffic_.status();
   for (const auto& [name, robot] : robots_) {
+    if (robot.state == "waiting") continue;  // 안 붙은 로봇은 이번 미션에서 빠졌다 (plan 이 이미 뺐다)
     if (traffic[name]["at"].as_string() != robot.spec.home || !traffic[name]["heading"].as_string().empty())
       return name + " 이 출발점 (" + robot.spec.home + ") 에 서 있지 않다 — 로봇을 출발점에 두고 다시";
   }
@@ -101,6 +110,25 @@ std::string DispatcherNode::run(const std::string& policy, double handoff) {
   run_ = std::move(r);
   std::printf("[dispatcher] 미션 시작 %s (인계 %.0f 초) — %s 담당 %s\n", policy.c_str(), handoff, mission_.reassign_order.c_str(), run_->plan.owner.c_str());
   return {};
+}
+
+// 붙어 있는 로봇마다 자기 출발점으로 (교통 관제가 길 · 공용 구간을 나눈다). 미션 중에는 안 된다 — 먼저 정지
+std::string DispatcherNode::go_home() {
+  std::vector<std::pair<std::string, std::string>> targets;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (run_ && !run_->finished) return "미션이 돌고 있다 — 먼저 정지";
+    for (const auto& [name, robot] : robots_)
+      if (robot.state == "ready") targets.emplace_back(name, robot.spec.home);
+  }
+  if (targets.empty()) return "준비된 로봇이 없다";
+  std::string failed;
+  for (const auto& [name, home] : targets) {
+    const bool ok = traffic_.assign(name, home, "home:" + name, [name] { std::printf("[dispatcher] %s 출발점 도착\n", name.c_str()); });
+    if (!ok) failed += (failed.empty() ? "" : ", ") + name;
+    else std::printf("[dispatcher] %s → %s (출발점으로)\n", name.c_str(), home.c_str());
+  }
+  return failed.empty() ? std::string{} : failed + " 을 보내지 못했다";
 }
 
 void DispatcherNode::stop() {

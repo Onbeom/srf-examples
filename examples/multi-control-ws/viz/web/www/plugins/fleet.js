@@ -64,6 +64,10 @@ export function init(host) {
     const reply = await host.rpc('fleet/run', params());
     say(reply?.ok ? '미션 시작' : (reply?.error || '시작 못 함'), !reply?.ok);
   });
+  button(actions, '홈으로', async () => {  // 붙은 로봇마다 자기 출발점으로 (미션 중에는 먼저 정지)
+    const reply = await host.rpc('fleet/home', {});
+    say(reply?.ok ? '모두 자기 홈으로 보냈다' : (reply?.error || '보내지 못함'), !reply?.ok);
+  });
   button(actions, '정지', async () => {
     await host.rpc('fleet/stop', {});
     say('정지 (남은 주문을 버리고 주행을 멈췄다)');

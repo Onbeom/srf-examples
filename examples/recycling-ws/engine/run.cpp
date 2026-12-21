@@ -26,6 +26,7 @@
 
 #include "srf_engine/util/args.hpp"
 #include "srf_engine/util/env.hpp"
+#include "srf_engine/util/yaml.hpp"
 #include "srf/bag/recorder.hpp"
 #include "srf_engine/context.hpp"
 #ifdef SRF_RECYCLING_WS_WITH_ROS2
@@ -292,6 +293,31 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
   }
   srf_engine::Context context(options);
   if (maps_dir.empty()) maps_dir = (std::filesystem::path(context.artifacts_directory()) / "maps").string();
+  // 로봇마다 다른 카메라 값 (시리얼 · 해상도 …): <App 폴더>/configs/realsense/config.yaml. 명령줄 인자 · 환경 변수가 있으면 그것이 이긴다
+  if (const auto path = std::filesystem::path(context.artifacts_directory()) / "configs" / "realsense" / "config.yaml"; std::filesystem::exists(path)) {
+    try {
+      const auto config = srf_engine::yaml::load(path.string());
+      const auto number = [&](const char* key, const char* flag, int& value) {
+        if (config.contains(key) && !args.value(flag)) value = static_cast<int>(config[key].as_int(value));
+      };
+      if (config.contains("serial") && !args.value("--camera-serial") && srf_engine::env::get("SRF_RECYCLING_WS_CAMERA_SERIAL", "").empty())
+        camera_serial = config["serial"].as_string();
+      number("width", "--camera-width", camera_width);
+      number("height", "--camera-height", camera_height);
+      number("color_width", "--camera-color-width", camera_color_width);
+      number("color_height", "--camera-color-height", camera_color_height);
+      number("fps", "--camera-fps", camera_fps);
+      number("jpeg_quality", "--camera-quality", camera_quality);
+      number("color_decimation", "--camera-color-decimation", camera_color_decimation);
+      number("depth_decimation", "--camera-depth-decimation", camera_depth_decimation);
+      if (config.contains("rate") && !args.value("--camera-rate")) camera_rate = config["rate"].as_double(camera_rate);  // 발행 주기 상한 (새 프레임 확인 Hz)
+      if (config.contains("depth_rate") && !args.value("--camera-depth-rate")) camera_depth_rate = config["depth_rate"].as_double(camera_depth_rate);
+      std::printf("[srf_recycling_ws] 카메라 설정: %s (시리얼 %s)\n", path.c_str(), camera_serial.empty() ? "첫 장치" : camera_serial.c_str());
+    } catch (const std::exception& error) {
+      std::cerr << "[srf_recycling_ws] " << path << ": " << error.what() << "\n";
+      return 2;
+    }
+  }
 
   // bag 녹화: 노드(Engine)보다 먼저 시작해 생성 중 latched 토픽도 담는다.
   std::unique_ptr<srf::bag::Recorder> recorder;
@@ -437,7 +463,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
               scan_rate, imu_topic.c_str(), imu_rate);
   if (camera) {
     std::printf("[srf_recycling_ws] camera: color=%s %.1fHz %dx%d, depth=%s %.1fHz %dx%d\n",
-                engine_options.camera_color_topic.c_str(), static_cast<double>(camera_fps),
+                engine_options.camera_color_topic.c_str(), std::min(static_cast<double>(camera_fps), camera_rate),  // 발행 = 스트림 fps 와 확인 주기 중 작은 것
                 camera_color_width / std::max(1, camera_color_decimation),
                 camera_color_height / std::max(1, camera_color_decimation),
                 engine_options.camera_depth_topic.c_str(), camera_depth_rate,

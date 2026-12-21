@@ -20,6 +20,8 @@ export HOSTNAME  # bash 변수를 환경변수로 — 앱 이름 = 로봇 이름
 export SRF_ROBOT_NAME="${SRF_ROBOT_NAME:-$HOSTNAME}"  # recycling-ws 엔진은 이 변수를 읽는다
 export SRF_VIZ_SERVER="${SRF_VIZ_SERVER:-@VIZ_SERVER@}"  # PC 의 viz-web (./run-viz-web.sh, 피어 포트 9100). 꺼졌다 켜져도 1초마다 다시 붙는다
 export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"  # librealsense2 (시스템에 없는 로봇도 뜬다)
+export SRF_RECYCLING_WS_SLAM_SENSORS="${SRF_RECYCLING_WS_SLAM_SENSORS:-lidar+camera}"  # multi-control: 라이다 (scan · 충돌 감시) + 카메라. 엔진 기본은 camera (라이다 안 씀)
+[ -e /dev/opencr ] || export OPENCR_PORT="${OPENCR_PORT:-/dev/ttyACM0}"  # udev 규칙 (/dev/opencr) 이 없는 로봇
 export SRF_RECYCLING_WS_ARTIFACTS_DIR="$PWD/artifacts"  # App 파일 뿌리 — 엔진은 artifacts/<App 이름 = 로봇 이름>/ (maps · configs · schedule) 를 쓴다
 if [ -d artifacts/maps ] && [ ! -e "artifacts/$SRF_ROBOT_NAME/maps" ]; then mkdir -p "artifacts/$SRF_ROBOT_NAME" && mv artifacts/maps "artifacts/$SRF_ROBOT_NAME/maps"; fi  # 예전 자리의 지도를 App 폴더로 (한 번)
 exec ./build/srf_recycling_ws_real --urdf "$PWD/engine/description/srf_recycling_ws_description/urdf/turtlebot3_manipulation.urdf" "$@"
@@ -29,7 +31,9 @@ for host in "$@"; do
   ssh "$host" "mkdir -p $dst/build $dst/bin $dst/lib $dst/artifacts $dst/engine"
   rsync -az --delete "$rw/engine/description" "$host:multi-control-ws/engine/"
   fw="${host#*@}"; fw="${fw%%.*}"; [ -d "$here/firmware/$fw" ] || fw=pak  # 로봇 이름 폴더 (없으면 pak)
-  rsync -az --delete --exclude build "$here/firmware/$fw/" "$host:multi-control-ws/firmware/"  # OpenCR 펌웨어 소스 (이 ws 의 복사본) — 컴파일 · 업로드는 로봇 안에서 (firmware/README.md)
+  rsync -az --delete --exclude build "$here/firmware/$fw/" "$host:multi-control-ws/firmware/"
+  name="${host#*@}"; name="${name%%.*}"  # App 이름 = 호스트 이름
+  [ -d "$here/artifacts/$name/configs" ] && ssh "$host" "mkdir -p $dst/artifacts/$name" && rsync -az "$here/artifacts/$name/configs/" "$host:multi-control-ws/artifacts/$name/configs/"  # 로봇 설정 원본은 이 PC  # OpenCR 펌웨어 소스 (이 ws 의 복사본) — 컴파일 · 업로드는 로봇 안에서 (firmware/README.md)
   rsync -azL "$HOME"/.cache/srf-cross/pi/lib/librealsense2.so.2.* "$host:multi-control-ws/lib/"  # 크로스컴파일에 쓴 것 (pak 에서 가져온 소스 빌드)
   rsync -az "$bin/srf_recycling_ws_real.stripped" "$host:multi-control-ws/build/.srf_recycling_ws_real.new"
   rsync -az "$bin/srf.stripped" "$host:multi-control-ws/bin/.srf.new"

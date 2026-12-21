@@ -60,6 +60,14 @@ class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
       out["error"] = why;
       return out;
     });
+    host.rpc().add("fleet/home", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+      if (!d) return missing();
+      srf_engine::Json out = srf_engine::Json::object();
+      const std::string why = d->go_home();
+      out["ok"] = why.empty();
+      out["error"] = why;
+      return out;
+    });
     host.rpc().add("fleet/stop", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
       if (!d) return missing();
       d->stop();
