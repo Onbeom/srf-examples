@@ -10,4 +10,4 @@ host="${SRF_DEFAULT_WS_VIZ_HOST:-pak.local}"
 robot_port="${SRF_DEFAULT_WS_VIZ_PORT:-9000}"
 
 "$here/build.sh" viz-tui
-exec "$SRF_BUILD_DIR/viz/tui/srf_viz_tui" --robot "$host:$robot_port" "$@"
+exec "$SRF_BUILD_DIR/viz/tui/srf_default_ws_viz_tui" --robot "$host:$robot_port" "$@"

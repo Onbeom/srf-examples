@@ -8,8 +8,6 @@ const STYLE = `
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  /* #view-tabs는 top:6px에 떠 있다. Camera 툴바가 탭과 겹치지 않게 띄운다. */
-  padding-top: 44px;
   display: flex;
   flex-direction: column;
   background: #0b0f15;

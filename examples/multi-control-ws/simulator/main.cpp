@@ -49,7 +49,7 @@
 #include "world/world_profile.hpp"
 
 #ifndef MULTI_CONTROL_ARTIFACTS_DIR  // CMake 가 이 ws 의 절대 경로로 넣는다
-#define MULTI_CONTROL_ARTIFACTS_DIR "simulator/artifacts"
+#define MULTI_CONTROL_ARTIFACTS_DIR "artifacts"
 #endif
 
 namespace {
@@ -192,7 +192,7 @@ int main(int argc, char** argv) {
     return 2;
   }
   const int port0 = args.get("--port", 9000);
-  const std::string artifacts = args.get("--artifacts", std::string(MULTI_CONTROL_ARTIFACTS_DIR));  // 기본: simulator/artifacts — 로봇마다 그 아래 <이름>/ (viz 중앙 서버는 viz/artifacts)
+  const std::string artifacts = args.get("--artifacts", std::string(MULTI_CONTROL_ARTIFACTS_DIR));  // 기본: artifacts — 로봇마다 그 아래 <이름>/ (viz 중앙 서버는 artifacts/viz)
   const auto seed = static_cast<std::uint32_t>(args.get("--seed", 42));
   const bool noisy = !args.flag("--no-noise");
   const bool headless = args.flag("--headless");

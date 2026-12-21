@@ -14,8 +14,11 @@
 #include "opencr_srf_qt_plugin.hpp"
 #include "realsense_srf_qt_plugin.hpp"
 #include "manipulator_plugin.hpp"
+#include "srf_localization_qt_plugins.hpp"
+#include "srf_map_qt_plugins.hpp"
 #include "srf_nav_qt_plugins.hpp"
 #include "srf_system_agent_qt_plugins.hpp"
+#include "srf_tf_qt_plugins.hpp"
 
 #include "plugins/moveit_plugin.hpp"
 #include "plugins/ai_plugin.hpp"
@@ -41,7 +44,7 @@ int main(int argc, char** argv) {
   srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
-  defaults.plugins = "project_panel,slam,navigation,moveit,rl_nav,opencr,lds03,realsense,ai,diagnostics,apps";
+  defaults.plugins = "project_panel,slam,navigation,mapeditor,markers,map_surface,tf,odometry,moveit,rl_nav,opencr,lds03,realsense,ai,diagnostics,apps";
   defaults.usage_extra = "[--moveit|--no-moveit]";
 
   srf_viz::qt::VizOptions options;
@@ -70,6 +73,9 @@ int main(int argc, char** argv) {
   srf_system_agent::viz::register_qt_plugins(registry, options.plugins);
   // 주행·지도 패널 (slam · navigation) 은 srf-nav, 팔 패널 (manipulator) 은 srf-manipulation 의 viz/qt
   srf_nav::viz::register_qt_plugins(registry, options.plugins);
+  srf_map::viz::register_qt_plugins(registry, options.plugins);  // markers · map_surface
+  srf_tf::viz::register_qt_plugins(registry, options.plugins);
+  srf_localization::viz::register_qt_plugins(registry, options.plugins);  // odometry
   srf_manipulation::viz::register_qt_plugin(registry);
   const auto selected = [&options](const std::string& id) {
     return std::find(options.plugins.begin(), options.plugins.end(), id) != options.plugins.end();

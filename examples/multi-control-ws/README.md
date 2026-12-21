@@ -20,7 +20,7 @@ SRF_VIZ_SERVER=127.0.0.1:9100 ./build/multi_control_simulator --robots "t1:turtl
 진실 화면 위쪽 메뉴에서 로봇을 고르면 따라가기 (F) · 라이다 점 (L) · 키보드 조종 (WASD, 드론은 U/O · I/K) 이 그 로봇으로 간다. 오른쪽 탭 = 로봇마다 카메라 (`D435 <이름>`) · 팔.
 종류: `turtlebot` · `turtlebot-camera` · `turtlebot-manipulator` · `drone` · `drone-lidar`. 로봇 하나는 예전처럼 `--robot 종류 --name 이름` 도 된다.
 
-`--world room|town|arena` (드론만이면 town, arena = 레슨 20 · 21 경기장) · `--port` · `--artifacts` (기본 `simulator/artifacts` — 로봇마다 그 아래 `<이름>/`, 지도는 `<이름>/maps`. viz 중앙 서버 (App 이름 `viz`) 는 `simulator/artifacts/viz`).
+`--world room|town|arena` (드론만이면 town, arena = 레슨 20 · 21 경기장) · `--port` · `--artifacts` (기본 `artifacts` — 로봇마다 그 아래 `<이름>/`, 지도는 `<이름>/maps`. viz 중앙 서버 (App 이름 `viz`) 는 `artifacts/viz`).
 
 ## viz 에서 보이는 것
 
@@ -28,7 +28,7 @@ SRF_VIZ_SERVER=127.0.0.1:9100 ./build/multi_control_simulator --robots "t1:turtl
 
 | 어디 | 무엇 |
 |---|---|
-| **Robots** 탭 | 붙은 로봇 · 표시 이름 · 연결 상태. `2D 맵 열기` / `3D 맵 열기 (여러 로봇)` 버튼 |
+| **Apps** 탭 (srf-viz) | 모든 App "이름(id)" · 연결 · rtt · `로봇 찾기`. 로봇 App 은 `로봇` 꼬리표 + `대상으로` · `2D` / `3D` · `그리기`. `2D 맵 열기` / `3D 맵 열기` 버튼 |
 | **2D 맵** · **3D 맵** 탭 (왼쪽 아래) | **로봇 표**: 행 = 로봇, 맨 앞 "전체" = 그 로봇 전체 켜기 · 끄기, 열 = TF · Scan · Points · 모델 · Plan · Local · Trail · 마커 (로봇마다 따로). 이름 = 명령 대상, 이름 밑 = 그 로봇이 지금 보는 지도, `기준` = 그 지도를 바닥 지도로 |
 | 2D 맵 · 3D 맵 (오른쪽 아래) | **바닥 지도**: 지도 하나만 골라 그 위에 체크한 로봇들을 겹쳐 본다. 맨 위 "공통" = 같은 지도 (origin · id 같음) 를 가진 로봇들을 한 줄로 묶음 |
 | **SLAM / Map** 패널 | 고른 로봇의 지도 목록만 (`이름 · origin/id`). `다른 로봇에서 지도 복사해 오기` → 팝업 |
@@ -57,7 +57,7 @@ SRF_VIZ_SERVER=127.0.0.1:9100 ./build/multi_control_simulator --robots "t1:turtl
 ## 진행
 - [x] ws 골격: 빌드 · 시뮬레이터 2대 · 앱 이름
 - [x] `publish(to)` (srf-engine): 특정 앱에게만 명령
-- [x] viz-web: 로봇 찾기 · 실행 중 연결 · 로봇별 상태 · 로봇 선택 · 표시 이름 · initialpose
+- [x] viz-web: 로봇 찾기 · 실행 중 연결 · 로봇별 상태 · 로봇 선택 (대상) · initialpose
 - [x] 2D 맵 · 3D 맵: 로봇 표 (로봇별 오버레이) · 바닥 지도 · 공통 지도
 - [x] 지도 복사 · 지도 origin / id · 로봇별 마커
 - [ ] Qt viz

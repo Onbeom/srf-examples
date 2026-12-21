@@ -1,5 +1,5 @@
 #pragma once
-// 배차 (viz 중앙 서버의 노드 — Open-RMF 의 작업 배정 자리). viz App 의 파일 (<artifacts>/viz — 시뮬레이션은 simulator/artifacts/viz) 을 쓴다:
+// 배차 (viz 중앙 서버의 노드 — Open-RMF 의 작업 배정 자리). viz App 의 파일 (<artifacts>/viz — 시뮬레이션은 artifacts/viz) 을 쓴다:
 //   maps/<지도>/  공유 지도 — 로봇이 붙으면 그 로봇의 map_catalog 에 파일을 넣고 (put_map_file) 불러오게 한다 (load_map: 지도 · localization ·
 //                 시작 자세 = 그 로봇의 출발점 — markers.yaml 의 start 마커를 로봇마다 만들어 넣는다). 로봇은 SLAM 없이 같은 지도 위에서 자기 자리를 안다
 //   fleet/mission.json · graph.yaml  미션 (lessons 21): run(policy, handoff) 이 계획을 세우고, 주문마다 보내는 시각이 되면 교통 관제 (TrafficSchedulerNode) 에 넘긴다.

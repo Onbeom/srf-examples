@@ -30,27 +30,6 @@
 #include "srf_viz/web/viz_web_cli.hpp"
 #include "srf_viz/web/viz_web_plugins.hpp"
 
-// Robots 탭 (www/plugins/multi_robots.js): 붙은 로봇 · 표시 이름 · 로봇별 2D / 3D 뷰 등록 · 상단 로봇 배지
-//   rpc robots/discover: 같은 네트워크에서 알림 (UDP 비콘) 을 보내는 SRF 앱을 찾는다 — 이 viz 에 아직 안 붙은 로봇도 보인다
-class MultiRobotsWebPlugin final : public srf_viz::web::VizWebPlugin {
- public:
-  MultiRobotsWebPlugin() : VizWebPlugin({"multi_robots", "Robots", "/plugins/multi_robots.js"}) {}
-  void configure(srf_viz::web::VizWebHost& host) override {
-    host.rpc().add("robots/discover", [](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
-      srf_engine::Json list = srf_engine::Json::array();
-      for (const auto& found : srf_engine::net::discover(1.5)) {
-        srf_engine::Json entry = srf_engine::Json::object();
-        entry["name"] = found.name;
-        entry["host"] = found.host;
-        entry["port"] = static_cast<double>(found.port);
-        entry["auth"] = found.auth;
-        list.push(std::move(entry));
-      }
-      return list;
-    });
-  }
-};
-
 // 미션 패널 (www/plugins/fleet.js): 배차 (DispatcherNode) 의 계획 · 시작 · 정지 · 진행 — 로봇마다 준비 (공유 지도) · 교통 (정점 · 기다림)
 class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
@@ -59,7 +38,7 @@ class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
     auto* d = dispatcher_;
     const auto missing = [] {
       srf_engine::Json out = srf_engine::Json::object();
-      out["error"] = "미션이 없다 (simulator/artifacts/viz/fleet/mission.json)";
+      out["error"] = "미션이 없다 (artifacts/viz/fleet/mission.json)";
       return out;
     };
     host.rpc().add("fleet/status", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) { return d ? d->status() : missing(); });
@@ -96,7 +75,7 @@ class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
 
 int main(int argc, char** argv) {
   // --drone: 바퀴 로봇용 teleop 대신 드론용 teleop_drone (옆 · 위아래) 을 붙인다. 나머지 인자는 srf-viz 가 읽는다
-  //   --artifacts DIR: App 파일의 뿌리 (기본 simulator/artifacts — 로봇 App 들과 나란히) — 이 App 의 폴더 = DIR/viz (공유 지도 · 그래프 · 미션 · 기록)
+  //   --artifacts DIR: App 파일의 뿌리 (기본 artifacts — 로봇 App 들과 나란히) — 이 App 의 폴더 = DIR/viz (공유 지도 · 그래프 · 미션 · 기록)
   bool drone = false;
   std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS_DIR;
   std::vector<char*> rest{argv[0]};
@@ -119,11 +98,11 @@ int main(int argc, char** argv) {
   }
   if (help) return 0;
   if (!robot_given) options.robot_host.clear();
-  options.builtin_views.clear();  // 코어의 2D · 3D 는 로봇 한 대용 — 이 ws 는 뷰를 플러그인으로 직접 등록한다
+  options.builtin_views.clear();  // 코어의 2D · 3D 는 로봇 한 대용 — 코어 Apps 플러그인이 "2D 맵" · "3D 맵" · 로봇별 뷰를 등록한다
 
-  // 멀티 로봇: Robots 탭에서 로봇별 2D / 3D 뷰를 등록하면 코어가 그 로봇을 "보는 로봇" 으로 삼는다 — 아래 지도 · TF · odom · SLAM · Navigation
-  //   플러그인은 보는 로봇의 데이터만 받고, 보내는 명령 (지도 불러오기 · Initialpose · 목표) 도 그 로봇에게만 간다 (app.js setFocusRobot).
-  //   Teleop 도 다른 패널처럼 고른 로봇에게만 (로봇 여럿인데 안 고르면 아무것도 안 보낸다). Apps 는 모든 로봇을 함께 본다. 장치 패널 (OpenCR · LDS-03 · RealSense · Camera) 은 패널 위 "로봇" 에서 고른 로봇 것.
+  // 멀티 로봇: Apps 탭 (srf-viz) 에서 로봇 App 을 "대상" 으로 고르면 (2D/3D 의 App 표도) — 아래 지도 · TF · odom · SLAM · Navigation
+  //   플러그인은 대상 로봇의 데이터만 받고, 보내는 명령 (지도 불러오기 · Initialpose · 목표) 도 그 로봇에게만 간다 (app.js setFocusRobot).
+  //   Teleop 도 다른 패널처럼 고른 로봇에게만 (로봇 여럿인데 안 고르면 아무것도 안 보낸다). 장치 패널 (OpenCR · LDS-03 · RealSense · Camera) 은 패널 위 "App" 에서 고른 로봇 것.
   srf_engine::net::PeerNetworkOptions network;
   network.name = "viz";  // App 이름 = 파일 폴더 이름 (artifacts/viz)
   if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port);
@@ -164,14 +143,14 @@ int main(int argc, char** argv) {
       app_options);
 
   srf_viz::web::VizWebPluginRegistry registry;
-  registry.add("multi_robots", [] { return std::make_unique<MultiRobotsWebPlugin>(); });  // 처음 탭: 로봇 목록 · 로봇별 뷰 등록
+  srf_viz::web::register_web_plugins(registry, {"apps"});  // 처음 탭: 모든 App · 로봇 대상 · 로봇 찾기 · 2D 맵 / 3D 맵 · 로봇별 뷰
   registry.add("fleet", [d = dispatcher] { return std::make_unique<FleetWebPlugin>(d); });  // 미션 패널 (배차 · 교통)
   srf_map::viz::register_web_plugins(registry, {"map", "markers"});
   srf_tf::viz::register_web_plugins(registry, {"tf"});
   srf_localization::viz::register_web_plugins(registry, {"odometry"});
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
-  // teleop: 오른쪽 패널 (뷰를 보며 몬다) — 다른 패널처럼 맨 위 "로봇" 에서 고른 로봇에게 보낸다. apps: 붙은 로봇 목록 (srf/apps)
-  srf_viz::web::register_web_plugins(registry, {drone ? "teleop_drone" : "teleop", "diagnostics", "apps"});
+  // teleop: 오른쪽 패널 (뷰를 보며 몬다) — 다른 패널처럼 맨 위 "App" 에서 고른 로봇에게 보낸다
+  srf_viz::web::register_web_plugins(registry, {drone ? "teleop_drone" : "teleop", "diagnostics"});
   opencr_srf::viz::register_web_plugin(registry);
   lds03_srf::viz::register_web_plugin(registry);
   realsense_srf::viz::register_web_plugin(registry);

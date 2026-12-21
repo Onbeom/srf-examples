@@ -9,7 +9,7 @@
 #   ./build.sh tests           # srf_engine_tests + srf_simulator_tests + srf_bag_tests + srf_default_ws_tests (+ srf CLI)
 #   ./build.sh viz             # srf_default_ws_viz_app (PC 전용, Qt6)
 #   ./build.sh viz-web         # srf_default_ws_viz_web (PC 전용, 로봇 9000에 접속)
-#   ./build.sh viz-tui         # srf_viz_tui (터미널 Viz, Pi에서도 된다)
+#   ./build.sh viz-tui         # srf_default_ws_viz_tui (터미널 Viz, Pi에서도 된다)
 #   ./build.sh tools           # srf 명령 (srf bag / srf topic) → $SRF_BUILD_DIR/srf
 #
 # 환경변수:
@@ -137,13 +137,13 @@ build_viz_web() {
 }
 
 build_viz_tui() {
-  echo "[build] srf: srf_viz_tui (터미널)"
+  echo "[build] srf: srf_default_ws_viz_tui (터미널)"
   if is_arm; then
-    configure_srf -DSRF_BUILD_VIZ_TUI=ON -DSRF_BUILD_VIZ=OFF -DSRF_BUILD_EXAMPLES=OFF
+    configure_srf -DSRF_BUILD_VIZ_TUI=ON -DSRF_BUILD_VIZ=OFF -DSRF_BUILD_EXAMPLES=OFF -DSRF_VIZ_TUI_PROJECT_DIR="$here/viz/tui"
   else
-    configure_srf -DSRF_BUILD_VIZ_TUI=ON -DSRF_BUILD_EXAMPLES=OFF
+    configure_srf -DSRF_BUILD_VIZ_TUI=ON -DSRF_BUILD_EXAMPLES=OFF -DSRF_VIZ_TUI_PROJECT_DIR="$here/viz/tui"
   fi
-  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_viz_tui
+  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_tui
 }
 
 case "$target" in
