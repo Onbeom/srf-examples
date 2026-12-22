@@ -71,7 +71,7 @@ void TrafficSchedulerNode::hold(const std::string& name) {
   const auto it = robots_.find(name);
   if (it == robots_.end()) return;
   auto& robot = it->second;
-  // 주문은 버린다 (배차가 미션을 멈췄다). 보낸 구간 목표는 로봇이 스스로 거두거나 (bt_navigator cancel_on_sender_loss) 끝 정점까지 간다 — 어느 쪽이든 두 정점 사이에 있다
+  // 주문은 버린다 (배차가 다른 로봇에게 넘기거나, 다시 붙으면 이 로봇에게 다시 준다). 보낸 구간 목표는 로봇이 스스로 거두거나 (bt_navigator cancel_on_sender_loss) 끝 정점까지 간다 — 어느 쪽이든 두 정점 사이에 있다
   robot.lost = true, robot.path.clear(), robot.done = nullptr, robot.order.clear(), robot.goal.clear(), robot.handle.reset();
   const auto vname = [this](int v) { return graph_.vertices()[static_cast<std::size_t>(v)].name; };
   robot.waiting = robot.at < 0        ? "연결 끊김 — 그래프 밖이라 막을 정점이 없다"
@@ -202,6 +202,26 @@ bool TrafficSchedulerNode::driving(const std::string& robot) const {
   std::lock_guard<std::mutex> lock(mutex_);
   const auto it = robots_.find(robot);
   return it != robots_.end() && (it->second.heading >= 0 || !it->second.path.empty());
+}
+
+std::string TrafficSchedulerNode::lost_block(const std::string& name, const std::string& goal) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = robots_.find(name);
+  if (it == robots_.end() || it->second.at < 0) return "그래프 밖에 있다";
+  const auto path = graph_.path(it->second.at, graph_.find(goal));
+  if (path.empty()) return goal + " 로 가는 길이 없다";
+  const auto vname = [this](int v) { return graph_.vertices()[static_cast<std::size_t>(v)].name; };
+  for (std::size_t i = 1; i < path.size(); ++i) {
+    const auto need = mutexes_for(path[i], path[i - 1]);
+    for (const auto& [other, robot] : robots_) {
+      if (other == name || !robot.lost) continue;
+      if (robot.at == path[i] || robot.heading == path[i]) return "연결 끊긴 " + other + " 이 " + vname(path[i]) + " 을 막고 있다";
+      for (const auto& m : need) {
+        if (robot.mutexes.count(m) != 0) return "연결 끊긴 " + other + " 이 공용 구간 " + m + " 을 잡고 있다";
+      }
+    }
+  }
+  return {};
 }
 
 void TrafficSchedulerNode::leave(const std::string& name) {

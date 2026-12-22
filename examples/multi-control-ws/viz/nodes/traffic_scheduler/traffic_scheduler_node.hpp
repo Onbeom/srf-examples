@@ -39,6 +39,9 @@ class TrafficSchedulerNode final : public srf_engine::Node {
   bool resume(const std::string& robot);  // 같은 App 이 다시 붙었다: 막아 둔 자리에서 이어간다 (가던 차선이 있으면 끝 정점을 다시 보낸다). 막아 둔 로봇이 아니면 false
   [[nodiscard]] srf_engine::Json status() const;  // 로봇마다 정점 · 다음 정점 · 기다림 · 잡은 공용 구간
   [[nodiscard]] bool driving(const std::string& robot) const;  // 이 로봇을 지금 몰고 있다 (가는 중이거나 남은 경로가 있다) — RTS 가 끼어들지 않게
+  // 이 로봇이 지금 정점에서 goal 까지 가는 길을 연결 끊긴 로봇이 막고 있으면 그 까닭 (막지 않으면 빈 문자열).
+  //   배차가 끊긴 로봇의 주문을 넘길 로봇을 고를 때 쓴다 — 막힌 길로 보내면 그 앞에서 끝없이 기다린다 (경기장 순환로는 돌아가는 길이 없다)
+  [[nodiscard]] std::string lost_block(const std::string& robot, const std::string& goal) const;
   // RTS (사람이 화면에서 모는 것) 와 맞추기: 그래프 밖으로 몰면 선 정점 · 공용 구간을 놓고 (다른 로봇이 빈 정점 앞에서 기다리지 않게),
   //   목표가 정점 가까이 (tolerance) 면 그 정점에 다시 선다 — 그래프 밖에 있는 로봇에게 온 주문은 정점에 다시 설 때까지 기다린다 (assign 이 거절)
   void leave(const std::string& robot);
