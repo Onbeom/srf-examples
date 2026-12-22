@@ -24,6 +24,7 @@ namespace multi_control {
 
 namespace {
 constexpr std::size_t kChunk = 192 * 1024;  // put_map_file 한 번에 (로봇 쪽 한계 256 KiB 안)
+constexpr double kHomeTolerance = 0.35;     // 미션 시작: 로봇의 실제 자리가 출발 정점에서 이만큼 (m) 안 — 주행 도착 허용 0.20 + localization 흔들림 (Claude 제안값)
 
 std::vector<std::uint8_t> read_file(const std::string& path) {
   std::ifstream file(path, std::ios::binary);
@@ -50,8 +51,8 @@ std::string robot_markers(const fleet::Vertex& home, double yaw, const std::vect
 }
 }  // namespace
 
-DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts)
-    : Node(context, "dispatcher"), traffic_(traffic), mission_(std::move(mission)), artifacts_(std::move(artifacts)) {
+DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts, const AvoidNode* avoid)
+    : Node(context, "dispatcher"), traffic_(traffic), avoid_(avoid), mission_(std::move(mission)), artifacts_(std::move(artifacts)) {
   for (const auto& spec : mission_.robots) robots_[spec.name].spec = spec;
   odom_sub_ = subscribe<srf_engine::msgs::Odometry>("odom", [this](const srf_engine::msgs::Odometry& message) {
     const double t = static_cast<double>(message.header.stamp);
@@ -101,6 +102,17 @@ std::string DispatcherNode::run(const std::string& policy, double handoff) {
     if (robot.state == "waiting") continue;  // 안 붙은 로봇은 이번 미션에서 빠졌다 (plan 이 이미 뺐다)
     if (traffic[name]["at"].as_string() != robot.spec.home || !traffic[name]["heading"].as_string().empty())
       return name + " 이 출발점 (" + robot.spec.home + ") 에 서 있지 않다 — 로봇을 출발점에 두고 다시";
+    // 교통 관제는 이 관제가 보낸 것만 안다. 관제가 여럿이면 (SRF_VIZ_SERVER 쉼표 목록) 다른 관제가 옮겼을 수 있어 로봇이 내는 자리로 한 번 더 본다
+    const int home = traffic_.graph().find(robot.spec.home);
+    const auto pose = avoid_ ? avoid_->pose(name) : std::nullopt;
+    if (home >= 0 && pose) {
+      const auto& v = traffic_.graph().vertices()[static_cast<std::size_t>(home)];
+      if (const double off = std::hypot(pose->x - v.x, pose->y - v.y); off > kHomeTolerance) {
+        char text[64];
+        std::snprintf(text, sizeof(text), "%.2f", off);
+        return name + " 이 출발점 (" + robot.spec.home + ") 에서 " + text + " m 떨어져 있다 (다른 관제 · RTS 로 옮겼다) — 출발점에 두고 다시";
+      }
+    }
   }
   Run r;
   r.plan = std::move(plan);

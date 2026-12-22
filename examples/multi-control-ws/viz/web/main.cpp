@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "lds03_srf_web_plugin.hpp"
+#include "nodes/avoid/avoid_node.hpp"
 #include "nodes/dispatcher/dispatcher_node.hpp"
 #include "nodes/group/group_node.hpp"
 #include "nodes/rts/rts_node.hpp"
@@ -207,12 +208,16 @@ int main(int argc, char** argv) {
   srf_engine::App app(
       [&dispatcher, &rts, &group](srf_engine::Context& context) {
         std::vector<std::unique_ptr<srf_engine::Node>> nodes;
+        // 로봇끼리 피하기: 로봇마다 다른 로봇 몸 자리를 보낸다 (미션이 없어도). 맨 먼저 만들어 맨 나중에 지운다 (다른 관제 노드가 로봇 자리를 묻는다)
+        auto avoid = std::make_unique<multi_control::AvoidNode>(context);
+        const multi_control::AvoidNode* robots_at = avoid.get();
+        nodes.push_back(std::move(avoid));
         multi_control::TrafficSchedulerNode* traffic_of_mission = nullptr;
         const std::string fleet_dir = context.artifacts_directory() + "/fleet";
         try {
           const auto mission = multi_control::fleet::Mission::load(fleet_dir + "/mission.json");
           auto traffic = std::make_unique<multi_control::TrafficSchedulerNode>(context, multi_control::fleet::Graph::load(fleet_dir + "/" + mission.graph));
-          auto dispatch = std::make_unique<multi_control::DispatcherNode>(context, *traffic, mission, context.artifacts_directory());
+          auto dispatch = std::make_unique<multi_control::DispatcherNode>(context, *traffic, mission, context.artifacts_directory(), robots_at);
           dispatcher = dispatch.get();
           traffic_of_mission = traffic.get();
           nodes.push_back(std::move(traffic));

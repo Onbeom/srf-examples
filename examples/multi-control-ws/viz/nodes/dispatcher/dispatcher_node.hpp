@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "nodes/fleet/fleet.hpp"
+#include "nodes/avoid/avoid_node.hpp"
 #include "nodes/traffic_scheduler/traffic_scheduler_node.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/util/json.hpp"
@@ -28,7 +29,8 @@ namespace multi_control {
 
 class DispatcherNode final : public srf_engine::Node {
  public:
-  DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts);
+  // avoid: 로봇이 내는 실제 자리 (없으면 nullptr) — 미션을 시작할 때 출발점에 정말 서 있는지 본다 (관제가 여럿이면 다른 관제가 옮겼을 수 있다)
+  DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts, const AvoidNode* avoid = nullptr);
   ~DispatcherNode() override;
 
   [[nodiscard]] fleet::Plan plan(const std::string& policy, double handoff) const;
@@ -80,6 +82,7 @@ class DispatcherNode final : public srf_engine::Node {
   srf_engine::Subscription<srf_engine::msgs::Odometry> odom_sub_;
 
   TrafficSchedulerNode& traffic_;
+  const AvoidNode* avoid_;
   fleet::Mission mission_;
   std::string artifacts_;
   mutable std::mutex mutex_;
