@@ -10,6 +10,7 @@
 
 #include "lds03_srf_web_plugin.hpp"
 #include "nodes/dispatcher/dispatcher_node.hpp"
+#include "nodes/group/group_node.hpp"
 #include "nodes/rts/rts_node.hpp"
 #include "nodes/traffic_scheduler/traffic_scheduler_node.hpp"
 #include "srf_map/codecs.hpp"
@@ -128,6 +129,29 @@ class RtsWebPlugin final : public srf_viz::web::VizWebPlugin {
   multi_control::DispatcherNode* dispatcher_;
 };
 
+// 무리 (부대) 탭 (www/plugins/group.js): 번호 1..9 마다 로봇 이름 — GroupNode 가 가지고 토픽 "group" 으로 알린다.
+//   고르기 · 정지는 RTS (rts.js) 가 한다 (window 이벤트 rts-select · rts-stop). RTS 의 Shift+숫자 · 숫자도 같은 무리를 쓴다
+class GroupWebPlugin final : public srf_viz::web::VizWebPlugin {
+ public:
+  explicit GroupWebPlugin(multi_control::GroupNode* group) : VizWebPlugin({"group", "Group", "/plugins/group.js"}), group_(group) {}
+  void configure(srf_viz::web::VizWebHost& host) override {
+    auto* g = group_;
+    host.rpc().add("group/status", [g](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) { return g->status(); });
+    host.rpc().add("group/save", [g](const srf_engine::Json& p, const srf_viz::web::WebRpc::Notify&) {
+      std::vector<std::string> robots;
+      for (const auto& name : p["robots"].as_array()) robots.push_back(name.as_string());
+      const std::string why = g->save(static_cast<int>(p["id"].as_int(0)), std::move(robots));
+      srf_engine::Json out = srf_engine::Json::object();
+      out["ok"] = why.empty();
+      out["error"] = why;
+      return out;
+    });
+  }
+
+ private:
+  multi_control::GroupNode* group_;
+};
+
 int main(int argc, char** argv) {
   // --drone: 바퀴 로봇용 teleop 대신 드론용 teleop_drone (옆 · 위아래) 을 붙인다. 나머지 인자는 srf-viz 가 읽는다
   //   --artifacts DIR: App 파일의 뿌리 (기본 artifacts — 로봇 App 들과 나란히) — 이 App 의 폴더 = DIR/viz (공유 지도 · 그래프 · 미션 · 기록)
@@ -179,8 +203,9 @@ int main(int argc, char** argv) {
   // 관제 (중앙 서버) 노드 — App 이 만들고 가진다 (이 App 의 fleet/ 에 그래프 · 미션이 있을 때): 교통 관제 → 배차 (배차가 교통 관제를 쓴다. App 은 반대 차례로 지운다)
   multi_control::DispatcherNode* dispatcher = nullptr;
   multi_control::RtsNode* rts = nullptr;
+  multi_control::GroupNode* group = nullptr;
   srf_engine::App app(
-      [&dispatcher, &rts](srf_engine::Context& context) {
+      [&dispatcher, &rts, &group](srf_engine::Context& context) {
         std::vector<std::unique_ptr<srf_engine::Node>> nodes;
         multi_control::TrafficSchedulerNode* traffic_of_mission = nullptr;
         const std::string fleet_dir = context.artifacts_directory() + "/fleet";
@@ -200,6 +225,9 @@ int main(int argc, char** argv) {
         auto rts_node = std::make_unique<multi_control::RtsNode>(context, traffic_of_mission);
         rts = rts_node.get();
         nodes.push_back(std::move(rts_node));
+        auto group_node = std::make_unique<multi_control::GroupNode>(context);  // 무리 (부대): 미션이 없어도 쓴다
+        group = group_node.get();
+        nodes.push_back(std::move(group_node));
         return nodes;
       },
       app_options);
@@ -212,6 +240,7 @@ int main(int argc, char** argv) {
   srf_localization::viz::register_web_plugins(registry, {"odometry"});
   srf_nav::viz::register_web_plugins(registry, {"slam", "navigation"});
   registry.add("rts", [r = rts, d = dispatcher] { return std::make_unique<RtsWebPlugin>(r, d); });  // 2D 지도 RTS 조작 — navigation 뒤: 목표 찍기 모드가 켜져 있으면 그 도구가 왼쪽 클릭을 먼저 받는다
+  registry.add("group", [g = group] { return std::make_unique<GroupWebPlugin>(g); });  // 무리 (부대) 탭 — RTS 탭 바로 뒤
   // teleop: 오른쪽 패널 (뷰를 보며 몬다) — 다른 패널처럼 맨 위 "App" 에서 고른 로봇에게 보낸다
   srf_viz::web::register_web_plugins(registry, {drone ? "teleop_drone" : "teleop", "diagnostics"});
   opencr_srf::viz::register_web_plugin(registry);
