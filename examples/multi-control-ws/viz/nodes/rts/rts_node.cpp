@@ -1,12 +1,15 @@
 #include "nodes/rts/rts_node.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <any>
 #include <utility>
 
 #include "srf_engine/math.hpp"
 #include "srf_engine/net/origin.hpp"
+#include "nodes/avoid/avoid_node.hpp"
 #include "nodes/traffic_scheduler/traffic_scheduler_node.hpp"
 
 namespace multi_control {
@@ -22,11 +25,29 @@ srf_engine::net::AppFilter target_of(const std::string& tag) {
   return srf_engine::net::app_named(tag);
 }
 std::string name_of(const std::string& tag) { return tag.substr(0, tag.find('(')); }
-constexpr double kSettle = 0.25;  // 마지막 목표가 그래프 정점에서 이만큼 (m) 안이면 그 정점에 선 것으로 (대형 간격 0.5 m 의 반 — 두 로봇이 한 정점을 다투지 않게)
+// srf 액션은 서버가 결과를 돌려주기만 하면 상태가 Succeeded 다 — bt_navigator 의 실패 (경로 없음 · 막힘 · 복구 실패) 는 결과의 error_code 에 있다.
+//   실패면 그 까닭 (error_msg), 아니면 빈 문자열
+template <class Handle>
+std::string nav_error(Handle& handle) {
+  const auto result = handle.result(0.0);
+  const auto* nav = std::any_cast<srf_nav::NavigateToPoseResult>(&result.result);
+  if (!nav || nav->error_code == srf_nav::NavigateToPoseResult::NONE) return {};
+  return nav->error_msg.empty() ? "코드 " + std::to_string(nav->error_code) : nav->error_msg;
+}
+constexpr double kSettle = 0.25;  // 마지막 목표가 그래프 정점에서 이만큼 (m) 안이면 그 정점에 선 것으로 (모으기 칸 간격 gather::kSpacing 의 반보다 작게 — 두 로봇이 한 정점을 다투지 않게)
+static_assert(kSettle * 2.0 <= gather::kSpacing, "모은 두 로봇이 한 정점에 서지 않게");
 }  // namespace
 
-RtsNode::RtsNode(srf_engine::Context& context, TrafficSchedulerNode* traffic)
-    : Node(context, "rts"), traffic_(traffic), nav_(*this, srf_nav::NAVIGATE_TO_POSE_ACTION), thread_([this] { loop(); }) {}
+RtsNode::RtsNode(srf_engine::Context& context, TrafficSchedulerNode* traffic, const AvoidNode* avoid)
+    : Node(context, "rts"), traffic_(traffic), avoid_(avoid), nav_(*this, srf_nav::NAVIGATE_TO_POSE_ACTION), thread_([this] { loop(); }) {
+  // 지도는 낸 App 마다 따로 둔다: 공유 지도를 아직 못 받은 로봇은 자기 SLAM 지도 (다른 좌표) 를 낸다 — 마지막 것 하나를 쓰면 그 지도로 자리를 고른다
+  map_sub_ = subscribe<srf_engine::msgs::OccupancyGrid>("map", [this](const srf_engine::msgs::OccupancyGrid& map) {
+    auto copy = std::make_shared<const srf_engine::msgs::OccupancyGrid>(map);
+    const std::uint64_t from = srf_engine::net::message_origin().id;
+    std::lock_guard<std::mutex> lock(map_mutex_);
+    maps_[from] = std::move(copy);
+  }, srf_engine::QOS_LATCHED);
+}
 
 bool RtsNode::busy(const std::string& tag) const { return traffic_ != nullptr && traffic_->driving(name_of(tag)); }
 
@@ -54,6 +75,44 @@ std::map<std::string, std::string> RtsNode::go(const std::map<std::string, std::
   }
   return refused;
 }
+
+std::map<std::string, std::string> RtsNode::gather(const std::vector<gather::Mover>& movers, double x, double y, std::optional<double> yaw, bool append,
+                                                   std::map<std::string, Pose>& placed) {
+  const auto map = map_of(movers);
+  std::vector<std::pair<double, double>> others;  // 모이지 않는 로봇 자리 (끊긴 로봇 포함)
+  if (avoid_) {
+    for (const auto& [name, pose] : avoid_->poses()) {
+      const bool moving = std::any_of(movers.begin(), movers.end(), [&](const gather::Mover& m) { return name_of(m.tag) == name; });
+      if (!moving) others.emplace_back(pose.x, pose.y);
+    }
+  }
+  const auto slots = gather::plan(movers, x, y, yaw, map.get(), others);
+  std::map<std::string, std::vector<Pose>> goals;
+  std::map<std::string, std::string> refused;
+  for (const auto& mover : movers) {
+    const auto it = slots.find(mover.tag);
+    if (it == slots.end()) {
+      refused[mover.tag] = "모일 자리가 모자란다 (찍은 점 둘레 4.8 m 안 빈 칸)";
+      continue;
+    }
+    goals[mover.tag] = {{it->second.x, it->second.y, it->second.yaw}};
+    placed[mover.tag] = goals[mover.tag].front();
+  }
+  for (auto& [tag, why] : go(goals, append)) refused[tag] = why;
+  return refused;
+}
+
+std::shared_ptr<const srf_engine::msgs::OccupancyGrid> RtsNode::map_of(const std::vector<gather::Mover>& movers) const {
+  std::lock_guard<std::mutex> lock(map_mutex_);
+  for (const auto& mover : movers) {  // 모이는 로봇 (꼬리표 순) 중 지도를 낸 첫 App 의 지도 — 그 로봇들이 서 있는 좌표
+    const auto to = target_of(mover.tag);
+    for (const auto& [app, map] : maps_)
+      if (app != 0 && to.matches(app)) return map;
+  }
+  return nullptr;  // 모이는 로봇 누구도 지도를 안 냈다: 벽을 안 보고 정한다 (다른 로봇 지도는 좌표가 다를 수 있어 쓰지 않는다)
+}
+
+bool RtsNode::has_map(const std::vector<gather::Mover>& movers) const { return map_of(movers) != nullptr; }
 
 void RtsNode::stop(const std::vector<std::string>& robots) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -102,7 +161,9 @@ void RtsNode::step() {
       continue;
     }
     const auto status = robot.handle->status();
-    if (status == srf_engine::GoalStatus::Succeeded) {
+    if (const std::string error = status == srf_engine::GoalStatus::Succeeded ? nav_error(*robot.handle) : std::string(); !error.empty()) {
+      robot.handle.reset(), robot.queue.clear(), robot.state = "failed", robot.why = "주행 실패: " + error;
+    } else if (status == srf_engine::GoalStatus::Succeeded) {
       robot.handle.reset();
       const Pose reached = robot.queue.empty() ? Pose{} : robot.queue.front();
       if (!robot.queue.empty()) robot.queue.pop_front();

@@ -95,6 +95,27 @@ class RtsWebPlugin final : public srf_viz::web::VizWebPlugin {
     auto* rts = rts_;
     auto* d = dispatcher_;
     host.rpc().add("rts/go", [rts](const srf_engine::Json& p, const srf_viz::web::WebRpc::Notify&) {
+      srf_engine::Json out = srf_engine::Json::object();
+      if (p.contains("gather")) {  // 모으기: robots = [{app, x, y, yaw}] (지금 자리 · 경유지면 줄의 끝), gather = {x, y, yaw?}
+        const auto& at = p["gather"];
+        std::vector<multi_control::gather::Mover> movers;
+        for (const auto& robot : p["robots"].as_array())
+          movers.push_back({robot["app"].as_string(), robot["x"].as_double(), robot["y"].as_double(), robot["yaw"].as_double(0.0)});
+        std::optional<double> yaw;
+        if (at.contains("yaw") && !at["yaw"].is_null()) yaw = at["yaw"].as_double();
+        std::map<std::string, multi_control::RtsNode::Pose> placed;
+        srf_engine::Json refused = srf_engine::Json::object(), slots = srf_engine::Json::object();
+        for (const auto& [tag, why] : rts->gather(movers, at["x"].as_double(), at["y"].as_double(), yaw, p["append"].as_bool(false), placed)) refused[tag] = why;
+        for (const auto& [tag, pose] : placed) {
+          srf_engine::Json slot = srf_engine::Json::object();
+          slot["x"] = pose.x, slot["y"] = pose.y, slot["yaw"] = pose.yaw;
+          slots[tag] = std::move(slot);
+        }
+        out["refused"] = std::move(refused);
+        out["slots"] = std::move(slots);
+        out["map"] = rts->has_map(movers);
+        return out;
+      }
       std::map<std::string, std::vector<multi_control::RtsNode::Pose>> goals;
       for (const auto& robot : p["robots"].as_array()) {
         auto& poses = goals[robot["app"].as_string()];
@@ -102,7 +123,6 @@ class RtsWebPlugin final : public srf_viz::web::VizWebPlugin {
       }
       srf_engine::Json refused = srf_engine::Json::object();
       for (const auto& [tag, why] : rts->go(goals, p["append"].as_bool(false))) refused[tag] = why;
-      srf_engine::Json out = srf_engine::Json::object();
       out["refused"] = std::move(refused);
       return out;
     });
@@ -227,7 +247,7 @@ int main(int argc, char** argv) {
           std::fprintf(stderr, "[viz-web] 관제 없음: %s\n", error.what());
         }
         // RTS 는 미션이 없어도 쓴다. 교통 관제보다 뒤에 만들어 먼저 지운다 (교통 관제를 부른다)
-        auto rts_node = std::make_unique<multi_control::RtsNode>(context, traffic_of_mission);
+        auto rts_node = std::make_unique<multi_control::RtsNode>(context, traffic_of_mission, robots_at);
         rts = rts_node.get();
         nodes.push_back(std::move(rts_node));
         auto group_node = std::make_unique<multi_control::GroupNode>(context);  // 무리 (부대): 미션이 없어도 쓴다

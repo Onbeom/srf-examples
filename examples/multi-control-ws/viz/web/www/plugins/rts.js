@@ -2,7 +2,8 @@ import { element, button, buttonRow } from './util.js';
 
 // RTS 조작 (2D 지도, 여러 로봇): 위쪽 "RTS" 버튼으로 켠다. 목표는 viz 중앙 서버의 RtsNode (viz/nodes/rts) 가 로봇마다 navigate_to_pose 로 보낸다.
 //   왼쪽 클릭 = 로봇 고르기 (빈 곳 = 풀기) · 왼쪽 끌기 = 상자 안 로봇 · Shift = 더하기 · 빼기
-//   오른쪽 클릭 = 고른 로봇들이 그리로 (지금 상대 배치를 지킨다 — 1 m 넘게 흩어져 있으면 0.5 m 간격으로 모은다) · 오른쪽 끌기 = 도착 방향 · Shift+오른쪽 = 경유지 이어 붙이기
+//   오른쪽 클릭 = 고른 로봇들이 그 점 둘레에 살짝 떨어져 모인다 (대형을 지키지 않는다 — 자리는 서버 RtsNode 가 지도 빈 칸 · 다른 로봇을 피해 0.6 m 칸으로 정한다)
+//     · 오른쪽 끌기 = 도착 방향 (모두 같은 방향) · Shift+오른쪽 = 경유지 이어 붙이기 (경유지에서도 모인다)
 //   S = 고른 로봇 정지 (RTS 목표를 거둔다) · Esc = 전체 정지 (RTS 목표 모두 + Fleet 미션) · Shift+숫자 = 무리 저장 · 숫자 = 무리 고르기
 //   무리는 viz 중앙 서버의 GroupNode 가 가진다 (Group 탭 · 토픽 group). Group 탭이 window 이벤트 rts-select · rts-stop 으로 고르기 · 정지를 부탁한다.
 //   Navigation 패널과 맞춘다: 고른 로봇 하나 (마지막에 고른 것) 를 기준 ★ (맨 위 대상 고르기) 으로 하고, [이동] 에 불을 켠다 (window 이벤트 nav-external).
@@ -15,8 +16,6 @@ const PICK_PX = 14;             // 클릭이 로봇에서 이만큼 (화면 px) 
 const PICK_M = 0.25;            // … 또는 이만큼 (m) 안
 const DRAG_PX = 5;              // 이보다 덜 끌면 클릭
 const AIM_M = 0.15;             // 오른쪽 끌기가 이보다 길면 도착 방향
-const SPREAD_M = 1.0;           // 고른 로봇들이 이보다 넓게 흩어져 있으면 모은다
-const SPACING_M = 0.5;          // 모을 때 간격
 const SELECT = '#ffd84a';
 const ROUTE = '#5ad1ff';
 
@@ -67,7 +66,7 @@ export function init(host) {
   const root = element('div', 'rts');
   body.append(root);
   root.append(element('div', 'muted',
-    '2D 지도 위쪽 "RTS" 를 켠다. 왼쪽 클릭 · 끌기 = 고르기 (Shift 더하기) · 오른쪽 클릭 = 이동 (끌기 = 방향, Shift = 경유지) · ' +
+    '2D 지도 위쪽 "RTS" 를 켠다. 왼쪽 클릭 · 끌기 = 고르기 (Shift 더하기) · 오른쪽 클릭 = 그 점 둘레에 모이기 (끌기 = 방향, Shift = 경유지) · ' +
     'S = 고른 로봇 정지 · Esc = 전체 정지 · Shift+숫자 = 무리 저장, 숫자 = 고르기 (Group 탭) · 지도 옮기기 = 가운데 버튼 끌기. ' +
     '고른 로봇 (마지막에 고른 것) 은 기준 ★ 이 되고 Navigation 의 [이동] 에 불이 켜진다.'));
   const picked = element('div', 'muted');
@@ -97,7 +96,7 @@ export function init(host) {
     if (key === synced) return;
     synced = key;
     window.dispatchEvent(new CustomEvent('nav-external', {
-      detail: on ? { hint: `RTS: 고른 로봇 ${names.length} 대 (${key}) — 지도 오른쪽 클릭 = 이동 (끌기 = 방향 · Shift = 경유지) · 빈 곳 왼쪽 클릭 = 고르기 풀기. ` +
+      detail: on ? { hint: `RTS: 고른 로봇 ${names.length} 대 (${key}) — 지도 오른쪽 클릭 = 그 점에 모이기 (끌기 = 방향 · Shift = 경유지) · 빈 곳 왼쪽 클릭 = 고르기 풀기. ` +
         '[이동] 을 누르면 이 패널 방식 (기준 ★ 로봇 하나 · 왼쪽 클릭)' } : null,
     }));
     window.dispatchEvent(new CustomEvent('rts-selection', { detail: on ? [...selected].map(nameOf) : [] }));
@@ -202,45 +201,26 @@ export function init(host) {
     void send(done);
   }, { capture: true });  // 캡처: 코어의 캔버스 pointerup 이 전파를 멈춰도 받는다
 
-  // 고른 로봇마다 도착 자세: 무리의 가운데를 찍은 점으로 옮긴다 (상대 배치 그대로). 넓게 흩어져 있으면 SPACING_M 격자로 모은다.
-  //   경유지 (Shift) 는 지금 자리 대신 줄의 마지막 점에서 잰다
-  function plan(command) {
-    const robots = [...selected].filter(live);
-    if (!robots.length) return [];
-    const from = robots.map((tag) => {
-      const queue = command.shift ? status[tag]?.queue : null;
-      return queue?.length ? queue[queue.length - 1] : poses.get(tag);
-    });
-    const cx = from.reduce((sum, p) => sum + p.x, 0) / from.length;
-    const cy = from.reduce((sum, p) => sum + p.y, 0) / from.length;
-    let offsets = from.map((p) => ({ x: p.x - cx, y: p.y - cy }));
-    if (Math.max(...offsets.map((o) => Math.hypot(o.x, o.y))) > SPREAD_M) {
-      const columns = Math.ceil(Math.sqrt(robots.length));
-      const rows = Math.ceil(robots.length / columns);
-      const slots = [];
-      for (let i = 0; i < robots.length; ++i) {
-        slots.push({ x: ((i % columns) - (columns - 1) / 2) * SPACING_M, y: ((rows - 1) / 2 - Math.floor(i / columns)) * SPACING_M });
-      }
-      const order = offsets.map((o, i) => ({ o, i })).sort((p, q) => (q.o.y - p.o.y) || (p.o.x - q.o.x));  // 위 줄부터 왼쪽부터 — 지금 배치와 비슷한 칸
-      const next = new Array(robots.length);
-      order.forEach(({ i }, k) => { next[i] = slots[k]; });
-      offsets = next;
-    }
+  // 모으기 부탁: 로봇마다 출발 자리 (경유지 (Shift) 면 줄의 마지막 점) 와 찍은 점 · 방향 (끌었으면). 자리는 서버 (RtsNode · gather) 가 정한다
+  const aimYaw = (command) => {
     const length = Math.hypot(command.b.x - command.a.x, command.b.y - command.a.y);
-    const yaw = length > AIM_M ? Math.atan2(command.b.y - command.a.y, command.b.x - command.a.x) : null;
-    return robots.map((tag, i) => {
-      const x = command.a.x + offsets[i].x, y = command.a.y + offsets[i].y;
-      return { tag, x, y, yaw: yaw ?? Math.atan2(y - from[i].y, x - from[i].x) };  // 방향을 안 정했으면 오는 방향 그대로
-    });
-  }
+    return length > AIM_M ? Math.atan2(command.b.y - command.a.y, command.b.x - command.a.x) : null;
+  };
   async function send(command) {
-    const goals = plan(command);
-    if (!goals.length) { say('고른 로봇이 없다 (끊긴 로봇은 뺀다)', true); return; }
+    const robots = [...selected].filter(live);
+    if (!robots.length) { say('고른 로봇이 없다 (끊긴 로봇은 뺀다)', true); return; }
+    const movers = robots.map((tag) => {
+      const queue = command.shift ? status[tag]?.queue : null;
+      const from = queue?.length ? queue[queue.length - 1] : poses.get(tag);
+      return { app: tag, x: from.x, y: from.y, yaw: from.yaw ?? 0 };
+    });
     try {
-      const reply = await host.rpc('rts/go', { append: command.shift, robots: goals.map((g) => ({ app: g.tag, poses: [{ x: g.x, y: g.y, yaw: g.yaw }] })) }, 10000, '');
+      const reply = await host.rpc('rts/go', { append: command.shift, gather: { x: command.a.x, y: command.a.y, yaw: aimYaw(command) }, robots: movers }, 10000, '');
       const refused = Object.entries(reply?.refused || {});
+      const placed = Object.keys(reply?.slots || {}).length;
       if (refused.length) say(refused.map(([tag, why]) => `${label(tag)}: ${why}`).join(' · '), true);
-      else say(`${goals.length} 대에 ${command.shift ? '경유지 붙임' : '이동'} (${goals[0].x.toFixed(2)}, ${goals[0].y.toFixed(2)} 둘레)`);
+      else say(`${placed} 대 ${command.shift ? '경유지 붙임' : '이동'} — (${command.a.x.toFixed(2)}, ${command.a.y.toFixed(2)}) 둘레에 모인다` +
+        (reply?.map === false ? ' (로봇 지도를 아직 못 받아 벽을 안 보고 정했다)' : ''), reply?.map === false);
     } catch (error) {
       say(`보내기 실패: ${error.message}`, true);
     }
@@ -343,7 +323,7 @@ export function init(host) {
       }
     },
   });
-  // 한 번만: 고르기 상자 · 오른쪽 끌기 동안 도착 그림자
+  // 한 번만: 고르기 상자 · 오른쪽 끌기 동안 찍은 점 (끌면 방향 화살표 — 자리는 보낸 뒤 로봇마다 파란 화살표로 보인다)
   host.addOverlay({
     once: true,
     order: 91,
@@ -358,8 +338,15 @@ export function init(host) {
       }
       if (aim) {
         ctx.save();
-        ctx.globalAlpha = 0.6;
-        for (const goal of plan(aim)) arrow(ctx, goal, goal.yaw, SELECT);
+        ctx.globalAlpha = 0.7;
+        const yaw = aimYaw(aim);
+        if (yaw === null) {
+          const s = info.worldToScreen(aim.a.x, aim.a.y);
+          ctx.strokeStyle = SELECT, ctx.lineWidth = 2;
+          ctx.beginPath(), ctx.arc(s.x, s.y, 6, 0, Math.PI * 2), ctx.stroke();
+        } else {
+          arrow(ctx, aim.a, yaw, SELECT);
+        }
         ctx.restore();
       }
     },
