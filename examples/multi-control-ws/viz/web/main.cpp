@@ -72,6 +72,14 @@ class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
       out["error"] = why;
       return out;
     });
+    host.rpc().add("fleet/clear", [d, missing](const srf_engine::Json& p, const srf_viz::web::WebRpc::Notify&) {  // 치움: 끊긴 로봇의 자리를 푼다
+      if (!d) return missing();
+      const std::string why = d->clear_lost(p["robot"].as_string());
+      srf_engine::Json out = srf_engine::Json::object();
+      out["ok"] = why.empty();
+      out["error"] = why;
+      return out;
+    });
     host.rpc().add("fleet/stop", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
       if (!d) return missing();
       d->stop();
@@ -230,7 +238,7 @@ int main(int argc, char** argv) {
         std::vector<std::unique_ptr<srf_engine::Node>> nodes;
         // 로봇끼리 피하기: 로봇마다 다른 로봇 몸 자리를 보낸다 (미션이 없어도). 맨 먼저 만들어 맨 나중에 지운다 (다른 관제 노드가 로봇 자리를 묻는다)
         auto avoid = std::make_unique<multi_control::AvoidNode>(context);
-        const multi_control::AvoidNode* robots_at = avoid.get();
+        multi_control::AvoidNode* robots_at = avoid.get();
         nodes.push_back(std::move(avoid));
         multi_control::TrafficSchedulerNode* traffic_of_mission = nullptr;
         const std::string fleet_dir = context.artifacts_directory() + "/fleet";

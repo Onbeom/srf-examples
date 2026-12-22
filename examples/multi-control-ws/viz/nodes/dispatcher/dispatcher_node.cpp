@@ -51,7 +51,7 @@ std::string robot_markers(const fleet::Vertex& home, double yaw, const std::vect
 }
 }  // namespace
 
-DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts, const AvoidNode* avoid)
+DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts, AvoidNode* avoid)
     : Node(context, "dispatcher"), traffic_(traffic), avoid_(avoid), mission_(std::move(mission)), artifacts_(std::move(artifacts)) {
   for (const auto& spec : mission_.robots) robots_[spec.name].spec = spec;
   odom_sub_ = subscribe<srf_engine::msgs::Odometry>("odom", [this](const srf_engine::msgs::Odometry& message) {
@@ -153,6 +153,25 @@ void DispatcherNode::stop() {
     parking_.clear();  // 사람이 멈췄다: 돌려보내지도 않는다
   }
   traffic_.cancel_all();
+}
+
+std::string DispatcherNode::clear_lost(const std::string& name) {
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = robots_.find(name);
+    if (it == robots_.end()) return name + " 은 미션 로봇이 아니다";
+    auto& robot = it->second;
+    if (!robot.lost) return name + " 은 연결이 끊기지 않았다 — 붙어 있는 로봇은 치우지 않는다 (정지 · RTS 로 옮긴다)";
+    if (robot.cleared) return name + " 은 이미 치웠다";
+    // 다시 붙으면 새로 켜진 것처럼 (같은 App 이어도 지도 · 출발점부터 — 사람이 옮겼으니 끊긴 자리가 아니다)
+    robot.cleared = true, robot.app = 0, robot.next_try = 0.0;
+    robot.detail = "치움 — 다시 붙으면 출발점 (" + robot.spec.home + ") 에 둔 것으로 본다";
+    parking_.erase(name);
+  }
+  traffic_.remove(name);              // 막아 둔 정점 · 차선 · 공용 구간을 놓는다 — 다음 걸음에 넘기기가 이 로봇 주문을 다른 로봇에게 준다
+  if (avoid_) avoid_->forget(name);   // 다른 로봇 costmap 의 이 로봇 몸도 뺀다
+  std::printf("[dispatcher] %s: 치움 — 막아 둔 자리를 풀었다\n", name.c_str());
+  return {};
 }
 
 void DispatcherNode::reset_robot(const std::string& name) {
@@ -367,10 +386,10 @@ void DispatcherNode::loop() {
           continue;
         }
         if (robot.lost && same) {  // 같은 App: 연결만 끊겼다 — 지도를 다시 넣지 않는다 (넣으면 위치가 출발점으로 튄다)
-          robot.lost = false, robot.state = "ready", robot.detail = "다시 붙음 — 끊긴 자리에서 이어간다", back.push_back(name);
+          robot.lost = false, robot.cleared = false, robot.state = "ready", robot.detail = "다시 붙음 — 끊긴 자리에서 이어간다", back.push_back(name);
           continue;
         }
-        robot.lost = false;
+        robot.lost = false, robot.cleared = false;
         if ((robot.state == "waiting" || robot.state == "error") && t >= robot.next_try) robot.state = "map", todo.emplace_back(name, same ? robot.app : here->second);
       }
       for (const auto& name : gone) orphan_locked(name);  // 미션은 멈추지 않는다: 닿지 않은 주문을 넘길 주문으로
@@ -447,6 +466,7 @@ srf_engine::Json DispatcherNode::status() const {
     srf_engine::Json r = srf_engine::Json::object();
     r["key"] = spec.key, r["name"] = spec.name, r["home"] = spec.home, r["state"] = robot.state, r["detail"] = robot.detail;
     r["lost"] = robot.lost;
+    r["cleared"] = robot.cleared;
     r["traffic"] = traffic[spec.name];
     robots.push(std::move(r));
   }

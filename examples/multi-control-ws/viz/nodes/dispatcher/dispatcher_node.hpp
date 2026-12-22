@@ -29,8 +29,9 @@ namespace multi_control {
 
 class DispatcherNode final : public srf_engine::Node {
  public:
-  // avoid: 로봇이 내는 실제 자리 (없으면 nullptr) — 미션을 시작할 때 출발점에 정말 서 있는지 본다 (관제가 여럿이면 다른 관제가 옮겼을 수 있다)
-  DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts, const AvoidNode* avoid = nullptr);
+  // avoid: 로봇이 내는 실제 자리 (없으면 nullptr) — 미션을 시작할 때 출발점에 정말 서 있는지 본다 (관제가 여럿이면 다른 관제가 옮겼을 수 있다).
+  //   치움 (clear_lost) 이 끊긴 로봇을 다른 로봇의 장애물에서도 뺀다
+  DispatcherNode(srf_engine::Context& context, TrafficSchedulerNode& traffic, fleet::Mission mission, std::string artifacts, AvoidNode* avoid = nullptr);
   ~DispatcherNode() override;
 
   [[nodiscard]] fleet::Plan plan(const std::string& policy, double handoff) const;
@@ -40,6 +41,10 @@ class DispatcherNode final : public srf_engine::Node {
   std::string run(const std::string& policy, double handoff);
   void stop();  // 남은 주문을 버리고 주행을 멈춘다
   void reset_robot(const std::string& name);  // 지도 배포부터 다시
+  // 치움 (자리 풀기): 사람이 연결 끊긴 로봇을 경기장에서 치웠다. 교통 관제가 막아 둔 자리 (정점 · 차선 · 공용 구간) 와 피하기 장애물을 풀어
+  //   다른 로봇이 지나가게 하고, 맡은 주문은 넘기기 (hand_over) 가 다른 로봇에게 준다. 다시 붙으면 새로 켜진 것처럼 지도를 넣고 출발점에 둔다.
+  //   끊긴 로봇만 받는다. 못 하면 까닭 (빈 문자열 = 풀었다)
+  std::string clear_lost(const std::string& name);
   [[nodiscard]] srf_engine::Json status() const;
 
  private:
@@ -49,6 +54,7 @@ class DispatcherNode final : public srf_engine::Node {
     std::string detail;
     double next_try = 0.0;
     bool lost = false;  // 붙어 있다가 끊겼다 (다시 붙으면 지운다) — 관제 화면이 붉은 테두리로 보인다
+    bool cleared = false;  // 끊긴 뒤 사람이 치웠다 (clear_lost) — 다시 붙으면 지운다
     std::uint64_t app = 0;  // 지도를 넣은 App (id). 같은 App 이 다시 붙으면 연결만 끊겼던 것 — 지도 · 위치가 로봇에 그대로다
   };
   struct Handed {  // 넘긴 주문
@@ -82,7 +88,7 @@ class DispatcherNode final : public srf_engine::Node {
   srf_engine::Subscription<srf_engine::msgs::Odometry> odom_sub_;
 
   TrafficSchedulerNode& traffic_;
-  const AvoidNode* avoid_;
+  AvoidNode* avoid_;
   fleet::Mission mission_;
   std::string artifacts_;
   mutable std::mutex mutex_;

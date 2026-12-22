@@ -95,15 +95,27 @@ export function init(host) {
   }
 
   function showRobots(robots) {
-    header(robotsTable, ['로봇', '준비', '정점 → 다음', '맡은 주문', '교통']);
+    header(robotsTable, ['로봇', '준비', '정점 → 다음', '맡은 주문', '교통', '']);
     for (const robot of robots || []) {
       const t = robot.traffic || {};
       const tr = element('tr', robot.lost ? 'lost' : '');  // 붙어 있다가 끊긴 로봇: 붉은 테두리 (로봇은 받은 주행 목표를 스스로 거둔다 — bt_navigator cancel_on_sender_loss)
       cell(tr, `${robot.key} ${robot.name}`);
-      cell(tr, robot.lost ? '연결 끊김' : STATE[robot.state] || robot.state, robot.state === 'ready' ? 'ok' : robot.state === 'error' || robot.lost ? 'bad' : 'wait').title = robot.detail || '';
+      cell(tr, robot.cleared ? '끊김 · 치움' : robot.lost ? '연결 끊김' : STATE[robot.state] || robot.state, robot.state === 'ready' ? 'ok' : robot.state === 'error' || robot.lost ? 'bad' : 'wait').title = robot.detail || '';
       cell(tr, t.at ? `${t.at}${t.heading ? ` → ${t.heading}` : ''}` : '-');
       cell(tr, t.order ? `${t.order} → ${t.goal}` : '-');
       cell(tr, t.waiting || (t.mutexes?.length ? `공용 ${t.mutexes.join(' ')}` : ''), t.waiting ? 'wait' : 'muted');
+      const last = cell(tr, '');
+      // 치움 (자리 풀기): 끊긴 로봇을 사람이 경기장에서 치웠을 때만 — 그 자리에 아직 있으면 다른 로봇이 지나가다 부딪힌다
+      if (robot.lost && !robot.cleared) {
+        const clear = element('button', '', '치움 (자리 풀기)');
+        clear.title = '끊긴 로봇을 치웠으면 누른다: 막아 둔 자리를 풀어 다른 로봇이 지나가고, 맡은 주문은 다른 로봇이 받는다';
+        clear.addEventListener('click', async () => {
+          if (!window.confirm(`${robot.name} 을 경기장에서 치웠나요?\n\n막아 둔 자리를 풀어 다른 로봇이 그 자리를 지나갑니다 — 로봇이 아직 그 자리에 있으면 부딪힙니다.\n다시 붙으면 출발점 (${robot.home}) 에 둔 것으로 봅니다.`)) return;
+          const reply = await host.rpc('fleet/clear', { robot: robot.name });
+          say(reply?.ok ? `${robot.name} 치움 — 자리를 풀었다 (주문은 다른 로봇이 받는다)` : (reply?.error || '치우지 못함'), !reply?.ok);
+        });
+        last.append(clear);
+      }
       robotsTable.append(tr);
     }
   }
