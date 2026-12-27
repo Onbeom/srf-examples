@@ -14,4 +14,5 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 build="$here/build"
 "$here/build.sh" simulator
+[[ " $* " == *" --config "* ]] || set -- --config "$here/configs/app.yaml" "$@"
 exec "$build/multi_control_simulator" --security off --port "${PORT:-9000}" --artifacts "${ARTIFACTS:-$here/artifacts}" "$@"

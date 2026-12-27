@@ -24,7 +24,7 @@ VERSION=v11 STEPS=20000 BATCH=16 ./ml/vla/train-smolvla.sh # LeRobot conversion 
 | `teacher-eval.sh` · `teacher_report.py` | Runs `vla_demos --pick-only --eval` (fast, no rendering) and tabulates teacher success by distance · lateral angle · lying down · wall distance · class (`artifacts/datasets/vla/teacher-eval/report.md`) |
 | `teacher.json` | Teacher parameters (read by `vla_demos`) — [teacher.md](teacher.md) |
 | `setting-venv.sh` | VLA-only venv. The server `tools/vla_server.py` also runs in this venv |
-| `stop.sh` | Stops running demo-generation and training processes (`ml/stop-vla.sh`) |
+| `stop-real.sh` | Stops running demo-generation and training processes (`ml/stop-vla.sh`) |
 
 To generate demos by hand: `$SRF_RECYCLING_WS_BUILD_DIR/srf_recycling_ws_vla_demos --out DIR --episodes 20 --seed 1 [--pick-only] [--dart 0.5] [--camera 640x360] [--max-steps 350] [--teacher ml/vla/teacher.json] [--view] [--eval]`.
 

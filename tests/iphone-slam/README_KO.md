@@ -6,7 +6,7 @@
 폰에서는 [SensorStream](https://github.com/martijnhabers/sensorstream_driver) 앱을 켠다. 드라이버는 [iphone-srf](../../libs/iphone-srf) 다.
 
 ```bash
-./run.sh        # 빌드하고 앱과 웹 뷰어를 띄운다: http://localhost:8091/   (끝내기: Ctrl-C)
+./run-real.sh        # 빌드하고 앱과 웹 뷰어를 띄운다: http://localhost:8091/   (끝내기: Ctrl-C)
 ```
 
 폰에서: **Settings › Network** → 와이파이, 이 컴퓨터의 주소 (뷰어의 iPhone 패널에 나온다), 포트 5678. IMU 와 RGB, 그리고

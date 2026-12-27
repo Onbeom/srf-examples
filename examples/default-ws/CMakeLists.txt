@@ -34,7 +34,7 @@ add_subdirectory(${SRF_DEFAULT_WS_REALSENSE_SRF_DIR} realsense_srf_build)  # lib
 find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
 
 set(SRF_DEFAULT_WS_REAL_SOURCES
-  engine/main.cpp
+  real/main.cpp
   engine/engine.cpp
   engine/nodes/robot_status/robot_status_node.cpp
   engine/nodes/llm_input/llm_input_node.cpp
@@ -66,7 +66,7 @@ set(SRF_DEFAULT_WS_ONNXRUNTIME_ROOT "${_srf_default_ws_ort_default}" CACHE PATH
 set(SRF_DEFAULT_WS_RL_NAV_FOUND OFF)
 if(SRF_DEFAULT_WS_BUILD_RL_NAV)
   list(APPEND SRF_DEFAULT_WS_REAL_SOURCES
-    engine/ml/onnx_policy.cpp
+    engine/policy/onnx_policy.cpp
     engine/nodes/rl_nav/rl_nav_controller.cpp)
   find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
     HINTS "${SRF_DEFAULT_WS_ONNXRUNTIME_ROOT}" ENV ONNXRUNTIME_ROOT ENV HOMEBREW_PREFIX
@@ -169,8 +169,6 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
 
   add_executable(srf_default_ws_simulator
     simulator/main.cpp
-    simulator/robot/waffle_pi_arm.cpp
-    simulator/robot/urdf_robot_visualizer.cpp
     simulator/panels/arm_panel.cpp
     engine/engine.cpp
     engine/nodes/robot_status/robot_status_node.cpp
@@ -196,7 +194,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     message(FATAL_ERROR "srf_default_ws_simulator: Qt6 simulator window가 필요하다")
   endif()
   target_link_libraries(srf_default_ws_simulator PRIVATE
-    srf_engine::srf_engine srf_mux::srf_mux srf_control::srf_control srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::srf_simulator srf_simulator::qt)
+    srf_engine::srf_engine srf_mux::srf_mux srf_control::srf_control srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_manipulation::srf_manipulation srf_simulator::assets srf_simulator::robots srf_simulator::srf_simulator srf_simulator::qt)
   if(OpenCV_FOUND)
     target_include_directories(srf_default_ws_simulator PRIVATE ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(srf_default_ws_simulator PRIVATE ${OpenCV_LIBS})
@@ -215,7 +213,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   target_compile_options(srf_default_ws_simulator PRIVATE -Wall -Wextra -Wpedantic)
   if(SRF_DEFAULT_WS_BUILD_RL_NAV)
     target_sources(srf_default_ws_simulator PRIVATE
-      engine/ml/onnx_policy.cpp
+      engine/policy/onnx_policy.cpp
       engine/nodes/rl_nav/rl_nav_controller.cpp)
     target_compile_definitions(srf_default_ws_simulator PRIVATE SRF_DEFAULT_WS_ENABLE_RL_NAV=1)
     if(SRF_DEFAULT_WS_RL_NAV_FOUND)
@@ -233,6 +231,33 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   endif()
 endif()
 
+# 화면 (viz/): 웹은 PC 면 늘, Qt · 터미널은 부를 때만 (./build.sh viz-qt · viz-tui 가 켠다). Pi 에서는 웹 · Qt 를 만들지 않는다
+option(SRF_DEFAULT_WS_BUILD_VIZ_QT "Qt viz (viz/qt)" OFF)
+option(SRF_DEFAULT_WS_BUILD_VIZ_TUI "터미널 viz (viz/tui)" OFF)
+if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
+  set(_viz_web ON)
+else()
+  set(_viz_web OFF)
+endif()
+if(_viz_web OR SRF_DEFAULT_WS_BUILD_VIZ_TUI)
+  set(SRF_BUILD_VIZ ${SRF_DEFAULT_WS_BUILD_VIZ_QT})
+  set(SRF_BUILD_VIZ_WEB ${_viz_web})
+  set(SRF_BUILD_VIZ_TUI ${SRF_DEFAULT_WS_BUILD_VIZ_TUI})
+  add_subdirectory(../../libs/srf-viz srf_viz_build)
+endif()
+if(_viz_web)
+  add_subdirectory(viz/web)
+  srf_engine_translations(srf_default_ws_viz_web)  # artifacts/lang
+endif()
+if(SRF_DEFAULT_WS_BUILD_VIZ_QT)
+  add_subdirectory(viz/qt)
+  srf_engine_translations(srf_default_ws_viz_qt)
+endif()
+if(SRF_DEFAULT_WS_BUILD_VIZ_TUI)
+  add_subdirectory(viz/tui)
+  srf_engine_translations(srf_default_ws_viz_tui)
+endif()
+
 option(SRF_DEFAULT_WS_BUILD_TESTS "Build srf_default_ws tests" ON)
 if(SRF_DEFAULT_WS_BUILD_TESTS)
   enable_testing()
@@ -245,7 +270,7 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
     tests/test_commands.cpp
     engine/nodes/llm_input/llm_plan.cpp
     engine/nodes/llm_input/command_rules.cpp
-    engine/ml/onnx_policy.cpp
+    engine/policy/onnx_policy.cpp
     engine/nodes/rl_nav/rl_nav_controller.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../libs/srf-engine/tests/test_main.cpp
   )
@@ -258,11 +283,9 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
   if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
     target_sources(srf_default_ws_tests PRIVATE
       tests/test_sim_robot.cpp
-      tests/test_sim_realsense.cpp
-      simulator/robot/waffle_pi_arm.cpp
-      simulator/robot/urdf_robot_visualizer.cpp)
+      tests/test_sim_realsense.cpp)
     target_include_directories(srf_default_ws_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets realsense_srf::sim)
+    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets srf_simulator::robots realsense_srf::sim)
   endif()
   target_compile_definitions(srf_default_ws_tests PRIVATE
     SRF_DEFAULT_WS_CONFIGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/configs"

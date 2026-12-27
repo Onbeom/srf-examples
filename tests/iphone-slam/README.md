@@ -6,7 +6,7 @@ SLAM with nothing but an iPhone: position, a 2D map and a colored 3D map in the 
 The phone runs the [SensorStream](https://github.com/martijnhabers/sensorstream_driver) app; the driver is [iphone-srf](../../libs/iphone-srf).
 
 ```bash
-./run.sh        # builds, starts the app and the web viewer: http://localhost:8091/   (Ctrl-C ends it)
+./run-real.sh        # builds, starts the app and the web viewer: http://localhost:8091/   (Ctrl-C ends it)
 ```
 
 On the phone: **Settings › Network** → Wi-Fi, the address of this computer (the iPhone panel of the viewer shows it) and port 5678. Turn on IMU, RGB and

@@ -14,7 +14,7 @@
 #include "srf_nav/controllers/dwb_local_planner.hpp"
 #include "srf_nav/controllers/mppi_controller.hpp"
 #include "srf_nav/controllers/regulated_pure_pursuit_controller.hpp"
-#include "ml/model_catalog.hpp"
+#include "policy/model_catalog.hpp"
 
 #ifndef SRF_DEFAULT_WS_MODELS_DIR
 #define SRF_DEFAULT_WS_MODELS_DIR "artifacts/srf_default_ws/models"

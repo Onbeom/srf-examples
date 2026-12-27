@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 foreach(option SRF_BUILD_TESTS SRF_BUILD_BENCH SRF_BUILD_VIZ SRF_BUILD_EXAMPLES SRF_BUILD_TOOLS SRF_SIMULATOR_BUILD_TESTS)
   set(${option} OFF)
 endforeach()
+add_compile_options(-ffp-contract=off)  # ARM 은 곱셈 · 덧셈을 한 번에 반올림해, 값이 같은 길 가운데 고르는 것이 x86 · planner.py 와 달라진다
 get_filename_component(root ${CMAKE_CURRENT_SOURCE_DIR}/../../../../.. ABSOLUTE)  # srf-examples
 set(libs ${root}/libs)
 set(app ${root}/tests/rl_recycling)

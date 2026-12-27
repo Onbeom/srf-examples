@@ -63,10 +63,10 @@ srf_simulator_editor configs/worlds/room.yaml --package multi_control_descriptio
 
 ### 폰 · 라즈베리파이 카메라 달기 (시뮬레이터)
 
-`--config configs/simulator.yaml` 을 주면 로봇마다 장치를 더 단다. 안 주면 아무것도 안 단다. 어느 로봇에 무엇을 달지는 [configs/simulator_devices.yaml](configs/simulator_devices.yaml) 에 적는다 (본보기: robot1 = 아이폰 + picam, robot2 = 안드로이드).
+`--config configs/app-devices.yaml` 을 주면 로봇마다 장치를 더 단다. 안 주면 아무것도 안 단다. 어느 로봇에 무엇을 달지는 [configs/simulator_devices.yaml](configs/simulator_devices.yaml) 에 적는다 (본보기: robot1 = 아이폰 + picam, robot2 = 안드로이드).
 
 ```
-./run-simulators.sh --config configs/simulator.yaml
+./run-simulators.sh --config configs/app-devices.yaml
 ```
 
 - 가짜 폰이 앱과 같은 프로토콜로 보내고, 진짜 드라이버 노드 (iphone-srf `sensor_stream` · android-srf `sensor_server`) 가 받아 `imu/data` 를 낸다. picam 은 `camera/image_raw/compressed`. 폰의 각도는 고정 TF `phone_link`.

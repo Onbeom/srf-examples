@@ -17,7 +17,7 @@ Concepts, server and limits are in **[VLM.md](VLM.md)**; training on an NVIDIA G
 | `train-cuda.sh` | Training only, on a dataset moved to another (CUDA) PC ([CUDA.md](CUDA.md)) |
 | `test_vqa.py` | Tests for `vqa.py` |
 | `smol.py` · `report.py` | Thin wrappers importing from `ml/common/` |
-| `stop.sh` | Stops training and data generation (`ml/stop-vlm.sh`) |
+| `stop-real.sh` | Stops training and data generation (`ml/stop-vlm.sh`) |
 
 ```bash
 ./ml/setting-venv.sh                       # ml/.venv

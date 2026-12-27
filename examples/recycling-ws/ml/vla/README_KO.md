@@ -24,7 +24,7 @@ VERSION=v11 STEPS=20000 BATCH=16 ./ml/vla/train-smolvla.sh # LeRobot 으로 바�
 | `teacher-eval.sh` · `teacher_report.py` | `vla_demos --pick-only --eval` (그리지 않아 빠르다) 을 돌려 선생의 성공을 거리 · 옆 각도 · 누움 · 벽까지 거리 · 종류로 나눠 표로 낸다 (`artifacts/datasets/vla/teacher-eval/report.md`) |
 | `teacher.json` | 선생의 값 (`vla_demos` 가 읽는다) — [teacher.md](teacher_KO.md) |
 | `setting-venv.sh` | VLA 만의 venv. 서버 `tools/vla_server.py` 도 이 venv 에서 돈다 |
-| `stop.sh` | 도는 시범 만들기와 학습을 끈다 (`ml/stop-vla.sh`) |
+| `stop-real.sh` | 도는 시범 만들기와 학습을 끈다 (`ml/stop-vla.sh`) |
 
 시범을 손으로 만들려면: `$SRF_RECYCLING_WS_BUILD_DIR/srf_recycling_ws_vla_demos --out DIR --episodes 20 --seed 1 [--pick-only] [--dart 0.5] [--camera 640x360] [--max-steps 350] [--teacher ml/vla/teacher.json] [--view] [--eval]`.
 

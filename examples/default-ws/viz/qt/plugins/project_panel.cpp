@@ -8,8 +8,10 @@
 #include <QWidget>
 
 #include "srf_viz/qt/viz_model.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 namespace srf_default_ws::viz {
+using srf_viz::qt::say;
 
 void ProjectPanelPlugin::initialize(srf_viz::qt::VizHost& host) {
   auto* page = new QWidget(&host.window());
@@ -21,8 +23,7 @@ void ProjectPanelPlugin::initialize(srf_viz::qt::VizHost& host) {
   title->setObjectName("Title");
   layout->addWidget(title);
 
-  auto* subtitle = new QLabel(
-      "이 탭은 프로젝트 플러그인 예제다. default-ws/viz/qt/plugins/ 에서 직접 수정한다.", page);
+  auto* subtitle = say(new QLabel(page), "default-ws.project.subtitle");
   subtitle->setWordWrap(true);
   subtitle->setObjectName("Subtitle");
   layout->addWidget(subtitle);

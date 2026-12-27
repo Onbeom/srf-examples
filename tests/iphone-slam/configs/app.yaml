@@ -1,4 +1,4 @@
-# iphone-slam App 설정 — run.sh 가 --config 로 넘긴다. 노드 이름: 그 노드의 파라미터 파일 (이 파일 기준 상대 경로)
+# iphone-slam App 설정 — run-real.sh 가 --config 로 넘긴다. 노드 이름: 그 노드의 파라미터 파일 (이 파일 기준 상대 경로)
 configs:
   sensor_stream: sensor_stream.yaml  # 폰에서 받는 것: 해상도 · 늦은 것 버리기
   depth_to_point_cloud: depth_to_point_cloud.yaml  # 깊이 → 점 구름

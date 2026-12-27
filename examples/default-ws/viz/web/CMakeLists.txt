@@ -1,6 +1,4 @@
-# srf_default_ws 전용 웹 Viz 앱/플러그인. srf/build에서
-#   -DSRF_VIZ_WEB_PROJECT_DIR=<this dir>
-# 로 추가된다. HTTP 게이트웨이는 srf_viz::web 코어를 그대로 쓴다.
+# srf_default_ws 전용 웹 Viz 앱/플러그인. ../../CMakeLists.txt 가 더한다. HTTP 게이트웨이는 srf_viz::web 코어를 그대로 쓴다.
 
 add_executable(srf_default_ws_viz_web main.cpp)
 target_link_libraries(srf_default_ws_viz_web PRIVATE srf_viz::web)

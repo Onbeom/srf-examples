@@ -4,13 +4,13 @@ English · [한국어](README_KO.md)
 
 **It tidies up a maze.** A TurtleBot3 with an arm looks for cans, bottles and cartons on the floor and sorts them into three bins. [See it on the site](https://dooboostore-robotics.github.io/package/srf-examples).
 
-![The simulated maze from above: the robot, a can, a bottle, a carton, a cardboard box in the way, and three white bins](documents/images/overview.png)
+![The simulated maze from above: the robot, a can, a bottle, a carton, a cardboard box in the way, and three white bins](docs/images/overview.png)
 
 *The maze in the simulator. The three white boxes on the right are the bins.*
 
 | Find, pick, sort | One program, two places | Start here |
 |---|---|---|
-| The camera on the wrist finds things on the floor. The arm picks them up and drops each one into its bin. | The same engine runs on the robot and in the simulator. | [Quick start](#quick-start) opens the simulator and the web page. Finding things also needs the models in [setup](documents/setup.md). |
+| The camera on the wrist finds things on the floor. The arm picks them up and drops each one into its bin. | The same engine runs on the robot and in the simulator. | [Quick start](#quick-start) opens the simulator and the web page. Finding things also needs the models in [setup](docs/setup.md). |
 
 ## What is inside
 
@@ -19,8 +19,8 @@ drops each into one of **3 bins by type** along the east wall, then returns to i
 
 - Robot: ROBOTIS TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) + **wrist RealSense D435** — [`engine/description/srf_recycling_ws_description`](engine/description/srf_recycling_ws_description/README.md)
   (the front-facing Pi camera on the chassis only has a slot in the URDF; the engine and simulator currently have no driver or topic for it)
-- New machine setup (build · venv · models · AI servers · deploying to pak): [documents/setup.md](documents/setup.md)
-- Docs index: [documents/README.md](documents/README.md) — mission flow [mission.md](documents/mission.md) · architecture [architecture.md](documents/architecture.md) · engine [engine.md](documents/engine.md) · project brief [brief.md](documents/brief.md)
+- New machine setup (build · venv · models · AI servers · deploying to pak): [docs/setup.md](docs/setup.md)
+- Docs index: [docs/README.md](docs/README.md) — mission flow [mission.md](docs/mission.md) · architecture [architecture.md](docs/architecture.md) · engine [engine.md](docs/engine.md) · project brief [brief.md](docs/brief.md)
 
 ## At a glance — what runs where
 
@@ -42,12 +42,12 @@ The robot stack, simulator stand-ins and web Viz skeleton were taken from `defau
 New machine? Install the system packages and clone with the submodules first: [srf-examples › Getting started](../../README.md#getting-started) (macOS and Ubuntu, step by step). Then, in this folder:
 
 ```bash
-./build.sh                       # mac: build-mac/, Linux: build/  (targets: all robot simulator tests viz-web data-maker tools)
+./build.sh                       # mac: build-mac/, Linux: build/  (targets: all real data-engine simulator tests viz-web data-maker tools)
 ./run-tests.sh                   # unit tests for srf + this workspace
 ./run-simulator-vizweb.sh        # simulator + web Viz → http://localhost:8080/ (Ctrl-C stops both)
 ```
 
-With the detection server and the object detector (needs the Python environment and models from [documents/setup.md](documents/setup.md)):
+With the detection server and the object detector (needs the Python environment and models from [docs/setup.md](docs/setup.md)):
 
 ```bash
 ./run-simulator-vizweb-ai.sh     # detection server (:8768) + simulator + web Viz → http://localhost:8080/  → in the '분리수거' (Recycling) panel, "분리수거해" (sort the recycling)
@@ -57,7 +57,7 @@ With the detection server and the object detector (needs the Python environment 
 
 ## Mission — what the code does today
 
-Detailed flow, retries and judging: [documents/mission.md](documents/mission.md). Step-by-step architecture: [documents/software-architecture/](documents/software-architecture/README.md).
+Detailed flow, retries and judging: [docs/mission.md](docs/mission.md). Step-by-step architecture: [docs/software-architecture/](docs/software-architecture/README.md).
 
 1. On a command ("분리수거해", "sort the recycling") it looks for all three: can, PET and paper. Commands are parsed with word rules (no LLM).
 2. It turns once on the spot to look around and goes to the nearest object marker of a wanted type; with none left it moves on to `search_11` → `search_12` → `search_13`.
@@ -91,7 +91,7 @@ Layout (`RecyclingFacilityLayout` of srf-simulator, `srf_simulator/worlds/recycl
 | Items | Coke 250 ml can · Monster Ball soda 220 ml PET (no label, some drink left) · Choco/Matcha Emong 190 ml paper carton. Each 25 % crushed, half lying down (`--lying-ratio`), soft bodies (MuJoCo flex) |
 | Obstacles | Cardboard box 20.5 × 7 × 20.5 cm, 150 g — can be pushed and knocked over. `--obstacles N` (default: 1–3 from the seed) |
 
-![Bins](documents/images/bins.png)
+![Bins](docs/images/bins.png)
 
 Scenes (`--scene`, `--target`, `--items`, `--seed` — same seed, same layout):
 
@@ -104,7 +104,7 @@ Scenes (`--scene`, `--target`, `--items`, `--seed` — same seed, same layout):
 
 | normal | multi | ambiguous | absent |
 |---|---|---|---|
-| ![](documents/images/camera_normal.png) | ![](documents/images/camera_multi.png) | ![](documents/images/camera_ambiguous.png) | ![](documents/images/camera_absent.png) |
+| ![](docs/images/camera_normal.png) | ![](docs/images/camera_multi.png) | ![](docs/images/camera_ambiguous.png) | ![](docs/images/camera_absent.png) |
 
 (Above: `--target can`, wrist camera at the start position)
 
@@ -139,7 +139,7 @@ Edit and save them in the web Viz "미션-마커" (Mission markers) tab (`map_ca
 
 ## AI servers
 
-The robot (Pi) does not run models; it calls servers on the PC over HTTP. Details: [ml/README.md](ml/README.md); addresses: [documents/network.md](documents/network.md)
+The robot (Pi) does not run models; it calls servers on the PC over HTTP. Details: [ml/README.md](ml/README.md); addresses: [docs/network.md](docs/network.md)
 
 | Server | Port | Caller | Start / stop |
 |---|---|---|---|
@@ -158,12 +158,12 @@ The robot (Pi) does not run models; it calls servers on the PC over HTTP. Detail
 ./tools/cross/ship-pak.sh        # arm64 cross-build on the PC → deploy to pak (build-pi.sh + deploy-pi.sh)
 # on pak
 ~/srf-robot/examples/recycling-ws/run.sh     # srf_recycling_ws_real, starts from the last map and pose
-./stop.sh
+./stop-real.sh
 ./run-viz-web.sh                 # on the PC, attach the web Viz to pak.local:9000
 ./run-object-detector.sh --server 127.0.0.1:9100     # on the PC, through the web Viz
 ```
 
-Options, nodes, topics: [documents/engine.md](documents/engine.md). Data collection: [data-maker/README.md](data-maker/README.md) (real-robot photos · labeler at http://127.0.0.1:7860/).
+Options, nodes, topics: [docs/engine.md](docs/engine.md). Data collection: [data-maker/README.md](data-maker/README.md) (real-robot photos · labeler at http://127.0.0.1:7860/).
 
 ## Run · stop scripts (workspace root)
 
@@ -175,4 +175,4 @@ Options, nodes, topics: [documents/engine.md](documents/engine.md). Data collect
 | Object detector (PC) | `./run-object-detector.sh` | close its window or Ctrl-C |
 | Web Viz (attach to real robot) | `./run-viz-web.sh` | `./stop-viz-web.sh` |
 | AI servers | see table above | `./stop-ai-servers.sh` |
-| Real robot (pak) | `run.sh` | `./stop.sh` |
+| Real robot (pak) | `run.sh` | `./stop-real.sh` |

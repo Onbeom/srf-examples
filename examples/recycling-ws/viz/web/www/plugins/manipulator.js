@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { button, buttonRow, row, setLevel, select, numberDialog } from './util.js';
 
 const DEG = 180 / Math.PI;
@@ -18,7 +19,7 @@ export function init(host) {
   nowText.style.cssText = 'flex:1;min-width:0;font:11px monospace';
   nowText.addEventListener('focus', () => nowText.select());
   nowRow.append(nowText);
-  button(nowRow, '복사', () => { nowText.select(); navigator.clipboard?.writeText(nowText.value).catch(() => document.execCommand('copy')); });
+  button(nowRow, t('recycling-ws.manipulator.copy'), () => { nowText.select(); navigator.clipboard?.writeText(nowText.value).catch(() => document.execCommand('copy')); });
 
   const actions = buttonRow(body);
   let torqueOn = true;  // 하나라도 켜져 있다
@@ -29,7 +30,7 @@ export function init(host) {
     torqueToggles.forEach((b, i) => {
       b.textContent = jointTorque[i] ? 'T' : 'off';
       b.className = jointTorque[i] ? '' : 'danger';
-      b.title = `${NAMES[i]} 토크 ${jointTorque[i] ? '켜짐' : '꺼짐 — 손으로 움직일 수 있다'} (누르면 바꾼다)`;
+      b.title = t((tr) => `${NAMES[i]} ${tr('recycling-ws.manipulator.torque')} ${jointTorque[i] ? t('recycling-ws.manipulator.on') : t('recycling-ws.manipulator.off_can_be_moved_by_hand')} ${tr('recycling-ws.manipulator.press_to_change')}`);
     });
   }
   function setAllTorque(on) {
@@ -42,7 +43,7 @@ export function init(host) {
   function setJointTorque(index, on) {
     jointTorque[index] = on;
     host.rpc('arm/set_torque_joints', { mask: jointTorque.map((_, k) => (k === index ? (on ? '1' : '0') : '')).join(',') })
-      .catch((error) => setLevel(status, `관절 토크: ${error.message}`, 'bad'));
+      .catch((error) => setLevel(status, t((tr) => `${tr('recycling-ws.manipulator.joint_torque')}: ${error.message}`), 'bad'));
     torqueOn = jointTorque.some(Boolean);
     renderTorque();
     renderJointTorque();
@@ -71,17 +72,17 @@ export function init(host) {
       });
       moving = false;
       setLevel(status, response.accepted
-        ? `${mode} → MoveIt 실행`
-        : `MoveIt 거부: ${response.error || 'busy'}`,
+        ? t((tr) => `${mode} → ${tr('recycling-ws.manipulator.moveit_running')}`)
+        : t((tr) => `${tr('recycling-ws.manipulator.moveit_refused')}: ${response.error || 'busy'}`),
         response.accepted ? '' : 'warn');
     } catch (error) {
-      setLevel(status, `MoveIt 실패: ${error.message}`, 'bad');
+      setLevel(status, t((tr) => `${tr('recycling-ws.manipulator.moveit_failed')}: ${error.message}`), 'bad');
     }
   };
   const estop = button(actions, 'E-STOP', () => {
     moving = false;
     host.stopArm();
-    setLevel(status, 'E-STOP: 현재 자세 유지', 'warn');
+    setLevel(status, t('recycling-ws.manipulator.e_stop_keeping_the_current_pose'), 'warn');
   }, 'danger');
   // 자세 버튼: 엔진이 알려 준 자세 목록 (skills/status 의 poses — artifacts/srf_recycling_ws/configs/poses/manipulator.json) 마다 하나. 자세가 늘면 viz 수정 없이 생긴다
   const poseButtons = new Map();
@@ -95,7 +96,7 @@ export function init(host) {
     for (const p of poses) {
       if (poseButtons.has(p.name)) continue;
       const b = button(actions, p.title || p.name, () => preset(p.name), poseButtons.size === 0 ? 'primary' : '');
-      b.title = `${p.name} 자세 (MoveIt preset)`;
+      b.title = t((tr) => `${p.name} ${tr('recycling-ws.manipulator.pose_moveit_preset')}`);
       actions.insertBefore(b, estop);
       poseButtons.set(p.name, b);
     }
@@ -114,7 +115,7 @@ export function init(host) {
   resetButton.addEventListener('click', () => {
     moving = false;
     host.resetArm(resetTarget.value);
-    setLevel(status, `reset(${resetTarget.value}) 요청`, 'warn');
+    setLevel(status, t((tr) => `reset(${resetTarget.value}${tr('recycling-ws.manipulator.request')}`), 'warn');
     resetButton.disabled = true;
     setTimeout(() => {
       resetButton.disabled = false;
@@ -128,12 +129,12 @@ export function init(host) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = 'R';
-    b.title = `${RESET_TARGETS[index]} 만 reset (모터 에러 풀기)`;
+    b.title = t((tr) => `${RESET_TARGETS[index]} ${tr('recycling-ws.manipulator.reset_only_clear_motor_error')}`);
     b.style.cssText = 'flex:none;min-width:26px;padding:2px 4px;font-size:11px';
     b.addEventListener('click', () => {
       moving = false;
       host.resetArm(RESET_TARGETS[index]);
-      setLevel(status, `reset(${RESET_TARGETS[index]}) 요청`, 'warn');
+      setLevel(status, t((tr) => `reset(${RESET_TARGETS[index]}${tr('recycling-ws.manipulator.request')}`), 'warn');
       b.disabled = true;
       setTimeout(() => { b.disabled = false; setJointTorque(index, true); }, 2000);
     });
@@ -158,7 +159,7 @@ export function init(host) {
   servoLabel.textContent = 'servo';
   const servoBox = document.createElement('input');
   servoBox.type = 'checkbox';
-  servoBox.title = 'joint 슬라이더를 arm_servo 로 보낸다 (끄면 예전처럼 teleop)';
+  servoBox.title = t('recycling-ws.manipulator.send_the_joint_sliders_to_arm_servo_off_teleop_as_before');
   servoWrapper.append(servoLabel, servoBox);
   body.append(servoWrapper);
   servoBox.addEventListener('change', () => { servo = servoBox.checked; servoUntil = 0; });
@@ -180,9 +181,9 @@ export function init(host) {
     value.className = 'value';
     value.textContent = '0.0°';
     value.style.cursor = 'pointer';
-    value.title = '눌러서 각도 (도) 를 숫자로 넣는다';
+    value.title = t('recycling-ws.manipulator.press_to_type_the_angle_deg');
     value.addEventListener('click', async () => {
-      const v = await openNumber(`joint${index + 1} 각도 (도, ${RANGES[index][0]} ~ ${RANGES[index][1]})`, Number(range.value));
+      const v = await openNumber(t((tr) => `joint${index + 1} ${tr('recycling-ws.manipulator.angle_deg')}, ${RANGES[index][0]} ~ ${RANGES[index][1]})`), Number(range.value));
       if (v === null) return;
       range.value = String(v);  // 범위 밖이면 슬라이더 끝으로
       range.dispatchEvent(new Event('input'));
@@ -223,9 +224,9 @@ export function init(host) {
   gripperValue.className = 'value';
   gripperValue.textContent = '0.0 mm';
   gripperValue.style.cursor = 'pointer';
-  gripperValue.title = '눌러서 벌림 (mm) 을 숫자로 넣는다';
+  gripperValue.title = t('recycling-ws.manipulator.press_to_type_the_opening_mm');
   gripperValue.addEventListener('click', async () => {
-    const v = await openNumber('그리퍼 벌림 (mm, 0 ~ 27)', Number(gripper.value));
+    const v = await openNumber(t('recycling-ws.manipulator.gripper_opening_mm_0_27'), Number(gripper.value));
     if (v === null) return;
     gripper.value = String(v);
     gripper.dispatchEvent(new Event('input'));
@@ -274,7 +275,7 @@ export function init(host) {
   const recordTitle = document.createElement('div');
   recordTitle.className = 'muted';
   recordTitle.style.cssText = 'font-size:11px;margin-bottom:4px';
-  recordTitle.textContent = '녹화';
+  recordTitle.textContent = t('recycling-ws.manipulator.record');
   const recordRow = buttonRow(recordSection);
   recordSection.prepend(recordTitle);
   const recordBox = document.createElement('textarea');
@@ -294,13 +295,13 @@ export function init(host) {
     recording = { start: Date.now(), last: 0, lines: [] };
     recordBox.value = `# 팔 녹화 ${new Date().toLocaleString()} — 시각(s) · joint1~4 (도) · 그리퍼 (mm)\n`;
     recordBox.style.display = '';
-    recordState.textContent = '● 녹화 중 0 줄';
+    recordState.textContent = t('recycling-ws.manipulator.recording_0_lines');
     host.beep(2000, 150);  // 로봇이 삑 — 손으로 움직이기 시작하라는 신호 (사용자 2026-12-10)
   };
   const stopRecording = () => {
     if (countdown) clearInterval(countdown.timer);
     if (recording) recordBox.value += `# 끝 — ${recording.lines.length} 줄 (${((Date.now() - recording.start) / 1000).toFixed(1)} s)\n`;
-    recordState.textContent = recording ? `멈춤 — ${recording.lines.length} 줄` : '취소';
+    recordState.textContent = recording ? t((tr) => `${tr('recycling-ws.manipulator.paused')} — ${recording.lines.length} ${tr('recycling-ws.manipulator.lines')}`) : t('recycling-ws.manipulator.cancel');
     if (recording) { host.beep(1500, 100); setTimeout(() => host.beep(1500, 100), 250); }  // 멈춤은 삑삑 (두 번)
     countdown = null;
     recording = null;
@@ -309,24 +310,24 @@ export function init(host) {
     if (recording || countdown) return stopRecording();
     if (!seconds) return startRecording();
     countdown = { left: seconds, timer: setInterval(() => {
-      if (--countdown.left > 0) { recordState.textContent = `${countdown.left} 초 뒤 녹화`; host.beep(1000, 80); return; }  // 1 초마다 띵 (낮고 짧게)
+      if (--countdown.left > 0) { recordState.textContent = t((tr) => `${countdown.left} ${tr('recycling-ws.manipulator.s_later_recording')}`); host.beep(1000, 80); return; }  // 1 초마다 띵 (낮고 짧게)
       clearInterval(countdown.timer);
       startRecording();
     }, 1000) };
-    recordState.textContent = `${seconds} 초 뒤 녹화`;
+    recordState.textContent = t((tr) => `${seconds} ${tr('recycling-ws.manipulator.s_later_recording')}`);
     host.beep(1000, 80);
   };
-  button(recordRow, '● 바로 녹화', () => arm(0), 'primary');
-  button(recordRow, '5 초 뒤', () => arm(5));
-  button(recordRow, '10 초 뒤', () => arm(10));
-  button(recordRow, '■ 멈춤', () => stopRecording(), 'danger');
-  button(recordRow, '복사', () => { recordBox.select(); navigator.clipboard?.writeText(recordBox.value).catch(() => document.execCommand('copy')); });
-  button(recordRow, '지우기', () => { if (!recording) { recordBox.value = ''; recordBox.style.display = 'none'; recordState.textContent = ''; } });
+  button(recordRow, t('recycling-ws.manipulator.record_now'), () => arm(0), 'primary');
+  button(recordRow, t('recycling-ws.manipulator.5_s_later'), () => arm(5));
+  button(recordRow, t('recycling-ws.manipulator.10_s_later'), () => arm(10));
+  button(recordRow, t('recycling-ws.manipulator.stop'), () => stopRecording(), 'danger');
+  button(recordRow, t('recycling-ws.manipulator.copy'), () => { recordBox.select(); navigator.clipboard?.writeText(recordBox.value).catch(() => document.execCommand('copy')); });
+  button(recordRow, t('recycling-ws.manipulator.clear'), () => { if (!recording) { recordBox.value = ''; recordBox.style.display = 'none'; recordState.textContent = ''; } });
   recordRow.append(recordState);
 
   // 모터 상태 (arm_status err= · temp=, joint1~4 · gripper 순서): Dynamixel 하드웨어 에러 비트 → 이름. 관절 줄에 빨갛게 (사용자 2026-12-14)
   const faults = ['', '', '', '', ''];
-  const FAULT_BITS = [[1, '전압'], [4, '과열'], [8, '엔코더'], [16, '전기 충격'], [32, '과부하']];
+  const FAULT_BITS = [[1, t('recycling-ws.manipulator.voltage')], [4, t('recycling-ws.manipulator.overheat')], [8, t('recycling-ws.manipulator.encoder')], [16, t('recycling-ws.manipulator.electric_shock')], [32, t('recycling-ws.manipulator.overload')]];
   const temps = [NaN, NaN, NaN, NaN, NaN];  // 모터 온도 (°C, arm_status temp=) — 관절 줄에 늘 보인다 (사용자 2026-12-14)
   const faultText = (index) => (Number.isFinite(temps[index]) ? ` · ${temps[index]}°C` : '') + (faults[index] ? ` · ⚠ ${faults[index]}` : '');
   function applyJointStates(message) {
@@ -347,7 +348,7 @@ export function init(host) {
       recording.lines.push(line);
       recordBox.value += line + '\n';
       recordBox.scrollTop = recordBox.scrollHeight;
-      recordState.textContent = `● 녹화 중 ${recording.lines.length} 줄`;
+      recordState.textContent = t((tr) => `${tr('recycling-ws.manipulator.recording')} ${recording.lines.length} ${tr('recycling-ws.manipulator.lines')}`);
     }
     if (moving || Date.now() < servoUntil) return;
     for (let index = 0; index < 4; ++index) {

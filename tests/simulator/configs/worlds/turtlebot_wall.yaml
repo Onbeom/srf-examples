@@ -3,6 +3,6 @@
 # 길이 m, 각도 rad
 objects:
   wall: {extends: package://srf_simulator/objects/wall.yaml, size: [0.1, 2.0, 0.5], pose: {x: 1.2}}
-  turtlebot: {extends: package://srf_simulator/robots/turtlebot3_waffle_pi.yaml}
+  turtlebot: {extends: ../robots/turtlebot.yaml}
 robots:
-  turtlebot: {extends: package://srf_simulator/robots/turtlebot3_waffle_pi_robot.yaml, object: turtlebot}
+  turtlebot: {extends: ../robots/turtlebot_robot.yaml, object: turtlebot}

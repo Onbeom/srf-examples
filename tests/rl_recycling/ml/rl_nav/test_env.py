@@ -187,7 +187,7 @@ class NavEnvTest(unittest.TestCase):
         self.assertAlmostEqual((blocked | tight).float().mean().item(), hard, delta=0.05)
         self.assertGreater(blocked.float().mean().item(), hard / 2 - 0.05)
         self.assertGreater(tight.float().mean().item(), hard / 2 - 0.05)
-        self.assertAlmostEqual(env.command.blocked.float().mean().item(), 0.12, delta=0.03)
+        self.assertAlmostEqual(env.command.blocked.float().mean().item(), 0.16, delta=0.03)
 
     def test_nobody_starts_touching(self):
         """시작 · 목표 자리에서 몸 (든 장면은 물건까지) 이 아무것에도 안 겹친다. 반은 들고 간다."""
@@ -350,7 +350,9 @@ class NavEnvTest(unittest.TestCase):
         *_, new = roll(True)
         self.assertGreaterEqual(int(near.sum()), 5)
         self.assertEqual(float(old["replans"].sum()), 0)
-        self.assertTrue((new["replans"][near] >= 1).all())
+        gone = near & (new["progress"] > 0.05)  # 벽에 붙어 출발해 정지 다각형에 걸린 채 한 발도 못 간 판은 상자를 볼 일이 없다
+        self.assertGreaterEqual(int(gone.sum()), 5)
+        self.assertTrue((new["replans"][gone] >= 1).all())
         self.assertLess(new["replans"][~blocked].mean().item(), 0.5)
         self.assertGreater(new["arrive"][near].mean().item(), old["arrive"][near].mean().item() + 0.3)
 

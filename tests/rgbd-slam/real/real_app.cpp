@@ -54,6 +54,23 @@
 #include "srf_tf/tf_topics.hpp"
 
 namespace {
+
+// sigtimedwait 은 맥에 없고, 맥의 sigpending 은 다른 스레드로 온 신호를 못 본다: 신호는 스레드 하나가 받아 센다. seconds 안에 멈추라는 신호가 오면 true
+bool stop_asked(const sigset_t& signals, double seconds) {
+  static std::atomic<int> asked{0};
+  static const bool listening = (std::thread([signals] {
+                                   for (int got = 0; sigwait(&signals, &got) == 0;) ++asked;
+                                 }).detach(), true);
+  (void)listening;
+  const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+  while (asked == 0) {
+    const std::chrono::duration<double> left = until - std::chrono::steady_clock::now();
+    if (left.count() <= 0.0) return false;
+    std::this_thread::sleep_for(std::min<std::chrono::duration<double>>(left, std::chrono::milliseconds(10)));
+  }
+  --asked;
+  return true;
+}
 constexpr const char* kPhoneTopic = "imu/data";  // SensorStreamNode 의 기본 이름
 constexpr const char* kDiagnosticsTopic = "diagnostics";
 constexpr const char* kOdomTopic = "odom";
@@ -542,7 +559,6 @@ int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCa
     std::deque<double> colors;               // 요즘 색 영상의 시각 (RealSenseNode 가 들고 있는 만큼)
     std::unique_ptr<srf_tf::Buffer> tf;
     std::unique_ptr<srf_tf::TransformListener> listener;
-    const timespec none{0, 0};
     bool quit = false;
     // 폰의 IMU 는 미리 읽어 두고 장보다 먼저 준다: icp_odometry 가 그 시각까지의 표본을 기다리는데, 기록에는 구름 뒤에 적혀 있기도 하다
     std::deque<msgs::Imu> phone;
@@ -651,7 +667,7 @@ int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCa
         if (std::any_of(colors.begin(), colors.end(), [&](double color) { return std::abs(color - stamp) <= kSyncSlop; })) finish(stamp, frame);
         else alone.emplace(stamp, frame);  // 짝인 색이 바로 뒤에 적혔을 수 있다. 끝내 없으면 RealSenseNode 도 버린다
       }
-      quit = sigtimedwait(&stop_signals, nullptr, &none) > 0;
+      quit = stop_asked(stop_signals, 0.0);
     }
     if (!stage) {
       std::fprintf(stderr, "[rgbd_slam_real] %s 를 못 돌린다 (%s 가 없다)\n", bag.c_str(), rgbd_slam::ENGINE_OPTIONS_TOPIC);
@@ -665,8 +681,7 @@ int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCa
                   s.keyframes, s.visual_keyframes, s.attempts, s.closed);
     }
     stage->session.report("stopped", "다시 돌리기 끝 — 지도는 남아 있다" + (old_decimation ? " · 깊이를 옛 방식으로 줄인 녹화 (렌즈 가운데를 고쳐 기록된 구름과 다르다)" : recorded ? " · 원본에서 만든 구름 " + std::to_string(clouds) + " 장, 기록된 " + std::to_string(compared) + " 장 가운데 똑같은 것 " + std::to_string(same) : ""));
-    const timespec tick{0, 100'000'000};
-    while (!quit && sigtimedwait(&stop_signals, nullptr, &tick) <= 0) if (clock) clock->advance(0.1);  // 기록은 끝났어도 시계는 간다: 서 있으면 모든 노드의 타이머가 멈춰 불러온 지도 · 진단이 화면에 안 온다
+    while (!quit && !stop_asked(stop_signals, 0.1)) if (clock) clock->advance(0.1);  // 기록은 끝났어도 시계는 간다: 서 있으면 모든 노드의 타이머가 멈춰 불러온 지도 · 진단이 화면에 안 온다
     stage.reset();
     return 0;
   }
@@ -698,9 +713,8 @@ int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCa
 
   double countdown = -1.0;  // 시작할 시각까지 남은 초 (음수 = 안 센다)
   int shown = 0;
-  const timespec tick{0, 50'000'000};
   auto rated = std::chrono::steady_clock::now();
-  while (sigtimedwait(&stop_signals, nullptr, &tick) <= 0) {
+  while (!stop_asked(stop_signals, 0.05)) {
     if (const double since = std::chrono::duration<double>(std::chrono::steady_clock::now() - rated).count(); since >= 1.0) {
       stage->session.report_rates(camera.stats().depth_frames, since, stage->phone_used(), stage->phone_note(), stage->align != nullptr, stage->recorder && !stage->closed ? std::optional(stage->recorder->stats()) : std::nullopt);
       rated = std::chrono::steady_clock::now();

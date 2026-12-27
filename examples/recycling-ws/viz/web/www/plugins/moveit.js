@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { button, buttonRow, parseFields, row, setLevel } from './util.js';
 
 export function init(host) {
@@ -216,7 +217,7 @@ export function init(host) {
       context.clearRect(0, 0, width, height);
       context.fillStyle = '#5f7188';
       context.font = '12px system-ui';
-      context.fillText('TCP 드래그 · Shift=Z · Ctrl+가로=Pitch(+아래) · Ctrl+세로=Grip · Alt=Grip · 빈 곳 orbit',
+      context.fillText(t('recycling-ws.moveit.drag_the_tcp_shift_z_ctrl_horizontal_pitch_down_ctrl_vertica'),
                        12, height - 12);
 
       context.strokeStyle = '#141c27';
@@ -554,7 +555,7 @@ export function init(host) {
   editCurrent.className = 'edit-current';
   const editLabel = document.createElement('label');
   const editCaption = document.createElement('span');
-  editCaption.textContent = '새 값';
+  editCaption.textContent = t('recycling-ws.moveit.new_value');
   const editInput = document.createElement('input');
   editInput.type = 'number';
   editInput.step = 'any';
@@ -590,20 +591,20 @@ export function init(host) {
   editDialog.addEventListener('close', () => finishEdit(null));
   const cancelEdit = document.createElement('button');
   cancelEdit.type = 'button';
-  cancelEdit.textContent = '취소';
+  cancelEdit.textContent = t('recycling-ws.manipulator.cancel');
   cancelEdit.addEventListener('click', () => finishEdit(null));
   const applyEdit = document.createElement('button');
   applyEdit.type = 'button';
   applyEdit.className = 'primary';
-  applyEdit.textContent = '확인';
+  applyEdit.textContent = t('recycling-ws.moveit.ok');
   applyEdit.addEventListener('click', () => editForm.requestSubmit());
   editButtons.append(cancelEdit, applyEdit);
 
   const openNumberDialog = (caption, value, step) => new Promise((resolve) => {
     editResolve = resolve;
     editTitle.textContent = caption;
-    editCurrent.textContent = `현재값: ${value}`;
-    editCaption.textContent = '새 값';
+    editCurrent.textContent = t((tr) => `${tr('recycling-ws.moveit.current_value')}: ${value}`);
+    editCaption.textContent = t('recycling-ws.moveit.new_value');
     editInput.step = step > 0 ? String(step) : 'any';
     editInput.value = String(value);
     editDialog.showModal();
@@ -619,7 +620,7 @@ export function init(host) {
     const field = document.createElement('button');
     field.type = 'button';
     field.className = 'value-button';
-    field.title = '클릭해서 수정';
+    field.title = t('recycling-ws.moveit.click_to_edit');
     const input = document.createElement('input');
     input.type = 'number';
     input.step = String(step);
@@ -690,7 +691,7 @@ export function init(host) {
   const workspaceToggle = document.createElement('input');
   workspaceToggle.type = 'checkbox';
   workspaceToggle.checked = true;
-  workspaceRow.append(workspaceToggle, document.createTextNode('접근 가능 공간'));
+  workspaceRow.append(workspaceToggle, document.createTextNode(t('recycling-ws.moveit.reachable_space')));
   grid.append(workspaceRow);
   workspaceToggle.addEventListener('change', () => { workspaceKey = ''; });
   function updateWorkspace() {
@@ -760,13 +761,13 @@ export function init(host) {
     try {
       const response = await host.rpc('moveit/send_goal', params);
       if (!response.accepted) {
-        setLevel(status, `MoveIt: ${response.error || 'goal 거부'}`, 'warn');
+        setLevel(status, `MoveIt: ${response.error || t('recycling-ws.moveit.goal_refused')}`, 'warn');
         return;
       }
       currentGoal = response.goal_id;
-      setLevel(status, planOnly ? 'Plan 요청...' : 'Execute 요청...', 'warn');
+      setLevel(status, planOnly ? t('recycling-ws.moveit.plan_request') : t('recycling-ws.moveit.execute_request'), 'warn');
     } catch (error) {
-      setLevel(status, `MoveIt 실패: ${error.message}`, 'bad');
+      setLevel(status, t((tr) => `${tr('recycling-ws.manipulator.moveit_failed')}: ${error.message}`), 'bad');
     }
   };
   const schedulePreview = () => {
@@ -824,7 +825,7 @@ export function init(host) {
   const modeRow = buttonRow(body);
   const modeHint = document.createElement('div');
   modeHint.className = 'muted';
-  modeHint.textContent = '드래그 모드: 원하는 항목을 고른 뒤 TCP 마커를 드래그 (Pitch + = 아래)';
+  modeHint.textContent = t('recycling-ws.moveit.drag_mode_pick_an_item_then_drag_the_tcp_marker_pitch_down');
   body.append(modeHint);
   const modeButtons = new Map();
   for (const [label, mode] of [['XY', 'xy'], ['Z', 'z'], ['Pitch', 'pitch'], ['Grip', 'grip']]) {
@@ -941,7 +942,7 @@ export function init(host) {
     host.setArmTorque(true);
     sendGoal(false, mode);  // 컨트롤러 전환 없음 — joint_state_mux 가 MoveIt · 손 조작을 고른다
   };
-  button(presetRow, '주행 자세', () => preset('cruise'));
+  button(presetRow, t('recycling-ws.moveit.drive_pose'), () => preset('cruise'));
   button(presetRow, 'STOW', () => preset('stow'), 'primary');
 
   const actionRow = buttonRow(body);
@@ -965,9 +966,9 @@ export function init(host) {
   button(actionRow, 'Cancel', async () => {
     try {
       const response = await host.rpc('moveit/cancel', { goal_id: currentGoal || '' });
-      setLevel(status, response.ok ? 'Cancel 요청...' : 'Cancel할 goal이 없다', response.ok ? 'warn' : 'bad');
+      setLevel(status, response.ok ? t('recycling-ws.moveit.cancel_request') : t('recycling-ws.moveit.no_goal_to_cancel'), response.ok ? 'warn' : 'bad');
     } catch (error) {
-      setLevel(status, `Cancel 실패: ${error.message}`, 'bad');
+      setLevel(status, t((tr) => `${tr('recycling-ws.moveit.cancel_failed')}: ${error.message}`), 'bad');
     }
   }, 'danger');
 
@@ -988,7 +989,7 @@ export function init(host) {
     if (scrubTimer) clearTimeout(scrubTimer);
     scrubTimer = setTimeout(() => {
       host.rpc('moveit/scrub', { index: Number(scrub.value) }).catch((error) => {
-        setLevel(status, `Preview 실패: ${error.message}`, 'bad');
+        setLevel(status, t((tr) => `${tr('recycling-ws.moveit.preview_failed')}: ${error.message}`), 'bad');
       });
     }, 60);
   });
@@ -1003,7 +1004,7 @@ export function init(host) {
     // 위치는 가까운데 pitch만 안 맞는 경우가 많다 — 4DOF wrist 한계.
     const ik = /IK 도달 불가 \(pos err ([\d.]+) m, pitch err ([\d.]+)°\)/.exec(text);
     const hint = ik && Number(ik[1]) < 0.06 && Number(ik[2]) > 1
-      ? ' — 위치는 닿음, 자세(pitch) 한계: pitch를 낮추거나 목표를 더 가깝게'
+      ? t((tr) => ` — ${tr('recycling-ws.moveit.position_reached_pose_pitch_limit_lower_the_pitch_or_pick_a')}`)
       : '';
     setLevel(status, text + hint, level);
   });

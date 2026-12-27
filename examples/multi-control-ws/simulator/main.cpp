@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
                 "  종류: %s.  예: --robots t1:turtlebot,t2:turtlebot@1.5;0;3.14,d1:drone@0;1.5\n"
                 "  로봇 하나 (예전 옵션): [--robot 종류] [--name 이름] — 둘 다 없으면 월드 파일의 로봇\n"
                 "  포트: 첫 로봇 --port, 다음 로봇은 +1 씩. 로봇마다 App 의 파일 폴더 = --artifacts/<이름> (지도 = 그 아래 maps — 로봇마다 자기 디스크처럼 겹치지 않게)\n"
-                "  --config configs/simulator.yaml: App 설정 — configs.devices 의 파일이 로봇마다 다는 폰 (IMU) · 라즈베리파이 카메라를 고른다. 없으면 아무것도 안 단다. network 절: 보안 · 열쇠 · 붙어도 되는 App. security: true (--security on) 를 적어야 쓴다: 기본은 누구나 붙는다\n"
+                "  --config configs/app.yaml: App 설정. configs/app-devices.yaml 은 거기에 더해 로봇마다 폰 (IMU) · 라즈베리파이 카메라를 단다 (configs.devices). network 절: 보안 · 열쇠 · 붙어도 되는 App. security: true (--security on) 를 적어야 쓴다: 기본은 누구나 붙는다\n"
                 "  --points-min-height · --points-max-height: 3D 점 중 이 높이 구간 (바닥에서, m) 만 2D 지도의 장애물이 된다\n",
                 kKinds);
     return 0;

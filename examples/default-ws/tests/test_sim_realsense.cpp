@@ -5,7 +5,7 @@
 #include <thread>
 
 #include "realsense_srf/sim/simulated_realsense.hpp"
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_simulator/config/world_config.hpp"
 
@@ -16,7 +16,7 @@
 SRF_TEST(sim_realsense_renders_color_and_depth) {
   const auto app = srf_engine::AppConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/app.yaml");
   srf_simulator::World world(srf_simulator::WorldConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.packages())),
-                             [](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig&) { return std::make_unique<srf_default_ws::sim::WafflePiArm>(body, false, 42); });
+                             [](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) { return std::make_unique<srf_default_ws::sim::WafflePiArm>(body, moves, false, 42); });
   auto* model = dynamic_cast<srf_default_ws::sim::WafflePiArm*>(world.find("waffle_pi_arm"));
   CHECK(model != nullptr);
   if (model == nullptr) return;

@@ -3,8 +3,8 @@
 # 실행 스크립트(run-simulator.sh/run-simulator-vizweb.sh/run-viz-web.sh/run-tests.sh)는
 # 항상 이 스크립트를 먼저 호출해서 최신 바이너리를 보장한다.
 #
-#   ./build.sh                 # 현재 머신에 맞는 전체 (Pi: robot+tools, PC: robot+tools+simulator+viz-web)
-#   ./build.sh robot           # srf_recycling_ws_real
+#   ./build.sh                 # 현재 머신에 맞는 전체 (Pi: real+tools, PC: real+tools+simulator+viz-web)
+#   ./build.sh real            # srf_recycling_ws_real
 #   ./build.sh data-engine     # srf_recycling_ws_data_engine (Pi 데이터 수집용 최소 엔진)
 #   ./build.sh simulator       # srf_recycling_ws_simulator + snapshot + dataset + vla_demos + data_maker (PC 전용, Qt)
 #   ./build.sh tests           # srf_engine_tests + srf_simulator_tests + srf_bag_tests + srf_recycling_ws_tests (+ srf CLI)
@@ -81,10 +81,10 @@ configure_ws() {
   cmake -S "$here" -B "$SRF_RECYCLING_WS_BUILD_DIR" \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSRF_RECYCLING_WS_BUILD_TESTS=ON \
         ${policy_args[@]+"${policy_args[@]}"} \
-        ${rs_args[@]+"${rs_args[@]}"}
+        ${rs_args[@]+"${rs_args[@]}"} "$@"
 }
 
-build_robot() {
+build_real() {
   echo "[build] srf_recycling_ws: srf_recycling_ws_real"
   configure_ws
   cmake --build "$SRF_RECYCLING_WS_BUILD_DIR" -j"$jobs" --target srf_recycling_ws_real
@@ -92,7 +92,7 @@ build_robot() {
 
 build_data_engine() {
   # data-maker 프로필은 같은 srf_recycling_ws_real 바이너리를 --profile data-maker 로 쓴다.
-  build_robot
+  build_real
 }
 
 build_simulator() {
@@ -137,34 +137,33 @@ build_tools() {
 
 build_viz_web() {
   require_pc viz-web
-  echo "[build] srf: srf_recycling_ws_viz_web"
-  configure_srf -DSRF_BUILD_VIZ_WEB=ON -DSRF_BUILD_EXAMPLES=OFF \
-                  -DSRF_VIZ_WEB_PROJECT_DIR="$here/viz/web"
-  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_recycling_ws_viz_web
+  echo "[build] srf_recycling_ws: srf_recycling_ws_viz_web"
+  configure_ws
+  cmake --build "$SRF_RECYCLING_WS_BUILD_DIR" -j"$jobs" --target srf_recycling_ws_viz_web
 }
 
 case "$target" in
   all)
     if is_arm; then
       # Pi는 하드웨어만 돌린다. 웹/Qt Viz는 PC에서 빌드해 9000으로 붙는다.
-      build_robot
+      build_real
       build_tools
     else
-      build_robot
+      build_real
       build_tools
       build_simulator
       build_viz_web
     fi
     ;;
-  robot) build_robot ;;
+  real) build_real ;;
   data-engine|data_engine) build_data_engine ;;
   simulator) build_simulator ;;
   data-maker|data_maker) build_data_maker ;;
   tests) build_tests ;;
-  viz-web|viz_web) build_viz_web ;;
+  viz-web) build_viz_web ;;
   tools) build_tools ;;
   *)
-    echo "usage: $0 [all|robot|data-engine|simulator|tests|viz-web|data-maker|tools]" >&2
+    echo "usage: $0 [all|real|data-engine|simulator|tests|viz-web|data-maker|tools]" >&2
     exit 2
     ;;
 esac

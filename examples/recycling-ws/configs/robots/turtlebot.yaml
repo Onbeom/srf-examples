@@ -1,0 +1,5 @@
+# 터틀봇 + 팔의 몸 (월드의 objects 에서 extends)
+urdf: package://srf_recycling_ws_description/urdf/turtlebot3_manipulation.urdf
+objects:   # 고무 바퀴는 가운데 한 줄로 딛는다. URDF 의 넓적한 원통은 돌 때 안팎이 서로 끌려 미끄러진다
+  wheel_left_link: {shape: ellipsoid}
+  wheel_right_link: {shape: ellipsoid}

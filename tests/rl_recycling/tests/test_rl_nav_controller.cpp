@@ -48,7 +48,7 @@ SRF_TEST(nav_observation_matches_the_training_samples) {
   CHECK(list.as_array().size() >= 10);
   rl_recycling::PolicyFolder policy;
   [[maybe_unused]] const auto error = policy.load(std::string(RL_RECYCLING_FIXTURES) + "/nav", rl_recycling::nav_spec());
-#ifdef SRF_DEFAULT_WS_HAS_ONNXRUNTIME
+#ifdef RL_RECYCLING_HAS_ONNXRUNTIME
   CHECK_EQ(std::string(), error);
 #endif
   for (const auto& sample : list.as_array()) {
@@ -62,7 +62,7 @@ SRF_TEST(nav_observation_matches_the_training_samples) {
   }
 }
 
-#ifdef SRF_DEFAULT_WS_HAS_ONNXRUNTIME
+#ifdef RL_RECYCLING_HAS_ONNXRUNTIME
 SRF_TEST(rl_nav_controller_runs_the_policy_at_10_hz) {
   auto time = std::make_shared<srf_engine::SimulatedTimeSource>();
   srf_engine::Context::Options options;

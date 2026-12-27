@@ -11,7 +11,7 @@
 #include "lds03_srf/sim/simulated_lds.hpp"
 #include "opencr_srf/sim/simulated_opencr.hpp"
 #include "realsense_srf/sim/simulated_realsense.hpp"
-#include "robot/hand_guided_turtlebot.hpp"
+#include "robots/hand_guided_turtlebot.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"

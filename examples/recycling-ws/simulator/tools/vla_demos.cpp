@@ -44,7 +44,7 @@
 #include "nodes/vla/vla_pilot_node.hpp"  // --vla: 엔진 vla_pilot 과 같은 요청 (vla_request · parse_vla_reply)
 #include "srf_engine/util/http.hpp"
 #include "srf_simulator/robots/arm_collision.hpp"
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 #include "srf_manipulation/arm_chain.hpp"
 #include "srf_engine/urdf.hpp"
 #include "srf_engine/util/args.hpp"

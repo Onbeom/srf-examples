@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "engine/engine.hpp"
-#include "engine/robot_app.hpp"
+#include "engine/app.hpp"
 #include "lds03_srf/sim/simulated_lds.hpp"
 #include "opencr_srf/sim/simulated_opencr.hpp"
 #include "realsense_sim_panel.hpp"
@@ -103,7 +103,7 @@ std::optional<std::string> run_simulator(int argc, char** argv, const srf_engine
   camera_options.model = camera_model;
   camera_options.serial = robot_config.name;
   camera_options.urdf_text = options.robot_description;
-  camera_options.urdf_dir = *srf_engine::resolve_package_uri(packages, "package://multi_control_description/urdf");
+  camera_options.urdf_dir = *srf_engine::resolve_package_uri(packages, "package://twin_description/urdf");
   camera_options.color_link = camera_options.depth_link = kLens;
   camera_options.noisy = noisy;
   realsense_srf::sim::SimulatedRealSense camera(camera_options);

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "robot/hand_guided_turtlebot.hpp"
+#include "robots/hand_guided_turtlebot.hpp"
 #include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/objects/solid/solid.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"

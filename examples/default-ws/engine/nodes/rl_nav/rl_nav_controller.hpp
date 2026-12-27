@@ -15,7 +15,7 @@
 #include "srf_engine/time/timer.hpp"
 #include "srf_engine/topic.hpp"
 
-#include "ml/onnx_policy.hpp"
+#include "policy/onnx_policy.hpp"
 
 namespace srf_default_ws {
 

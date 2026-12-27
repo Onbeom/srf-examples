@@ -21,13 +21,13 @@ flowchart LR
 
 ```bash
 cmake -S tests -B tests/build -DCMAKE_BUILD_TYPE=Release && cmake --build tests/build -j$(nproc) --target arm_planning_trial
-d=examples/recycling-ws/engine/description/srf_recycling_ws_description r=libs/srf-simulator/data/robots/robotis
+d=examples/recycling-ws/engine/description/srf_recycling_ws_description
 tests/build/arm-planning/arm_planning_trial --urdf $d/urdf/turtlebot3_manipulation.urdf --srdf $d/srdf/turtlebot3_manipulation.srdf \
-  --packages srf_recycling_ws_description=$d,turtlebot3_description=$r/turtlebot3_description,open_manipulator_x_description=$r/open_manipulator_x_description \
+  --packages srf_recycling_ws_description=$d \
   --from 3000 --scenes 4
 ```
 
-The room, the desk and the robot are in `configs/worlds/desk.yaml`. Boxes and cans on the desk, and the height of the desk, change with the seed (`trial.cpp`); the scoring knows the place and size of the desk, so the program stops if the file has another one.
+The room, the desk and the robot are in `configs/worlds/desk.yaml`. Boxes and cans on the desk, and the height of the desk, change with the seed (`tools/trial.cpp`); the scoring knows the place and size of the desk, so the program stops if the file has another one.
 
 | Option | What it does |
 |---|---|
@@ -38,7 +38,7 @@ The room, the desk and the robot are in `configs/worlds/desk.yaml`. Boxes and ca
 | `--nodes configs/sim.yaml` | Instead of the table, one run with the real nodes (services · actions) |
 | `--shots DIR` | Keep pictures |
 
-Methods · criteria · which seeds were looked at and when: the comment at the top of [trial.cpp](trial.cpp) is the authority. Seeds 1–20 are for trying out, and a seed used once in a table is not looked at when making changes.
+Methods · criteria · which seeds were looked at and when: the comment at the top of [tools/trial.cpp](tools/trial.cpp) is the authority. Seeds 1–20 are for trying out, and a seed used once in a table is not looked at when making changes.
 
 ## Settings
 
@@ -67,6 +67,6 @@ The table 4000–4107 with the current settings (`real` also treats the space it
 | Program | What |
 |---|---|
 | `arm_planning_unseen` | Share of unseen space (simulated depth) |
-| `arm_planning_relax` · [measure/relax.py](measure/relax.py) | How far unseen space may be relaxed |
+| `arm_planning_relax` · [tools/relax.py](tools/relax.py) | How far unseen space may be relaxed |
 | `arm_planning_false_carve` | How often false far depth carves near objects out of the map (recordings of a real D435) |
-| [measure/self_gap.py](measure/self_gap.py) | Gaps to the own body, measured on the meshes |
+| [tools/self_gap.py](tools/self_gap.py) | Gaps to the own body, measured on the meshes |

@@ -34,8 +34,8 @@ add_subdirectory(${SRF_RECYCLING_WS_REALSENSE_SRF_DIR} realsense_srf_build)  # l
 
 
 set(SRF_RECYCLING_WS_REAL_SOURCES
-  engine/main.cpp
-  engine/run.cpp
+  real/main.cpp
+  real/run.cpp
   engine/engine.cpp
   engine/nodes/status/robot_status_node.cpp
   engine/nodes/mission/mission_manager_node.cpp
@@ -103,7 +103,7 @@ target_compile_options(srf_recycling_ws_real PRIVATE -Wall -Wextra -Wpedantic)
 # data-maker Pi 엔진: 같은 engine 라이브러리 소스를 쓰고 main 만 data-maker/engines/engine-pi/main.cpp.
 # run_engine(..., true) 가 EngineOptions 노드 조합을 데이터 수집용으로 바꾼다.
 set(SRF_RECYCLING_WS_ENGINE_SOURCES ${SRF_RECYCLING_WS_REAL_SOURCES})
-list(REMOVE_ITEM SRF_RECYCLING_WS_ENGINE_SOURCES engine/main.cpp)
+list(REMOVE_ITEM SRF_RECYCLING_WS_ENGINE_SOURCES real/main.cpp)
 add_executable(srf_recycling_ws_data_engine
   data-maker/engines/engine-pi/main.cpp
   ${SRF_RECYCLING_WS_ENGINE_SOURCES})
@@ -272,6 +272,14 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
 
   # 데이터 수집기 (Qt): 로봇을 스텝으로 움직이며 D435 color/depth + Pi color 저장.
   add_subdirectory(data-maker data_maker_build)
+endif()
+
+# 화면 (viz/web): PC 에서만
+if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
+  set(SRF_BUILD_VIZ_WEB ON)
+  add_subdirectory(../../libs/srf-viz srf_viz_build)
+  add_subdirectory(viz/web)
+  srf_engine_translations(srf_recycling_ws_viz_web)  # artifacts/lang
 endif()
 
 option(SRF_RECYCLING_WS_BUILD_TESTS "Build srf_recycling_ws tests" ON)

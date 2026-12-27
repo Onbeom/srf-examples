@@ -31,10 +31,10 @@ points-map-surface 와 같은 짜임 (engine · simulator · viz/web · 스크�
 ```
 ./run-simulator.sh               # 사람이 office (30 x 18 m) 를 계속 걷는다 (창). --walk once | off, --no-visual, --speed-walk 0.6, --speed 2, --seed 42
 ./run-simulator-vizweb.sh        # + 웹 Viz → http://localhost:8080/ (휴대폰에서도 보려면 앞에 BIND=0.0.0.0 → 터미널에 나온 주소와 PIN 6 자리)
-./sim.sh                         # 창 없이 돌리고 walk_check 가 SLAM 위치 오차를 1 초마다 잰다 (기본 120 초. office 한 바퀴는 약 313 초: SECONDS_TO_WALK=320)
-./record.sh                      # 재생 벤치용 기록 (월드 × 몸, SLAM 없이 원재료만) → artifacts/bench/recordings/*.mcap
-./bench.sh configs/variants/*.yaml   # 기록 × cartographer 변형을 결정적으로 재생해 표 · CSV (artifacts/bench/results/<시각>/)
-ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.yaml" ./bench.sh configs/variants/baseline.yaml   # ICP odom 변형까지
+./tests/sim.sh                         # 창 없이 돌리고 walk_check 가 SLAM 위치 오차를 1 초마다 잰다 (기본 120 초. office 한 바퀴는 약 313 초: SECONDS_TO_WALK=320)
+./tools/record.sh                      # 재생 벤치용 기록 (월드 × 몸, SLAM 없이 원재료만) → artifacts/bench/recordings/*.mcap
+./tools/bench.sh configs/variants/*.yaml   # 기록 × cartographer 변형을 결정적으로 재생해 표 · CSV (artifacts/bench/results/<시각>/)
+ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.yaml" ./tools/bench.sh configs/variants/baseline.yaml   # ICP odom 변형까지
 ```
 
 ## 실기 (손에 든 RealSense)
@@ -105,12 +105,12 @@ PIN=1222 ./run-real.sh           # 고정판을 고른다 (없으면 가장 새�
 ```
 ./run-simulator-vizweb.sh --world classroom --odometry rgb-imu --phone iphone --config configs/app.yaml   # 색 영상 + 폰 IMU: 미터
 ./run-simulator-vizweb.sh --world classroom --odometry rgb --config configs/app.yaml                      # 색 영상만: 크기 모름 (configs/visual_odometry.yaml 의 camera_height 를 1.3 으로 주면 미터)
-HEIGHT=1.3 IMU_XYZ=0,0,0.08 CALIBRATE=true ./visual-real.sh artifacts/real/F.mcap     # 실물 녹화: 깊이를 숨기고 돌려 깊이 ICP 와 견준다
+HEIGHT=1.3 IMU_XYZ=0,0,0.08 CALIBRATE=true ./tools/visual-real.sh artifacts/real/F.mcap     # 실물 녹화: 깊이를 숨기고 돌려 깊이 ICP 와 견준다
 ```
 - 깊이를 쓰지 않으니 2D · 3D 지도 (cartographer · 재구성) 가 없다: `odom` 과 특징점 지도 (`map_surface` 자리, 웹 · Qt 의 3D 지도가 그린다) 만. 크기를 모르거나 잃어버리면 진단의 `visual odometry` 에 뜬다.
 - 알고리즘 · 파라미터 · 잰 값 · 한계: srf-localization README 의 visual_odometry. 시뮬의 폰은 시각이 10 ms 늦고 아이폰 앱은 중력을 뺀 가속도를 낸다고 넣어 두었다 (코드 — `simulator/main.cpp`).
-- `rgbd_slam_visual_replay`: 녹화 하나를 `--odometry rgb | rgb-imu | icp` 로. 렌즈 값은 녹화의 `camera/color/camera_info`, 없으면 `rgbd_slam/engine_options` 의 공장 보정값. 폰이 묶인 각도 · 시각은 `tf_static`, 없으면 `handheld/phone_align`. 채점은 `visual_score.py`.
-- **폰의 시각이 5 ms, 각도가 1° 만 틀려도 결과가 정해진다** (0.05 → 0.3 – 0.5 m). `visual_calibrate.py` (`CALIBRATE=true`) 가 참값 없이 다듬는다: 영상과 IMU 가 가장 덜 어긋나는 값. 시뮬에서 2° · -1° · 1.5° · 4 ms 틀리게 시작해 0.4° · 0.4 ms 안으로 돌아왔다 (2026-12-23 에 적은 값). 다듬은 녹화의 숫자는 후하니, 찾은 값 (`IMU_RPY` · `IMU_LATE`) 을 다른 녹화에 넣어 확인한다.
+- `rgbd_slam_visual_replay`: 녹화 하나를 `--odometry rgb | rgb-imu | icp` 로. 렌즈 값은 녹화의 `camera/color/camera_info`, 없으면 `rgbd_slam/engine_options` 의 공장 보정값. 폰이 묶인 각도 · 시각은 `tf_static`, 없으면 `handheld/phone_align`. 채점은 `tools/visual_score.py`.
+- **폰의 시각이 5 ms, 각도가 1° 만 틀려도 결과가 정해진다** (0.05 → 0.3 – 0.5 m). `tools/visual_calibrate.py` (`CALIBRATE=true`) 가 참값 없이 다듬는다: 영상과 IMU 가 가장 덜 어긋나는 값. 시뮬에서 2° · -1° · 1.5° · 4 ms 틀리게 시작해 0.4° · 0.4 ms 안으로 돌아왔다 (2026-12-23 에 적은 값). 다듬은 녹화의 숫자는 후하니, 찾은 값 (`IMU_RPY` · `IMU_LATE`) 을 다른 녹화에 넣어 확인한다.
 - 실물에는 참값이 없다: `visual-real.sh` 의 숫자는 오차가 아니라 깊이 ICP 와의 차이다.
 
 ## 재생 벤치 (결정적 비교)
@@ -152,8 +152,8 @@ HEIGHT=1.3 IMU_XYZ=0,0,0.08 CALIBRATE=true ./visual-real.sh artifacts/real/F.mca
   cartographer 가 찾는 창은 몸마다: 손 카메라 0.1 m · 6°, 터틀봇 0.2 m · 20°, 3D 라이다 0.5 m · 29°. 실기는 장마다 지도에 맞추지 않고 loop 에서만 고친다 (`configs/cartographer_real.yaml`).
 - simulator/: 월드 · 렌더 · 진실 화면 (srf-simulator) 과 시뮬 RealSense (realsense-srf/sim) 는 라이브러리 것. 여기 것은 robots/ (몸) · walker.hpp (웨이포인트를 따라 걷는 사람) · routes.hpp (월드마다의 길) · main.cpp (짜 맞추기).
 - real/: 실기 앱 (real_app.cpp) · 바닥 재기 (floor_pose.hpp) · 가짜 카메라 (시험용).
-- walk_check.cpp: 진실 (sim/truth) 과 map → base_footprint 를 비교한다. merge_check.cpp: 카메라 둘을 합친 구름이 서로 맞는지.
-- rgbd_slam.cpp · phone_align_test.cpp: ctest `rgbd_slam` — 걷는 사람, 손 흔들림, 문 · 가구가 길을 막지 않는지, 바닥 재기, 폰의 각도 찾기.
+- tests/walk_check.cpp: 진실 (sim/truth) 과 map → base_footprint 를 비교한다. tests/merge_check.cpp: 카메라 둘을 합친 구름이 서로 맞는지.
+- tests/rgbd_slam.cpp · tests/phone_align_test.cpp: ctest `rgbd_slam` — 걷는 사람, 손 흔들림, 문 · 가구가 길을 막지 않는지, 바닥 재기, 폰의 각도 찾기.
 - 튜닝: `configs/cartographer.yaml` (위). 매칭 점수 로그: `SRF_CARTOGRAPHER_MATCH_DEBUG=1`.
 - 빌드: `./build.sh [simulator|viz-web|real|tests|replay]`. 실행 스크립트가 먼저 부른다 (run-real.sh 만 빼고).
 

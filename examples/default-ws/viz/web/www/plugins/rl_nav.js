@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { button, buttonRow, parseFields, row, select, setLevel } from './util.js';
 
 export function init(host) {
@@ -32,13 +33,13 @@ export function init(host) {
       });
       const failed = response.results?.find((item) => !item.successful);
       if (failed) {
-        host.toast(`RL enable 실패: ${failed.reason}`);
+        host.toast(t('default-ws.rl_nav.enable_failed', failed.reason));
         return;
       }
       enabled = next;
       updateToggle();
     } catch (error) {
-      host.toast(`RL enable 실패: ${error.message}`);
+      host.toast(t('default-ws.rl_nav.enable_failed', error.message));
     }
   }, 'danger');
   button(buttons, 'Reload', async () => {
@@ -46,7 +47,7 @@ export function init(host) {
       const response = await host.rpc('rl/reload', {});
       host.toast(`RL reload: ${response.message || (response.ok ? 'ok' : 'failed')}`);
     } catch (error) {
-      host.toast(`RL reload 실패: ${error.message}`);
+      host.toast(t('default-ws.rl_nav.reload_failed', error.message));
     }
   });
 
@@ -63,9 +64,9 @@ export function init(host) {
       await host.setParameters('controller_server', {
         'FollowPath.fallback_controller': fallback.value,
       });
-      host.toast(`fallback → ${fallback.value} 요청`);
+      host.toast(t('default-ws.rl_nav.fallback_requested', fallback.value));
     } catch (error) {
-      host.toast(`fallback 실패: ${error.message}`);
+      host.toast(t('default-ws.rl_nav.fallback_failed', error.message));
     }
   });
   model.addEventListener('change', async () => {
@@ -75,9 +76,9 @@ export function init(host) {
       await host.setParameters('controller_server', {
         'FollowPath.model': model.value,
       });
-      host.toast(`model → ${model.value} 요청`);
+      host.toast(t('default-ws.rl_nav.model_requested', model.value));
     } catch (error) {
-      host.toast(`model 실패: ${error.message}`);
+      host.toast(t('default-ws.rl_nav.model_failed', error.message));
     }
   });
 
@@ -114,13 +115,13 @@ export function init(host) {
     const currentFallback = values.get('fallback');
     if (currentFallback) fallback.value = currentFallback;
     if (requestedFallback && currentFallback === requestedFallback) {
-      host.toast(`fallback 적용됨: ${currentFallback}`);
+      host.toast(t('default-ws.rl_nav.fallback_applied', currentFallback));
       requestedFallback = null;
     }
     const currentModel = values.get('model');
     if (currentModel && currentModel !== '-') model.value = currentModel;
     if (requestedModel && currentModel === requestedModel) {
-      host.toast(`model 적용됨: ${currentModel}`);
+      host.toast(t('default-ws.rl_nav.model_applied', currentModel));
       requestedModel = null;
     }
     if (values.get('error')) detail.title = values.get('error');

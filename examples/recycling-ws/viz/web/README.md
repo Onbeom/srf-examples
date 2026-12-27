@@ -40,7 +40,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | File | What it does |
 |---|---|
 | `viz/web/main.cpp` | Plugin registration · relayed topics · RPCs (below) |
-| `viz/web/CMakeLists.txt` | Hooks into the srf build via `-DSRF_VIZ_WEB_PROJECT_DIR=<this folder>` (`build_viz_web` in `build.sh`) |
+| `viz/web/CMakeLists.txt` | Added by the app's `CMakeLists.txt` (`./build.sh viz-web`) |
 | `viz/web/www/plugins/*.js` | Project plugins. Looked up before the srf core `www` |
 
 ## Screen — center tabs (views)

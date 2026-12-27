@@ -1,0 +1,4 @@
+# 실행 중 생기는 것. 설정 (configs/) 과 지도는 남긴다
+artifacts/*/schedule/
+artifacts/*/maps/map.json
+artifacts/*/maps/map.json.tmp

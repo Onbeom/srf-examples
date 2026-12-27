@@ -1,0 +1,5 @@
+# The body (real, simulator and the worlds' objects read it)
+urdf: package://my_app_description/urdf/turtlebot3_waffle_pi.urdf
+objects:   # rubber wheels touch the floor along one line. The URDF's wide cylinders would slip 3 to 8 % when turning
+  wheel_left_link: {shape: ellipsoid}
+  wheel_right_link: {shape: ellipsoid}

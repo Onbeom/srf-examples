@@ -1,0 +1,18 @@
+# libs/srf-gym/examples/cart_camera 를 배워 내보낸 것 (python -m srf_gym.train cart_camera · srf_gym.export). samples.json 은 앞의 것 넷만
+format: 1
+task: cart_camera
+rate_hz: 10.0
+observations:
+- {name: cart_speed, size: 1, unit: m/s}
+images:
+- name: camera
+  size: [1, 16, 32]
+  terms: [depth]
+  unit: m
+actions:
+- {name: speed, size: 1, unit: m/s, limit: 0.8}
+normalization:
+  inside_onnx: true
+  mean: [-0.008172]
+  std: [0.347969]
+onnx_sha256: 263ce2516e0144b08a4453bb88d2be719fdb24f71596acd51997b6c519307f6b

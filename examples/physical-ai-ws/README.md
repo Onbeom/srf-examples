@@ -24,7 +24,7 @@ flowchart LR
 
 A workspace where a person moves a leader robot by hand, a follower robot copies it, and the whole thing is recorded. The recordings are for imitation learning later. The layout is the same as [multi-control-ws](../multi-control-ws) (`engine/` · `simulator/` · `viz/web` · run scripts).
 
-- Robot = the robot of [recycling-ws](../recycling-ws): a TurtleBot with OpenMANIPULATOR-X and a RealSense D435 on the wrist (link5). The body description (URDF · SRDF · meshes) and the gripper mask are read straight from that folder. To change them, change them there.
+- Robot = the robot of [recycling-ws](../recycling-ws): a TurtleBot with OpenMANIPULATOR-X and a RealSense D435 on the wrist (link5). The body description (`engine/description/`), the robot settings (`configs/robots/`), the gripper masks (`configs/`) and the firmware are this workspace's own copies: change them here.
 - **Leader** = that robot, with the torque of arm and wheels off, moved and pushed by a person. **Follower** = one more of the same robot.
 - Robot name = App name (`leader` · `follower`). Real robot and simulation run the same engine code (only the OpenCR · LDS-03 · RealSense devices are swapped).
 - Checked only in simulation so far; it has not run on real robots yet.
@@ -102,7 +102,7 @@ A recording of real robots gives the difference between real and simulated. Obje
 The world is in `configs/worlds/`: `desk.yaml` for the simulator (`--world FILE.yaml` for another), `room.yaml` and `desk-room.yaml` (and `…-seams.yaml`) for the real role and its copy. They are put together from `configs/worlds/parts/` (floor, walls, seams, desk, robots). Change the file, save it and start again: that is what appears. Edit it by hand, or with the editor, where things are dragged (built with `srf-simulator`). The fake hand (`--hand`) knows the desk and puts the robots in front of it itself: if the desk moves, change `simulator/operator.cpp` too.
 
 ```bash
-srf_simulator_editor configs/worlds/desk.yaml --package srf_recycling_ws_description=../recycling-ws/engine/description/srf_recycling_ws_description
+srf_simulator_editor configs/worlds/desk.yaml --package physical_ai_description=engine/description/physical_ai_description
 ```
 
 ## Real ↔ copy
@@ -191,12 +191,15 @@ When switching on for the first time: lift the wheels off the ground, clear the 
 ## Folders
 
 ```
-engine/       engine (the set of nodes) · main (real robot) · (the leader_follower node is in srf-teleop, the torque nodes in opencr-srf)
-simulator/    simulation (world + two robots) · robot (the one held by hand) · operator (the fake hand) · trial · replay · world
+configs/      app.yaml · robots/ (the body, how it moves) · worlds/ · gripper masks
+engine/       engine (the set of nodes) · description/ (URDF, SRDF, meshes) · (the leader_follower node is in srf-teleop, the torque nodes in opencr-srf)
+real/         main: the program on the robot
+simulator/    simulation (world + two robots) · robots/ (the one held by hand) · operator (the fake hand) · trial · replay · world/
 tools/        trial (table of numbers) · replay (replaying a recording) · set (switching services on and off)
 twin/         what is run: truth (plays the real one) · twin (the copy) · calibrate (matching physical values) · score (scoring) · map_world (scanned room, an experiment). The engine is srf-twin
 tests/        leader link · physics simulation (the safety rules of following are in srf-teleop, the matching computation in the tests/ of srf-twin)
 viz/web/      web viz with only existing plugins attached
+firmware/     the OpenCR board's program
 artifacts/    settings per App
 ```
 

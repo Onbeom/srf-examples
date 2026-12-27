@@ -40,7 +40,7 @@ SRF_RECYCLING_WS_VIZ_HOST=192.0.2.203 ./run-viz-web.sh
 | 파일 | 하는 일 |
 |---|---|
 | `viz/web/main.cpp` | 플러그인 등록 · 이어 줄 토픽 · RPC (아래) |
-| `viz/web/CMakeLists.txt` | `-DSRF_VIZ_WEB_PROJECT_DIR=<이 폴더>` 로 srf 빌드에 끼운다 (`build.sh` 의 `build_viz_web`) |
+| `viz/web/CMakeLists.txt` | 앱의 `CMakeLists.txt` 가 더한다 (`./build.sh viz-web`) |
 | `viz/web/www/plugins/*.js` | 프로젝트 플러그인. srf 바탕의 `www` 보다 먼저 찾는다 |
 
 ## 화면 — 가운데 탭 (view)

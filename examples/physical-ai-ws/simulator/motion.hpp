@@ -3,7 +3,7 @@
 #include <string>
 #include <utility>
 
-#include "robot/hand_guided_turtlebot.hpp"
+#include "robots/hand_guided_turtlebot.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_twin/track.hpp"

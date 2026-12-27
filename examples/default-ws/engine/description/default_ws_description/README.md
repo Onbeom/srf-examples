@@ -1,3 +1,5 @@
+English · [한국어](README_KO.md)
+
 # default_ws_description
 
 The body model of the default-ws robot: ROBOTIS TurtleBot3 Waffle Pi + OpenMANIPULATOR-X with a RealSense D435 at the front of the chassis. The engine, the simulator, the tests and the viz read this one URDF.
@@ -9,7 +11,8 @@ A **deliberate copy** of the robots srf-simulator provides (`libs/srf-simulator/
 
 | Here | Copied from (`libs/srf-simulator/data/robots/`) |
 |---|---|
-| `urdf/turtlebot3_manipulation.urdf` | started from ROBOTIS turtlebot3_manipulation (was `engine/description/urdf/turtlebot3_real.urdf` and the same file again under `simulator/robot/urdf/`) |
+| `urdf/turtlebot3_manipulation.urdf` | started from ROBOTIS turtlebot3_manipulation (was `engine/description/urdf/turtlebot3_real.urdf` and the same file again under `simulator/robots/urdf/`) |
+| `srdf/turtlebot3_manipulation.srdf` (link pairs that never count as a collision) | `robotis/turtlebot3_manipulation_description/srdf/`, unchanged |
 | `meshes/turtlebot3_waffle_pi/` (chassis, two tires) | `robotis/turtlebot3_description/meshes/{bases,wheels}/`, unchanged |
 | `meshes/open_manipulator_x/` (link1–5, two gripper palms) | `robotis/open_manipulator_x_description/meshes/`, unchanged |
 

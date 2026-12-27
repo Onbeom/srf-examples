@@ -1,5 +1,5 @@
 #pragma once
-// 이 로봇에 대해 srf-twin 에 넘기는 것: 관절 이름 · 라이다 자리 · 손끝. 물리값의 표는 simulator/robot/robot_physics.hpp
+// 이 로봇에 대해 srf-twin 에 넘기는 것: 관절 이름 · 라이다 자리 · 손끝. 물리값의 표는 simulator/robots/robot_physics.hpp
 #include <filesystem>
 #include <string>
 #include <vector>

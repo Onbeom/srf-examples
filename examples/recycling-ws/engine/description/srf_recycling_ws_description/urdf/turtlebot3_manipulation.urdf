@@ -7,7 +7,7 @@
        - joint1 ~ 3 at +-pi (the real driving pose joint2 -118.6 deg and stow joint3 87.5 deg are outside the ROBOTIS limits), joint4 -1.79 ~ 2.04
        - lidar: base_scan is this robot's box-shaped LDS (0.040 x 0.055 x 0.034 m, 42 g), not the stock LDS-01 cylinder
        - ros2_control blocks (Isaac / real hardware interfaces)
-     Stock parts (wheels, LDS, arm links, gripper) keep package://turtlebot3_description and package://open_manipulator_x_description: found in srf-simulator. -->
+     Stock parts (wheels, arm links, gripper) are copies in this package too (README.md). -->
 <robot name="turtlebot3_manipulation">
   <joint name="pi_mount_joint" type="fixed">
     <parent link="base_link"/>
@@ -247,7 +247,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="1.57 0 0"/>
       <geometry>
-        <mesh filename="package://turtlebot3_description/meshes/wheels/left_tire.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/turtlebot3_waffle_pi/left_tire.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="dark"/>
     </visual>
@@ -279,7 +279,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="1.57 0 0"/>
       <geometry>
-        <mesh filename="package://turtlebot3_description/meshes/wheels/right_tire.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/turtlebot3_waffle_pi/right_tire.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="dark"/>
     </visual>
@@ -390,7 +390,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link1.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link1.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="grey"/>
     </visual>
@@ -418,14 +418,14 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0.019"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link2.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link2.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="grey"/>
     </visual>
     <collision>
       <origin rpy="0 0 0" xyz="0 0 0.019"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link2.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link2.stl" scale="0.001 0.001 0.001"/>
       </geometry>
     </collision>
     <inertial>
@@ -446,14 +446,14 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link3.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link3.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="grey"/>
     </visual>
     <collision>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link3.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link3.stl" scale="0.001 0.001 0.001"/>
       </geometry>
     </collision>
     <inertial>
@@ -474,14 +474,14 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link4.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link4.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="grey"/>
     </visual>
     <collision>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/link4.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/link4.stl" scale="0.001 0.001 0.001"/>
       </geometry>
     </collision>
     <inertial>
@@ -530,14 +530,14 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/gripper_left_palm.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/gripper_left_palm.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="grey"/>
     </visual>
     <collision>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/gripper_left_palm.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/gripper_left_palm.stl" scale="0.001 0.001 0.001"/>
       </geometry>
     </collision>
     <inertial>
@@ -564,14 +564,14 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/gripper_right_palm.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/gripper_right_palm.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="grey"/>
     </visual>
     <collision>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://open_manipulator_x_description/meshes/gripper_right_palm.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://srf_recycling_ws_description/meshes/open_manipulator_x/gripper_right_palm.stl" scale="0.001 0.001 0.001"/>
       </geometry>
     </collision>
     <inertial>

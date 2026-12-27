@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "ml/model_catalog.hpp"
-#include "ml/onnx_policy.hpp"
+#include "policy/model_catalog.hpp"
+#include "policy/onnx_policy.hpp"
 
 #include "test_framework.hpp"
 
@@ -65,6 +65,7 @@ SRF_TEST(onnx_policy_reports_runtime_and_provider) {
         std::find(providers.begin(), providers.end(), policy.provider()) != providers.end());
 
   const std::string model = std::string(SRF_DEFAULT_WS_MODELS_DIR) + "/rl_nav_controller/rl_maze/policy.onnx";
+  if (!std::filesystem::exists(model)) return;  // 모델 파일은 저장소에 없다 (docs/onnxruntime.md)
   policy.load(model);
   CHECK(policy.loaded());
   CHECK_EQ(52, policy.inputs());

@@ -1,0 +1,14 @@
+# 드론을 움직이는 법
+# 이 시험의 복사본: 여기서 고친다. URDF · 메시는 srf-simulator 가 주는 로봇 그대로 (라이브러리의 로봇을 시험한다)
+body: {radius: 0.16, height: 0.06}       # 프로펠러 끝까지
+fly:
+  altitude: 0.3                          # m
+  max_altitude: 10.0
+  climb_speed: 0.5                       # m/s
+  response_time: 0.3                     # s, 속도가 명령을 따라가는 시간 상수
+  odom_period: 0.02
+noise:                                   # 로봇을 noisy 로 만들었을 때만: 제 자리 추정이 조금씩 흘러간다
+  speed_spread: 0.02
+  speed_scale: 0.01
+  gyro_spread: 0.005
+  gyro_bias: 0.002

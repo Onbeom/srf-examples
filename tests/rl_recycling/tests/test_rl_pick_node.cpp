@@ -5,7 +5,7 @@
 #include <string>
 #include <thread>
 
-#include "nodes/rl_pick_node.hpp"
+#include "nodes/rl_pick/rl_pick_node.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs/rcl_interfaces.hpp"
 #include "srf_engine/parameter_rpc.hpp"

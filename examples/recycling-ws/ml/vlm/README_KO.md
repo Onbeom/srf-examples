@@ -17,7 +17,7 @@
 | `train-cuda.sh` | 다른 (CUDA) PC 로 옮긴 데이터로 학습만 한다 ([CUDA.md](CUDA_KO.md)) |
 | `test_vqa.py` | `vqa.py` 의 시험 |
 | `smol.py` · `report.py` | `ml/common/` 의 것을 불러오는 얇은 파일 |
-| `stop.sh` | 학습과 데이터 만들기를 끈다 (`ml/stop-vlm.sh`) |
+| `stop-real.sh` | 학습과 데이터 만들기를 끈다 (`ml/stop-vlm.sh`) |
 
 ```bash
 ./ml/setting-venv.sh                       # ml/.venv

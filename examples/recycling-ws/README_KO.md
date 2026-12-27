@@ -4,13 +4,13 @@
 
 **미로를 치우는 로봇.** 팔 달린 TurtleBot3가 바닥의 캔, 페트병, 종이팩을 찾아 통 셋에 나누어 넣는다. [소개 페이지](https://dooboostore-robotics.github.io/package/srf-examples).
 
-![위에서 본 시뮬레이션 미로: 로봇, 캔, 페트병, 종이팩, 길을 막는 상자, 하얀 수거함 셋](documents/images/overview.png)
+![위에서 본 시뮬레이션 미로: 로봇, 캔, 페트병, 종이팩, 길을 막는 상자, 하얀 수거함 셋](docs/images/overview.png)
 
 *시뮬레이터 속의 미로. 오른쪽의 하얀 상자 셋이 수거함이다.*
 
 | 찾고, 집고, 나눈다 | 프로그램은 하나 | 여기서 시작한다 |
 |---|---|---|
-| 손목의 카메라로 바닥의 물건을 찾고, 팔로 집어 저마다의 통에 넣는다. | 같은 엔진이 로봇에서도 시뮬레이터에서도 돈다. | [빨리 시작하기](#빨리-시작하기)로 시뮬레이터와 웹 화면을 연다. 물건을 찾으려면 [준비](documents/setup_KO.md)의 모델도 있어야 한다. |
+| 손목의 카메라로 바닥의 물건을 찾고, 팔로 집어 저마다의 통에 넣는다. | 같은 엔진이 로봇에서도 시뮬레이터에서도 돈다. | [빨리 시작하기](#빨리-시작하기)로 시뮬레이터와 웹 화면을 연다. 물건을 찾으려면 [준비](docs/setup_KO.md)의 모델도 있어야 한다. |
 
 ## 무엇이 들어 있나
 
@@ -19,8 +19,8 @@ SRF 위에 만든 프로젝트 3 의 미션 작업 폴더다. 로봇이 **막힌
 
 - 로봇: ROBOTIS TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) + **손목 RealSense D435** — [`engine/description/srf_recycling_ws_description`](engine/description/srf_recycling_ws_description/README_KO.md)
   (차체 앞을 보는 파이카메라는 URDF 에 자리만 있다. 엔진과 시뮬레이터에는 아직 드라이버도 토픽도 없다)
-- 새 컴퓨터 준비 (빌드 · venv · 모델 · AI 서버 · pak 에 배포): [documents/setup.md](documents/setup_KO.md)
-- 문서 차례: [documents/README.md](documents/README_KO.md) — 미션 흐름 [mission.md](documents/mission_KO.md) · 구조 [architecture.md](documents/architecture_KO.md) · 엔진 [engine.md](documents/engine_KO.md) · 과제 요약 [brief.md](documents/brief_KO.md)
+- 새 컴퓨터 준비 (빌드 · venv · 모델 · AI 서버 · pak 에 배포): [docs/setup.md](docs/setup_KO.md)
+- 문서 차례: [docs/README.md](docs/README_KO.md) — 미션 흐름 [mission.md](docs/mission_KO.md) · 구조 [architecture.md](docs/architecture_KO.md) · 엔진 [engine.md](docs/engine_KO.md) · 과제 요약 [brief.md](docs/brief_KO.md)
 
 ## 한눈에 — 무엇이 어디서 도나
 
@@ -42,12 +42,12 @@ SRF 위에 만든 프로젝트 3 의 미션 작업 폴더다. 로봇이 **막힌
 새 컴퓨터라면 시스템 패키지를 깔고 submodule 까지 clone 하는 것이 먼저다: [srf-examples › 시작하기](../../README_KO.md#시작하기) (macOS 와 Ubuntu, 한 걸음씩). 그다음 이 폴더에서:
 
 ```bash
-./build.sh                       # mac: build-mac/, Linux: build/  (고를 수 있는 것: all robot simulator tests viz-web data-maker tools)
+./build.sh                       # mac: build-mac/, Linux: build/  (고를 수 있는 것: all real data-engine simulator tests viz-web data-maker tools)
 ./run-tests.sh                   # srf 와 이 폴더의 단위 시험
 ./run-simulator-vizweb.sh        # 시뮬레이터 + 웹 Viz → http://localhost:8080/ (Ctrl-C 로 둘 다 끈다)
 ```
 
-검출 서버와 물체 검출기까지 ([documents/setup.md](documents/setup_KO.md) 의 파이썬 환경과 모델이 있어야 한다):
+검출 서버와 물체 검출기까지 ([docs/setup.md](docs/setup_KO.md) 의 파이썬 환경과 모델이 있어야 한다):
 
 ```bash
 ./run-simulator-vizweb-ai.sh     # 검출 서버 (:8768) + 시뮬레이터 + 웹 Viz → http://localhost:8080/  → '분리수거' 패널에서 "분리수거해"
@@ -57,7 +57,7 @@ SRF 위에 만든 프로젝트 3 의 미션 작업 폴더다. 로봇이 **막힌
 
 ## 미션 — 지금 코드가 하는 일
 
-자세한 흐름, 다시 시도, 판정은 [documents/mission.md](documents/mission_KO.md), 단계별 구조는 [documents/software-architecture/](documents/software-architecture/README_KO.md) 에 있다.
+자세한 흐름, 다시 시도, 판정은 [docs/mission.md](docs/mission_KO.md), 단계별 구조는 [docs/software-architecture/](docs/software-architecture/README_KO.md) 에 있다.
 
 1. "분리수거해" 라는 명령을 받으면 캔 · 페트 · 종이 셋을 모두 찾는다. 명령은 낱말 규칙으로 알아듣는다 (LLM 없음).
 2. 제자리에서 한 바퀴 돌며 둘러보고, 찾는 종류의 물체 마커 가운데 가장 가까운 것으로 간다. 남은 것이 없으면 `search_11` → `search_12` → `search_13` 으로 옮긴다.
@@ -91,7 +91,7 @@ srf_simulator_editor configs/worlds/recycling-facility.yaml --package srf_recycl
 | 물품 | 코카콜라 250 ml 캔 · Monster Ball 소다 220 ml 페트 (라벨 없음, 음료가 조금 남음) · 초코 / 말차 에몽 190 ml 종이팩. 저마다 25 % 는 찌그러졌고 절반은 누웠다 (`--lying-ratio`), 말랑한 몸 (MuJoCo flex) |
 | 장애물 | 종이 상자 20.5 × 7 × 20.5 cm, 150 g — 밀리고 넘어진다. `--obstacles N` (기본: seed 에 따라 1–3 개) |
 
-![수거함](documents/images/bins.png)
+![수거함](docs/images/bins.png)
 
 장면 (`--scene`, `--target`, `--items`, `--seed` — seed 가 같으면 배치도 같다):
 
@@ -104,7 +104,7 @@ srf_simulator_editor configs/worlds/recycling-facility.yaml --package srf_recycl
 
 | normal | multi | ambiguous | absent |
 |---|---|---|---|
-| ![](documents/images/camera_normal.png) | ![](documents/images/camera_multi.png) | ![](documents/images/camera_ambiguous.png) | ![](documents/images/camera_absent.png) |
+| ![](docs/images/camera_normal.png) | ![](docs/images/camera_multi.png) | ![](docs/images/camera_ambiguous.png) | ![](docs/images/camera_absent.png) |
 
 (위: `--target can`, 출발 자리의 손목 카메라)
 
@@ -139,7 +139,7 @@ srf_simulator_editor configs/worlds/recycling-facility.yaml --package srf_recycl
 
 ## AI 서버
 
-로봇 (Pi) 은 모델을 돌리지 않고 PC 의 서버를 HTTP 로 부른다. 자세히: [ml/README.md](ml/README_KO.md); 주소: [documents/network.md](documents/network_KO.md)
+로봇 (Pi) 은 모델을 돌리지 않고 PC 의 서버를 HTTP 로 부른다. 자세히: [ml/README.md](ml/README_KO.md); 주소: [docs/network.md](docs/network_KO.md)
 
 | 서버 | 포트 | 부르는 쪽 | 켜기 / 끄기 |
 |---|---|---|---|
@@ -158,12 +158,12 @@ srf_simulator_editor configs/worlds/recycling-facility.yaml --package srf_recycl
 ./tools/cross/ship-pak.sh        # PC 에서 arm64 로 크로스 빌드 → pak 에 배포 (build-pi.sh + deploy-pi.sh)
 # pak 에서
 ~/srf-robot/examples/recycling-ws/run.sh     # srf_recycling_ws_real, 마지막 지도와 자리에서 시작한다
-./stop.sh
+./stop-real.sh
 ./run-viz-web.sh                 # PC 에서, 웹 Viz 를 pak.local:9000 에 붙인다
 ./run-object-detector.sh --server 127.0.0.1:9100     # PC 에서, 웹 Viz 를 거쳐
 ```
 
-옵션, 노드, 토픽: [documents/engine.md](documents/engine_KO.md). 데이터 모으기: [data-maker/README.md](data-maker/README_KO.md) (진짜 로봇 사진 · 라벨러 http://127.0.0.1:7860/).
+옵션, 노드, 토픽: [docs/engine.md](docs/engine_KO.md). 데이터 모으기: [data-maker/README.md](data-maker/README_KO.md) (진짜 로봇 사진 · 라벨러 http://127.0.0.1:7860/).
 
 ## 켜고 끄는 스크립트 (이 폴더 바로 아래)
 
@@ -175,4 +175,4 @@ srf_simulator_editor configs/worlds/recycling-facility.yaml --package srf_recycl
 | 물체 검출기 (PC) | `./run-object-detector.sh` | 창을 닫거나 Ctrl-C |
 | 웹 Viz (진짜 로봇에 붙기) | `./run-viz-web.sh` | `./stop-viz-web.sh` |
 | AI 서버 | 위 표 | `./stop-ai-servers.sh` |
-| 진짜 로봇 (pak) | `run.sh` | `./stop.sh` |
+| 진짜 로봇 (pak) | `run.sh` | `./stop-real.sh` |

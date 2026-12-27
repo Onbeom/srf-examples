@@ -25,12 +25,12 @@ find_path(RL_RECYCLING_ORT_INCLUDE onnxruntime_cxx_api.h HINTS "${RL_RECYCLING_O
 find_library(RL_RECYCLING_ORT_LIBRARY onnxruntime HINTS "${RL_RECYCLING_ONNXRUNTIME_ROOT}" PATH_SUFFIXES lib)
 
 add_library(rl_recycling_nodes STATIC
-  policy/policy_folder.cpp
-  policy/nav_observation.cpp
-  controllers/rl_nav_controller.cpp
-  nodes/rl_pick_node.cpp
-  policy/onnx_policy.cpp)
-target_include_directories(rl_recycling_nodes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+  engine/policy/policy_folder.cpp
+  engine/policy/nav_observation.cpp
+  engine/controllers/rl_nav_controller.cpp
+  engine/nodes/rl_pick/rl_pick_node.cpp
+  engine/policy/onnx_policy.cpp)
+target_include_directories(rl_recycling_nodes PUBLIC engine)
 target_link_libraries(rl_recycling_nodes PUBLIC srf_engine::srf_engine srf_nav::srf_nav srf_manipulation::srf_manipulation srf_simulator::robots)
 target_compile_options(rl_recycling_nodes PRIVATE -Wall -Wextra -Wpedantic)
 if(RL_RECYCLING_ORT_INCLUDE AND RL_RECYCLING_ORT_LIBRARY)
@@ -84,7 +84,7 @@ target_compile_definitions(rl_recycling_engine PUBLIC
   RL_RECYCLING_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/rl_recycling/configs")
 target_compile_options(rl_recycling_engine PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(rl_recycling main.cpp)
+add_executable(rl_recycling simulator/main.cpp)
 target_link_libraries(rl_recycling PRIVATE rl_recycling_nodes rl_recycling_world rl_recycling_engine opencr_srf::sim lds03_srf::sim realsense_srf::sim)
 target_compile_definitions(rl_recycling PRIVATE
   RL_RECYCLING_PARAMS="${CMAKE_CURRENT_SOURCE_DIR}/configs/rl_recycling.yaml"
@@ -114,7 +114,7 @@ target_compile_definitions(rl_recycling_object_detector PRIVATE
 target_compile_options(rl_recycling_object_detector PRIVATE -Wall -Wextra -Wpedantic)
 
 # 재는 도구 (ctest 가 아니다): 떠 있는 앱 (원래 recycling-ws 시뮬레이터 · rl_recycling 둘 다) 에 붙어 같은 물건 자리로 집기를 시킨다
-add_executable(rl_recycling_trial trial.cpp)
+add_executable(rl_recycling_trial tools/trial.cpp)
 target_include_directories(rl_recycling_trial PRIVATE engine)
 target_link_libraries(rl_recycling_trial PRIVATE srf_engine::srf_engine srf_map::srf_map srf_tf::srf_tf srf_nav::srf_nav srf_manipulation::srf_manipulation)
 target_compile_options(rl_recycling_trial PRIVATE -Wall -Wextra -Wpedantic)
@@ -132,3 +132,4 @@ target_compile_definitions(rl_recycling_tests PRIVATE
   RL_RECYCLING_SRDF="${_description}/srdf/turtlebot3_manipulation.srdf")
 
 add_subdirectory(viz/web)  # 웹 화면 (run-viz-web.sh)
+srf_engine_translations(rl_recycling_viz_web)  # artifacts/lang

@@ -1,10 +1,10 @@
-# simulator ws: libs/srf-simulator 를 바꿀 때 보는 시험 — 시나리오 (scenarios.hpp: 월드 + 로봇 + 명령 + 판정) 를 창 없이 (ctest) 도, 창으로 실시간으로도 돌린다
+# simulator ws: libs/srf-simulator 를 바꿀 때 보는 시험 — 시나리오 (simulator/scenarios.hpp: 월드 + 로봇 + 명령 + 판정) 를 창 없이 (ctest) 도, 창으로 실시간으로도 돌린다
 set(_libs ${PROJECT_SOURCE_DIR}/../libs)
 
-# 시나리오가 쓰는 로봇 (robot/<이름>/ — 클래스마다 폴더 하나). 사무실 물건은 srf-simulator 기본 제공 (srf_simulator::assets)
-file(GLOB _scenario_sources CONFIGURE_DEPENDS robot/*/*.cpp)
+# 시나리오가 쓰는 로봇 (simulator/robots/<이름>/ — 클래스마다 폴더 하나). 사무실 물건은 srf-simulator 기본 제공 (srf_simulator::assets)
+file(GLOB _scenario_sources CONFIGURE_DEPENDS simulator/robots/*/*.cpp)
 add_library(simulator_scenario_assets STATIC ${_scenario_sources})
-target_include_directories(simulator_scenario_assets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(simulator_scenario_assets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
 target_link_libraries(simulator_scenario_assets PUBLIC srf_simulator::assets)
 # 로봇 설명 (URDF) 폴더: 생성기가 쓰고, 창 앱 (robot_state_publisher) 과 시험이 읽는다
 target_compile_definitions(simulator_scenario_assets PUBLIC SRF_SCENARIO_URDF_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/urdf"
@@ -15,7 +15,7 @@ add_executable(generate_mobile_manipulator_urdf tools/generate_mobile_manipulato
 target_link_libraries(generate_mobile_manipulator_urdf PRIVATE simulator_scenario_assets)
 
 # 1) ctest: 시나리오를 창 없이 빠르게
-srf_examples_test(simulator_scenarios simulator.cpp)
+srf_examples_test(simulator_scenarios tests/simulator.cpp)
 target_link_libraries(simulator_scenarios PRIVATE simulator_scenario_assets)
 
 # 2) 창: simulator_scenario <이름> — srf-simulator 의 SceneWindow + realsense-srf 시뮬 카메라 (Qt 가 없으면 건너뛴다)
@@ -30,7 +30,7 @@ if(TARGET srf_simulator::scene)
     endif()
   endif()
   add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)
-  add_executable(simulator_scenario main.cpp panels/teleop_panel.cpp)
+  add_executable(simulator_scenario simulator/main.cpp simulator/panels/teleop_panel.cpp)
   target_link_libraries(simulator_scenario PRIVATE simulator_scenario_assets srf_simulator::scene realsense_srf::sim realsense_srf::sim_qt srf_tf::srf_tf Qt6::Widgets)
   target_compile_options(simulator_scenario PRIVATE -Wall -Wextra -Wpedantic)
 endif()

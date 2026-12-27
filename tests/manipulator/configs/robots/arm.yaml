@@ -1,0 +1,6 @@
+# 팔의 몸 (real · simulator · 월드의 objects 가 읽는다)
+urdf: package://manipulator_description/urdf/manipulator.urdf
+objects:   # 켤 때의 자세 (rad): home
+  link3: {joint: {position: -1.0}}
+  link4: {joint: {position: 0.7}}
+  link5: {joint: {position: 0.3}}

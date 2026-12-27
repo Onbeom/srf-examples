@@ -1,4 +1,4 @@
-// default-ws 터미널 Viz: srf-viz TUI 기본 기능 + 라이브러리 기능 (드라이버 · srf-nav · srf-tf · srf-localization · srf-map · srf-system-agent).
+// default-ws 터미널 Viz: srf-viz TUI 기본 기능 + 라이브러리 기능 (드라이버 · srf-nav · srf-tf · srf-localization · srf-map · srf-manipulation · srf-system-agent).
 //   srf-viz 의 src/tui/launch/main.cpp 와 같고 registry 에 더하는 것만 다르다.
 #include <cstdio>
 #include <memory>
@@ -13,6 +13,7 @@
 #include "tui/map_surface_plugin.hpp"
 #include "tui/maps_plugin.hpp"
 #include "tui/markers_plugin.hpp"
+#include "tui/moveit_plugin.hpp"
 #include "tui/navigation_plugin.hpp"
 #include "tui/odometry_plugin.hpp"
 #include "tui/opencr_plugin.hpp"
@@ -43,6 +44,7 @@ int main(int argc, char** argv) {
   registry.add("map_surface", [] { return std::make_unique<srf_map::viz::MapSurfaceTuiPlugin>(); });
   registry.add("markers", [] { return std::make_unique<srf_map::viz::MarkersTuiPlugin>(); });
   registry.add("resources", [] { return std::make_unique<srf_system_agent::viz::ResourcesTuiPlugin>(); });
+  registry.add("moveit", [] { return std::make_unique<srf_manipulation::viz::MoveitTuiPlugin>(); });
   registry.add("opencr", [] { return std::make_unique<opencr_srf::viz::OpenCrTuiPlugin>(); });
   registry.add("lds03", [] { return std::make_unique<lds03_srf::viz::Lds03TuiPlugin>(); });
   registry.add("realsense", [] { return std::make_unique<realsense_srf::viz::RealSenseTuiPlugin>(); });

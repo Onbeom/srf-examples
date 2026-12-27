@@ -2,6 +2,7 @@
 
 #include <QWidget>
 
+#include "robots/waffle_pi_arm.hpp"
 #include "srf_simulator/scene/sim_ui_plugin.hpp"
 
 #include <array>
@@ -13,8 +14,6 @@ class QTimer;
 
 namespace srf_default_ws::sim {
 
-class WafflePiArm;
-
 // 시뮬레이터 진실 뷰 옆에 붙는 OpenMANIPULATOR 수동 조작 패널.
 class ArmPanel final : public QWidget {
  public:
@@ -23,7 +22,7 @@ class ArmPanel final : public QWidget {
  private:
   void apply_sliders();
   void refresh();
-  void set_target(const std::array<double, 5>& target);
+  void set_target(const WafflePiArm::Joints& target);
 
   WafflePiArm& robot_;
   std::array<QSlider*, 5> sliders_{};

@@ -13,7 +13,7 @@ namespace rl_recycling {
 
 constexpr double kArmYawX = 0.08;  // joint1 축이 base_link 뒤 0.08 m
 
-// 손끝 (base_link) 을 그 pitch (rad, 아래로 +) 로 둘 수 있나 — OpenMANIPULATOR-X 기하 (v1 arm_reaches, simulator/robot/arm_ik.hpp 와 같다)
+// 손끝 (base_link) 을 그 pitch (rad, 아래로 +) 로 둘 수 있나 — OpenMANIPULATOR-X 기하 (v1 arm_reaches, simulator/robots/arm_ik.hpp 와 같다)
 inline bool arm_reaches(const srf_engine::msgs::Point& tcp, double pitch, double footprint_z) {
   constexpr double kPi = 3.14159265358979323846;
   const double X = std::hypot(tcp.y, tcp.x + 0.080), Z = tcp.z - footprint_z - 0.1775;

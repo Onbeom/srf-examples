@@ -2,7 +2,7 @@
 set(_libs ${PROJECT_SOURCE_DIR}/../libs)
 
 # 1) ctest: 재구성 노드 + cartographer 를 한 Context 에 띄우고 만든 스캔 · 클라우드를 흘린다
-srf_examples_test(points_map_surface points_map_surface.cpp)
+srf_examples_test(points_map_surface tests/points_map_surface.cpp)
 target_link_libraries(points_map_surface PRIVATE srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_cartographer::srf_cartographer)
 
 # 2) 로봇 스택 (engine/): 하드웨어 장치 (OpenCR · LDS · RealSense — 실기든 시뮬레이터의 대역이든) 를 받아 드라이버 노드와 로봇 스택을 띄운다
@@ -52,7 +52,7 @@ target_link_libraries(points_map_surface_viz_web PRIVATE srf_viz::web srf_teleop
 target_compile_definitions(points_map_surface_viz_web PRIVATE POINTS_MAP_SURFACE_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/viz/web/www")
 target_compile_options(points_map_surface_viz_web PRIVATE -Wall -Wextra -Wpedantic)
 
-# 5) 시뮬레이터에 붙어 몰고 · 보고 · 저장하는 확인 (ctest 가 아니다 — ./sim.sh 가 시뮬레이터를 띄우고 이걸 돌린다)
-add_executable(points_map_surface_sim_check sim_check.cpp)
+# 5) 시뮬레이터에 붙어 몰고 · 보고 · 저장하는 확인 (ctest 가 아니다 — ./tests/sim.sh 가 시뮬레이터를 띄우고 이걸 돌린다)
+add_executable(points_map_surface_sim_check tests/sim_check.cpp)
 target_link_libraries(points_map_surface_sim_check PRIVATE srf_map::srf_map srf_nav::srf_nav)  # 8) 주행: navigate_to_pose 액션
 target_compile_options(points_map_surface_sim_check PRIVATE -Wall -Wextra -Wpedantic)

@@ -1,4 +1,0 @@
-build/
-
-# secret keys (srf key new secrets/robot.key)
-secrets/

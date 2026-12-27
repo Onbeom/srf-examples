@@ -11,4 +11,5 @@ here="$(cd "$(dirname "$0")" && pwd)"
 export SRF_VIZ_SERVER="${SRF_VIZ_SERVER-127.0.0.1:9100}"
 robots=(${ROBOTS:+--robots "$ROBOTS"})  # 없으면 월드 파일의 로봇
 echo "[run-simulators] ${ROBOTS:-월드 파일의 로봇} → :${PORT0:-9000}~ (viz 서버 ${SRF_VIZ_SERVER:-없음})"
+[[ " $* " == *" --config "* ]] || set -- --config "$here/configs/app.yaml" "$@"
 exec "$here/build/multi_control_simulator" --security off ${robots[@]+"${robots[@]}"} --port "${PORT0:-9000}" --artifacts "$here/artifacts" "$@"

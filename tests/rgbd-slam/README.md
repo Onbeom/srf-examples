@@ -31,10 +31,10 @@ Same layout as points-map-surface (engine · simulator · viz/web · scripts). T
 ```
 ./run-simulator.sh               # a person keeps walking through office (30 x 18 m) (window). --walk once | off, --no-visual, --speed-walk 0.6, --speed 2, --seed 42
 ./run-simulator-vizweb.sh        # + web Viz → http://localhost:8080/ (to see it on a phone too, put BIND=0.0.0.0 in front → the address and the 6-digit PIN shown in the terminal)
-./sim.sh                         # no window; walk_check measures the SLAM position error every second (120 s by default. Once around office takes about 313 s: SECONDS_TO_WALK=320)
-./record.sh                      # recordings for the replay bench (world × body, raw inputs only, no SLAM) → artifacts/bench/recordings/*.mcap
-./bench.sh configs/variants/*.yaml   # replays recordings × cartographer variants deterministically into a table · CSV (artifacts/bench/results/<time>/)
-ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.yaml" ./bench.sh configs/variants/baseline.yaml   # ICP odom variants too
+./tests/sim.sh                         # no window; walk_check measures the SLAM position error every second (120 s by default. Once around office takes about 313 s: SECONDS_TO_WALK=320)
+./tools/record.sh                      # recordings for the replay bench (world × body, raw inputs only, no SLAM) → artifacts/bench/recordings/*.mcap
+./tools/bench.sh configs/variants/*.yaml   # replays recordings × cartographer variants deterministically into a table · CSV (artifacts/bench/results/<time>/)
+ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.yaml" ./tools/bench.sh configs/variants/baseline.yaml   # ICP odom variants too
 ```
 
 ## Real device (RealSense in the hand)
@@ -105,12 +105,12 @@ If the new pinned build fails in steps 0–1, do not fix it: switch once to `PIN
 ```
 ./run-simulator-vizweb.sh --world classroom --odometry rgb-imu --phone iphone --config configs/app.yaml   # colour images + phone IMU: metres
 ./run-simulator-vizweb.sh --world classroom --odometry rgb --config configs/app.yaml                      # colour images only: scale unknown (metres with camera_height of configs/visual_odometry.yaml set to 1.3)
-HEIGHT=1.3 IMU_XYZ=0,0,0.08 CALIBRATE=true ./visual-real.sh artifacts/real/F.mcap     # a real recording: runs with the depth hidden and compares with the depth ICP
+HEIGHT=1.3 IMU_XYZ=0,0,0.08 CALIBRATE=true ./tools/visual-real.sh artifacts/real/F.mcap     # a real recording: runs with the depth hidden and compares with the depth ICP
 ```
 - No depth means no 2D · 3D map (cartographer · reconstruction): only `odom` and a map of feature points (in the place of `map_surface`, drawn by the 3D map of web and Qt). When the scale is unknown or tracking is lost, `visual odometry` in the diagnostics says so.
 - Algorithm · parameters · measured values · limits: visual_odometry in the README of srf-localization. The simulated phone is 10 ms late, and the iPhone app is assumed to send acceleration without gravity (code — `simulator/main.cpp`).
-- `rgbd_slam_visual_replay`: one recording with `--odometry rgb | rgb-imu | icp`. Lens values come from `camera/color/camera_info` of the recording, or else the factory calibration in `rgbd_slam/engine_options`. The phone's angle and time come from `tf_static`, or else `handheld/phone_align`. Scoring: `visual_score.py`.
-- **5 ms in the phone's time or 1° in its angle decide the result** (0.05 → 0.3 – 0.5 m). `visual_calibrate.py` (`CALIBRATE=true`) refines them without a true value: the values where images and IMU disagree least. In the simulator, starting 2° · -1° · 1.5° · 4 ms off, it came back to within 0.4° · 0.4 ms (value written on 2026-12-23). Numbers of the recording it was refined on are flattering, so check the values found (`IMU_RPY` · `IMU_LATE`) on another recording.
+- `rgbd_slam_visual_replay`: one recording with `--odometry rgb | rgb-imu | icp`. Lens values come from `camera/color/camera_info` of the recording, or else the factory calibration in `rgbd_slam/engine_options`. The phone's angle and time come from `tf_static`, or else `handheld/phone_align`. Scoring: `tools/visual_score.py`.
+- **5 ms in the phone's time or 1° in its angle decide the result** (0.05 → 0.3 – 0.5 m). `tools/visual_calibrate.py` (`CALIBRATE=true`) refines them without a true value: the values where images and IMU disagree least. In the simulator, starting 2° · -1° · 1.5° · 4 ms off, it came back to within 0.4° · 0.4 ms (value written on 2026-12-23). Numbers of the recording it was refined on are flattering, so check the values found (`IMU_RPY` · `IMU_LATE`) on another recording.
 - A real recording has no true value: the numbers of `visual-real.sh` are not errors but the difference from the depth ICP.
 
 ## Replay bench (deterministic comparison)
@@ -152,8 +152,8 @@ In the live simulator the error varies a lot with load and timing, even with the
   The search window of cartographer depends on the body: hand-held camera 0.1 m · 6°, turtlebot 0.2 m · 20°, 3D lidar 0.5 m · 29°. The real device does not match every frame to the map and corrects only at loops (`configs/cartographer_real.yaml`).
 - simulator/: worlds · rendering · truth view (srf-simulator) and the simulated RealSense (realsense-srf/sim) belong to the libraries. Here are robots/ (bodies) · walker.hpp (a person following waypoints) · routes.hpp (the path of each world) · main.cpp (puts it together).
 - real/: the app for the real device (real_app.cpp) · measuring the floor (floor_pose.hpp) · a fake camera (for tests).
-- walk_check.cpp: compares the truth (sim/truth) with map → base_footprint. merge_check.cpp: whether the merged clouds of two cameras fit each other.
-- rgbd_slam.cpp · phone_align_test.cpp: ctest `rgbd_slam` — the walker, hand tremor, that doors and furniture do not block the path, measuring the floor, finding the phone's angle.
+- tests/walk_check.cpp: compares the truth (sim/truth) with map → base_footprint. tests/merge_check.cpp: whether the merged clouds of two cameras fit each other.
+- tests/rgbd_slam.cpp · tests/phone_align_test.cpp: ctest `rgbd_slam` — the walker, hand tremor, that doors and furniture do not block the path, measuring the floor, finding the phone's angle.
 - Tuning: `configs/cartographer.yaml` (above). Log of match scores: `SRF_CARTOGRAPHER_MATCH_DEBUG=1`.
 - Build: `./build.sh [simulator|viz-web|real|tests|replay]`. The run scripts call it first (except run-real.sh).
 

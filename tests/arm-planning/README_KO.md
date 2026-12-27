@@ -21,13 +21,13 @@ flowchart LR
 
 ```bash
 cmake -S tests -B tests/build -DCMAKE_BUILD_TYPE=Release && cmake --build tests/build -j$(nproc) --target arm_planning_trial
-d=examples/recycling-ws/engine/description/srf_recycling_ws_description r=libs/srf-simulator/data/robots/robotis
+d=examples/recycling-ws/engine/description/srf_recycling_ws_description
 tests/build/arm-planning/arm_planning_trial --urdf $d/urdf/turtlebot3_manipulation.urdf --srdf $d/srdf/turtlebot3_manipulation.srdf \
-  --packages srf_recycling_ws_description=$d,turtlebot3_description=$r/turtlebot3_description,open_manipulator_x_description=$r/open_manipulator_x_description \
+  --packages srf_recycling_ws_description=$d \
   --from 3000 --scenes 4
 ```
 
-방 · 책상 · 로봇은 `configs/worlds/desk.yaml` 에 있다. 책상 위의 상자 · 캔과 책상 높이는 seed 마다 다르다 (`trial.cpp`). 채점이 책상의 자리와 크기를 알고 있어, 파일이 그것과 다르면 멈춘다.
+방 · 책상 · 로봇은 `configs/worlds/desk.yaml` 에 있다. 책상 위의 상자 · 캔과 책상 높이는 seed 마다 다르다 (`tools/trial.cpp`). 채점이 책상의 자리와 크기를 알고 있어, 파일이 그것과 다르면 멈춘다.
 
 | 옵션 | 하는 일 |
 |---|---|
@@ -38,7 +38,7 @@ tests/build/arm-planning/arm_planning_trial --urdf $d/urdf/turtlebot3_manipulati
 | `--nodes configs/sim.yaml` | 표 대신 노드 그대로 한 번 (서비스 · 액션) |
 | `--shots DIR` | 그림을 남긴다 |
 
-방법 · 기준 · 어떤 seed 를 언제 봤는지는 [trial.cpp](trial.cpp) 의 머리 주석이 정본이다. seed 1–20 은 시범이고, 표에 한 번 쓴 seed 는 고칠 때 보지 않는다.
+방법 · 기준 · 어떤 seed 를 언제 봤는지는 [tools/trial.cpp](tools/trial.cpp) 의 머리 주석이 정본이다. seed 1–20 은 시범이고, 표에 한 번 쓴 seed 는 고칠 때 보지 않는다.
 
 ## 설정
 
@@ -67,6 +67,6 @@ tests/build/arm-planning/arm_planning_trial --urdf $d/urdf/turtlebot3_manipulati
 | 프로그램 | 무엇 |
 |---|---|
 | `arm_planning_unseen` | 못 본 곳의 비율 (시뮬 깊이) |
-| `arm_planning_relax` · [measure/relax.py](measure/relax.py) | 못 본 곳을 얼마나 풀어도 되나 |
+| `arm_planning_relax` · [tools/relax.py](tools/relax.py) | 못 본 곳을 얼마나 풀어도 되나 |
 | `arm_planning_false_carve` | 먼 가짜 깊이가 가까운 물체를 지도에서 깎는 빈도 (실물 D435 녹화) |
-| [measure/self_gap.py](measure/self_gap.py) | 메시에서 잰 제 몸 틈 |
+| [tools/self_gap.py](tools/self_gap.py) | 메시에서 잰 제 몸 틈 |

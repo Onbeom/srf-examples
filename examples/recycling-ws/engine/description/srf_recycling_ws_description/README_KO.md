@@ -16,10 +16,10 @@ srf_recycling_ws 로봇의 몸 모델이다. ROBOTIS TurtleBot3 Waffle Pi + Open
 - 라이다: `base_scan` 은 원래의 LDS-01 원통이 아니라 이 로봇의 상자 모양 LDS 다
 - `ros2_control` 블록 (Isaac / 진짜 하드웨어 인터페이스)
 
-기본 부품 (바퀴, 팔 링크, 그리퍼) 은 `package://turtlebot3_description/...` 와 `package://open_manipulator_x_description/...` 를 그대로 쓴다. 시뮬레이터는 그것을 srf-simulator 에서 찾고 (`srf_simulator::robots::resolve_package_path`), 이 폴더에는 이 로봇만의 메시만 있다.
+이 폴더는 혼자 선다. 기본 부품 (바퀴, 팔 링크, 그리퍼) 도 복사본이고 (dooboostore-robotics/srf-simulator 커밋 `c848316`), 모든 `package://` 는 `configs/app.yaml` 의 한 줄 (`packages`) 인 `srf_recycling_ws_description` 을 가리킨다.
 srf-simulator 의 로봇이 바뀌면 이 사본과 견주어 손으로 옮겨야 한다. 이 파일을 저절로 다시 만드는 것은 없다.
 
-시뮬레이터 로봇은 `srf_recycling_ws::sim::WafflePiArm` (`simulator/robot/`) 이다. `srf_simulator::robots::ArmRobot` 을 상속하고 이 URDF 와 SRDF 를 넘긴다.
+시뮬레이터 로봇은 `srf_recycling_ws::sim::WafflePiArm` (`simulator/robots/`) 이다. `srf_simulator::robots::ArmRobot` 을 상속하고 이 URDF 와 SRDF 를 넘긴다.
 
 ## 누가 쓰나
 
@@ -34,7 +34,7 @@ srf-simulator 의 로봇이 바뀌면 이 사본과 견주어 손으로 옮겨�
 | 부분 | 링크 · 관절 | 자세히 |
 |---|---|---|
 | 차체 | `base_footprint` → `base_link` (+0.010 m) | 원점은 바퀴 축. 0.266 × 0.266 m 충돌 상자는 x = −0.064 에 있다 (그래서 Nav2 footprint 는 앞 0.069 · 뒤 0.197) |
-| 바퀴 | `wheel_left_joint` · `wheel_right_joint` | y = ±0.144. 엔진은 잰 바퀴 사이 0.287 m · 반지름 0.033 m 를 쓴다 (`engine/run.cpp`) |
+| 바퀴 | `wheel_left_joint` · `wheel_right_joint` | y = ±0.144. 엔진은 잰 바퀴 사이 0.287 m · 반지름 0.033 m 를 쓴다 (`real/run.cpp`) |
 | 라이다 | `base_scan` | base_link 에서 (−0.024, 0, 0.122) |
 | IMU | `imu_link` | (0, 0, 0.068) |
 | 팔 | `link1` (base_link 에서 −0.092, 0, 0.091) → `joint1~4` → `end_effector_link` | joint1~3 ±π, joint4 −1.79 ~ 2.04 rad (엔진의 `kArmLower/Upper` 와 같다) |
@@ -48,6 +48,8 @@ srf-simulator 의 로봇이 바뀌면 이 사본과 견주어 손으로 옮겨�
 
 | 폴더 | 든 것 |
 |---|---|
+| `meshes/open_manipulator_x/` | 팔 링크 1–4 와 그리퍼 손바닥, srf-simulator `robotis/open_manipulator_x_description/meshes/` 그대로 (ROBOTIS, Apache License 2.0) |
+| `meshes/turtlebot3_waffle_pi/left_tire.stl` · `right_tire.stl` | 바퀴, srf-simulator `robotis/turtlebot3_description/meshes/wheels/` 그대로 (ROBOTIS, Apache License 2.0) |
 | `meshes/turtlebot3_waffle_pi/base_project3.stl` | 원래 파이카메라 받침을 뺀 차체 |
 | `meshes/mount/` | 손목 받침 (`project3_wrist.stl` · `project3_link5.stl` · `project3_hardware.stl`), 뒤집은 파이카메라 받침 (`project3_pi_bracket.stl`), D435 몸체 (`RealSense-LICENSE`) |
 | `meshes/make_project3_pi_bracket.py` | 원래 차체 메시 (srf-simulator `robotis/turtlebot3_description/meshes/bases/waffle_pi_base.stl`) 에서 `base_project3.stl` 과 뒤집은 파이카메라 받침을 만든다 |

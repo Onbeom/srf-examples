@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "srf_localization_web_plugins.hpp"
+#include "srf_engine/util/i18n.hpp"
 #include "srf_map_web_plugins.hpp"
 #include "srf_scheduler_web_plugins.hpp"
 #include "srf_system_agent_web_plugins.hpp"
@@ -207,10 +208,10 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
       const auto handle = client->send_goal(srf_engine::msgs::String{params["skill"].is_string() ? params.dump() : params["text"].as_string()});
       result["accepted"] = handle->status() != srf_engine::GoalStatus::Rejected;
       result["goal_id"] = handle->goal_id();
-      if (!result["accepted"].as_bool()) result["error"] = "거부 — 같은 자원을 다른 스킬이 쓰는 중 (skills/status 의 rejected)";
+      if (!result["accepted"].as_bool()) result["error"] = srf_engine::i18n::english("recycling-ws.main.refused_another_skill_uses_the_same_resource");
     } catch (const std::exception& error) {
       result["accepted"] = false;
-      result["error"] = std::string("mission 없음: ") + error.what();
+      result["error"] = srf_engine::i18n::text("recycling-ws.main.mission_missing", error.what());
     }
     return result;
   });
@@ -223,7 +224,7 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
       } catch (const std::exception& error) {
         srf_engine::Json result = srf_engine::Json::object();
         result["ok"] = false;
-        result["error"] = std::string(service) + " 없음: " + error.what();
+        result["error"] = srf_engine::i18n::text("recycling-ws.main.service_missing", service, error.what());
         return result;
       }
     });
@@ -281,8 +282,8 @@ int main(int argc, char** argv) {
   realsense_srf::viz::register_web_plugin(registry);
   registry.add("moveit", "MoveIt", "/plugins/moveit.js");
   registry.add("manipulator", "Manipulator", "/plugins/manipulator.js");
-  registry.add("recycle", "분리수거", "/plugins/recycle.js");
-  registry.add("mission", "미션", "/plugins/mission.js");
+  registry.add("recycle", "Recycling", "/plugins/recycle.js");
+  registry.add("mission", "Mission", "/plugins/mission.js");
   registry.add("vla", "VLA", "/plugins/vla.js");
 
   // 프로젝트 플러그인이 쓰는 토픽. 코어 웹 게이트웨이는 기본 토픽만 안다.

@@ -1,0 +1,125 @@
+# manipulator: 작업대에 고정한 팔 (OpenMANIPULATOR-X + 손목 D435) 로 srf-manipulation 을 시험하는 프로젝트
+#   engine/ 앱의 노드   real/ 실기 app   simulator/ 시뮬레이터 app   viz/ 화면 셋 (web · qt · tui)   tools/ 계획기 견주기   twin/ 팔을 재서 닮게   ml/ 강화학습
+#   독립 프로젝트: tests/CMakeLists.txt 에 넣지 않고 이 폴더만으로 빌드한다 (./build.sh)
+cmake_minimum_required(VERSION 3.25)
+project(manipulator LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(_libs ${CMAKE_CURRENT_SOURCE_DIR}/../../libs)
+
+option(MANIPULATOR_BUILD_VIZ_QT "Qt 화면 (viz/qt)" OFF)
+option(MANIPULATOR_BUILD_VIZ_TUI "터미널 화면 (viz/tui)" OFF)
+set(SRF_BUILD_TESTS OFF)
+set(SRF_BUILD_BENCH OFF)
+set(SRF_BUILD_EXAMPLES OFF)
+set(SRF_BUILD_VIZ ${MANIPULATOR_BUILD_VIZ_QT})
+set(SRF_BUILD_VIZ_TUI ${MANIPULATOR_BUILD_VIZ_TUI})
+set(SRF_BUILD_TOOLS OFF)
+foreach(lib srf-engine srf-control srf-tf srf-viz srf-map srf-point-cloud-reconstruction srf-manipulation opencr-srf realsense-srf)
+  add_subdirectory(${_libs}/${lib} ${CMAKE_CURRENT_BINARY_DIR}/${lib})
+endforeach()
+
+# ONNX Runtime (배운 정책을 돌린다). 없어도 빌드된다: rl_reach_controller 만 안 켜진다
+if(APPLE)
+  set(_onnx_root /opt/homebrew/opt/onnxruntime)
+else()
+  set(_onnx_root "")
+endif()
+set(ONNXRUNTIME_ROOT "${_onnx_root}" CACHE PATH "ONNX Runtime 폴더 (include · lib)")
+find_path(MANIPULATOR_ONNX_INCLUDE onnxruntime_cxx_api.h HINTS "${ONNXRUNTIME_ROOT}" PATH_SUFFIXES include include/onnxruntime)
+find_library(MANIPULATOR_ONNX_LIBRARY onnxruntime HINTS "${ONNXRUNTIME_ROOT}" PATH_SUFFIXES lib)
+
+add_library(manipulator_engine STATIC engine/engine.cpp engine/controllers/rl_reach_controller.cpp engine/policy/onnx_policy.cpp engine/policy/policy_folder.cpp)
+target_include_directories(manipulator_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(manipulator_engine PUBLIC srf_engine::srf_engine srf_control::srf_control srf_manipulation::srf_manipulation opencr_srf::opencr_srf realsense_srf::realsense_srf
+  PRIVATE srf_tf::srf_tf srf_point_cloud_reconstruction::srf_point_cloud_reconstruction)
+target_compile_options(manipulator_engine PRIVATE -Wall -Wextra -Wpedantic)
+if(MANIPULATOR_ONNX_INCLUDE AND MANIPULATOR_ONNX_LIBRARY)
+  target_include_directories(manipulator_engine PRIVATE ${MANIPULATOR_ONNX_INCLUDE})
+  target_link_libraries(manipulator_engine PRIVATE ${MANIPULATOR_ONNX_LIBRARY})
+  target_compile_definitions(manipulator_engine PUBLIC MANIPULATOR_HAS_ONNXRUNTIME=1)
+else()
+  message(STATUS "manipulator: ONNX Runtime 이 없다 — 배운 정책은 못 돌린다 (ONNXRUNTIME_ROOT 로 알려 준다)")
+endif()
+
+add_executable(real real/main.cpp)
+target_link_libraries(real PRIVATE manipulator_engine)
+target_compile_options(real PRIVATE -Wall -Wextra -Wpedantic)
+if(TARGET realsense_srf::device)  # librealsense2 가 있을 때만
+  target_link_libraries(real PRIVATE realsense_srf::device)
+  target_compile_definitions(real PRIVATE MANIPULATOR_HAS_REALSENSE=1)
+endif()
+
+# 여기부터 PC. Pi (ARM) 에서는 만들지 않는다
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$")
+  return()
+endif()
+add_subdirectory(${_libs}/srf ${CMAKE_CURRENT_BINARY_DIR}/srf)
+add_subdirectory(${_libs}/srf-simulator ${CMAKE_CURRENT_BINARY_DIR}/srf-simulator)  # 첫 빌드는 MuJoCo 를 받아 빌드한다 (몇 분)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Xml OPTIONAL_COMPONENTS OpenGLWidgets)
+add_subdirectory(${_libs}/srf-twin ${CMAKE_CURRENT_BINARY_DIR}/srf-twin)
+
+# macOS SDK 에는 AGL.framework 가 없다 — Qt 가 WrapOpenGL 에 다시 넣는 것을 걷어낸다 (recycling-ws 와 같은 처리)
+if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
+  get_target_property(_wrap_libs WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+  if(_wrap_libs)
+    list(FILTER _wrap_libs EXCLUDE REGEX "AGL")
+    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_wrap_libs}")
+  endif()
+endif()
+
+foreach(lib realsense-srf opencr-srf)  # 시뮬 장치 (srf-simulator · Qt 뒤에)
+  add_subdirectory(${_libs}/${lib}/sim ${CMAKE_CURRENT_BINARY_DIR}/${lib}_sim)
+endforeach()
+
+# 월드 하나 + 팔 하나 + 엔진: 시뮬레이터 · 시험 · 견주기 · twin 이 같이 쓴다
+add_library(manipulator_simulation STATIC simulator/simulation.cpp)
+target_link_libraries(manipulator_simulation PUBLIC manipulator_engine srf_simulator::robots srf_simulator::assets opencr_srf::sim realsense_srf::sim srf::bag)
+target_compile_options(manipulator_simulation PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(simulator simulator/main.cpp simulator/panels/arm_panel.cpp)
+target_link_libraries(simulator PRIVATE manipulator_simulation srf_simulator::scene realsense_srf::sim_qt Qt6::Widgets Qt6::Xml)
+target_compile_options(simulator PRIVATE -Wall -Wextra -Wpedantic)
+
+foreach(tool compare swap)  # ./run-compare.sh · ./run-swap.sh
+  add_executable(${tool} tools/${tool}.cpp)
+  target_link_libraries(${tool} PRIVATE manipulator_simulation)
+  target_compile_options(${tool} PRIVATE -Wall -Wextra -Wpedantic)
+endforeach()
+
+# twin: 진짜 역할 (숨긴 물리값) · 맞추기 · 채점. ./run-twin.sh
+add_library(manipulator_twin STATIC twin/physics.cpp twin/motion.cpp)
+target_link_libraries(manipulator_twin PUBLIC manipulator_simulation srf_twin::srf_twin)
+target_compile_options(manipulator_twin PRIVATE -Wall -Wextra -Wpedantic)
+foreach(tool truth calibrate score)
+  add_executable(twin_${tool} twin/${tool}_main.cpp)
+  target_link_libraries(twin_${tool} PRIVATE manipulator_twin)
+  target_compile_options(twin_${tool} PRIVATE -Wall -Wextra -Wpedantic)
+endforeach()
+
+# 시험: ./run-tests.sh
+get_target_property(SRF_ENGINE_SOURCE_DIR srf_engine SOURCE_DIR)  # 엔진의 시험 틀
+add_executable(manipulator_tests tests/test_reach.cpp tests/test_bench.cpp tests/test_twin.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
+target_include_directories(manipulator_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
+target_compile_definitions(manipulator_tests PRIVATE MANIPULATOR_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(manipulator_tests PRIVATE manipulator_twin)
+target_compile_options(manipulator_tests PRIVATE -Wall -Wextra -Wpedantic)
+
+# 화면. 라이브러리마다의 viz/ (두 번 더해도 된다)
+foreach(lib srf-manipulation srf-map srf-tf realsense-srf opencr-srf)
+  add_subdirectory(${_libs}/${lib}/viz ${CMAKE_CURRENT_BINARY_DIR}/${lib}_viz)
+endforeach()
+add_executable(viz_web viz/web/main.cpp)
+target_link_libraries(viz_web PRIVATE srf_viz::web srf_manipulation::viz_web srf_map::viz_web srf_tf::viz_web realsense_srf::viz_web opencr_srf::viz_web)
+target_compile_options(viz_web PRIVATE -Wall -Wextra -Wpedantic)
+if(MANIPULATOR_BUILD_VIZ_QT AND TARGET srf_viz::qt)
+  add_executable(viz_qt viz/qt/main.cpp)
+  target_link_libraries(viz_qt PRIVATE srf_viz::qt srf_viz::qt_plugins srf_manipulation::viz_qt srf_map::viz_qt srf_tf::viz_qt realsense_srf::viz_qt opencr_srf::viz_qt)
+  target_compile_options(viz_qt PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(MANIPULATOR_BUILD_VIZ_TUI AND TARGET srf_viz::features_tui)
+  add_executable(viz_tui viz/tui/main.cpp)
+  target_link_libraries(viz_tui PRIVATE srf_viz::features_tui srf_manipulation::viz_tui srf_map::viz_tui srf_tf::viz_tui realsense_srf::viz_tui opencr_srf::viz_tui)
+  target_compile_options(viz_tui PRIVATE -Wall -Wextra -Wpedantic)
+endif()

@@ -23,43 +23,45 @@
 #include "srf_engine/qos.hpp"
 #include "srf_engine/service.hpp"
 #include "srf_viz/qt/viz_model.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 namespace srf_default_ws::viz {
+using srf_viz::qt::say;
 
 namespace {
 
 QString stage_text(const QString& stage) {
-  if (stage == "thinking") return "의도 파악 중…";
-  if (stage == "plan") return "의도 파악 완료";
-  if (stage == "executing") return "실행 중";
-  if (stage == "dancing") return "춤 추는 중";
-  if (stage == "moveit") return "MoveIt 실행 중";
-  if (stage == "done") return "완료";
-  if (stage == "error") return "오류";
+  if (stage == "thinking") return QObject::tr("default-ws.ai.stage_thinking");
+  if (stage == "plan") return QObject::tr("default-ws.ai.stage_planned");
+  if (stage == "executing") return QObject::tr("default-ws.ai.stage_executing");
+  if (stage == "dancing") return QObject::tr("default-ws.ai.stage_dancing");
+  if (stage == "moveit") return QObject::tr("default-ws.ai.stage_moveit");
+  if (stage == "done") return QObject::tr("default-ws.ai.done");
+  if (stage == "error") return QObject::tr("default-ws.ai.error");
   return stage.isEmpty() ? "-" : stage;
 }
 
 QString pick_stage_text(const QString& stage) {
-  if (stage == "switching") return "컨트롤러 전환";
-  if (stage == "planning") return "계획";
-  if (stage == "replanning") return "재계획";
-  if (stage == "executing") return "실행";
-  if (stage == "approach") return "접근";
-  if (stage == "approaching") return "벽/물체 접근";
-  if (stage == "navigating") return "이동";
-  if (stage == "descend") return "내려가기";
-  if (stage == "close") return "그리퍼 닫기";
-  if (stage == "lift") return "들기";
-  if (stage == "lower") return "내리기";
-  if (stage == "open") return "그리퍼 열기";
-  if (stage == "retreat") return "후퇴";
-  if (stage == "body_approach") return "몸 위 접근";
-  if (stage == "body_lower") return "몸 위로 내리기";
-  if (stage == "body_open") return "몸 위에 놓기";
-  if (stage == "body_retreat") return "몸 위 후퇴";
-  if (stage == "done") return "완료";
-  if (stage == "cancelled") return "취소";
-  if (stage == "error") return "오류";
+  if (stage == "switching") return QObject::tr("default-ws.arm.switching");
+  if (stage == "planning") return QObject::tr("default-ws.arm.planning");
+  if (stage == "replanning") return QObject::tr("default-ws.arm.replanning");
+  if (stage == "executing") return QObject::tr("default-ws.arm.executing");
+  if (stage == "approach") return QObject::tr("default-ws.arm.approach");
+  if (stage == "approaching") return QObject::tr("default-ws.arm.approaching");
+  if (stage == "navigating") return QObject::tr("default-ws.arm.move");
+  if (stage == "descend") return QObject::tr("default-ws.arm.descend");
+  if (stage == "close") return QObject::tr("default-ws.arm.close");
+  if (stage == "lift") return QObject::tr("default-ws.arm.lift");
+  if (stage == "lower") return QObject::tr("default-ws.arm.lower");
+  if (stage == "open") return QObject::tr("default-ws.arm.open");
+  if (stage == "retreat") return QObject::tr("default-ws.arm.retreat");
+  if (stage == "body_approach") return QObject::tr("default-ws.arm.body_approach");
+  if (stage == "body_lower") return QObject::tr("default-ws.arm.body_lower");
+  if (stage == "body_open") return QObject::tr("default-ws.arm.body_open");
+  if (stage == "body_retreat") return QObject::tr("default-ws.arm.body_retreat");
+  if (stage == "done") return QObject::tr("default-ws.ai.done");
+  if (stage == "cancelled") return QObject::tr("default-ws.arm.cancelled");
+  if (stage == "error") return QObject::tr("default-ws.ai.error");
   return stage.isEmpty() ? "-" : stage;
 }
 
@@ -206,14 +208,14 @@ void AiPlugin::initialize(srf_viz::qt::VizHost& host) {
   layout->addLayout(context_grid);
 
   input_ = new QTextEdit(panel);
-  input_->setPlaceholderText("예: 앞으로 1m 전진해줘");
+  say(input_, "default-ws.ai.input_hint", "placeholderText");
   input_->setFixedHeight(64);
   layout->addWidget(input_);
 
   auto* actions = new QHBoxLayout();
-  auto* send = new QPushButton("보내기", panel);
+  auto* send = say(new QPushButton(panel), "default-ws.ai.send");
   send->setStyleSheet("background:#1f6b43;color:#eafff3;");
-  auto* stop = new QPushButton("정지", panel);
+  auto* stop = say(new QPushButton(panel), "default-ws.ai.stop");
   stop->setStyleSheet("background:#7a2a2a;color:#ffecec;");
   actions->addWidget(send);
   actions->addWidget(stop);
@@ -230,7 +232,7 @@ void AiPlugin::initialize(srf_viz::qt::VizHost& host) {
   fun->setVerticalSpacing(4);
   int button_index = 0;
   const auto add_fun = [&](const QString& label, const QString& text, bool primary = false) {
-    auto* button = new QPushButton(label, panel);
+    auto* button = say(new QPushButton(panel), label);
     if (primary) {
       button->setStyleSheet("background:#173d2a;border-color:#2f8a59;color:#eafff3;");
     }
@@ -242,7 +244,7 @@ void AiPlugin::initialize(srf_viz::qt::VizHost& host) {
     ++button_index;
   };
   add_fun("Mario", "마리오 죽을 때 효과음 내줘", true);
-  add_fun("성공음", "성공 효과음 내줘");
+  add_fun("default-ws.ai.success_sound", "성공 효과음 내줘");
   add_fun("Pick", "앞에 있는 노란색 퍽을 집어 올려", true);
   add_fun("Place", "내려놔");
   add_fun("On body", "잡은 물건을 내 몸에 올려놔");
@@ -318,10 +320,10 @@ void AiPlugin::send_text(const QString& text) {
     (void)host_->model().node().context().services().call<srf_engine::msgs::String,
                                                          srf_engine::msgs::String>(
         "llm/command", srf_engine::msgs::String{payload.toStdString()});
-    command_->setText("요청 전송…");
+    command_->setText(QObject::tr("default-ws.ai.sending"));
     command_->setStyleSheet("color:#ffb36b;");
   } catch (const std::exception& error) {
-    command_->setText(QString("전송 실패: %1").arg(QString::fromUtf8(error.what())));
+    command_->setText(QObject::tr("default-ws.ai.send_failed").arg(QString::fromUtf8(error.what())));
     command_->setStyleSheet("color:#ff6b6b;");
   }
 }
@@ -400,9 +402,9 @@ void AiPlugin::update_ui() {
     if (detail.size() > 90) {
       detail = detail.left(90) + "…";
     }
-    const QString label = stage == "querying" ? "질의 중"
-                          : stage == "done" ? "완료"
-                          : stage == "error" ? "오류" : stage;
+    const QString label = stage == "querying" ? QObject::tr("default-ws.ai.vlm_querying")
+                          : stage == "done" ? QObject::tr("default-ws.ai.done")
+                          : stage == "error" ? QObject::tr("default-ws.ai.error") : stage;
     vlm_->setText(detail.isEmpty() ? label : QString("%1 · %2").arg(label, detail));
     vlm_->setStyleSheet(stage == "error" ? "color:#ff6b6b;"
                          : stage == "done" ? "color:#54d18c;"
@@ -477,8 +479,8 @@ void AiPlugin::update_ui() {
         return;
       }
       const bool ok = health.value("ok").toBool();
-      label->setText(ok ? QString("연결됨 · %1").arg(health.value("detail").toString("ok"))
-                        : QString("오류 · %1").arg(health.value("detail").toString("연결 실패")));
+      label->setText(ok ? QObject::tr("default-ws.ai.linked_qt").arg(health.value("detail").toString("ok"))
+                        : QObject::tr("default-ws.ai.link_error_qt").arg(health.value("detail").toString(QObject::tr("default-ws.ai.connect_failed"))));
       label->setStyleSheet(ok ? "color:#54d18c;" : "color:#ff6b6b;");
     };
     set_link(llm_link_, servers.value("llm").toObject());

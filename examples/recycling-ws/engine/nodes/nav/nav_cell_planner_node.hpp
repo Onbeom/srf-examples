@@ -13,7 +13,7 @@
 #include "srf_tf/buffer.hpp"
 #include "srf_tf/tf_topics.hpp"
 
-// 셀 사이 이동 계획 (documents/strategy-2v.md): 지도 구역 kind=cell (네모 칸) · kind=gate (셀 테두리를 걸친 경유 구역).
+// 셀 사이 이동 계획 (docs/mission.md): 지도 구역 kind=cell (네모 칸) · kind=gate (셀 테두리를 걸친 경유 구역).
 //   게이트는 로봇이 들어갈 문이 아니라 "여기를 지나라" 는 표시다: 목표까지 어느 셀·게이트를 지날지 정하고 (Dijkstra)
 //   게이트마다 상자의 두 끝 (들어오는 셀 쪽 → 나가는 셀 쪽) 을 웨이포인트로 찍어 bt_navigator navigate_through_poses 로 보낸다.
 //   service (String JSON → String JSON):

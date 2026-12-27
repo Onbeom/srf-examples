@@ -74,7 +74,7 @@ Goal: collecting data only needs driving, the arm and the camera. Turning off li
 ./data-maker/stop-engine.sh
 ```
 
-- Launches the same robot engine binary `build/srf_recycling_ws_real` with `--profile data-maker` (the `data_maker` branch in `engine/run.cpp`: lidar, SLAM, map, Nav2, MoveIt, collision monitor, resource monitor OFF; arm, status, D435 ON).
+- Launches the same robot engine binary `build/srf_recycling_ws_real` with `--profile data-maker` (the `data_maker` branch in `real/run.cpp`: lidar, SLAM, map, Nav2, MoveIt, collision monitor, resource monitor OFF; arm, status, D435 ON).
   If the binary is missing, run `./build.sh robot` first. (`./build.sh data-engine` also builds the same `srf_recycling_ws_real`. CMake also has an `srf_recycling_ws_data_engine` target, but the scripts don't use it.)
 - Stops if port 9000 is already in use → stop the regular engine first.
 - D435 defaults: 640x360 · 15 fps · color/depth published at 2 Hz (`CAMERA_FPS` · `CAMERA_WIDTH` · `CAMERA_HEIGHT` · `CAMERA_RATE` · `CAMERA_DEPTH_RATE` · `THREADS`).

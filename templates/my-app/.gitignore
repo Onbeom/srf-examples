@@ -1,0 +1,5 @@
+build/
+artifacts/
+firmware/*/build/
+# secret keys (srf key new secrets/app.key)
+secrets/

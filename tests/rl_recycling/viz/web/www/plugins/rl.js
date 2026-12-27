@@ -1,7 +1,7 @@
 import { say, t } from '../i18n.js';
 import { button, buttonRow, row, setLevel } from './util.js';
 
-// 학습한 정책 패널: 주행 (controllers/rl_nav_controller) · 집기 (nodes/rl_pick_node) 가 1 초마다 내는 diagnostics 를 그대로 보인다.
+// 학습한 정책 패널: 주행 (engine/controllers/rl_nav_controller) · 집기 (engine/nodes/rl_pick/rl_pick_node) 가 1 초마다 내는 diagnostics 를 그대로 보인다.
 //   버튼 글은 누른 것이 아니라 로봇이 알려 준 enable 을 따른다
 const NAV = 'rl_controller_server', PICK = 'rl_pick';
 const STALE_MS = 5000;

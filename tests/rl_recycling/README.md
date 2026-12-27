@@ -105,6 +105,6 @@ The app's `--rolling-resistance 0.018` is the resistance of a lying object rolli
 This folder stands alone. It was first copied from the places below and has been changed separately since (changing the originals does not change this).
 
 - `examples/recycling-ws` (commit `e8c642b`): `engine` · `simulator` · `object-detector` · `artifacts` · `configs` · `viz/web`. Clearing boxes · the schedule · the web's VLA page were left out.
-- `examples/default-ws` (commit `72699f9`): `policy/onnx_policy`.
+- `examples/default-ws` (commit `72699f9`): `engine/ml/onnx_policy`.
 
-The original is still read in one place: `trial.sh` when comparing (`base`), and it uses the original's detection server when `DETECT_SERVER` is not given.
+The original is still read in one place: `tools/trial.sh` when comparing (`base`), and it uses the original's detection server when `DETECT_SERVER` is not given.

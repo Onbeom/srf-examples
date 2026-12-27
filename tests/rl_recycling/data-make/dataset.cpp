@@ -27,7 +27,7 @@
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/util/args.hpp"
-#include "robot/arm_ik.hpp"
+#include "robots/arm_ik.hpp"
 #include "world/recycling_world.hpp"
 
 using namespace rl_recycling::sim;

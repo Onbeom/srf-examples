@@ -34,6 +34,7 @@
 #include "srf_simulator/scene/shared_scene.hpp"
 #include "srf_twin/mirror/window.hpp"
 #include "srf_twin/track.hpp"
+#include "stop_signals.hpp"
 #include "trial.hpp"
 
 namespace {
@@ -151,8 +152,9 @@ int run_live(int argc, char** argv, sim::SimulationOptions options, const std::o
   std::printf("[truth] 진짜 역할 :%d\n", options.port + 1);
   std::fflush(stdout);
   if (live.headless) {
-    const timespec limit{static_cast<time_t>(live.duration), 0};
-    sigtimedwait(&stop, nullptr, live.duration > 0.0 ? &limit : nullptr);
+    int signal = 0;
+    if (live.duration > 0.0) (void)sim::stop_asked(stop, live.duration);
+    else sigwait(&stop, &signal);
   } else {
     srf_engine::Node node(simulation.follower().app->context(), "sim_ui");
     srf_simulator::SceneWindow window(scene, simulation.simulator().snapshots(), node, "cmd_vel_teleop", nullptr,

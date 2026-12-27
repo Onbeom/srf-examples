@@ -10,6 +10,7 @@
 #include <QWidget>
 
 #include "srf_viz/qt/viz_model.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +18,7 @@
 #include <string>
 
 namespace srf_default_ws::viz {
+using srf_viz::qt::say;
 
 namespace {
 
@@ -42,7 +44,7 @@ void CameraPlugin::initialize(srf_viz::qt::VizHost& host) {
     auto* box = new QVBoxLayout();
     auto* header = new QLabel(title, panel);
     header->setStyleSheet("color:#e8eef8;font-weight:600;");
-    info_label = new QLabel("대기", panel);
+    info_label = say(new QLabel(panel), "default-ws.camera.waiting");
     info_label->setStyleSheet("color:#8e9bb0;font-variant-numeric:tabular-nums;");
     auto* row = new QHBoxLayout();
     row->addWidget(header);
@@ -53,7 +55,7 @@ void CameraPlugin::initialize(srf_viz::qt::VizHost& host) {
     image_label->setMinimumSize(320, 240);
     image_label->setAlignment(Qt::AlignCenter);
     image_label->setStyleSheet("background:#000;border:1px solid #263041;color:#667286;");
-    image_label->setText("영상 없음");
+    say(image_label, "default-ws.camera.no_image");
     box->addWidget(image_label, 1);
     grid->addLayout(box, 0, column);
   };

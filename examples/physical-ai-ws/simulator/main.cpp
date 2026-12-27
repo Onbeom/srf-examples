@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <signal.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -20,6 +21,7 @@
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/scene/scene_view.hpp"
 #include "srf_simulator/scene/shared_scene.hpp"
+#include "stop_signals.hpp"
 #include "trial.hpp"
 
 #ifndef PHYSICAL_AI_ARTIFACTS_DIR  // CMake 가 이 ws 의 절대 경로로 넣는다
@@ -76,7 +78,7 @@ int main(int argc, char** argv) {
   sigaddset(&stop_signals, SIGINT);
   sigaddset(&stop_signals, SIGTERM);
   if (headless) {
-    pthread_sigmask(SIG_BLOCK, &stop_signals, nullptr);  // 스레드를 만들기 전에 막아 둔다: Ctrl-C · kill 은 아래 sigtimedwait 가 받는다
+    pthread_sigmask(SIG_BLOCK, &stop_signals, nullptr);  // 스레드를 만들기 전에 막아 둔다: Ctrl-C · kill 은 아래에서 받는다
   } else {
     if (screenshot) qputenv("SRF_SIM_VIEW", "cpu");  // 창을 그림으로 저장할 때는 CPU 렌더러 (GPU 프레임버퍼는 grab 이 못 읽는다)
     application = std::make_unique<QApplication>(argc, argv);
@@ -131,8 +133,7 @@ int main(int argc, char** argv) {
   if (headless) {
     int signal = 0;
     if (duration > 0.0) {
-      const timespec limit{static_cast<time_t>(duration), 0};
-      sigtimedwait(&stop_signals, nullptr, &limit);
+      (void)sim::stop_asked(stop_signals, duration);
     } else {
       sigwait(&stop_signals, &signal);
       sigdelset(&stop_signals, SIGTERM);

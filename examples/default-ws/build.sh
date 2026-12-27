@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # srf + srf_default_ws 빌드 단일 진입점.
-# 실행 스크립트(run.sh/run-slam.sh/run-simulator.sh/run-simulator-vizqt.sh/run-simulator-vizweb.sh/run-tests.sh/run-viz.sh/run-viz-web.sh/run-viz-tui.sh)는
-# 항상 이 스크립트를 먼저 호출해서 최신 바이너리를 보장한다.
+# 실행 스크립트 (run-*.sh) 는 항상 이 스크립트를 먼저 호출해서 최신 바이너리를 보장한다.
 #
-#   ./build.sh                 # 현재 머신에 맞는 전체 (Pi: robot, PC: robot+simulator+viz+viz-web)
-#   ./build.sh robot           # srf_default_ws_real
+#   ./build.sh                 # 현재 머신에 맞는 전체 (Pi: real, PC: real+simulator+viz-qt+viz-web)
+#   ./build.sh real            # srf_default_ws_real
 #   ./build.sh simulator       # srf_default_ws_simulator (PC 전용, Qt)
 #   ./build.sh tests           # srf_engine_tests + srf_simulator_tests + srf_bag_tests + srf_default_ws_tests (+ srf CLI)
-#   ./build.sh viz             # srf_default_ws_viz_app (PC 전용, Qt6)
+#   ./build.sh viz-qt          # srf_default_ws_viz_qt (PC 전용, Qt6)
 #   ./build.sh viz-web         # srf_default_ws_viz_web (PC 전용, 로봇 9000에 접속)
 #   ./build.sh viz-tui         # srf_default_ws_viz_tui (터미널 Viz, Pi에서도 된다)
 #   ./build.sh tools           # srf 명령 (srf bag / srf topic) → $SRF_BUILD_DIR/srf
@@ -78,10 +77,10 @@ configure_ws() {
   fi
   cmake -S "$here" -B "$SRF_DEFAULT_WS_BUILD_DIR" \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSRF_DEFAULT_WS_BUILD_TESTS=ON \
-        ${ort_args[@]+"${ort_args[@]}"} ${rs_args[@]+"${rs_args[@]}"}
+        ${ort_args[@]+"${ort_args[@]}"} ${rs_args[@]+"${rs_args[@]}"} "$@"
 }
 
-build_robot() {
+build_real() {
   echo "[build] srf_default_ws: srf_default_ws_real"
   configure_ws
   cmake --build "$SRF_DEFAULT_WS_BUILD_DIR" -j"$jobs" --target srf_default_ws_real
@@ -119,56 +118,50 @@ build_tools() {
   echo "[build] srf 명령: $SRF_BUILD_DIR/srf  (PATH에 넣으려면: cmake --install $SRF_BUILD_DIR --prefix ~/.local)"
 }
 
-build_viz() {
-  require_pc viz
+build_viz_qt() {
+  require_pc viz-qt
   require_qt
-  echo "[build] srf: srf_default_ws_viz_app (Qt6)"
-  configure_srf -DSRF_BUILD_VIZ=ON -DSRF_BUILD_EXAMPLES=OFF \
-                  -DSRF_VIZ_PROJECT_DIR="$here/viz/qt"
-  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_app
+  echo "[build] srf_default_ws: srf_default_ws_viz_qt"
+  configure_ws -DSRF_DEFAULT_WS_BUILD_VIZ_QT=ON
+  cmake --build "$SRF_DEFAULT_WS_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_qt
 }
 
 build_viz_web() {
   require_pc viz-web
-  echo "[build] srf: srf_default_ws_viz_web"
-  configure_srf -DSRF_BUILD_VIZ_WEB=ON -DSRF_BUILD_EXAMPLES=OFF \
-                  -DSRF_VIZ_WEB_PROJECT_DIR="$here/viz/web"
-  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_web
+  echo "[build] srf_default_ws: srf_default_ws_viz_web"
+  configure_ws
+  cmake --build "$SRF_DEFAULT_WS_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_web
 }
 
 build_viz_tui() {
-  echo "[build] srf: srf_default_ws_viz_tui (터미널)"
-  if is_arm; then
-    configure_srf -DSRF_BUILD_VIZ_TUI=ON -DSRF_BUILD_VIZ=OFF -DSRF_BUILD_EXAMPLES=OFF -DSRF_VIZ_TUI_PROJECT_DIR="$here/viz/tui"
-  else
-    configure_srf -DSRF_BUILD_VIZ_TUI=ON -DSRF_BUILD_EXAMPLES=OFF -DSRF_VIZ_TUI_PROJECT_DIR="$here/viz/tui"
-  fi
-  cmake --build "$SRF_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_tui
+  echo "[build] srf_default_ws: srf_default_ws_viz_tui (터미널)"
+  configure_ws -DSRF_DEFAULT_WS_BUILD_VIZ_TUI=ON
+  cmake --build "$SRF_DEFAULT_WS_BUILD_DIR" -j"$jobs" --target srf_default_ws_viz_tui
 }
 
 case "$target" in
   all)
     if is_arm; then
       # Pi는 하드웨어만 돌린다. 웹/Qt Viz는 PC에서 빌드해 9000으로 붙는다.
-      build_robot
+      build_real
       build_tools
     else
-      build_robot
+      build_real
       build_tools
       build_simulator
-      build_viz
+      build_viz_qt
       build_viz_web
     fi
     ;;
-  robot) build_robot ;;
+  real) build_real ;;
   simulator) build_simulator ;;
   tests) build_tests ;;
-  viz) build_viz ;;
-  viz-web|viz_web) build_viz_web ;;
-  viz-tui|viz_tui) build_viz_tui ;;
+  viz-qt) build_viz_qt ;;
+  viz-web) build_viz_web ;;
+  viz-tui) build_viz_tui ;;
   tools) build_tools ;;
   *)
-    echo "usage: $0 [all|robot|simulator|tests|viz|viz-web|viz-tui|tools]" >&2
+    echo "usage: $0 [all|real|simulator|tests|viz-qt|viz-web|viz-tui|tools]" >&2
     exit 2
     ;;
 esac

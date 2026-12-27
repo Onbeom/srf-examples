@@ -4,3 +4,4 @@ artifacts/*/*
 !artifacts/*/configs/
 *.mcap
 secrets/
+firmware/*/build/

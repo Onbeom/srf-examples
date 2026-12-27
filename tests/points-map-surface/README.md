@@ -28,7 +28,7 @@ flowchart LR
 ./run-simulator.sh --world arena                  # simulator only (port 9000)
 ./run-simulator.sh --robots "t1:turtlebot,t2:turtlebot@1.5;0;3.14,d1:drone@0;1.5"   # name:kind@x;y;yaw. Ports 9000, 9001, …
 ./run-viz-web.sh                                  # web only. SERVER=host:port WEB_PORT=8080, --drone for a drone
-./sim.sh                                          # automatic check without a window (below)
+./tests/sim.sh                                          # automatic check without a window (below)
 ./stop-simulator.sh ; ./stop-viz-web.sh
 ../run.sh points_map_surface                      # ctest
 ./build.sh [simulator|viz-web|tests|all]          # JOBS=N parallel jobs
@@ -55,13 +55,13 @@ Mapping starts at once: drive, and the map grows. Saving in the Map panel writes
 | `--speed` | 1 | speed factor |
 | `--headless` · `--screenshot F.png` | – | without a window · the window as a picture |
 
-## Automatic check (`./sim.sh`)
+## Automatic check (`./tests/sim.sh`)
 Starts the simulator, connects from another process and drives like a real robot. It checks: that points · map_surface · map arrive, that the distance and angle moved are within 5 cm · 3° of the truth, saving · unloading · loading the map again, that `navigate_to_pose` stops within 0.3 m of the goal, and that a drone keeps its height within 20 cm.
-`SIM_ROBOT=drone-lidar ./sim.sh` for another robot, `POINTS_TOPIC= ./sim.sh` for lidar only; `KEEP=1` keeps the map.
+`SIM_ROBOT=drone-lidar ./tests/sim.sh` for another robot, `POINTS_TOPIC= ./tests/sim.sh` for lidar only; `KEEP=1` keeps the map.
 
 ## Layout
-engine/ (driver nodes + robot stack, robot descriptions) · simulator/ (worlds · one file per robot · 3D lidar) · viz/web/ · configs/ (web configuration, gripper mask) · points_map_surface.cpp (ctest) · sim_check.cpp (automatic check).
+engine/ (driver nodes + robot stack, robot descriptions) · simulator/ (worlds · one file per robot · 3D lidar) · viz/web/ · configs/ (web configuration, gripper mask) · tests/points_map_surface.cpp (ctest) · tests/sim_check.cpp (automatic check).
 
 ## Measured
 2026-12-23, laptop, generated scans · clouds, one ctest run: 2 passed, 9.4 s (builds the map and keeps its place with scan + points, and with points alone).
-The result of `./sim.sh` and the map error of each robot are left out, because no record was kept. Not measured on a real robot.
+The result of `./tests/sim.sh` and the map error of each robot are left out, because no record was kept. Not measured on a real robot.

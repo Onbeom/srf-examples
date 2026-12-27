@@ -1,7 +1,7 @@
 import { say, t, tr } from '../i18n.js';
 import { element, setLevel } from './util.js';
 
-// 미션 (전략 2v, documents/strategy-2v.md)
+// 미션 (전략 2v, examples/recycling-ws/docs/mission.md)
 //   오른쪽 '미션' 패널: 아직 비워 둔다.
 //   가운데 '미션 마커' 탭: 지도 위에 경기장 설정을 찍어 지도의 markers.yaml 에 저장한다 (map_marker 노드 것을 그대로 쓴다).
 //     회수통 영역 (구역)   bin_<태그>           kind bin      tag · category        — 두 모서리 클릭

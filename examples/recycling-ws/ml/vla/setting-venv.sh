@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SmolVLA 학습 · 추론 서버 전용 venv (ml/vla/.venv). lerobot 이 torch 를 묶어 ml/.venv 와 따로 둔다. uv 필요.
 #   ./ml/vla/setting-venv.sh
-# 쓰는 곳: ml/vla/train-smolvla.sh (pa200 학습), ml/vla/serve_smolvla.py (:8766 /act). 설치 안내: documents/setup.md
+# 쓰는 곳: ml/vla/train-smolvla.sh (pa200 학습), ml/vla/serve_smolvla.py (:8766 /act). 설치 안내: docs/setup.md
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v uv >/dev/null || { echo "uv 가 없다: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2; exit 1; }

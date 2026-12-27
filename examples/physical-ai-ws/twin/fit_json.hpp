@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "robot/robot_physics.hpp"
+#include "robots/robot_physics.hpp"
 #include "srf_engine/util/json.hpp"
 #include "srf_twin/calibration/calibrate.hpp"
 

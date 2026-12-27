@@ -74,7 +74,7 @@ maker 는 `pi_camera/image_raw` 를 받는데, **지금의 엔진 (`engine/`) �
 ./data-maker/stop-engine.sh
 ```
 
-- 같은 로봇 엔진 실행 파일 `build/srf_recycling_ws_real` 을 `--profile data-maker` 로 켠다 (`engine/run.cpp` 의 `data_maker` 갈래: 라이다, SLAM, 지도, Nav2, MoveIt, 충돌 감시, 자원 감시 끔; 팔, 상태, D435 켬).
+- 같은 로봇 엔진 실행 파일 `build/srf_recycling_ws_real` 을 `--profile data-maker` 로 켠다 (`real/run.cpp` 의 `data_maker` 갈래: 라이다, SLAM, 지도, Nav2, MoveIt, 충돌 감시, 자원 감시 끔; 팔, 상태, D435 켬).
   실행 파일이 없으면 먼저 `./build.sh robot`. (`./build.sh data-engine` 도 같은 `srf_recycling_ws_real` 을 만든다. CMake 에 `srf_recycling_ws_data_engine` target 도 있지만 스크립트는 쓰지 않는다.)
 - 9000 포트를 이미 쓰고 있으면 멈춘다 → 보통 엔진을 먼저 꺼야 한다.
 - D435 기본값: 640x360 · 15 fps · 색 / 깊이를 2 Hz 로 낸다 (`CAMERA_FPS` · `CAMERA_WIDTH` · `CAMERA_HEIGHT` · `CAMERA_RATE` · `CAMERA_DEPTH_RATE` · `THREADS`).

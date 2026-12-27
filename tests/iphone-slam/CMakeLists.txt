@@ -17,7 +17,7 @@ foreach(lib srf-engine srf-tf srf-point-cloud srf-viz srf-map srf-localization s
 endforeach()
 add_subdirectory(${_libs}/iphone-srf ${CMAKE_CURRENT_BINARY_DIR}/iphone-srf)
 
-add_executable(iphone_slam main.cpp)
+add_executable(iphone_slam real/main.cpp)
 target_link_libraries(iphone_slam PRIVATE srf_engine::srf_engine srf_tf::srf_tf srf_map::srf_map srf_localization::srf_localization
   srf_point_cloud::srf_point_cloud srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_cartographer::srf_cartographer iphone_srf::iphone_srf)
 target_compile_options(iphone_slam PRIVATE -Wall -Wextra -Wpedantic)

@@ -14,7 +14,7 @@
 #include <cmath>
 #include <string>
 
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 
 namespace srf_default_ws::sim {
 
@@ -136,14 +136,14 @@ ArmPanel::ArmPanel(WafflePiArm& robot, QWidget* parent) : QWidget(parent), robot
 }
 
 void ArmPanel::apply_sliders() {
-  std::array<double, 5> target{};
+  WafflePiArm::Joints target(kJoints.size());
   for (std::size_t index = 0; index < kJoints.size(); ++index) {
     target[index] = from_slider(kJoints[index], sliders_[index]->value());
   }
   set_target(target);
 }
 
-void ArmPanel::set_target(const std::array<double, 5>& target) {
+void ArmPanel::set_target(const WafflePiArm::Joints& target) {
   robot_.set_manual_arm(true);
   robot_.set_arm_target(target);
   if (!manual_->isChecked()) {

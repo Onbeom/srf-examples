@@ -1,0 +1,3 @@
+# 드론의 몸
+# 이 시험의 복사본: 여기서 고친다. URDF · 메시는 srf-simulator 가 주는 로봇 그대로 (라이브러리의 로봇을 시험한다)
+urdf: package://srf_simulator/robots/drone_description/urdf/drone.urdf

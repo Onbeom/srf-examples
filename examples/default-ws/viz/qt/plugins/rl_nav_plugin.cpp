@@ -19,6 +19,7 @@
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_viz/qt/viz_model.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 namespace srf_default_ws::viz {
 
@@ -48,19 +49,19 @@ QString reason_text(int reason) {
     case 0:
       return "RL active";
     case 1:
-      return "model 없음/로드 실패";
+      return QObject::tr("default-ws.rl_nav.reason_no_model");
     case 2:
       return "RL OFF";
     case 3:
-      return "scan 없음/stale";
+      return QObject::tr("default-ws.rl_nav.reason_no_scan");
     case 4:
-      return "추론 실패";
+      return QObject::tr("default-ws.rl_nav.reason_infer_failed");
     case 5:
-      return "odom 없음/stale";
+      return QObject::tr("default-ws.rl_nav.reason_no_odom");
     case 6:
-      return "plan 없음";
+      return QObject::tr("default-ws.rl_nav.reason_no_plan");
     case 7:
-      return "TF(map→robot) 없음";
+      return QObject::tr("default-ws.rl_nav.reason_no_tf");
     default:
       return QString("reason %1").arg(reason);
   }
@@ -116,7 +117,7 @@ void RlNavPlugin::initialize(srf_viz::qt::VizHost& host) {
     if (host_ != nullptr) {
       std::string message;
       if (!host_->model().trigger("rl_nav_controller/reload", message)) {
-        status_->setText(QString("RL reload 실패: %1").arg(QString::fromStdString(message)));
+        status_->setText(QObject::tr("default-ws.rl_nav.reload_failed_qt").arg(QString::fromStdString(message)));
       }
     }
   });
@@ -160,7 +161,7 @@ void RlNavPlugin::set_enabled(bool enabled) {
   }
   std::string error;
   if (!host_->model().set_parameters("controller_server", {{"FollowPath.enable", enabled}}, error)) {
-    status_->setText(QString("RL enable 실패: %1").arg(QString::fromStdString(error)));
+    status_->setText(QObject::tr("default-ws.rl_nav.enable_failed_qt").arg(QString::fromStdString(error)));
     return;
   }
   enabled_ = enabled;
@@ -176,7 +177,7 @@ void RlNavPlugin::set_fallback(const QString& fallback) {
   if (!host_->model().set_parameters(
           "controller_server",
           {{"FollowPath.fallback_controller", fallback.toStdString()}}, error)) {
-    status_->setText(QString("RL fallback 실패: %1").arg(QString::fromStdString(error)));
+    status_->setText(QObject::tr("default-ws.rl_nav.fallback_failed_qt").arg(QString::fromStdString(error)));
   }
 }
 
@@ -187,7 +188,7 @@ void RlNavPlugin::set_model(const QString& model) {
   std::string error;
   if (!host_->model().set_parameters(
           "controller_server", {{"FollowPath.model", model.toStdString()}}, error)) {
-    status_->setText(QString("RL model 실패: %1").arg(QString::fromStdString(error)));
+    status_->setText(QObject::tr("default-ws.rl_nav.model_failed_qt").arg(QString::fromStdString(error)));
   }
 }
 

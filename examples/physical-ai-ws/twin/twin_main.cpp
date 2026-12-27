@@ -24,6 +24,7 @@
 #include "srf_simulator/scene/scene_view.hpp"
 #include "srf_twin/mirror/live.hpp"
 #include "srf_twin/mirror/window.hpp"
+#include "stop_signals.hpp"
 
 using namespace physical_ai;
 
@@ -88,8 +89,7 @@ int run(int argc, char** argv) {
   if (headless) {
     live.start();
     const auto began = std::chrono::steady_clock::now();
-    const timespec wait{2, 0};
-    while (sigtimedwait(&stop, nullptr, &wait) < 0) {
+    while (!sim::stop_asked(stop, 2.0)) {
       print(live.state());
       if (duration > 0.0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() >= duration) break;
     }

@@ -35,3 +35,4 @@ __pycache__/
 
 # 학습 출력 (ultralytics runs/)
 runs/
+firmware/*/build/

@@ -16,10 +16,10 @@ The engine, simulator and viz use **the same body information (joints · links �
 - Lidar: `base_scan` is this robot's box-shaped LDS, not the stock LDS-01 cylinder
 - `ros2_control` blocks (Isaac / real hardware interfaces)
 
-Stock parts (wheels, arm links, gripper) keep `package://turtlebot3_description/...` and `package://open_manipulator_x_description/...`. The simulator finds them in srf-simulator (`srf_simulator::robots::resolve_package_path`); this folder only holds this robot's own meshes.
+This folder stands on its own: the stock parts (wheels, arm links, gripper) are copies too (dooboostore-robotics/srf-simulator commit `c848316`), and every `package://` points to `srf_recycling_ws_description`, the one line in `configs/app.yaml` (`packages`).
 If the provided robot changes, compare it with this copy and carry the change over by hand; nothing regenerates this file.
 
-The simulator robot is `srf_recycling_ws::sim::WafflePiArm` (`simulator/robot/`), which derives from `srf_simulator::robots::ArmRobot` and gives it this URDF and SRDF.
+The simulator robot is `srf_recycling_ws::sim::WafflePiArm` (`simulator/robots/`), which derives from `srf_simulator::robots::ArmRobot` and gives it this URDF and SRDF.
 
 ## Who uses it
 
@@ -34,7 +34,7 @@ The simulator robot is `srf_recycling_ws::sim::WafflePiArm` (`simulator/robot/`)
 | Part | Links · joints | Details |
 |---|---|---|
 | Chassis | `base_footprint` → `base_link` (+0.010 m) | Origin at the wheel axle. The 0.266 × 0.266 m collision box sits at x = −0.064 (hence the Nav2 footprint of 0.069 front · 0.197 rear) |
-| Wheels | `wheel_left_joint` · `wheel_right_joint` | y = ±0.144. The engine uses the measured separation 0.287 m · radius 0.033 m (`engine/run.cpp`) |
+| Wheels | `wheel_left_joint` · `wheel_right_joint` | y = ±0.144. The engine uses the measured separation 0.287 m · radius 0.033 m (`real/run.cpp`) |
 | Lidar | `base_scan` | (−0.024, 0, 0.122) from base_link |
 | IMU | `imu_link` | (0, 0, 0.068) |
 | Arm | `link1` (−0.092, 0, 0.091 from base_link) → `joint1~4` → `end_effector_link` | joint1~3 ±π, joint4 −1.79 ~ 2.04 rad (same as the engine's `kArmLower/Upper`) |
@@ -48,6 +48,8 @@ The Pi camera pose is an **estimate** taken from the mesh. After measuring it, u
 
 | Folder | Contents |
 |---|---|
+| `meshes/open_manipulator_x/` | Arm links 1–4 and the gripper palms, unchanged from srf-simulator `robotis/open_manipulator_x_description/meshes/` (ROBOTIS, Apache License 2.0) |
+| `meshes/turtlebot3_waffle_pi/left_tire.stl` · `right_tire.stl` | Wheels, unchanged from srf-simulator `robotis/turtlebot3_description/meshes/wheels/` (ROBOTIS, Apache License 2.0) |
 | `meshes/turtlebot3_waffle_pi/base_project3.stl` | Chassis without the stock Pi camera bracket |
 | `meshes/mount/` | Wrist bracket (`project3_wrist.stl` · `project3_link5.stl` · `project3_hardware.stl`), flipped Pi camera bracket (`project3_pi_bracket.stl`), D435 body (`RealSense-LICENSE`) |
 | `meshes/make_project3_pi_bracket.py` | Builds `base_project3.stl` and the flipped Pi bracket from the stock chassis mesh (srf-simulator `robotis/turtlebot3_description/meshes/bases/waffle_pi_base.stl`) |

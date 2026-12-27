@@ -28,7 +28,7 @@ flowchart LR
 ./run-simulator.sh --world arena                  # 시뮬레이터만 (포트 9000)
 ./run-simulator.sh --robots "t1:turtlebot,t2:turtlebot@1.5;0;3.14,d1:drone@0;1.5"   # 이름:종류@x;y;yaw. 포트 9000, 9001, …
 ./run-viz-web.sh                                  # 웹만. SERVER=호스트:포트 WEB_PORT=8080, 드론은 --drone
-./sim.sh                                          # 창 없이 자동 확인 (아래)
+./tests/sim.sh                                          # 창 없이 자동 확인 (아래)
 ./stop-simulator.sh ; ./stop-viz-web.sh
 ../run.sh points_map_surface                      # ctest
 ./build.sh [simulator|viz-web|tests|all]          # JOBS=N 병렬 수
@@ -55,13 +55,13 @@ flowchart LR
 | `--speed` | 1 | 배속 |
 | `--headless` · `--screenshot F.png` | – | 창 없이 · 창을 그림으로 |
 
-## 자동 확인 (`./sim.sh`)
+## 자동 확인 (`./tests/sim.sh`)
 시뮬레이터를 띄우고 다른 프로세스로 붙어 실기처럼 몬다. 보는 것: points · map_surface · map 이 흐르는지, 움직인 거리 · 각도가 참값과 5 cm · 3° 안인지, 지도 저장 · 내리기 · 다시 읽기, `navigate_to_pose` 가 목표 0.3 m 안에 서는지, 드론은 높이를 20 cm 안으로 지키는지.
-`SIM_ROBOT=drone-lidar ./sim.sh` 로 다른 로봇, `POINTS_TOPIC= ./sim.sh` 로 라이다만, `KEEP=1` 이면 지도를 남긴다.
+`SIM_ROBOT=drone-lidar ./tests/sim.sh` 로 다른 로봇, `POINTS_TOPIC= ./tests/sim.sh` 로 라이다만, `KEEP=1` 이면 지도를 남긴다.
 
 ## 짜임
-engine/ (드라이버 노드 + 로봇 스택, 로봇 설명) · simulator/ (월드 · 로봇마다 파일 하나 · 3D 라이다) · viz/web/ · configs/ (웹 설정, 그리퍼 가리개) · points_map_surface.cpp (ctest) · sim_check.cpp (자동 확인).
+engine/ (드라이버 노드 + 로봇 스택, 로봇 설명) · simulator/ (월드 · 로봇마다 파일 하나 · 3D 라이다) · viz/web/ · configs/ (웹 설정, 그리퍼 가리개) · tests/points_map_surface.cpp (ctest) · tests/sim_check.cpp (자동 확인).
 
 ## 잰 값
 2026-12-23, 노트북, 만든 스캔 · 점구름, ctest 한 번: 2 개 통과, 9.4 초 (스캔 + 점으로, 그리고 점만으로 지도를 만들고 자리를 지킨다).
-`./sim.sh` 의 결과와 로봇마다의 지도 오차는 남긴 기록이 없어 비워 둔다. 실물 로봇에서는 안 쟀다.
+`./tests/sim.sh` 의 결과와 로봇마다의 지도 오차는 남긴 기록이 없어 비워 둔다. 실물 로봇에서는 안 쟀다.

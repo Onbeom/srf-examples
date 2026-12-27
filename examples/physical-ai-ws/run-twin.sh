@@ -45,4 +45,4 @@ real=$!
 "$bin/physical_ai_twin" --found "$found" --scene "$scene" --config "$twin/configs/app.yaml" --place right &
 copy=$!
 trap 'kill $real $copy 2> /dev/null || true; wait' EXIT  # TERM: 뒤에서 도는 것은 bash 가 INT 를 막아 둔다
-wait -n $real $copy || true
+while kill -0 $real 2> /dev/null && kill -0 $copy 2> /dev/null; do sleep 1; done  # wait -n 은 맥의 bash 3.2 에 없다

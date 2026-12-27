@@ -1,0 +1,16 @@
+format: 1
+task: reach
+rate_hz: 25.0
+observations:
+- {name: joint_position, size: 4, unit: rad}
+- {name: tip_to_target, size: 3, unit: m}
+- {name: pitch_error, size: 1, unit: rad}
+- {name: previous_action, size: 4}
+actions:
+- {name: joint_velocity, size: 4, unit: rad/s, limit: 1.2}
+normalization:
+  inside_onnx: true
+  mean: [0.010051, -0.358988, 0.173586, 0.434732, -0.013396, -0.003286, 0.002047, -0.032661, 0.003672, -0.008796, -0.00085, 0.007921]
+  std: [0.802338, 0.401415, 0.410227, 0.508899, 0.067368, 0.119854, 0.057735, 0.349986, 0.61744, 0.45824, 0.456241, 0.470947]
+onnx_sha256: 67cfb1f56ba72633c7d4763ae38fe5f46991f490e788fe9b1cdf61e589e728d0
+trained: {commit: 14b755696970-dirty, seed: 1, steps: 2457600, model_sha256: aeb19941c2501c443c97c79e1c18b0f8cae8a4d84b95d224a8015328ca69c6e4}

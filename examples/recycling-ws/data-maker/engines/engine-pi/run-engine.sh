@@ -11,7 +11,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 ws="$(cd "$here/../../.." && pwd)"
 bin="$ws/build/srf_recycling_ws_real"
 if ss -ltn 2>/dev/null | grep -qE '(:9000)[[:space:]]'; then
-  echo "[data-engine] 포트 9000이 이미 사용 중이다. 기존 엔진을 먼저 멈춰라 (예: ./stop.sh)" >&2
+  echo "[data-engine] 포트 9000이 이미 사용 중이다. 기존 엔진을 먼저 멈춰라 (예: ./stop-real.sh)" >&2
   exit 1
 fi
 if [ ! -x "$bin" ]; then

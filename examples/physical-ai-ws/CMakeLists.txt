@@ -18,19 +18,17 @@ foreach(lib srf-engine srf-mux srf-control srf-tf srf-viz srf-teleop srf-map srf
 endforeach()
 
 # 로봇 스택 (engine/): 실기 · 시뮬이 같이 쓴다 (장치만 바꿔 끼운다)
-# 로봇은 recycling-ws 의 것 (손목 D435 가 달린 터틀봇 + 팔). 몸 설명 (URDF · SRDF · 메시) 과 그리퍼 가림은 그 폴더의 한 벌을 같이 쓴다: 여기에 베끼지 않는다
-set(_robot ${CMAKE_CURRENT_SOURCE_DIR}/../recycling-ws)
-add_library(physical_ai_engine STATIC engine/engine.cpp ${_robot}/engine/nodes/camera/gripper_mask.cpp)
+# 몸 설명 (URDF · SRDF · 메시) 과 그리퍼 가림은 이 ws 의 복사본이다: 이 로봇에 맞게 고친다
+add_library(physical_ai_engine STATIC engine/engine.cpp)
 target_compile_definitions(physical_ai_engine PUBLIC
-  PHYSICAL_AI_URDF="${_robot}/engine/description/srf_recycling_ws_description/urdf/turtlebot3_manipulation.urdf"
-  PHYSICAL_AI_GRIPPER_MASKS="${_robot}/artifacts/srf_recycling_ws/configs/detector")
-target_include_directories(physical_ai_engine PRIVATE ${_robot}/engine)
+  PHYSICAL_AI_URDF="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/physical_ai_description/urdf/turtlebot3_manipulation.urdf"
+  PHYSICAL_AI_GRIPPER_MASKS="${CMAKE_CURRENT_SOURCE_DIR}/configs")
 target_include_directories(physical_ai_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/engine)
 target_link_libraries(physical_ai_engine PUBLIC srf_engine::srf_engine srf_control::srf_control opencr_srf::opencr_srf PRIVATE srf_tf::srf_tf srf_mux::srf_mux srf_teleop::srf_teleop srf_nav::srf_nav lds03_srf::lds03_srf realsense_srf::realsense_srf)
 target_compile_options(physical_ai_engine PRIVATE -Wall -Wextra -Wpedantic)
 
 # 실기 로봇 프로그램
-add_executable(physical_ai_robot engine/main.cpp)
+add_executable(physical_ai_robot real/main.cpp)
 target_link_libraries(physical_ai_robot PRIVATE physical_ai_engine lds03_srf::lds03_srf realsense_srf::realsense_srf srf::bag)
 target_compile_options(physical_ai_robot PRIVATE -Wall -Wextra -Wpedantic)
 if(TARGET realsense_srf::device)  # librealsense2 가 있을 때만
@@ -55,7 +53,7 @@ foreach(lib realsense-srf lds03-srf opencr-srf)  # 시뮬 장치 (srf-simulator 
 endforeach()
 
 add_library(physical_ai_sim STATIC simulator/simulation.cpp simulator/operator.cpp simulator/trial.cpp simulator/motion.cpp simulator/replay.cpp simulator/world/physical_ai_world.cpp
-  simulator/robot/robot_physics.cpp simulator/robot/varied_turtlebot.cpp)
+  simulator/robots/robot_physics.cpp simulator/robots/varied_turtlebot.cpp)
 target_include_directories(physical_ai_sim PUBLIC simulator)
 target_link_libraries(physical_ai_sim PUBLIC physical_ai_engine srf_twin::srf_twin srf_simulator::robots srf_simulator::render opencr_srf::sim lds03_srf::sim realsense_srf::sim lds03_srf::lds03_srf
   PRIVATE srf_manipulation::srf_manipulation srf::bag)

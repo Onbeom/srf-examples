@@ -8,7 +8,7 @@
 #include <set>
 #include <string>
 
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 #include "world/recycling_world.hpp"
 
 using namespace rl_recycling::sim;

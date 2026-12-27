@@ -2,7 +2,7 @@ English · [한국어](README_KO.md)
 
 # robot-description
 
-The robot description (URDF · SRDF · meshes) is copied whole into each app. This test checks that the copies are usable and that what must be the same is the same.
+The robot description (URDF · SRDF · meshes) is copied whole into each app. The copies may differ: each app changes its own to fit its robot. This test checks that every copy stands on its own.
 
 ## Flow
 
@@ -11,17 +11,14 @@ flowchart LR
     U["URDF of<br/>each app"] --> M["package://<br/>meshes"]
     Y["app.yaml<br/>packages"] --> M
     M --> F{"do the files<br/>exist"}
-    O["recycling-ws<br/>original"] --> E{"is the body<br/>the same"}
-    C["three copies"] --> E
 ```
 
 | Test | What it checks |
 |---|---|
-| Meshes | Whether the `package://` meshes in the URDFs of the 7 apps resolve through `packages` in that app's app.yaml and the files exist |
-| Same body | Whether the robots with an arm of rl_recycling · multi-control-ws · points-map-surface are the same as that of recycling-ws: links · joints · limits · collision shapes · meshes · SRDF, wrist camera 30° |
+| Meshes | Whether the `package://` meshes in the URDFs of the apps resolve through `packages` in that app's app.yaml and the files exist |
 
 ```bash
 cd tests && ./run.sh robot_description
 ```
 
-When it fails, carry the change from the original over to that copy by hand. If a shared fact is wrong, fix all copies together.
+When it fails, the URDF names a mesh that is not in its own folder, or the app.yaml has no line for the package.

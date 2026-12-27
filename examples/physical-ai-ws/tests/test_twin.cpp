@@ -2,10 +2,12 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <spawn.h>
-#include <sys/inotify.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/inotify.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -25,6 +27,8 @@
 #include "test_framework.hpp"
 
 using namespace physical_ai;
+
+extern char** environ;  // 맥의 unistd.h 에는 선언이 없다
 
 namespace {
 int run(std::vector<std::string> words) {
@@ -47,6 +51,7 @@ srf_engine::AppConfig open_app() {
   return app;
 }
 
+#ifdef __linux__  // inotify 는 리눅스에만 있다: 맥에서는 이 시험 하나가 빠진다
 // 폴더 안의 무엇이든 여는 것을 센다
 class OpenWatch {
  public:
@@ -65,8 +70,10 @@ class OpenWatch {
  private:
   int fd_;
 };
+#endif
 }  // namespace
 
+#ifdef __linux__
 // 맞추는 프로그램은 숨긴 값 (정답 폴더) 을 열지 않고, 씨 · 정답의 인자도 없다. 채점은 연다 (감시가 듣는지 보는 대조)
 SRF_TEST(calibration_never_opens_the_answers) {
   const std::string root = (std::filesystem::temp_directory_path() / ("twin_isolation_" + std::to_string(getpid()))).string(), answers = root + "/answers";
@@ -90,6 +97,7 @@ SRF_TEST(calibration_never_opens_the_answers) {
   CHECK(watch.count() > 0);
   std::filesystem::remove_all(root);
 }
+#endif
 
 // 학습이 읽는 파일: 어느 로봇인지, 왕복 늦음은 합의 폭 그대로 (나뉘는 몫은 따로의 폭에만)
 SRF_TEST(fit_json_carries_the_robot_and_the_round_trip) {
@@ -136,14 +144,19 @@ SRF_TEST(truth_keeps_the_answers_of_another_seed) {
 SRF_TEST(simulated_robot_opens_outside_only_when_told_and_security_decides_who_attaches) {
   constexpr int kPort = 9391;
   const std::string kOutside = "127.0.0.2";  // 밖의 주소 흉내: 127.0.0.1 에만 연 App 에는 안 닿고, 열어도 이 PC 안에 머문다
-  const auto reached = [] {
+  const auto outside = [](auto call) {
     const int fd = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in to{};
     to.sin_family = AF_INET, to.sin_port = htons(kPort), to.sin_addr.s_addr = htonl(INADDR_LOOPBACK + 1);
-    const bool ok = connect(fd, reinterpret_cast<sockaddr*>(&to), sizeof(to)) == 0;
+    const bool ok = call(fd, reinterpret_cast<sockaddr*>(&to), sizeof(to)) == 0;
     close(fd);
     return ok;
   };
+  const auto reached = [&] { return outside(::connect); };
+  if (!outside(::bind)) {  // 맥에는 127.0.0.2 가 없다
+    std::printf("skipped: %s 를 못 연다 (맥: sudo ifconfig lo0 alias %s)\n", kOutside.c_str(), kOutside.c_str());
+    return;
+  }
   auto options = twin::scene("curve");
   options.network = true, options.port = kPort - 1;
   {

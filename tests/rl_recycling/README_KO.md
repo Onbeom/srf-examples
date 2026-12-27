@@ -105,6 +105,6 @@ tests/rl_recycling/trial.sh rl 9700 <폴더> --mission --items 0 --obstacles 0 -
 혼자 서는 폴더다. 처음에 아래에서 복사해 왔고, 그 뒤로는 따로 고친다 (원본을 고쳐도 여기는 안 바뀐다).
 
 - `examples/recycling-ws` (커밋 `e8c642b`): `engine` · `simulator` · `object-detector` · `artifacts` · `configs` · `viz/web`. 상자 치우기 · 일정 · 웹의 VLA 화면은 뺐다.
-- `examples/default-ws` (커밋 `72699f9`): `policy/onnx_policy`.
+- `examples/default-ws` (커밋 `72699f9`): `engine/ml/onnx_policy`.
 
-원본을 읽는 곳은 하나 남았다: `trial.sh` 가 견줄 때 (`base`), 그리고 `DETECT_SERVER` 를 안 주면 원본의 검출 서버를 쓴다.
+원본을 읽는 곳은 하나 남았다: `tools/trial.sh` 가 견줄 때 (`base`), 그리고 `DETECT_SERVER` 를 안 주면 원본의 검출 서버를 쓴다.

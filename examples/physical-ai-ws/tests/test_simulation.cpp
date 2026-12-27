@@ -1,4 +1,6 @@
 // 물리 시뮬 (두 로봇 · 같은 Engine): 토크 끄기, 따라가기 오차 · 지연, 집기, 바퀴 어긋남, 녹화 → 되틀기
+#include <unistd.h>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>

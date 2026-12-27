@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 #include "robot_body.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"

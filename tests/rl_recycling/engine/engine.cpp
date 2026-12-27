@@ -197,7 +197,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
     vla_pilot_ = std::make_unique<VlaPilotNode>(context_, (calibration_dir(context_) / options_.aim_offset).string());  // 영상만 들고 있다가 미션이 vla_pick 을 부를 때만 서버에 묻는다
   }
   mission_manager_ = std::make_unique<MissionManagerNode>(context_, robot_footprint_, options_.aim_offset,
-                                                     options_.camera_color_hfov_deg);  // 분리수거 미션 (documents/strategy-2v.md)
+                                                     options_.camera_color_hfov_deg);  // 분리수거 미션 (examples/recycling-ws/docs/mission.md)
 
   std::vector<std::string> controller_plugins{"joint_state_broadcaster", "diff_drive_controller"};
   if (options_.enable_arm) {

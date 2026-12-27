@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/robot_app.hpp"
+#include "engine/app.hpp"
 #include "realsense_srf/sim/depth_model.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/urdf.hpp"

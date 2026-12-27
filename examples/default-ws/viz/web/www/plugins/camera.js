@@ -1,3 +1,4 @@
+import { say, t } from '../i18n.js';
 import { element } from './util.js';
 
 const COLOR_TOPIC = 'camera/color/image_raw';
@@ -110,12 +111,12 @@ function makePane(parent, name) {
   const pane = element('div', 'camera-pane');
   const head = element('div', 'camera-pane-head');
   const title = element('div', 'name', name);
-  const info = element('div', 'info', '대기');
+  const info = element('div', 'info', t('default-ws.camera.waiting'));
   head.append(title, info);
   const stage = element('div', 'camera-stage');
   const canvas = document.createElement('canvas');
   canvas.className = 'camera-canvas';
-  const empty = element('div', 'camera-empty', '영상 없음');
+  const empty = element('div', 'camera-empty', t('default-ws.camera.no_image'));
   stage.append(canvas, empty);
   pane.append(head, stage);
   parent.append(pane);
@@ -146,7 +147,7 @@ export function init(host) {
   const title = element('div', 'title', 'RealSense D435');
   const colorStat = element('div', 'stat', 'color -');
   const depthStat = element('div', 'stat', 'depth -');
-  const linkStat = element('div', 'stat', '대기');
+  const linkStat = element('div', 'stat', t('default-ws.camera.waiting'));
   const particleLabel = document.createElement('label');
   particleLabel.className = 'stat';
   const particles = document.createElement('input');
@@ -160,7 +161,7 @@ export function init(host) {
 
   const color = makePane(grid, 'Color');
   const depth = makePane(grid, 'Depth');
-  const legend = element('div', 'camera-legend', 'depth: 0.2 m(파랑) → 3.0 m(빨강) · 정렬되지 않은 depth 센서 시점');
+  const legend = element('div', 'camera-legend', t('default-ws.camera.depth_legend'));
   depth.pane.append(legend);
 
   let colorFrames = 0;
@@ -173,7 +174,7 @@ export function init(host) {
 
   const fpsText = (value) => (value > 0 ? `${value} fps` : '-');
   const setLink = (text, level = '') => {
-    linkStat.textContent = text;
+    say(linkStat, text);
     linkStat.className = `stat ${level}`;
   };
 
@@ -214,19 +215,19 @@ export function init(host) {
 
   function drawColor(message) {
     if (!message || !message.data) {
-      color.info.textContent = '대기';
+      say(color.info, t('default-ws.camera.waiting'));
       return;
     }
     if (message.encoding === 'jpeg') {
       drawJpeg(message, color, 'color');
     } else if (!drawRgb(message, color)) {
-      color.info.textContent = `지원하지 않는 ${message.encoding}`;
+      say(color.info, t('default-ws.camera.unsupported', message.encoding));
     }
   }
 
   function drawJpeg(message, target, label) {
     if (!message || !message.data || message.encoding !== 'jpeg') {
-      target.info.textContent = message ? `지원하지 않는 ${message.encoding}` : '대기';
+      say(target.info, message ? t('default-ws.camera.unsupported', message.encoding) : t('default-ws.camera.waiting'));
       return;
     }
     if (label === 'color') {
@@ -245,7 +246,7 @@ export function init(host) {
       target.info.textContent =
           `${message.width}×${message.height} · ${(message.data.length / 1024).toFixed(0)} KB`;
     }).catch(() => {
-      target.info.textContent = 'JPEG 디코드 실패';
+      say(target.info, t('default-ws.camera.jpeg_failed'));
     }).finally(() => {
       if (label === 'color') colorPending = false;
     });
@@ -256,7 +257,7 @@ export function init(host) {
       if (message && message.encoding === 'jpeg') {
         drawJpeg(message, depth, 'depth');
       } else {
-        depth.info.textContent = message ? `지원하지 않는 ${message.encoding}` : '대기';
+        say(depth.info, message ? t('default-ws.camera.unsupported', message.encoding) : t('default-ws.camera.waiting'));
       }
       return;
     }
@@ -296,13 +297,13 @@ export function init(host) {
   host.onTopic(COLOR_TOPIC, (message) => {
     colorFrames += 1;
     lastColor = performance.now();
-    setLink('연결', 'ok');
+    setLink(t('default-ws.camera.connected'), 'ok');
     drawColor(message);
   });
   host.onTopic(DEPTH_TOPIC, (message) => {
     depthFrames += 1;
     lastDepth = performance.now();
-    if (!lastColor || performance.now() - lastColor > 2500) setLink('연결', 'ok');
+    if (!lastColor || performance.now() - lastColor > 2500) setLink(t('default-ws.camera.connected'), 'ok');
     drawDepth(message);
   });
 
@@ -315,11 +316,11 @@ export function init(host) {
     depthStat.innerHTML = `depth <b>${fpsText(depthFps)}</b>`;
     const now = performance.now();
     if (!lastColor && !lastDepth) {
-      setLink('카메라 메시지 없음', 'warn');
+      setLink(t('default-ws.camera.no_message'), 'warn');
     } else if (now - Math.max(lastColor, lastDepth) > 2500) {
-      setLink('끊김', 'bad');
+      setLink(t('default-ws.camera.lost'), 'bad');
     } else {
-      setLink('연결', 'ok');
+      setLink(t('default-ws.camera.connected'), 'ok');
     }
   }, 1000);
 }

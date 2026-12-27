@@ -35,13 +35,13 @@ jobs:
           QT_QPA_PLATFORM: offscreen
 
   examples:
-    name: examples/${{ matrix.ws }} (build)
+    name: ${{ matrix.app }} (build)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        ws: [default-ws, multi-control-ws, recycling-ws]
+        app: [examples/default-ws, examples/multi-control-ws, examples/recycling-ws, examples/physical-ai-ws, tests/manipulator, templates/my-app]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,5 +53,5 @@ jobs:
             qt6-base-dev qt6-base-private-dev qt6-shadertools-dev libqt6opengl6-dev libqt6openglwidgets6 \
             libgl1-mesa-dev libegl1-mesa-dev
       - name: build
-        working-directory: examples/${{ matrix.ws }}
+        working-directory: ${{ matrix.app }}
         run: ./build.sh all

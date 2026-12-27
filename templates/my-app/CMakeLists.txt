@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.25)
+project(my_app LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# srf libraries: libs/ of this folder (your own repository, git submodules), or ../../libs (this folder inside srf-examples)
+set(_libs ${CMAKE_CURRENT_SOURCE_DIR}/libs)
+if(NOT EXISTS ${_libs})
+  set(_libs ${CMAKE_CURRENT_SOURCE_DIR}/../../libs)
+endif()
+set(SRF_BUILD_TESTS OFF)
+set(SRF_BUILD_BENCH OFF)
+set(SRF_BUILD_EXAMPLES OFF)
+set(SRF_BUILD_VIZ OFF)      # Qt viewer: not used, the web viewer is
+set(SRF_BUILD_VIZ_TUI OFF)
+foreach(lib srf-engine srf-mux srf-control srf-tf srf-viz srf-teleop srf-map srf-localization srf-cartographer srf-nav opencr-srf lds03-srf srf)
+  add_subdirectory(${_libs}/${lib} ${CMAKE_CURRENT_BINARY_DIR}/${lib})
+endforeach()
+
+# engine/: every node of the app. real/ and simulator/ run the same one and only plug in different devices
+add_library(my_app_engine STATIC engine/engine.cpp engine/nodes/nearest/nearest_node.cpp)
+target_include_directories(my_app_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(my_app_engine PUBLIC srf_engine::srf_engine srf_control::srf_control opencr_srf::opencr_srf lds03_srf::lds03_srf
+  PRIVATE srf_mux::srf_mux srf_tf::srf_tf srf_map::srf_map srf_localization::srf_localization srf_cartographer::srf_cartographer)
+target_compile_options(my_app_engine PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(my_app_real real/main.cpp)
+target_link_libraries(my_app_real PRIVATE my_app_engine)
+target_compile_options(my_app_real PRIVATE -Wall -Wextra -Wpedantic)
+
+# From here on: the PC. Not built on the robot (ARM Linux)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$")
+  return()
+endif()
+add_subdirectory(${_libs}/srf-simulator ${CMAKE_CURRENT_BINARY_DIR}/srf-simulator)  # the first build fetches and builds MuJoCo (minutes)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OPTIONAL_COMPONENTS OpenGLWidgets)
+if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)  # the macOS SDK has no AGL.framework, but Qt still asks for it
+  get_target_property(_gl WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+  if(_gl)
+    list(FILTER _gl EXCLUDE REGEX "AGL")
+    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_gl}")
+  endif()
+endif()
+foreach(lib lds03-srf opencr-srf)  # simulated devices (after srf-simulator and Qt)
+  add_subdirectory(${_libs}/${lib}/sim ${CMAKE_CURRENT_BINARY_DIR}/${lib}_sim)
+endforeach()
+add_executable(my_app_simulator simulator/main.cpp)
+target_link_libraries(my_app_simulator PRIVATE my_app_engine srf_simulator::robots srf_simulator::assets srf_simulator::scene opencr_srf::sim lds03_srf::sim Qt6::Widgets)
+target_compile_options(my_app_simulator PRIVATE -Wall -Wextra -Wpedantic)
+
+# the web viewer: panels come from the viz/ folder of each library
+foreach(lib srf-teleop srf-map srf-tf srf-localization srf-nav lds03-srf opencr-srf)
+  add_subdirectory(${_libs}/${lib}/viz ${CMAKE_CURRENT_BINARY_DIR}/${lib}_viz)
+endforeach()
+add_executable(my_app_viz_web viz/web/main.cpp)
+target_link_libraries(my_app_viz_web PRIVATE srf_viz::web srf_teleop::viz_web srf_map::viz_web srf_tf::viz_web srf_localization::viz_web srf_nav::viz_web lds03_srf::viz_web opencr_srf::viz_web)
+target_compile_options(my_app_viz_web PRIVATE -Wall -Wextra -Wpedantic)

@@ -31,7 +31,7 @@ EOF
 for host in "$@"; do
   dst='~/multi-control-ws'
   ssh "$host" "mkdir -p $dst/build $dst/bin $dst/lib $dst/artifacts $dst/engine $dst/configs"
-  rsync -az --delete "$rw/engine/description" "$host:multi-control-ws/engine/"
+  rsync -az --delete "$here/engine/description" "$host:multi-control-ws/engine/"
   fw="${host#*@}"; fw="${fw%%.*}"; [ -d "$here/firmware/$fw" ] || fw=pak  # 로봇 이름 폴더 (없으면 pak)
   rsync -az --delete --exclude build "$here/firmware/$fw/" "$host:multi-control-ws/firmware/"
   name="${host#*@}"; name="${name%%.*}"  # App 이름 = 호스트 이름

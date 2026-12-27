@@ -32,7 +32,7 @@
 #include "srf_tf/tf_topics.hpp"
 #include "srf_engine/util/json.hpp"
 
-// 분리수거 미션 노드 (documents/strategy-2v.md):
+// 분리수거 미션 노드 (docs/mission.md):
 //   분리수거해: 탐색 경로 (마커 search_N) 1번 자리까지 셀 이동 → 탐색 점마다 가서 둘러본다 (높게 · 숙여 · 발밑, 고개 좌우 + 몸 한 바퀴)
 //               → 대상 (캔·페트·종이 마커) 이 보이면: 집고 → 그 종류 회수통 approach 로 가서 넣고 → 마지막 탐색 점으로 돌아와 이어 탐색
 //   중지하고 처음위치로: 하던 것을 멈추고 robot_home 으로 셀 이동

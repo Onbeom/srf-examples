@@ -6,7 +6,7 @@
 #include <memory>
 #include <string>
 
-#include "robot/mobile_manipulator/mobile_manipulator.hpp"
+#include "robots/mobile_manipulator/mobile_manipulator.hpp"
 #include "srf_simulator/robots/urdf_export.hpp"
 #include "srf_simulator/world.hpp"
 

@@ -2,11 +2,7 @@
 #   packages: 로봇들이 robot_description 으로 보낸 URDF 의 package:// 메시를 이 PC 에서 찾는 곳 (웹: /package/<패키지>/<경로>). 상대 경로는 이 파일 기준
 packages:
   multi_control_description: ../../../engine/description/multi_control_description  # 이 앱의 시뮬 로봇들
-  srf_recycling_ws_description: ../../../../recycling-ws/engine/description/srf_recycling_ws_description  # 실기 로봇 (pak · pa23 · sikpi — recycling-ws 엔진)
-  # 아래 둘은 실기 로봇의 URDF 가 순정 바퀴 · 팔 메시를 srf-simulator 의 이름으로 가리켜서 있다
-  turtlebot3_description: ../../../../../libs/srf-simulator/data/robots/robotis/turtlebot3_description
-  open_manipulator_x_description: ../../../../../libs/srf-simulator/data/robots/robotis/open_manipulator_x_description
-
+  srf_recycling_ws_description: ../../../engine/description/srf_recycling_ws_description  # 실기 로봇 (pak · pa23 · sikpi — recycling-ws 엔진)
 
 # 보안. 끄면 누구나 붙는다 (로봇 쪽도 꺼야 서로 붙는다). 켜려면 true 와 아래 주석을 푼다: clients 에 적은 App 만 붙고, 비면 아무도 못 붙는다
 #   App 마다 열쇠 한 쌍: 비밀키는 그 기계의 파일에만 있고, 상대에는 공개키 (srf-key:…) 만 적는다. 공개키는 비밀이 아니다

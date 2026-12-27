@@ -17,3 +17,4 @@ __pycache__/
 
 # 토큰 파일 (openssl rand -hex 32, 권한 600)
 secrets/
+firmware/*/build/

@@ -1,2 +1,2 @@
 # 드론의 몸
-extends: package://srf_simulator/robots/drone.yaml
+urdf: package://points_map_surface_description/urdf/drone.urdf

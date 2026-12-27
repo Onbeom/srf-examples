@@ -14,7 +14,7 @@
 #include <cmath>
 #include <string>
 
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 
 namespace srf_recycling_ws::sim {
 

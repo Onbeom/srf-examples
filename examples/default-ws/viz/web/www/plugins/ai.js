@@ -1,3 +1,4 @@
+import { say, t, tr } from '../i18n.js';
 import { button, buttonRow, row, setLevel } from './util.js';
 
 // 평문 명령 -> llm_input 노드(Ollama) -> llm/status.
@@ -47,7 +48,7 @@ export function init(host) {
   inputRow.style.margin = '6px 0 4px';
   const input = document.createElement('textarea');
   input.rows = 3;
-  input.placeholder = '예: 앞으로 1m 전진해줘';
+  say(input, t('default-ws.ai.input_hint'), 'placeholder');
   input.autocomplete = 'off';
   input.style.display = 'block';
   input.style.width = '100%';
@@ -65,7 +66,7 @@ export function init(host) {
   inputRow.append(input);
   body.append(inputRow);
   const hint = document.createElement('div');
-  hint.textContent = 'Enter=줄바꿈 · ⌘/Ctrl+Enter=전송';
+  say(hint, t('default-ws.ai.keys_hint'));
   hint.style.fontSize = '11px';
   hint.style.opacity = '0.6';
   hint.style.margin = '0 0 4px';
@@ -75,27 +76,27 @@ export function init(host) {
   const send = async () => {
     const text = input.value.trim();
     if (!text) return;
-    setLevel(status, '요청 전송…', 'warn');
+    setLevel(status, t('default-ws.ai.sending'), 'warn');
     try {
       const response = await host.rpc('llm/command', { text });
       const result = response && response.raw ? JSON.parse(response.raw) : response;
       if (!result || result.accepted !== true) {
-        setLevel(status, `거부: ${(result && result.error) || '알 수 없음'}`, 'bad');
+        setLevel(status, t('default-ws.ai.rejected', (result && result.error) || t('default-ws.ai.unknown')), 'bad');
         return;
       }
-      setLevel(status, result.request_id ? `요청 #${result.request_id} 접수` : '접수', 'ok');
+      setLevel(status, result.request_id ? t('default-ws.ai.accepted_id', result.request_id) : t('default-ws.ai.accepted'), 'ok');
     } catch (error) {
-      setLevel(status, `RPC 실패: ${error.message}`, 'bad');
+      setLevel(status, t('default-ws.ai.rpc_failed', error.message), 'bad');
     }
   };
-  button(actions, '보내기', send, 'primary');
-  button(actions, '정지', () => host.rpc('llm/command', { text: 'stop' }).catch(() => {}), 'danger');
+  button(actions, t('default-ws.ai.send'), send, 'primary');
+  button(actions, t('default-ws.ai.stop'), () => host.rpc('llm/command', { text: 'stop' }).catch(() => {}), 'danger');
   const fun = buttonRow(body);
   button(fun, 'Mario', () => {
     input.value = '마리오 죽을 때 효과음 내줘';
     send();
   }, 'primary');
-  button(fun, '성공음', () => {
+  button(fun, t('default-ws.ai.success_sound'), () => {
     input.value = '성공 효과음 내줘';
     send();
   });
@@ -187,9 +188,9 @@ export function init(host) {
     if (!health) return '-';
     if (health.enabled === false) return 'off';
     if (health.ok) {
-      return `연결됨 · ${health.detail || 'ok'}`;
+      return t('default-ws.ai.linked', health.detail || 'ok');
     }
-    return `오류 · ${health.detail || '연결 실패'}`;
+    return t('default-ws.ai.link_error', health.detail || t('default-ws.ai.connect_failed'));
   };
   const renderServers = () => {
     if (aiInfo) {
@@ -253,13 +254,13 @@ export function init(host) {
   }, { kind: 2, qos: 'default' });
 
   const stages = {
-    thinking: '의도 파악 중…',
-    plan: '의도 파악 완료',
-    executing: '실행 중',
-    dancing: '춤 추는 중',
-    moveit: 'MoveIt 실행 중',
-    done: '완료',
-    error: '오류',
+    thinking: t('default-ws.ai.stage_thinking'),
+    plan: t('default-ws.ai.stage_planned'),
+    executing: t('default-ws.ai.stage_executing'),
+    dancing: t('default-ws.ai.stage_dancing'),
+    moveit: t('default-ws.ai.stage_moveit'),
+    done: t('default-ws.ai.done'),
+    error: t('default-ws.ai.error'),
   };
   host.onTopic('llm/status', (message) => {
     let event;
@@ -270,7 +271,7 @@ export function init(host) {
     }
     const stage = stages[event.stage] || event.stage || '-';
     const request = event.request_id ? `#${event.request_id} ` : '';
-    setLevel(status, `${request}${stage}`,
+    setLevel(status, t((tr) => `${request}${tr(stage)}`),
              event.stage === 'error' ? 'bad'
                : event.stage === 'done' ? 'ok'
                  : event.stage === 'thinking' || event.stage === 'executing' ? 'warn' : '');
@@ -297,7 +298,7 @@ export function init(host) {
       setLevel(plan, event.error, 'bad');
     }
     if (event.stage === 'done' || event.stage === 'error') {
-      log.textContent = `${new Date().toLocaleTimeString()} ${request}${stage}` +
+      log.textContent = `${new Date().toLocaleTimeString()} ${request}${tr(stage)}` +
         (event.distance !== undefined ? ` · ${Number(event.distance).toFixed(2)} m` : '') +
         (event.answer ? ` · ${event.answer}` : '') +
         (event.error ? ` · ${event.error}` : '') + '\n' + log.textContent;
@@ -306,26 +307,26 @@ export function init(host) {
   });
 
   const armStages = {
-    switching: '컨트롤러 전환',
-    planning: '계획',
-    replanning: '재계획',
-    executing: '실행',
-    approach: '접근',
-    approaching: '벽/물체 접근',
-    navigating: '숨을 곳으로 이동',
-    descend: '내려가기',
-    close: '그리퍼 닫기',
-    lift: '들기',
-    lower: '내리기',
-    open: '그리퍼 열기',
-    retreat: '후퇴',
-    body_approach: '몸 위 접근',
-    body_lower: '몸 위로 내리기',
-    body_open: '몸 위에 놓기',
-    body_retreat: '후퇴',
-    done: '완료',
-    cancelled: '취소',
-    error: '오류',
+    switching: t('default-ws.arm.switching'),
+    planning: t('default-ws.arm.planning'),
+    replanning: t('default-ws.arm.replanning'),
+    executing: t('default-ws.arm.executing'),
+    approach: t('default-ws.arm.approach'),
+    approaching: t('default-ws.arm.approaching'),
+    navigating: t('default-ws.arm.navigating'),
+    descend: t('default-ws.arm.descend'),
+    close: t('default-ws.arm.close'),
+    lift: t('default-ws.arm.lift'),
+    lower: t('default-ws.arm.lower'),
+    open: t('default-ws.arm.open'),
+    retreat: t('default-ws.arm.retreat'),
+    body_approach: t('default-ws.arm.body_approach'),
+    body_lower: t('default-ws.arm.body_lower'),
+    body_open: t('default-ws.arm.body_open'),
+    body_retreat: t('default-ws.arm.retreat'),
+    done: t('default-ws.ai.done'),
+    cancelled: t('default-ws.arm.cancelled'),
+    error: t('default-ws.ai.error'),
   };
   const showArmStatus = (message) => {
     let event;
@@ -339,21 +340,21 @@ export function init(host) {
     const progress = event.steps
       ? ` · ${event.index || 0}/${event.steps}`
       : '';
-    setLevel(action, `${request}${stage}${progress}`,
+    setLevel(action, t((tr) => `${request}${tr(stage)}${progress}`),
              event.stage === 'error' ? 'bad'
                : event.stage === 'done' ? 'ok' : 'warn');
     if (event.error) {
       setLevel(plan, event.error, 'bad');
     }
   };
-  const vlmStages = { querying: '질의 중', done: '완료', error: '오류' };
+  const vlmStages = { querying: t('default-ws.ai.vlm_querying'), done: t('default-ws.ai.done'), error: t('default-ws.ai.error') };
   host.onTopic('vlm/status', (message) => {
     let event;
     try { event = JSON.parse(message.data); } catch { return; }
     const stage = vlmStages[event.stage] || event.stage || '-';
     const detail = event.answer || event.error || '';
     const clipped = detail.length > 90 ? `${detail.slice(0, 90)}…` : detail;
-    setLevel(vlmStatus, clipped ? `${stage} · ${clipped}` : stage,
+    setLevel(vlmStatus, t((tr) => (clipped ? `${tr(stage)} · ${clipped}` : tr(stage))),
              event.stage === 'error' ? 'bad' : event.stage === 'done' ? 'ok' : 'warn');
     vlmStatus.title = detail;
   }, { kind: 2, qos: 'default' });

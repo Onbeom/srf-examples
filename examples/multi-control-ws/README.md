@@ -63,10 +63,10 @@ srf_simulator_editor configs/worlds/room.yaml --package multi_control_descriptio
 
 ### Adding a phone · Raspberry Pi camera (simulator)
 
-`--config configs/simulator.yaml` adds devices to the robots. Without it nothing is added. Which robot gets what is written in [configs/simulator_devices.yaml](configs/simulator_devices.yaml) (example: robot1 = iPhone + picam, robot2 = Android).
+`--config configs/app-devices.yaml` adds devices to the robots. Without it nothing is added. Which robot gets what is written in [configs/simulator_devices.yaml](configs/simulator_devices.yaml) (example: robot1 = iPhone + picam, robot2 = Android).
 
 ```
-./run-simulators.sh --config configs/simulator.yaml
+./run-simulators.sh --config configs/app-devices.yaml
 ```
 
 - A fake phone sends with the same protocol as the phone app, and the real driver nodes (iphone-srf `sensor_stream` · android-srf `sensor_server`) receive it and publish `imu/data`. The picam is `camera/image_raw/compressed`. The angle of the phone is the fixed TF `phone_link`.

@@ -44,7 +44,7 @@
 #include "panels/arm_panel.hpp"
 #include "realsense_sim_panel.hpp"
 #include "engine.hpp"
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 #include "lds03_srf/sim/simulated_lds.hpp"
 #include "opencr_srf/sim/simulated_buzzer.hpp"
 #include "opencr_srf/sim/simulated_opencr.hpp"

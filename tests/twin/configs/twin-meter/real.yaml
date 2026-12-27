@@ -4,6 +4,6 @@ configs:
   world: world.yaml
   slam: slam.yaml
 packages:
-  multi_control_description: ../../../../examples/multi-control-ws/engine/description/multi_control_description
+  twin_description: ../../engine/description/twin_description
 network:
   security: false

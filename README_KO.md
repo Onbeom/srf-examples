@@ -76,13 +76,32 @@ examples/recycling-ws/      예제: 분리수거 로봇
 examples/default-ws/        예제: 기본 TurtleBot3 workspace
 examples/multi-control-ws/  예제: 로봇 여러 대, 웹 뷰어 하나
 examples/physical-ai-ws/    예제: 리더와 팔로워 로봇, 디지털 트윈
-tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rgbd-slam, rl_recycling, points-map-surface, simulator, twin)
-templates/my-robot/       내 로봇의 출발점 — "내 로봇 프로젝트 시작하기" 참고
+tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator)
+templates/my-app/         내 앱의 출발점 — "내 로봇 프로젝트 시작하기" 참고
 ```
 
 submodule이 아닌 것: [ROS 2 bridge](https://github.com/dooboostore-robotics/ros2-bridge-srf) — 예제에는 필요 없다. `-D<APP>_WITH_ROS2=ON`으로 예제를 빌드하려면 srf-examples 옆에 clone한다 (`../ros2-bridge-srf`).
 
 예제들은 `../../libs/<name>`에서 라이브러리를 찾는다. 라이브러리마다 따로 빌드할 수도 있다(저마다의 README 참고).
+
+### 앱마다 같은 폴더 모양
+
+`examples/`, `tests/`, `templates/` 의 앱은 모두 같은 모양이다. 필요 없는 폴더는 만들지 않고, 따로 도는 프로그램은 제 이름의 폴더를 가진다 (`twin-meter/`, `object-detector/` …).
+
+```
+<앱>/
+  build.sh  run-real.sh  run-simulator.sh  run-viz-web.sh  run-tests.sh  stop-*.sh
+  configs/     app.yaml · robots/ (몸, 움직이는 법) · worlds/
+  engine/      노드들. 실기와 시뮬이 같다 · nodes/ · description/ (URDF + 메시)
+  real/        로봇에서 도는 프로그램
+  simulator/   PC 에서 시뮬 장치로 도는 프로그램 · robots/ · world/ · panels/
+  viz/         web/ · qt/ · tui/
+  firmware/    로봇 보드의 프로그램
+  tests/  tools/  docs/  ml/
+  artifacts/   lang/ (화면의 글자), 앱이 만드는 것: 지도 · 모델 · 녹화
+```
+
+`configs/robots`, `configs/worlds`, `engine/description`, `firmware` 는 **일부러 둔 복사본**이다: 로봇마다 조금씩 달라질 수 있게 앱마다 제 것을 가진다. 하나로 합치지 않는다.
 
 ## 시작하기
 
@@ -141,7 +160,7 @@ cd examples/recycling-ws && ./build.sh
 
 `[run-simulator-vizweb] http://localhost:8080/  (simulator 127.0.0.1:9000)`을 찍는다. 시뮬레이터 창에는 미로가, <http://localhost:8080/>에는 로봇이 보는 것(지도, 라이다, 카메라, 자세)이 나온다. 웹 뷰어의 분리수거 패널에서 `분리수거해`를 보내면 로봇이 임무를 시작한다. Ctrl-C로 둘 다 멈춘다. 화면이 없는 컴퓨터(SSH, 컨테이너)에서는 `QT_QPA_PLATFORM=offscreen ./run-simulator-vizweb.sh`로 돌리고 웹 뷰어는 다른 컴퓨터에서 연다(포트 8080).
 
-더 보기: AI 서버, 진짜 로봇, 지도 — [recycling-ws/README.md](examples/recycling-ws/README_KO.md). 전체 준비(Python 환경, 모델, 로봇에 올리기) — [recycling-ws/documents/setup_KO.md](examples/recycling-ws/documents/setup_KO.md). [default-ws](examples/default-ws/README.md)도 같은 방법으로 빌드한다 (`cd ../default-ws && ./build.sh`).
+더 보기: AI 서버, 진짜 로봇, 지도 — [recycling-ws/README.md](examples/recycling-ws/README_KO.md). 전체 준비(Python 환경, 모델, 로봇에 올리기) — [recycling-ws/docs/setup_KO.md](examples/recycling-ws/docs/setup_KO.md). [default-ws](examples/default-ws/README.md)도 같은 방법으로 빌드한다 (`cd ../default-ws && ./build.sh`).
 
 ### 문제 해결
 
@@ -153,36 +172,44 @@ cd examples/recycling-ws && ./build.sh
 
 ## 내 로봇 프로젝트 시작하기
 
-라이브러리를 모아 내 로봇을 만든다: 드라이버 노드 하나, 라이브러리 노드 하나, 내가 쓴 노드 하나를 프로그램 하나에 담고, 뷰어와 `srf` 명령이 거기에 붙는다. 같은 파일이 [templates/my-robot](templates/my-robot)에 있다 — 이 저장소가 있으면 `cat` 블록 둘 대신 그것을 복사한다. 모든 블록을 macOS와 깨끗한 Ubuntu 24.04, 26.04에서 적힌 그대로 돌려 봤다.
+[templates/my-app](templates/my-app) 을 복사한다: 로봇 · 시뮬레이터 · 웹 화면 · 내 노드 하나가 든 작은 완성품이고, 이 저장소의 모든 앱과 폴더 모양이 같다. 폴더마다의 뜻은 그 [README](templates/my-app/README_KO.md) 에 있다.
 
-### 1. 프로젝트를 만들고 라이브러리 넣기
+### 1. 템플릿을 복사하고 라이브러리 넣기
 
-필요한 것 — CMake 3.25+, C++20 컴파일러, git, zlib, zstd, libsodium (여기에는 Qt, libjpeg, pkg-config가 필요 없다). **macOS**:
-
-```bash
-xcode-select --install
-brew install cmake zstd libsodium
-```
-
-**Ubuntu 24.04 / 26.04**:
+시스템 패키지는 [시작하기](#1-시스템-패키지) 와 같다.
 
 ```bash
-sudo apt update && sudo apt install -y build-essential cmake git zlib1g-dev libzstd-dev libsodium-dev
+git clone --recurse-submodules https://github.com/dooboostore-robotics/srf-examples.git   # 있으면 건너뛴다
 ```
-
-그다음:
 
 ```bash
-mkdir my-robot && cd my-robot && git init
-git submodule add https://github.com/dooboostore-robotics/srf-engine.git libs/srf-engine
-git submodule add https://github.com/dooboostore-robotics/srf.git libs/srf
-git submodule add https://github.com/dooboostore-robotics/srf-nav.git libs/srf-nav
-git submodule add https://github.com/dooboostore-robotics/lds03-srf.git libs/lds03-srf
-git submodule add https://github.com/dooboostore-robotics/srf-viz.git libs/srf-viz
-git submodule add https://github.com/dooboostore-robotics/srf-teleop.git libs/srf-teleop
+cp -R srf-examples/templates/my-app my-app && cd my-app && git init
+for lib in srf-engine srf srf-mux srf-control srf-tf srf-map srf-localization srf-point-cloud-reconstruction srf-cartographer srf-nav srf-viz srf-teleop opencr-srf lds03-srf srf-simulator; do
+  git submodule add https://github.com/dooboostore-robotics/$lib.git libs/$lib
+done
 ```
 
-로봇에 필요한 것을 고른다:
+### 2. 내 이름 붙이기
+
+```bash
+name=sweeper   # 영문 · 숫자 · _
+grep -rlI my_app . --exclude-dir=libs --exclude-dir=build --exclude-dir=.git | while read -r file; do sed -i.bak "s/my_app/$name/g" "$file" && rm "$file.bak"; done
+mv engine/description/my_app_description "engine/description/${name}_description"
+```
+
+### 3. 돌리기
+
+```bash
+./run-simulator.sh     # 시뮬레이터 속의 앱: 창이 뜨고 W A S D 로 몬다
+./run-viz-web.sh       # 두 번째 터미널에서. 그리고 여는 주소: http://localhost:8080/
+./build/srf/srf topic echo nearest_obstacle   # 세 번째 터미널에서: 내 노드가 하는 말
+```
+
+첫 빌드는 MuJoCo 를 받아 만드느라 몇 분 걸린다. 창에는 방이, 웹에는 앱이 보는 것 (라이다, 만들고 있는 지도, 자기 자리) 이 보인다. 내 노드는 `engine/nodes/nearest/` 다. 로봇에서는 `./run-real.sh`, PC 에서는 `SERVER=로봇IP:9000 ./run-viz-web.sh`.
+
+### 4. 필요한 것 고르기
+
+라이브러리는 `CMakeLists.txt` 에, 그 노드는 `engine/engine.cpp` 에 더한다:
 
 | 라이브러리 | 주는 것 | CMake target |
 |---|---|---|
@@ -212,259 +239,8 @@ git submodule add https://github.com/dooboostore-robotics/srf-teleop.git libs/sr
 | [picam-srf](https://github.com/dooboostore-robotics/picam-srf) | Raspberry Pi 카메라 (CSI, libcamera)를 컬러 카메라로. 아직 진짜 Raspberry Pi로 해 보지 않았다 | `picam_srf::picam_srf` · `picam_srf::device` · `picam_srf::viz_web` / `viz_qt` / `viz_tui` |
 | [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf) · [lds03-srf](https://github.com/dooboostore-robotics/lds03-srf) · [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) | 하드웨어 드라이버: ROBOTIS OpenCR 보드 (바퀴, 팔, IMU), LDS-03 라이다, RealSense D400 카메라 (libjpeg. 진짜 카메라에는 librealsense2) | `opencr_srf::opencr_srf` · `lds03_srf::lds03_srf` · `realsense_srf::realsense_srf` |
 
-submodule을 쓰기 싫으면 CMake의 FetchContent로도 라이브러리를 받을 수 있다 — 다음 단계의 `add_subdirectory(libs/…)` 줄들을 이런 것으로 바꾼다:
-
-```cmake
-include(FetchContent)
-FetchContent_Declare(srf_engine GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-engine.git GIT_TAG main GIT_SHALLOW TRUE)
-FetchContent_Declare(srf_nav GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-nav.git GIT_TAG main GIT_SHALLOW TRUE)
-FetchContent_Declare(lds03_srf GIT_REPOSITORY https://github.com/dooboostore-robotics/lds03-srf.git GIT_TAG main GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(srf_engine srf_nav lds03_srf)   # engine first: the others use its srf_engine::srf_engine
-```
-
-### 2. 빌드 파일
-
-```bash
-cat > CMakeLists.txt <<'CMAKE'
-cmake_minimum_required(VERSION 3.25)
-project(my_robot LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# srf libraries (git submodules under libs/). The engine goes first: every other library
-# then uses this srf_engine::srf_engine instead of fetching its own.
-set(SRF_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/srf-engine" CACHE PATH "srf-engine checkout")
-add_subdirectory(libs/srf-engine)
-add_subdirectory(libs/srf)             # the srf command (build/libs/srf/srf) and srf::bag
-add_subdirectory(libs/srf-nav)         # srf_nav::srf_nav
-add_subdirectory(libs/lds03-srf)       # lds03_srf::lds03_srf
-set(SRF_BUILD_VIZ OFF)                 # Qt viewer: turn on if Qt6 is installed
-set(SRF_BUILD_VIZ_TUI OFF)             # terminal viewer: turn on to get it (downloads FTXUI)
-add_subdirectory(libs/srf-viz)         # viewers
-add_subdirectory(libs/srf-teleop)      # srf_teleop::viz_web: driving from the web viewer
-
-add_executable(my_robot main.cpp)
-target_link_libraries(my_robot PRIVATE srf_nav::srf_nav lds03_srf::lds03_srf)   # srf_engine::srf_engine comes with them
-
-add_executable(my_robot_viz viz.cpp)   # the web viewer
-target_link_libraries(my_robot_viz PRIVATE srf_viz::web srf_teleop::viz_web)
-CMAKE
-```
-
-### 3. 프로그램
-
-`StandInLidar`가 LDS-03을 대신하므로 하드웨어 없이 돈다 — 드라이버의 노드는 아무 `LdsDevice`나 받고, 시뮬레이터도 이렇게 자기 것을 끼운다. `BaseNode`가 내 노드다: 타이머 하나, 구독 하나, 내는 것 둘.
-
-```bash
-cat > main.cpp <<'CPP'
-// my_robot: a driver node (with a stand-in device), a library node and a node of your own,
-// listening on port 9000 so viewers and the srf command can attach.
-#include <atomic>
-#include <chrono>
-#include <cmath>
-#include <csignal>
-#include <cstdio>
-#include <map>
-#include <memory>
-#include <numbers>
-#include <string>
-#include <thread>
-#include <vector>
-
-#include "lds03_srf/nodes/lds03_node.hpp"
-#include "lds03_srf/lds_device.hpp"
-#include "srf_engine/app.hpp"
-#include "srf_nav/nodes/velocity_smoother_node.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
-#include "srf_tf/tf_topics.hpp"
-
-namespace {
-
-// Stand-in for the LDS-03 lidar: a round wall 1.5 m away. On the robot, hand the node
-// std::make_unique<lds03_srf::Lds03Device>("") instead (include "lds03_srf/lds03_device.hpp").
-class StandInLidar final : public lds03_srf::LdsDevice {
- public:
-  void start() override {}
-  void stop() override {}
-  void connect() override {}
-  void disconnect() override {}
-  [[nodiscard]] bool is_connected() const override { return true; }
-  std::optional<srf_engine::msgs::LaserScan> take_scan(double stamp) override {
-    srf_engine::msgs::LaserScan scan;
-    scan.header.stamp = stamp;
-    scan.angle_increment = 2.0 * std::numbers::pi / 360.0;
-    scan.angle_max = 2.0 * std::numbers::pi - scan.angle_increment;
-    scan.range_min = 0.12;
-    scan.range_max = 3.5;
-    scan.ranges.assign(360, 1.5F);
-    ++scans_;
-    return scan;
-  }
-  [[nodiscard]] std::uint64_t scans() const override { return scans_; }
-  [[nodiscard]] std::uint64_t bad_packets() const override { return 0; }
-  [[nodiscard]] double scan_age() const override { return 0.0; }
-  [[nodiscard]] const std::string& port() const override { return port_; }
-
- private:
-  std::uint64_t scans_ = 0;
-  std::string port_ = "stand-in";
-};
-
-// Your own node: a pretend wheel base. It drives from cmd_vel and publishes where it is
-// (odom topic + odom → base_footprint TF) 20 times a second.
-class BaseNode final : public srf_engine::Node {
- public:
-  explicit BaseNode(srf_engine::Context& context) : Node(context, "base"), tf_(*this), static_tf_(*this) {
-    static_tf_.send_transform({{now(), "base_footprint"}, "base_scan", {{0.0, 0.0, 0.17}, {}}});
-    cmd_vel_ = subscribe<srf_engine::msgs::Twist>("cmd_vel", [this](const srf_engine::msgs::Twist& twist) { command_ = twist; },
-                                           srf_engine::QOS_COMMAND);
-    odom_ = create_publisher<srf_engine::msgs::Odometry>("odom");
-    timer_ = create_timer(0.05, [this] { step(0.05); });
-  }
-
- private:
-  void step(double dt) {
-    yaw_ += command_.angular.z * dt;
-    x_ += command_.linear.x * std::cos(yaw_) * dt;
-    y_ += command_.linear.x * std::sin(yaw_) * dt;
-    const srf_engine::msgs::Quaternion q{0.0, 0.0, std::sin(yaw_ / 2.0), std::cos(yaw_ / 2.0)};
-    tf_.send_transform({{now(), "odom"}, "base_footprint", {{x_, y_, 0.0}, q}});
-    srf_engine::msgs::Odometry odom;
-    odom.header = {now(), "odom"};
-    odom.child_frame_id = "base_footprint";
-    odom.pose.pose = {{x_, y_, 0.0}, q};
-    odom.twist.twist = command_;
-    odom_.publish(odom);
-  }
-
-  srf_tf::TransformBroadcaster tf_;
-  srf_tf::StaticTransformBroadcaster static_tf_;
-  srf_engine::Subscription<srf_engine::msgs::Twist> cmd_vel_;
-  srf_engine::Publisher<srf_engine::msgs::Odometry> odom_;
-  srf_engine::Timer timer_;
-  srf_engine::msgs::Twist command_;  // callbacks of one node never run at the same time: no lock needed
-  double x_ = 0.0, y_ = 0.0, yaw_ = 0.0;
-};
-
-std::atomic<bool> running{true};
-
-}  // namespace
-
-int main() {
-  std::signal(SIGINT, [](int) { running = false; });
-  std::signal(SIGTERM, [](int) { running = false; });
-
-  StandInLidar lidar;  // declared before the app: the lidar node borrows it
-
-  srf_engine::net::PeerNetworkOptions network;
-  network.name = "my_robot";
-  network.host = "0.0.0.0";  // listen here for viewers and the srf command
-  network.port = 9000;
-  // Security is off by default: anyone on the network may attach and send commands. Turn it on before others can reach it
-
-  srf_engine::App app(
-      [&lidar](srf_engine::Context& context) {
-        std::vector<std::unique_ptr<srf_engine::Node>> nodes;
-        // driver (lds03-srf): publishes `scan`
-        nodes.push_back(std::make_unique<lds03_srf::Lds03Node>(context, lidar));
-        // library node (srf-nav): the viewer's teleop (cmd_vel_teleop) → acceleration limits → cmd_vel
-        nodes.push_back(std::make_unique<srf_nav::VelocitySmootherNode>(
-            context, "velocity_smoother",
-            std::map<std::string, srf_engine::ParamValue>{{"cmd_vel_in_topic", std::string("cmd_vel_teleop")},
-                                                   {"cmd_vel_out_topic", std::string("cmd_vel")}}));
-        // your node
-        nodes.push_back(std::make_unique<BaseNode>(context));
-        return nodes;
-      },
-      network);
-  if (!app.context().sensors().start()) {  // run the sensor loops (the lidar) once all nodes exist
-    std::fprintf(stderr, "my_robot: a sensor failed to start\n");
-    return 1;
-  }
-
-  std::printf("my_robot: listening on port 9000 — Ctrl-C to stop\n");
-  std::fflush(stdout);
-  while (running) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  }
-}  // destroying app stops the nodes, timers and the network
-CPP
-```
-
-웹 뷰어도 작은 프로그램이라 패널을 내가 고른다:
-
-```bash
-cat > viz.cpp <<'CPP'
-// my_robot_viz: the web viewer with driving. Like srf-viz's own srf_viz_web, plus the teleop panel and W/A/S/D keys of srf-teleop.
-#include <cstdio>
-#include <string>
-#include <utility>
-
-#include "srf_engine/app.hpp"
-#include "srf_engine/app_config.hpp"
-#include "srf_teleop_web_plugins.hpp"
-#include "srf_viz/web/viz_web.hpp"
-#include "srf_viz/web/viz_web_cli.hpp"
-#include "srf_viz/web/viz_web_plugins.hpp"
-
-int main(int argc, char** argv) {
-  srf_viz::web::VizWebOptions options;
-  bool help = false;
-  std::string error;
-  if (!srf_viz::web::parse_viz_web_options(argc, argv, options, help, error)) {
-    std::fprintf(stderr, "%s\n", error.c_str());
-    return 1;
-  }
-  if (help) return 0;
-
-  srf_viz::web::VizWebPluginRegistry registry;
-  srf_teleop::viz::register_web_plugins(registry, {"teleop"});
-  srf_viz::web::register_web_plugins(registry, {"diagnostics", "apps"});
-
-  srf_engine::net::PeerNetworkOptions network;
-  network.name = "my_robot_viz";
-  network.trust_known_apps = true;
-  network.relay = false;
-  network.add_server(options.robot_host, options.robot_port, options.server_key);
-  network.secret_key = options.secret_key;
-  (options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config)).add_tool_network(network, false, options.security);  // security on when a key was given
-  srf_engine::App app(nullptr, network);
-  srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
-  if (!web.initialize(error)) {
-    std::fprintf(stderr, "%s\n", error.c_str());
-    return 1;
-  }
-  return web.run();
-}
-CPP
-```
-
-### 4. 빌드하고 돌리기
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j 4
-./build/my_robot
-```
-
-(빌드하는 동안 컴퓨터가 너무 느려지면: 기본 Makefile generator에서 `-j`만 쓰면 모든 일을 한꺼번에 시작한다 — `-j 4`를 쓴다.) `my_robot: listening on port 9000 — Ctrl-C to stop`을 찍는다. 둘째 터미널에서, 같은 폴더에서:
-
-```bash
-./build/libs/srf/srf topic list
-```
-
-`scan` (`sensor_msgs/LaserScan`), `odom`, `tf`, `tf_static`, `cmd_vel_teleop`, `cmd_vel`, `diagnostics`, `rosout`, `parameter_events`, `srf/apps`가 나온다. `./build/libs/srf/srf topic hz scan`은 10 Hz쯤을 보여 준다(Ctrl-C로 멈춘다). 그다음 웹 뷰어를 시작한다:
-
-```bash
-./build/my_robot_viz --server 127.0.0.1:9000 --port 8080
-```
-
-<http://localhost:8080/>을 연다(휴대폰에서 보려면 `--bind 0.0.0.0`을 더하고, 그 주소를 열어 터미널에 나온 6자리 PIN을 넣는다). 로봇 둘레에 라이다 고리(1.5 m 떨어진 둥근 벽)가 보인다. W/A/S/D(또는 Teleop 패널의 화살표)로 몬다 — 뷰어가 `cmd_vel_teleop`을 내고, velocity smoother가 그것을 제한해 `cmd_vel`로 만들고, `BaseNode`가 돌고 달린다. "로봇 따라가기"를 켜면 화면이 로봇을 따라가므로 고리는 로봇 둘레에 있고 `odom` 프레임이 뒤로 멀어진다.
-
 ### 5. 다음에 볼 것
 
-- 진짜 하드웨어: `StandInLidar`를 `std::make_unique<lds03_srf::Lds03Device>("")`로 바꾸고, 바퀴용으로 [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf)의 `OpenCrNode`를 더한다 — [default-ws](examples/default-ws/README.md)가 베껴 올 수 있는 가장 작은 완성된 로봇이다(OpenCR + LDS-03, SLAM, 내비게이션, 팔, Qt와 웹 뷰어).
 - 완전한 응용 프로그램 — 임무 논리, 물체 검출, 카메라, 자기 시뮬레이터와 웹 패널: [recycling-ws](examples/recycling-ws/README_KO.md).
 - 라이브러리마다 README에 자기 시작하기와 API 설명이 있다.
 

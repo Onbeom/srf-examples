@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { row, select, setLevel } from './util.js';
 import { ago, pretty, showServer, stats, textArea } from './rows.js';
 
@@ -7,23 +8,23 @@ import { ago, pretty, showServer, stats, textArea } from './rows.js';
 // opts.url(): 보여 줄 서버 주소 (없으면 null) · opts.idle(): 집는 중이 아닐 때 VLA 줄 [글, 수준] · opts.off(): 그 서버를 안 쓴다 (끊겨도 빨갛게 하지 않는다)
 export function vlaRows(host, body, opts) {
   const vlaRow = row(body, 'VLA');
-  const serverRow = row(body, 'VLA 서버');
-  const model = select(row(body, 'VLA 모델'));
-  model.title = '그 VLA 서버가 쓸 체크포인트 (artifacts/ml/vla/runs/<run>/checkpoints/<step>) — vla_pilot 노드가 서버에 바꾸라고 보낸다 (로봇 model.json 에 남는다)';
+  const serverRow = row(body, t('recycling-ws.vla.vla_server'));
+  const model = select(row(body, t('recycling-ws.vla.vla_model')));
+  model.title = t('recycling-ws.vla.checkpoint_the_vla_server_uses_artifacts_ml_vla_runs_run_che');
   model.addEventListener('change', async () => {
     const url = opts.url();
     if (!url) return;
     try {
       const r = await host.rpc('vla_pilot/model', { url, name: model.value });
-      host.toast?.(r.ok ? `VLA 모델 → ${r.loading} 불러오는 중` : `VLA 모델 실패: ${r.error || '?'}`);
+      host.toast?.(r.ok ? t((tr) => `${tr('recycling-ws.vla.vla_model')} → ${r.loading} ${tr('recycling-ws.vla.loading')}`) : t((tr) => `${tr('recycling-ws.vla.vla_model_failed')}: ${r.error || '?'}`));
     } catch (error) {
-      host.toast?.(`VLA 모델 실패: ${error.message}`);
+      host.toast?.(t((tr) => `${tr('recycling-ws.vla.vla_model_failed')}: ${error.message}`));
     }
   });
-  const lastRow = row(body, 'VLA 마지막');
-  const reqRow = row(body, 'VLA 요청');
-  const statsRow = row(body, 'VLA 통계');
-  const resBody = textArea(body, 'VLA 응답');
+  const lastRow = row(body, t('recycling-ws.vla.vla_last'));
+  const reqRow = row(body, t('recycling-ws.vla.vla_request'));
+  const statsRow = row(body, t('recycling-ws.vla.vla_stats'));
+  const resBody = textArea(body, t('recycling-ws.vla.vla_response'));
   let running = null;
   let servers = {};
   let saved = '';  // 로봇 model.json 의 모델 (vla_pilot/status model)
@@ -33,12 +34,12 @@ export function vlaRows(host, body, opts) {
     const url = opts.url();
     if (!url) return setLevel(serverRow, '-');
     let base = '';
-    try { base = new URL(url).origin; } catch { return setLevel(serverRow, `주소가 이상하다: ${url}`, 'bad'); }
+    try { base = new URL(url).origin; } catch { return setLevel(serverRow, t((tr) => `${tr('recycling-ws.vla.address_looks_wrong')}: ${url}`), 'bad'); }
     const h = servers[base];
-    if (!h) return setLevel(serverRow, `${base.replace(/^https?:\/\//, '')} · 아직 안 쟀다`);
+    if (!h) return setLevel(serverRow, t((tr) => `${base.replace(/^https?:\/\//, '')} · ${tr('recycling-ws.vla.not_measured_yet')}`));
     showServer(serverRow, h);
-    if (h.loading) setLevel(serverRow, `${serverRow.textContent} · ${h.loading} 불러오는 중`, 'warn');
-    else if (h.ok && h.error) setLevel(serverRow, `${serverRow.textContent} · 바꾸기 실패: ${h.error}`, 'bad');
+    if (h.loading) setLevel(serverRow, t((tr) => `${serverRow.textContent} · ${h.loading} ${tr('recycling-ws.vla.loading')}`), 'warn');
+    else if (h.ok && h.error) setLevel(serverRow, t((tr) => `${serverRow.textContent} · ${tr('recycling-ws.vla.change_failed')}: ${h.error}`), 'bad');
     if (opts.off?.() && !h.ok) serverRow.classList.remove('bad');
     const names = Array.isArray(h.models) ? h.models : [];
     const want = names.includes(saved) ? saved : h.name;  // 저장된 모델 — 서버가 마지막에 올린 것 (h.name) 이 아니라
@@ -62,12 +63,12 @@ export function vlaRows(host, body, opts) {
     }
     setLevel(statsRow, stats(s.stats), s.stats && s.stats.requests > s.stats.responses ? 'warn' : '');
     servers = s.servers && typeof s.servers === 'object' ? s.servers : {};
-    running = s.state === 'running' ? `집는 중 · "${s.task}" · 행동 ${s.steps} 칸 · 요청 ${s.requests} 번 · ${Math.round(s.mean_ms)} ms` : null;
+    running = s.state === 'running' ? t((tr) => `${tr('recycling-ws.vla.picking')} · "${s.task}" · ${tr('recycling-ws.vla.action')} ${s.steps} ${tr('recycling-ws.vla.cells_requests')} ${s.requests} ${tr('recycling-ws.vla.no')} · ${Math.round(s.mean_ms)} ms`) : null;
     refresh();
     const l = s.last;
     if (l && typeof l === 'object') {
-      const why = { done: '끝 신호', timeout: '시간 초과', server: '서버 오류', camera: '카메라 없음', cancel: '취소' }[l.reason] || l.reason;
-      setLevel(lastRow, `${why} · "${l.task}" · 행동 ${l.steps} 칸 · 요청 ${l.requests} 번 · ${Math.round(l.mean_ms)} ms${l.detail ? ` · ${l.detail}` : ''}`, l.ok ? 'ok' : 'bad');
+      const why = { done: t('recycling-ws.vla.end_signal'), timeout: t('recycling-ws.vla.timed_out'), server: t('recycling-ws.vla.server_error'), camera: t('recycling-ws.vla.no_camera'), cancel: t('recycling-ws.manipulator.cancel') }[l.reason] || l.reason;
+      setLevel(lastRow, t((tr) => `${why} · "${l.task}" · ${tr('recycling-ws.vla.action')} ${l.steps} ${tr('recycling-ws.vla.cells_requests')} ${l.requests} ${tr('recycling-ws.vla.no')} · ${Math.round(l.mean_ms)} ms${l.detail ? ` · ${l.detail}` : ''}`), l.ok ? 'ok' : 'bad');
     }
   });
   return { refresh, servers: () => servers, modelField: model.closest('.field'), lastRow, reqRow, statsRow, resBody };
@@ -78,15 +79,15 @@ export function init(host) {
   // 서버 = 집기 방식 (사용자 2026-12-11): 스크립트 · VLA 서버 (pa200, 정책 파일의 pick.vla.url) · <ip:port>-cloude-ai (PC tools/cloude/cloude_ai_server.py)
   //   VLA 서버면 아래에 VLA 모델, cloude-ai 면 모델 대신 제공자 (claude · opencode — 모델은 tools/cloude/.env 의 <PROVIDER>_VLA_MODEL, 글로만 보인다)
   //   고르면 로봇 model.json 에 남는다 (planner.mode · vla.url · planner.url) — 다시 켜도 그대로, 줍기 · 분리수거가 그것으로 (명령의 vla · planner 가 이긴다)
-  const serverSelect = select(row(body, '서버'));
-  serverSelect.title = '집기 방식 — VLA 서버 · cloude-ai 서버 (vla_pilot 이 3 s 마다 /health 로 잰다) · 스크립트';
+  const serverSelect = select(row(body, t('recycling-ws.vla.server')));
+  serverSelect.title = t('recycling-ws.vla.pick_method_vla_server_cloude_ai_server_vla_pilot_checks_hea');
   let planner = {};   // vla_pilot/status planner: servers · chosen · mode
   const vlaBase = () => (serverSelect.value.startsWith('vla|') ? serverSelect.value.slice(4) : null);
   const aiBase = () => (serverSelect.value.startsWith('ai|') ? serverSelect.value.slice(3) : null);
-  const rows = vlaRows(host, body, { url: vlaBase, idle: () => ['대기', ''], off: () => !vlaBase() });
+  const rows = vlaRows(host, body, { url: vlaBase, idle: () => [t('recycling-ws.recycle.idle'), ''], off: () => !vlaBase() });
   // 제공자: select (claude · opencode) — 옆 글에 그 제공자의 모델 (tools/cloude/.env, 보기만)
   //   고른 값은 로봇 status 가 따라올 때까지 지킨다 (pending) · 목록 · 글 · 색은 바뀔 때만 건드린다 (펼친 목록이 닫히지 않게, 사용자 2026-12-11)
-  const providerRow = row(body, '제공자');
+  const providerRow = row(body, t('recycling-ws.vla.provider'));
   const providerField = providerRow.closest('.field');
   providerRow.textContent = '';
   const providerSelect = select(providerRow);
@@ -115,7 +116,7 @@ export function init(host) {
       if (providerSelect.value !== want) providerSelect.value = want;
     }
     const m = (models[providerSelect.value] || {}).vla;
-    const text = h.ok ? (m ? `${m} · ${Math.round(h.ms)} ms` : `${providerSelect.value.toUpperCase().replace(/-/g, '_')}_VLA_MODEL 없음 (tools/cloude/.env)`) : `닿지 않음 · ${h.error || '?'}`;
+    const text = h.ok ? (m ? `${m} · ${Math.round(h.ms)} ms` : t((tr) => `${providerSelect.value.toUpperCase().replace(/-/g, '_')}${tr('recycling-ws.vla.vla_model_not_set_tools_cloude_env')}`)) : t((tr) => `${tr('recycling-ws.vla.out_of_reach')} · ${h.error || '?'}`);
     if (providerModel.textContent !== text) providerModel.textContent = text;
     const bad = !h.ok || !m;
     if (providerModel.classList.contains('bad') !== bad) providerModel.classList.toggle('bad', bad);
@@ -123,7 +124,7 @@ export function init(host) {
     const l = h.last && typeof h.last === 'object' && h.last.at ? h.last : null;
     setLevel(rows.statsRow, stats(h.stats), h.stats && h.stats.requests > h.stats.responses ? 'warn' : '');
     setLevel(rows.reqRow, l ? `${l.provider}/${l.use} ${ago(l.at, l.ms)}` : '-');
-    if (l) setLevel(rows.lastRow, `${l.model} · ${l.status}${l.in_tokens != null ? ` · 토큰 ${l.in_tokens} → ${l.out_tokens}` : ''}${l.error ? ` · ${l.error}` : ''}`, l.status === 200 ? 'ok' : 'bad');
+    if (l) setLevel(rows.lastRow, `${l.model} · ${l.status}${l.in_tokens != null ? t((tr) => ` · ${tr('recycling-ws.vla.tokens')} ${l.in_tokens} → ${l.out_tokens}`) : ''}${l.error ? ` · ${l.error}` : ''}`, l.status === 200 ? 'ok' : 'bad');
     const reply = l ? (l.text ? pretty(l.text) : l.error || '') : '';
     if (document.activeElement !== rows.resBody && rows.resBody.value !== reply) rows.resBody.value = reply;
   };
@@ -141,10 +142,10 @@ export function init(host) {
     fillProviders();
     try {
       await saveAi();
-      host.toast?.(`제공자 → ${providerSelect.value}`);
+      host.toast?.(t((tr) => `${tr('recycling-ws.vla.provider')} → ${providerSelect.value}`));
     } catch (error) {
       pending = '';
-      host.toast?.(`제공자 바꾸기 실패: ${error.message}`);
+      host.toast?.(t((tr) => `${tr('recycling-ws.vla.provider_change_failed')}: ${error.message}`));
     }
   });
   serverSelect.addEventListener('change', async () => {
@@ -155,9 +156,9 @@ export function init(host) {
       if (vlaBase()) await save({ url: `${vlaBase()}/act` }), await save({ pick_mode: 'vla' });
       else if (aiBase()) await saveAi();
       else await save({ pick_mode: v });  // script · "" (정책대로)
-      host.toast?.(`서버 → ${serverSelect.selectedOptions[0]?.text || v}`);
+      host.toast?.(t((tr) => `${tr('recycling-ws.vla.server')} → ${serverSelect.selectedOptions[0]?.text || v}`));
     } catch (error) {
-      host.toast?.(`서버 바꾸기 실패: ${error.message}`);
+      host.toast?.(t((tr) => `${tr('recycling-ws.vla.server_change_failed')}: ${error.message}`));
     }
   });
   host.onTopic('vla_pilot/status', (message) => {
@@ -165,7 +166,7 @@ export function init(host) {
     try { s = JSON.parse(message.data); } catch { return; }
     planner = s.planner && typeof s.planner === 'object' ? s.planner : {};
     const mode = ['script', 'vla', 'claude'].includes(planner.mode) ? planner.mode : '';
-    const opts = [['', '정책대로'], ['script', '스크립트 (서버 안 씀)']];
+    const opts = [['', t('recycling-ws.recycle.as_the_policy_says')], ['script', t('recycling-ws.vla.script_no_server')]];
     for (const u of Object.keys(rows.servers())) opts.push([`vla|${u}`, `${host_(u)} · VLA`]);
     const aiBases = new Set(Object.keys(planner.servers || {}));
     const c = chosenAi();

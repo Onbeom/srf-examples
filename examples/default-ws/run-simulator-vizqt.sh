@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 시뮬레이터(Qt 진실 뷰)와 Qt Viz(srf_default_ws_viz_app)를 함께 실행한다.
+# 시뮬레이터(Qt 진실 뷰)와 Qt Viz(srf_default_ws_viz_qt)를 함께 실행한다.
 #   ./run-simulator-vizqt.sh
 #   ./run-simulator-vizqt.sh --pucks 10 --no-noise --port 9000
 set -euo pipefail
@@ -17,7 +17,7 @@ for ((i = 0; i < ${#args[@]}; ++i)); do
 done
 
 "$here/build.sh" simulator
-"$here/build.sh" viz
+"$here/build.sh" viz-qt
 
 sim_pid=""
 viz_pid=""
@@ -35,7 +35,7 @@ sim_pid=$!
 wait_tcp "$robot_port" 30 || true
 
 echo "[run-simulator-vizqt] simulator=127.0.0.1:$robot_port  (Qt Viz)"
-"$SRF_BUILD_DIR/viz/qt/srf_default_ws_viz_app" --config "$here/configs/app.yaml" --server "127.0.0.1:$robot_port" \
+"$SRF_DEFAULT_WS_BUILD_DIR/viz/qt/srf_default_ws_viz_qt" --config "$here/configs/app.yaml" --server "127.0.0.1:$robot_port" \
   --fixed-frame map > /tmp/srf_default_ws_simulator_vizqt.log 2>&1 &
 viz_pid=$!
 

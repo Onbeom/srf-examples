@@ -40,7 +40,7 @@
 
 #include "panels/arm_panel.hpp"
 #include "engine.hpp"
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
 #include "lds03_srf/sim/simulated_lds.hpp"
 #include "opencr_srf/sim/simulated_buzzer.hpp"
 #include "opencr_srf/sim/simulated_opencr.hpp"
@@ -66,13 +66,14 @@ struct DeckFreeSpot {
   std::atomic<double> y{0.0};
 };
 
-// 고정물(LDS/팔 베이스)과 이미 올려둔 payload를 피해 상판 위 빈 자리를 고른다.
+// 고정물(LDS/팔 베이스)과 이미 올려둔 물건을 피해 상판 위 빈 자리를 고른다.
 // D435는 상판보다 낮아서 상판 공간을 차지하지 않는다. 로봇은 상판을 볼 수 없으므로
-// 카메라 대신 로봇 모델+payload로 계산한다.
+// 카메라 대신 월드의 물건 자리로 계산한다.
 std::optional<std::pair<double, double>> find_deck_free(
     const srf_simulator::World& world,
     const srf_default_ws::sim::WafflePiArm& robot) {
   constexpr double kPuckRadius = 0.02;
+  constexpr double kDeckHeight = 0.08;    // 밑면이 이보다 높으면 상판에 올린 (또는 든) 물건이다
   constexpr double kMargin = 0.015;
   constexpr double kMinArmReach = 0.09;   // 팔 베이스에서 너무 가까우면 IK 불가
   constexpr double kMaxArmReach = 0.32;
@@ -97,7 +98,7 @@ std::optional<std::pair<double, double>> find_deck_free(
       }
       bool free = true;
       for (const auto& object : world.objects()) {
-        if (!object || !object->on_robot) {
+        if (!object || object->is_static || object->z < kDeckHeight) {
           continue;
         }
         const double dx = object->pose.x - robot_x;
@@ -185,8 +186,8 @@ int main(int argc, char** argv) {
     if (world_config.robots.size() != 1) throw std::runtime_error(world_file + ": robots 에 로봇이 하나 있어야 한다");
     if (args.value("--seed")) world_config.seed = srf_simulator::Seed{seed};
     if (pucks) std::erase_if(world_config.objects, [&](const auto& object) { return object.name.starts_with("puck_") && std::atoi(object.name.c_str() + 5) > *pucks; });
-    world = std::make_unique<srf_simulator::World>(world_config, [&](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig&) {
-      auto robot = std::make_unique<srf_default_ws::sim::WafflePiArm>(body, noisy, seed);
+    world = std::make_unique<srf_simulator::World>(world_config, [&](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) {
+      auto robot = std::make_unique<srf_default_ws::sim::WafflePiArm>(body, moves, noisy, seed);
       robot_model = robot.get();
       return robot;
     });
@@ -234,8 +235,8 @@ int main(int argc, char** argv) {
   options.enable_status = true;
   options.enable_robot_state_publisher = true;
   options.enable_camera = true;
-  options.wheel_radius = srf_default_ws::sim::WafflePiArm::kWheelRadius;
-  options.wheel_separation = srf_default_ws::sim::WafflePiArm::kWheelSeparation;
+  options.wheel_radius = robot_model->robot().drive->wheel_radius;
+  options.wheel_separation = robot_model->robot().drive->wheel_separation;
   options.scan_topic = "scan";
   options.scan_frame = "base_scan";
   options.scan_period = 0.1;
@@ -292,7 +293,7 @@ int main(int argc, char** argv) {
       const auto index = static_cast<std::size_t>(id - 1);
       if (id < 1 || index >= objects.size()) return;
       auto& object = objects[index];
-      if (!object || object->held || object->on_robot || object->is_static) return;
+      if (!object || object->held || object->is_static) return;
       object->move_to(srf_engine::msgs::Pose2D{x.value_or(object->pose.x), y.value_or(object->pose.y), yaw.value_or(object->pose.theta)},
                       std::clamp(z.value_or(object->z), 0.0, 1.0));
     });
@@ -336,7 +337,7 @@ int main(int argc, char** argv) {
       last_objects = now;
       srf_engine::msgs::Path path;
       path.header = srf_engine::msgs::Header{context.now(), "odom"};
-      if (const auto* object = world->find("yellow_puck"); object != nullptr) {
+      if (const auto* object = world->find("puck_3")  /* 노란 퍽 */; object != nullptr) {
         srf_engine::msgs::PoseStamped pose;
         pose.header = path.header;
         pose.pose.position = {object->pose.x, object->pose.y,

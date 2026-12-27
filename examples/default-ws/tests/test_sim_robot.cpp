@@ -1,49 +1,67 @@
+// 월드 파일의 로봇: 팔은 물리로 목표에 가고, 제자리에서 돌면 바퀴가 센 만큼 돈다
 #include <array>
-#include <vector>
+#include <cmath>
+#include <memory>
+#include <numbers>
+#include <string>
 
-#include "robot/waffle_pi_arm.hpp"
+#include "robots/waffle_pi_arm.hpp"
+#include "srf_engine/app_config.hpp"
+#include "srf_simulator/config/world_config.hpp"
+#include "srf_simulator/world.hpp"
 
 #include "test_framework.hpp"
 
-namespace {
+using srf_default_ws::sim::WafflePiArm;
 
-// actual = 장착 자리 (ArmMount) 가 주는 팔 상태의 위치 (관절 다섯)
-void check_arm(const std::array<double, 5>& expected,
-               const std::vector<double>& actual, double tolerance) {
-  CHECK_EQ(expected.size(), actual.size());
-  for (std::size_t index = 0; index < expected.size() && index < actual.size(); ++index) {
-    CHECK_NEAR(expected[index], actual[index], tolerance);
-  }
+namespace {
+std::unique_ptr<srf_simulator::World> make_world() {
+  const std::string configs = SRF_DEFAULT_WS_CONFIGS_DIR;
+  const auto app = srf_engine::AppConfig::load(configs + "/app.yaml");
+  return std::make_unique<srf_simulator::World>(srf_simulator::WorldConfig::load(configs + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.packages())),
+                                                [](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) { return std::make_unique<WafflePiArm>(body, moves, false, 7); });
 }
 
+void run(srf_simulator::World& world, double seconds) {
+  for (int k = 0; k < static_cast<int>(seconds / 0.01); ++k) world.step(0.01);
+}
+
+void check_arm(const WafflePiArm::Joints& expected, const WafflePiArm& robot) {
+  const auto actual = robot.arm_state().position;
+  CHECK_EQ(expected.size(), actual.size());
+  for (std::size_t i = 0; i < expected.size() && i < actual.size(); ++i) CHECK_NEAR(expected[i], actual[i], 0.05);  // 물리: 팔 무게만큼 조금 처진다
+}
 }  // namespace
 
-SRF_TEST(waffle_pi_arm_manual_stow_reaches_target) {
-  srf_default_ws::sim::WafflePiArm robot(false, 7);
+SRF_TEST(waffle_pi_arm_reaches_manual_and_controller_targets) {
+  const auto world = make_world();
+  auto& robot = dynamic_cast<WafflePiArm&>(*world->find("waffle_pi_arm"));
   robot.set_manual_arm(true);
-  robot.set_arm_target(srf_default_ws::sim::WafflePiArm::kStow);
-  for (int step = 0; step < 200; ++step) {
-    robot.tick(static_cast<double>(step) * 0.01, 0.01);
-  }
-  check_arm(srf_default_ws::sim::WafflePiArm::kStow, robot.arm_state().position, 1e-3);
-
-  const auto state = robot.state();
-  CHECK_NEAR(srf_default_ws::sim::WafflePiArm::kStow[0], state.joints.at("joint1"), 1e-3);
-  CHECK_NEAR(srf_default_ws::sim::WafflePiArm::kStow[3], state.joints.at("joint4"), 1e-3);
-  CHECK_NEAR(srf_default_ws::sim::WafflePiArm::kStow[4], state.joints.at("gripper_left_joint"), 1e-3);
+  robot.set_arm_target(WafflePiArm::kStow);
+  run(*world, 5.0);
+  check_arm(WafflePiArm::kStow, robot);
+  robot.set_manual_arm(false);
+  robot.set_controller_arm_target(WafflePiArm::kHome);
+  run(*world, 5.0);
+  check_arm(WafflePiArm::kHome, robot);
 }
 
-SRF_TEST(waffle_pi_arm_controller_target_when_manual_off) {
-  srf_default_ws::sim::WafflePiArm robot(false, 11);
-  robot.set_manual_arm(false);
-  robot.set_controller_arm_target(srf_default_ws::sim::WafflePiArm::kHome);
-  robot.tick(0.01, 0.01);
-  check_arm(srf_default_ws::sim::WafflePiArm::kHome, robot.arm_state().position, 1e-9);
-
-  robot.set_manual_arm(true);
-  robot.set_arm_target(srf_default_ws::sim::WafflePiArm::kStow);
-  for (int step = 0; step < 200; ++step) {
-    robot.tick(0.02 + static_cast<double>(step) * 0.01, 0.01);
+SRF_TEST(waffle_pi_arm_turns_as_far_as_its_wheels_say) {
+  const auto world = make_world();
+  auto& robot = dynamic_cast<WafflePiArm&>(*world->find("waffle_pi_arm"));
+  run(*world, 1.0);
+  srf_engine::msgs::Twist turn;
+  turn.angular.z = 0.8;
+  robot.set_command(turn);
+  run(*world, 1.0);
+  const double left = robot.left_position(), right = robot.right_position();
+  double turned = 0.0, last = robot.pose.theta;
+  for (int k = 0; k < 600; ++k) {
+    world->step(0.01);
+    turned += std::remainder(robot.pose.theta - last, 2.0 * std::numbers::pi), last = robot.pose.theta;
   }
-  check_arm(srf_default_ws::sim::WafflePiArm::kStow, robot.arm_state().position, 1e-3);
+  const auto& drive = *robot.robot().drive;
+  const double counted = drive.wheel_radius * ((robot.right_position() - right) - (robot.left_position() - left)) / drive.wheel_separation;
+  CHECK(std::abs(turned) > 3.0);
+  CHECK_NEAR(1.0, turned / counted, 0.01);
 }
