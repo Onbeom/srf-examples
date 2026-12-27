@@ -143,11 +143,12 @@ VlaPilotNode::VlaPilotNode(srf_engine::Context& context, std::string offset_path
       reply.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       if (!response.ok && response.body.empty()) reply.error = response.error.empty() ? "http " + std::to_string(response.status) : response.error;
       else reply.actions = parse_vla_reply(response.body, reply.error);
+      reply.error = srf_engine::http::without_query(reply.error, p.url);  // 답은 온 그대로 읽고, 밖으로 나가는 글 (상태 · 결과) 에서만 가린다
       lock.lock();
       busy_ = false;
       req_at_ms_ = at_ms, req_ms_ = std::round(reply.ms);
       ++requests_;
-      res_body_ = !response.body.empty() ? response.body.substr(0, 8192) : "(응답 없음) " + reply.error;
+      res_body_ = !response.body.empty() ? srf_engine::http::without_query(response.body, p.url).substr(0, 8192) : "(응답 없음) " + reply.error;
       if (reply.actions) ++responses_, response_ms_ += reply.ms;
       reply_ = std::move(reply);
     }

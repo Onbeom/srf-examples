@@ -1,6 +1,12 @@
 // vla_pilot: 서버 요청 (multipart) · 답 (행동 묶음) · 앞 라이다 (학습 데이터와 같게)
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <mutex>
 #include <thread>
 
@@ -62,6 +68,76 @@ SRF_TEST(vla_status_hides_the_secrets_of_the_address) {
   std::lock_guard<std::mutex> lock(mutex);
   CHECK(running.find("http://127.0.0.1:9/act") != std::string::npos);  // 어느 서버인지는 보인다
   CHECK(clean);
+}
+
+// 주소의 ? 뒤 (여기서는 "a") 가 답의 낱말 안에 있어도 답은 온 그대로 읽힌다. 밖으로 나가는 글에서만 가린다
+SRF_TEST(vla_reply_is_read_as_it_came_whatever_the_query_is) {
+  using namespace srf_engine::msgs;
+  const int door = socket(AF_INET, SOCK_STREAM, 0);
+  sockaddr_in address{};
+  address.sin_family = AF_INET, address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t size = sizeof(address);
+  CHECK(bind(door, reinterpret_cast<sockaddr*>(&address), size) == 0 && listen(door, 8) == 0 && getsockname(door, reinterpret_cast<sockaddr*>(&address), &size) == 0);
+  std::string rows;
+  for (int i = 0; i < 100; ++i) rows += std::string(i ? "," : "") + "[0,0,0,0,0,0,0,1]";  // 어느 칸을 봐도 "끝"
+  const std::string body = R"({"asked":"/act?a","actions":[)" + rows + "]}";
+  std::thread server([&] {
+    for (int guest; (guest = accept(door, nullptr, nullptr)) >= 0; close(guest)) {
+      const timeval wait{0, 200000};
+      setsockopt(guest, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
+      std::string request;
+      char part[4096];
+      std::size_t head = std::string::npos, length = 0;
+      for (ssize_t n; (head == std::string::npos || request.size() < head + 4 + length) && (n = recv(guest, part, sizeof(part), 0)) > 0;) {
+        request.append(part, static_cast<std::size_t>(n));
+        if (head == std::string::npos && (head = request.find("\r\n\r\n")) != std::string::npos)
+          if (const auto at = request.find("Content-Length: "); at < head) length = std::stoul(request.substr(at + 16));
+      }
+      const std::string answer = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+      (void)send(guest, answer.data(), answer.size(), MSG_NOSIGNAL);
+    }
+  });
+  std::string result, shown;
+  const auto folder = std::filesystem::temp_directory_path() / ("vla_reply_" + std::to_string(getpid()));  // 빈 configs: model.json 에 고른 모델이 있으면 그 경로로 묻는다
+  {
+    srf_engine::Context::Options options;
+    options.artifacts_directory = folder.string();
+    srf_engine::Context context(options);
+    rl_recycling::VlaPilotNode pilot(context, "");
+    std::mutex mutex;
+    const auto status = context.topics().subscribe<String>("vla_pilot/status", [&](const String& text) {
+      std::lock_guard<std::mutex> lock(mutex);
+      if (const auto json = srf_engine::Json::parse(text.data); json && !(*json)["res_body"].as_string().empty()) shown = (*json)["res_body"].as_string();
+    }, srf_engine::QOS_LATCHED);
+    Image color, depth;
+    color.encoding = "rgb8", color.width = 1, color.height = 1, color.data = {1, 2, 3};
+    depth.encoding = "16UC1", depth.width = 1, depth.height = 1, depth.data = {0x10, 0x27};
+    JointState joints;
+    joints.name = {"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"}, joints.position = {0, 0, 0, 0, 0};
+    srf_engine::ActionClient<String, String, String> client(context, "vla_pick");
+    const auto goal = client.send_goal(String{R"({"url":"http://127.0.0.1:)" + std::to_string(ntohs(address.sin_port)) + R"(/act?a","timeout_s":20})"});
+    for (int i = 0; i < 400; ++i) {
+      context.topics().publish("camera/color/image_raw", color, srf_engine::QOS_SENSOR_DATA);
+      context.topics().publish("camera/depth/image_rect_raw/process", depth, srf_engine::QOS_SENSOR_DATA);
+      context.topics().publish("joint_states", joints);
+      const auto answer = goal->result(0.05);
+      if (answer.status == srf_engine::GoalStatus::Accepted) continue;
+      result = std::any_cast<const String&>(answer.result).data;
+      break;
+    }
+    const auto got = [&] {
+      std::lock_guard<std::mutex> lock(mutex);
+      return !shown.empty();
+    };
+    for (int i = 0; i < 100 && !got(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::lock_guard<std::mutex> lock(mutex);
+    CHECK(result.find(R"("reason":"done")") != std::string::npos);
+    CHECK(!shown.empty() && shown.find("?a") == std::string::npos);
+  }
+  std::filesystem::remove_all(folder);
+  shutdown(door, SHUT_RDWR);
+  server.join();
+  close(door);
 }
 
 SRF_TEST(detect_model_is_the_name_without_the_query) {

@@ -859,16 +859,15 @@ bool ObjectDetectorNode::look(std::string& error) {
     ++r.requests;
     r.sent_bytes += static_cast<double>(request.body.size());
     r.last_at_ms = sent_at_ms, r.last_ms = std::round(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sent).count());
-    r.last_body = !response.body.empty() ? response.body.substr(0, 8192) : "(응답 없음) " + response.error;
+    r.last_body = !response.body.empty() ? srf_engine::http::without_query(response.body, url).substr(0, 8192) : "(응답 없음) " + response.error;
     if (response.ok) ++r.responses, r.response_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sent).count();
   }
   if (!response.ok) {
     error = "검출기 서버(" + srf_engine::http::shown_url(url) + "): " + (response.error.empty() ? "http " + std::to_string(response.status) : response.error);
     return false;
   }
-  const std::string body = response.body;
-  auto seen = detector::parse_detect_reply(body, error);
-  if (!seen) return false;
+  auto seen = detector::parse_detect_reply(response.body, error);  // 답은 온 그대로 읽고, 밖으로 나가는 글에서만 가린다
+  if (!seen) return error = srf_engine::http::without_query(error, url), false;
   if (frame.color.width > 0 && frame.color.height > 0)  // 서버 윤곽은 영상 px → 다른 좌표처럼 0~1000
     for (auto& d : seen->objects)
       for (const auto& p : d.raw["polygon"].as_array())

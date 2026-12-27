@@ -134,10 +134,11 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True  # 몸통을 안 읽었으니 이 연결은 더 못 쓴다
             return self.reply(413, {"ok": False, "error": f"{MAX_BYTES} 바이트까지"})
         body = self.rfile.read(length)
-        if not self.path.startswith("/detect/"):
+        path = self.path.split("?", 1)[0]  # ? 뒤에는 열쇠가 있을 수 있다: 이름으로도, 답 · 로그로도 쓰지 않는다
+        if not path.startswith("/detect/"):
             return self.reply(404, {"ok": False, "error": "모델을 경로로 고른다: POST /detect/<모델> (목록: GET /models)"})
         try:
-            detector = self.models.get(unquote(self.path[len("/detect/"):]))
+            detector = self.models.get(unquote(path[len("/detect/"):]))
             info, raw = read_request(self.headers.get("Content-Type", ""), body)
             image, start = read_image(info, raw), time.perf_counter()
             objects = detector.answer(image)
@@ -145,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             say(f"{detector.name} {image.size[0]}x{image.size[1]} 물체 {len(objects)} 태그 {[t['id'] for t in tags]} {(time.perf_counter() - start) * 1000:.0f} ms")
             self.reply(200, {"ok": True, "model": detector.name, "objects": objects, "tags": tags, "answer": json.dumps(objects, ensure_ascii=False), "meta": info.get("meta")})
         except Exception as error:  # 부른 쪽에 까닭을 알린다. 서버는 계속 돈다
-            say(f"{self.path}: {type(error).__name__} {error}")
+            say(f"{path}: {type(error).__name__} {error}")
             self.reply(400, {"ok": False, "error": str(error)})
 
     def log_message(self, *_):
