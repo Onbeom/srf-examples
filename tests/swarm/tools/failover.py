@@ -103,7 +103,7 @@ def main():
     for what, seconds in table:
         print(f"{what:<44} {seconds:5.1f} 초")
     flying = [r for r in data if r["wall"] > min(marks.values()) - 10]
-    print(f"\n조장 없이 기다린 가장 긴 때: {longest(flying):.1f} 초 (그 동안 그 자리에 떠 있는다)")
+    print(f"\n조장 없이 기다린 가장 긴 때: {longest(flying):.1f} 초 (계획대로 10 초까지 더 가고, 넘으면 다 같이 선다)")
     print(f"가장 가까웠던 두 드론: {min(r['nearest'] for r in flying) * 100:.0f} cm (몸이 닿는 거리 32 cm)")
     if max(r["error_max"] for r in flying) < 0.05:
         raise SystemExit(f"드론이 뜨지 않았다: 조장의 기록을 본다. {OUT}")

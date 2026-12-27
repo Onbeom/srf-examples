@@ -11,8 +11,8 @@ flowchart LR
   V["web console"] -- order · check --> L1["leader1"]
   V -- order · check --> L2["leader2"]
   L1 <-- plans --> L2
-  L1 -- where to be, 10 Hz --> S1["drones 1–24"]
-  L2 -- where to be, 10 Hz --> S2["drones 25–48"]
+  L1 -- the plan · who is where --> S1["drones 1–24"]
+  L2 -- the plan · who is where --> S2["drones 25–48"]
   S1 -. "leader1 is silent" .-> L2
   S2 -. "leader2 is silent" .-> L1
 ```
@@ -71,25 +71,25 @@ The settings are in [configs/leader1.yaml](configs/leader1.yaml) and [leader2.ya
 
 `./run-failover.sh`, 2026-12-27, 48 drones flying one show (ring ↔ grid) at 2 m/s, with GPS error and gusts ([configs/simulator_devices.yaml](configs/simulator_devices.yaml)). `--radio` puts a bad radio between the drones and the leaders ([tools/radio.py](tools/radio.py)): 10–40 ms late, and every link is cut for 0.3–2 s about once a minute.
 
-| What was done | Good radio | Bad radio |
+| What was done | Good radio | Bad radio (3 runs) |
 |---|---|---|
-| leader1 killed → all 48 with leader2 (4 times) | 3.3–4.3 s | 4.2–5.7 s |
-| leader1 started again → 24 back home (4 times, `return: 5`) | 8.6–9.8 s | 12.5–16.9 s |
-| leader1 frozen → all 48 with leader2 | 3.1 s | 5.2 s |
-| leader1 runs again → 24 back home | 8.6 s | 8.4 s |
-| Longest time a drone had no leader (it hovers) | 3.5 s | 7.6 s |
-| Nearest two drones in the whole run (they touch at 32 cm) | 39 cm | **22 cm: a collision** |
+| leader1 killed → all 48 with leader2 | 3.3–3.6 s | 3.9–8.0 s |
+| leader1 started again → 24 back home (`return: 5`) | 8.5–8.9 s | 6.6–28 s |
+| leader1 frozen → all 48 with leader2 | 2.8 s | 3.9–4.9 s |
+| leader1 runs again → 24 back home | 8.1 s | 8.2–12.6 s |
+| Longest time a drone had no leader | 2.9 s | 7.7 s |
+| Nearest two drones in the whole run (they touch at 32 cm) | 46 cm | 41 cm |
 
-**So this is not ready for a bad radio.** The leader sends every place 10 times a second; a drone that hears nothing stops, while the others fly on for up to a second. Drones that keep the plan themselves would not have this problem; that is not built yet.
-
-A flight waits for all its drones. Paths do not cross only while everybody is at the same moment of the show, so when some drones are silent the show stops at that moment, and goes on when they are back in place. Before this rule, two drones came as near as 19 cm. If a drone never comes back, press `Go on without them`.
+Every drone has the plan and flies it by itself, so the show goes on while a leader is gone. After 10 s without a leader the drone stops, and the others stop at the same moment. When some drones fall behind, everybody waits. If a drone never comes back, press `Go on without them`.
 
 ## How it works
 
-- One order is a list of scenes, one point for each drone: a move, a patrol, a formation and a show are all the same thing ([engine/flight.hpp](engine/flight.hpp)).
+**The swarm itself is a library:** [srf-drone-swarm](https://github.com/dooboostore-robotics/srf-drone-swarm) (plans, leader, member, device interfaces). This project adds a drone, its hardware, the simulator and the console.
+
+- One order is a list of scenes, one point for each drone: a move, a patrol, a formation and a show are all the same thing ([flight.hpp](https://github.com/dooboostore-robotics/srf-drone-swarm/blob/main/include/srf_drone_swarm/flight.hpp)).
 - Who flies to which point is chosen so that the sum of the squared distances is the smallest. Then straight paths flown together do not meet, if the points are far enough apart (CAPT: Turpin, Michael, Kumar).
 - The plan goes to both leaders. Both calculate the same places from it, so the other one can go on at once.
-- Each drone has three devices, each behind its own interface: flight controller, LED module, battery ([engine/](engine)). The same [Engine](engine/engine.hpp) runs on the simulated ones ([simulator/hardwares/](simulator/hardwares)) and on real ones ([real/](real)).
+- Each drone has three devices, each behind its own interface: flight controller, LED module, battery ([srf-drone-swarm](https://github.com/dooboostore-robotics/srf-drone-swarm)). The same [Engine](engine/engine.hpp) runs on the simulated ones ([simulator/hardwares/](simulator/hardwares)) and on real ones ([real/](real)).
 - The console shows what the devices say. The color on the console is the one the drone reads back from its LED module, not the one it was asked for. An empty circle is a dark LED, a dashed circle means the color is not known. To see a fault, put a drone in `broken_lights` of [simulator_devices.yaml](configs/simulator_devices.yaml).
 - Below 5 % battery a drone lands where it is, whatever the leader says.
 - The 2D and 3D map show the drones that are chosen in `Target` at the top.
@@ -108,7 +108,7 @@ A flight waits for all its drones. Paths do not cross only while everybody is at
 
 ## Limits
 
-- Two separate orders can cross. The drones push each other away, but nothing is guaranteed: in one test they came to 37 cm. Inside one order the calculated paths are safe; wind and a bad radio take from that (the table above).
+- Two separate orders can cross. The drones push each other away, but nothing is guaranteed: in one test they came to 21 cm, a collision. Inside one order the calculated paths are safe; wind and a bad radio take from that (the table above).
 - The simulated drone follows the asked velocity (0.15 s late). It does not tilt; propeller forces and the wind from the drones above are not simulated. A real swarm needs wider gaps.
 - The leaders' clocks must agree (NTP).
 - All drones of a squad use one key.

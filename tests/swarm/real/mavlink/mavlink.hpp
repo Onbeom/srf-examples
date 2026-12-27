@@ -8,9 +8,10 @@
 #include <string>
 #include <vector>
 
-#include "engine/flight.hpp"
+#include "srf_drone_swarm/flight.hpp"
 
 namespace swarm::mavlink {
+using srf_drone_swarm::Vec3;
 
 struct Kind {
   std::uint32_t id;

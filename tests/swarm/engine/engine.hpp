@@ -7,10 +7,14 @@
 #include <stdexcept>
 #include <string>
 
-#include "engine/nodes/swarm_member/swarm_member_node.hpp"
+#include "srf_drone_swarm/nodes/swarm_member_node.hpp"
 #include "srf_tf/nodes/robot_state_publisher_node.hpp"
 
 namespace swarm {
+using srf_drone_swarm::FlightDevice;
+using srf_drone_swarm::LightDevice;
+using srf_drone_swarm::BatteryDevice;
+using srf_drone_swarm::SwarmMemberNode;
 
 inline std::string read_urdf(const std::string& path) {
   std::ifstream file(path);

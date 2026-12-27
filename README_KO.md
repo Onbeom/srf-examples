@@ -53,6 +53,7 @@ libs/                     이 예제들이 쓰는 라이브러리와 도구, git
   srf-cartographer/       2D SLAM: 지도 만들기와 위치 찾기
   srf-control/            하드웨어 제어 (ros2_control식): controller manager와 controller
   srf-mux/                명령 고르기: twist_mux, joint_state_mux
+  srf-drone-swarm/        드론 여럿을 함께: 계획 하나, 조장, 조원
   srf-teleop/             손으로 몰기: leader_follower, 뷰어의 teleop 패널
   srf-imu/                imu_merge: IMU 여럿을 하나로
   srf-lidar/              lidar_merge: 2D 라이다 스캔 여럿을 하나로
@@ -222,6 +223,7 @@ mv engine/description/my_app_description "engine/description/${name}_description
 | [srf-cartographer](https://github.com/dooboostore-robotics/srf-cartographer) | 2D SLAM: 라이다 scan으로 지도를 만들거나, 있는 지도에서 위치를 찾는다 | `srf_cartographer::srf_cartographer` |
 | [srf-control](https://github.com/dooboostore-robotics/srf-control) | 하드웨어 제어 (ros2_control식): 하드웨어 인터페이스, controller manager, joint state broadcaster, trajectory · forward command · diff drive controller | `srf_control::srf_control` |
 | [srf-mux](https://github.com/dooboostore-robotics/srf-mux) | 명령 고르기: twist_mux (내비게이션, 사람 조종 … → 속도 명령 하나), joint_state_mux (팔 관절에 같은 일) | `srf_mux::srf_mux` |
+| [srf-drone-swarm](https://github.com/dooboostore-robotics/srf-drone-swarm) | 드론 여럿을 함께: 부딪히지 않는 계획, 조장 · 조원 노드, 장치 인터페이스 | `srf_drone_swarm::srf_drone_swarm` |
 | [srf-teleop](https://github.com/dooboostore-robotics/srf-teleop) | 손으로 몰기: 뷰어의 teleop 패널과 키, leader_follower (손으로 움직인 로봇이 다른 로봇을 몬다) | `srf_teleop::viz_web` / `viz_qt` / `viz_tui` · `srf_teleop::srf_teleop` |
 | [srf-imu](https://github.com/dooboostore-robotics/srf-imu) | imu_merge: IMU 여럿(보드, 휴대폰 …) → `imu/data` 하나 | `srf_imu::srf_imu` |
 | [srf-lidar](https://github.com/dooboostore-robotics/srf-lidar) | lidar_merge: 2D 라이다 여럿(앞, 뒤 …) → `merged/scan` 하나 | `srf_lidar::srf_lidar` |

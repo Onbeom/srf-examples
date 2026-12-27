@@ -53,6 +53,7 @@ libs/                     the libraries and tools these examples use, as git sub
   srf-cartographer/       2D SLAM: mapping and localization
   srf-control/            hardware control (ros2_control style): controller manager and controllers
   srf-mux/                command muxes: twist_mux, joint_state_mux
+  srf-drone-swarm/        drones flying together: one plan, leaders, members
   srf-teleop/             driving by hand: leader_follower, teleop panels for the viewers
   srf-imu/                imu_merge: several IMUs into one
   srf-lidar/              lidar_merge: several 2D lidar scans into one
@@ -222,6 +223,7 @@ Add a library in `CMakeLists.txt` and its nodes in `engine/engine.cpp`:
 | [srf-cartographer](https://github.com/dooboostore-robotics/srf-cartographer) | 2D SLAM: builds a map from lidar scans, or localizes in an existing one | `srf_cartographer::srf_cartographer` |
 | [srf-control](https://github.com/dooboostore-robotics/srf-control) | Hardware control (ros2_control style): hardware interface, controller manager, joint state broadcaster, trajectory, forward command and diff drive controllers | `srf_control::srf_control` |
 | [srf-mux](https://github.com/dooboostore-robotics/srf-mux) | Command muxes: twist_mux (navigation, teleop, … → one velocity command), joint_state_mux (the same for arm joints) | `srf_mux::srf_mux` |
+| [srf-drone-swarm](https://github.com/dooboostore-robotics/srf-drone-swarm) | Drones flying together: plans that do not collide, leader and member nodes, device interfaces | `srf_drone_swarm::srf_drone_swarm` |
 | [srf-teleop](https://github.com/dooboostore-robotics/srf-teleop) | Driving by hand: the viewers' teleop panel and keys, and leader_follower (a robot moved by hand drives another) | `srf_teleop::viz_web` / `viz_qt` / `viz_tui` · `srf_teleop::srf_teleop` |
 | [srf-imu](https://github.com/dooboostore-robotics/srf-imu) | imu_merge: several IMUs (board, phone, …) → one `imu/data` | `srf_imu::srf_imu` |
 | [srf-lidar](https://github.com/dooboostore-robotics/srf-lidar) | lidar_merge: several 2D lidars (front, rear, …) → one `merged/scan` | `srf_lidar::srf_lidar` |

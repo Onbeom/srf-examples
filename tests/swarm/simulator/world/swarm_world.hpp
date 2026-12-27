@@ -10,6 +10,7 @@
 #include "srf_simulator/world.hpp"
 
 namespace swarm {
+using srf_drone_swarm::Vec3;
 
 class SwarmWorld final : public srf_simulator::World, public srf_simulator::render::SceneSource {
  public:

@@ -1,5 +1,5 @@
 #pragma once
-// PX4 비행 컨트롤러의 드라이버 (engine/flight_device.hpp). 드론에 실린 컴퓨터에서 UDP 로 말한다 (시리얼이면 mavlink-router 가 잇는다)
+// PX4 비행 컨트롤러의 드라이버 (srf_drone_swarm/flight_device.hpp). 드론에 실린 컴퓨터에서 UDP 로 말한다 (시리얼이면 mavlink-router 가 잇는다)
 //   자리 = GLOBAL_POSITION_INT, RTK 가 잡혔을 때만. 속도 = SET_POSITION_TARGET_LOCAL_NED, 20 Hz
 //   시동: allow_flight 이고, 오르라는 말이 있을 때만 스스로 건다. 떠 있는 중에 사람이 조종기로 가져가면 (offboard 가 아니게 되면) 되찾지 않는다
 //   이 프로그램이 죽으면 PX4 의 offboard 끊김 대책 (COM_OBL_RC_ACT) 이 맡는다
@@ -9,11 +9,15 @@
 #include <string>
 #include <thread>
 
-#include "engine/battery_device.hpp"
-#include "engine/flight_device.hpp"
+#include "srf_drone_swarm/battery_device.hpp"
+#include "srf_drone_swarm/flight_device.hpp"
 #include "real/mavlink/mavlink.hpp"
 
 namespace swarm {
+using srf_drone_swarm::FlightDevice;
+using srf_drone_swarm::BatteryDevice;
+using srf_drone_swarm::Battery;
+using srf_drone_swarm::Vec3;
 
 class MavlinkFlight final : public FlightDevice {
  public:

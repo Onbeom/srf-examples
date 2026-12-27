@@ -9,6 +9,7 @@
 #include "simulator/hardwares/simulated_flight.hpp"
 
 namespace swarm {
+using srf_drone_swarm::Vec3;
 
 class MavlinkAutopilot {
  public:

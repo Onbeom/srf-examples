@@ -1,15 +1,17 @@
 #pragma once
-// 시뮬 드론의 비행 컨트롤러 (engine/flight_device.hpp). 참값을 주지 않는다: 자리는 GPS 의 오차가 섞인 것이고, 시킨 속도에 바람이 섞인다
+// 시뮬 드론의 비행 컨트롤러 (srf_drone_swarm/flight_device.hpp). 참값을 주지 않는다: 자리는 GPS 의 오차가 섞인 것이고, 시킨 속도에 바람이 섞인다
 #include <atomic>
 #include <cmath>
 #include <mutex>
 
-#include "engine/flight_device.hpp"
+#include "srf_drone_swarm/flight_device.hpp"
 #include "simulator/hardwares/simulated_battery.hpp"
 #include "srf_engine/util/random.hpp"
 #include "srf_simulator/robots/flying_robot.hpp"
 
 namespace swarm {
+using srf_drone_swarm::FlightDevice;
+using srf_drone_swarm::Vec3;
 
 struct Outdoors {                                 // configs/simulator_devices.yaml
   double gps_drift = 0.0, gps_drift_time = 30.0;  // m (σ), s: 천천히 흐르는 오차. 높이는 1.5 배

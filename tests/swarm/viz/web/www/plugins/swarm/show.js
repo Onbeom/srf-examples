@@ -193,7 +193,7 @@ export class Show {
   at() {
     const f = this.flying, seen = this.plan?.seen;
     if (!f || !seen) return null;
-    const now = Math.max(0, (f.paused || Date.now() / 1000) - f.start), first = seen.legs[0].leave, last = seen.legs.at(-1).leave;
+    const now = Math.max(0, Math.min(f.paused || Infinity, Date.now() / 1000) - f.start), first = seen.legs[0].leave, last = seen.legs.at(-1).leave;
     return now <= last ? now : this.loop ? first + (now - first) % (last - first) : last;
   }
   ghost(paths) {

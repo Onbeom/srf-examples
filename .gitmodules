@@ -78,6 +78,10 @@
 	path = libs/picam-srf
 	url = https://github.com/dooboostore-robotics/picam-srf.git
 	branch = main
+[submodule "libs/srf-drone-swarm"]
+	path = libs/srf-drone-swarm
+	url = https://github.com/dooboostore-robotics/srf-drone-swarm.git
+	branch = main
 [submodule "libs/srf-mux"]
 	path = libs/srf-mux
 	url = https://github.com/dooboostore-robotics/srf-mux.git

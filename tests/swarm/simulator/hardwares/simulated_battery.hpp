@@ -1,12 +1,14 @@
 #pragma once
-// 시뮬 배터리 (engine/battery_device.hpp): 떠 있으면 닳고, 오를 때 더 닳는다. 다 닳으면 모터가 선다 (simulated_flight.hpp)
+// 시뮬 배터리 (srf_drone_swarm/battery_device.hpp): 떠 있으면 닳고, 오를 때 더 닳는다. 다 닳으면 모터가 선다 (simulated_flight.hpp)
 //   ponytail: 전압은 남은 양에 곧게 비례한다 (4 셀 14.0 ~ 16.8 V). 실물의 굽은 선은 잰 배터리가 생기면
 #include <algorithm>
 #include <atomic>
 
-#include "engine/battery_device.hpp"
+#include "srf_drone_swarm/battery_device.hpp"
 
 namespace swarm {
+using srf_drone_swarm::BatteryDevice;
+using srf_drone_swarm::Battery;
 
 class SimulatedBattery final : public BatteryDevice {
  public:

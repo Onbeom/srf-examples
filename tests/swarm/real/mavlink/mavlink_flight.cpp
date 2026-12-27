@@ -4,6 +4,8 @@
 #include <utility>
 
 namespace swarm {
+using srf_drone_swarm::Battery;
+using srf_drone_swarm::Vec3;
 using namespace mavlink;
 
 namespace {
