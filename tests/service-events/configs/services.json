@@ -68,10 +68,18 @@
   }
  },
  "libs/srf-engine/src/nodes/app_node.cpp": {
+  "shown": {
+   "name": "the helper serve; each service is a line below",
+   "\"app/set_fallback\"": "names of servers and seconds",
+   "\"app/set_relay\"": "names of Apps and servers"
+  },
   "withheld": {
    "\"app/add_server\"": "addresses and public keys of servers",
    "\"app/remove_server\"": "addresses and public keys of servers",
-   "\"app/move_server\"": "addresses and public keys of servers"
+   "\"app/move_server\"": "addresses and public keys of servers",
+   "\"app/connect_server\"": "addresses and public keys of servers",
+   "\"app/disconnect_server\"": "addresses and public keys of servers",
+   "\"app/return_server\"": "addresses and public keys of servers"
   }
  },
  "libs/srf-manipulation/src/nodes/move_group_node.cpp": {

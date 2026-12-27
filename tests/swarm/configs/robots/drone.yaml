@@ -1,0 +1,9 @@
+# 드론: 모양은 URDF, 나머지는 나는 법 (이 앱의 복사본)
+urdf: package://swarm_description/urdf/drone.urdf
+body: {radius: 0.16, height: 0.06}       # 프로펠러 끝까지
+fly:
+  altitude: 0.05                         # m, 땅에 서 있을 때의 높이 (다리)
+  max_altitude: 40.0
+  climb_speed: 2.0                       # m/s
+  response_time: 0.15                    # s, 속도가 명령을 따라가는 시간 상수
+  odom_period: 0.02

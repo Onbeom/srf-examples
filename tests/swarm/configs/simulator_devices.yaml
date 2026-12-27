@@ -1,0 +1,13 @@
+# 시뮬레이터가 드론마다 다는 장치의 성질. 0 으로 하면 그 오차가 없다
+gps:                      # RTK GPS (잡힌 상태). RTK 없는 보통 GPS 는 drift 1.5 쯤: 떼로 날 수 없다
+  drift: 0.015            # m, 천천히 흐르는 오차 (높이는 1.5 배)
+  drift_time: 30          # s
+  noise: 0.004            # m, 잴 때마다
+wind:                     # 비행 컨트롤러가 바람을 버티고도 밀리는 빠르기. 드론마다 따로
+  gust: 0.15              # m/s
+  gust_time: 2.0          # s
+battery:
+  minutes: 14             # 가득 찬 것으로 떠 있는 시간
+  charge: [0.9, 1.0]      # 켤 때 남은 양: 이 사이에서 드론마다 다르게
+broken_lights: []         # LED 모듈이 고장 난 드론, 예: [drone07, drone31]
+seed: 1

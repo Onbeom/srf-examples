@@ -1,0 +1,17 @@
+# 조장 1. 열쇠 자리 (@…@) 는 make-keys.sh 가 채워 secrets/leader1.yaml 로 쓴다: 고치는 것은 이 파일이고, 켜는 것은 그 파일이다
+network:
+  security: true
+  key_file: ./leader1.key
+  clients:                                   # 이 조장에게 붙을 수 있는 App
+    - {name: "/drone.*/", public_key: "@drone@"}
+    - {name: "/leader.*/", public_key: ["@leader1@", "@leader2@"]}
+    - {name: "/(swarm_viz|srf_.*)/", public_key: "@viz@"}
+  servers:
+    leader2: {host: 127.0.0.1, port: 9002, public_key: "@leader2@", connect: true}   # 조장끼리: 하고 있는 계획과 드론의 자리를 나눈다
+  fallback:                                  # 내 조원에게 알려 준다: 내가 안 되면
+    servers: [leader2]                        #   조장 2 에게
+    when:
+      leave: {silent: 1.5}                   #   1.5 초 소식이 없으면 떠난다
+      next: 3
+      return: 5                              #   내가 5 초 내내 살아 있으면 돌아온다
+  relay: {enabled: true, filter: {apps: [swarm_viz]}}   # 드론과 관제 화면 사이만 넘긴다 (2D · 3D 지도의 드론). 드론끼리는 넘기지 않는다: 둘레에 누가 있는지는 조장이 모아서 알려 준다

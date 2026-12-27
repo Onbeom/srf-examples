@@ -125,7 +125,7 @@ int main(int argc, char** argv) try {
   context_options.network.port = static_cast<std::uint16_t>(port);
   context_options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";
   app_config.add_network(context_options.network);
-  context_options.network.relay = relay;  // object-detector 가 낸 토픽을 시험 프로그램도 받게 (rl_recycling_trial --watch)
+  context_options.network.relay.enabled = relay;  // object-detector 가 낸 토픽을 시험 프로그램도 받게 (rl_recycling_trial --watch)
   context_options.remappings = {{"move_action", "move_action_base", "move_group"}, {"follow_path", "follow_path_base", "controller_server"}};
   srf_engine::Context context(context_options);
   srf_engine::Node ui_node(context, "sim_ui");

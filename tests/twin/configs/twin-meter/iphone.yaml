@@ -6,4 +6,4 @@ configs:
 network:
   security: false
   servers:
-    - {host: 127.0.0.1, port: 9010}
+    iphone: {host: 127.0.0.1, port: 9010, connect: true}

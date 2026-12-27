@@ -86,7 +86,7 @@ SRF_TEST(arm_stop_does_not_reach_the_other_robots_mux) {
     out.network.port = 0;
     out.network.announce = false;
     out.network.security = false;
-    out.network.relay = true;
+    out.network.relay.enabled = true;
     out.network.servers = std::move(servers);
     return out;
   };

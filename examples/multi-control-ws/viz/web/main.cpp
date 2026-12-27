@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     network.host = "0.0.0.0";
     network.port = options.peer_port;
     network.announce = false;
-    network.relay = false;  // viz 는 가운데 허브지만 로봇끼리 토픽을 넘기지 않는다 (한 로봇의 cmd_vel 이 다른 로봇을 몰았다)
+    network.relay.enabled = false;  // viz 는 가운데 허브지만 로봇끼리 토픽을 넘기지 않는다 (한 로봇의 cmd_vel 이 다른 로봇을 몰았다)
   }
   srf_engine::Context::Options app_options;
   app_options.name = network.name;

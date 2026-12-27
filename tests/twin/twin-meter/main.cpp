@@ -283,10 +283,10 @@ int run(int argc, char** argv) {
   srf_twin::RealAppOptions options;
   if (!server.empty()) options.network.servers = {srf_engine::net::PeerServer(server)};
   config.add_network(options.network);
-  if (!server.empty()) options.network.servers.erase(options.network.servers.begin() + 1, options.network.servers.end());
-  if (options.network.servers.size() != 1) throw std::runtime_error("붙을 로봇은 하나여야 한다 (--server 나 network.servers)");
+  if (!server.empty()) for (auto& other : options.network.servers) other.connect = &other == &options.network.servers.front();
+  if (std::count_if(options.network.servers.begin(), options.network.servers.end(), [](const auto& one) { return one.connect; }) != 1) throw std::runtime_error("붙을 로봇은 하나여야 한다 (--server 나 network.servers)");
   config.add_network(options.viewers);
-  options.viewers.servers.clear();  // 로봇에 붙는 것은 network 하나뿐이다
+  for (auto& known : options.viewers.servers) known.connect = false, known.fallback.reset();  // 로봇에 붙는 것은 network 하나뿐이다. 주소는 남는다 (network.fallback 이 쓴다)
   options.viewers.host = port > 0 ? bind : std::string(), options.viewers.port = static_cast<std::uint16_t>(port);  // 시킬 때만 문을 연다
   options.scan_topic = (*robot)["scan_topic"].as_string(options.scan_topic);
   options.image_topic = (*robot)["image_topic"].as_string(options.image_topic);

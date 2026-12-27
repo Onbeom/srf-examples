@@ -1,0 +1,7 @@
+# 1 조의 드론: 조장 1 만 안다. 조장이 안 될 때 어디로 갈지는 적지 않는다 — 조장이 알려 준다 (leader1.yaml 의 fallback)
+network:
+  security: true
+  key_file: ./drone.key                      # 드론은 열쇠 하나를 같이 쓴다. 실물이면 한 대에 하나씩: clients 에 줄을 나눈다
+  clients: [{name: swarm_viz, public_key: "@viz@"}]  # 관제 화면: 조장을 거쳐 이 드론의 자리 (TF) 와 모양을 본다
+  servers:
+    leader1: {host: 127.0.0.1, port: 9001, public_key: "@leader1@", connect: true}

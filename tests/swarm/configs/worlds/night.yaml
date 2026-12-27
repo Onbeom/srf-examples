@@ -1,0 +1,53 @@
+# 밤 마당 40 × 40 m 와 드론 48 대. 1 ~ 24 는 1 조 (왼쪽), 25 ~ 48 은 2 조 (오른쪽) — 조는 App 의 설정 (configs/squad1.yaml · squad2.yaml) 이 정한다. 길이 m
+lighting: {key: 0.16, fill: 0.05, sky: [0.16, 0.18, 0.24], ground: [0.1, 0.11, 0.14], background: [0.02, 0.03, 0.07]}
+objects:
+  ground: {body_type: static, contact_shadow: none, shape: box, size: [160.0, 160.0, 0.003], color: [0.16, 0.19, 0.24], collides: false, sensed: false}
+robots:
+  drone01: {extends: ../robots/drone.yaml, pose: {x: -6.0, y: -1.4}}
+  drone02: {extends: ../robots/drone.yaml, pose: {x: -5.1, y: -1.4}}
+  drone03: {extends: ../robots/drone.yaml, pose: {x: -4.2, y: -1.4}}
+  drone04: {extends: ../robots/drone.yaml, pose: {x: -3.3, y: -1.4}}
+  drone05: {extends: ../robots/drone.yaml, pose: {x: -2.4, y: -1.4}}
+  drone06: {extends: ../robots/drone.yaml, pose: {x: -1.5, y: -1.4}}
+  drone07: {extends: ../robots/drone.yaml, pose: {x: -6.0, y: -0.5}}
+  drone08: {extends: ../robots/drone.yaml, pose: {x: -5.1, y: -0.5}}
+  drone09: {extends: ../robots/drone.yaml, pose: {x: -4.2, y: -0.5}}
+  drone10: {extends: ../robots/drone.yaml, pose: {x: -3.3, y: -0.5}}
+  drone11: {extends: ../robots/drone.yaml, pose: {x: -2.4, y: -0.5}}
+  drone12: {extends: ../robots/drone.yaml, pose: {x: -1.5, y: -0.5}}
+  drone13: {extends: ../robots/drone.yaml, pose: {x: -6.0, y: 0.4}}
+  drone14: {extends: ../robots/drone.yaml, pose: {x: -5.1, y: 0.4}}
+  drone15: {extends: ../robots/drone.yaml, pose: {x: -4.2, y: 0.4}}
+  drone16: {extends: ../robots/drone.yaml, pose: {x: -3.3, y: 0.4}}
+  drone17: {extends: ../robots/drone.yaml, pose: {x: -2.4, y: 0.4}}
+  drone18: {extends: ../robots/drone.yaml, pose: {x: -1.5, y: 0.4}}
+  drone19: {extends: ../robots/drone.yaml, pose: {x: -6.0, y: 1.4}}
+  drone20: {extends: ../robots/drone.yaml, pose: {x: -5.1, y: 1.4}}
+  drone21: {extends: ../robots/drone.yaml, pose: {x: -4.2, y: 1.4}}
+  drone22: {extends: ../robots/drone.yaml, pose: {x: -3.3, y: 1.4}}
+  drone23: {extends: ../robots/drone.yaml, pose: {x: -2.4, y: 1.4}}
+  drone24: {extends: ../robots/drone.yaml, pose: {x: -1.5, y: 1.4}}
+  drone25: {extends: ../robots/drone.yaml, pose: {x: 1.5, y: -1.4}}
+  drone26: {extends: ../robots/drone.yaml, pose: {x: 2.4, y: -1.4}}
+  drone27: {extends: ../robots/drone.yaml, pose: {x: 3.3, y: -1.4}}
+  drone28: {extends: ../robots/drone.yaml, pose: {x: 4.2, y: -1.4}}
+  drone29: {extends: ../robots/drone.yaml, pose: {x: 5.1, y: -1.4}}
+  drone30: {extends: ../robots/drone.yaml, pose: {x: 6.0, y: -1.4}}
+  drone31: {extends: ../robots/drone.yaml, pose: {x: 1.5, y: -0.5}}
+  drone32: {extends: ../robots/drone.yaml, pose: {x: 2.4, y: -0.5}}
+  drone33: {extends: ../robots/drone.yaml, pose: {x: 3.3, y: -0.5}}
+  drone34: {extends: ../robots/drone.yaml, pose: {x: 4.2, y: -0.5}}
+  drone35: {extends: ../robots/drone.yaml, pose: {x: 5.1, y: -0.5}}
+  drone36: {extends: ../robots/drone.yaml, pose: {x: 6.0, y: -0.5}}
+  drone37: {extends: ../robots/drone.yaml, pose: {x: 1.5, y: 0.4}}
+  drone38: {extends: ../robots/drone.yaml, pose: {x: 2.4, y: 0.4}}
+  drone39: {extends: ../robots/drone.yaml, pose: {x: 3.3, y: 0.4}}
+  drone40: {extends: ../robots/drone.yaml, pose: {x: 4.2, y: 0.4}}
+  drone41: {extends: ../robots/drone.yaml, pose: {x: 5.1, y: 0.4}}
+  drone42: {extends: ../robots/drone.yaml, pose: {x: 6.0, y: 0.4}}
+  drone43: {extends: ../robots/drone.yaml, pose: {x: 1.5, y: 1.4}}
+  drone44: {extends: ../robots/drone.yaml, pose: {x: 2.4, y: 1.4}}
+  drone45: {extends: ../robots/drone.yaml, pose: {x: 3.3, y: 1.4}}
+  drone46: {extends: ../robots/drone.yaml, pose: {x: 4.2, y: 1.4}}
+  drone47: {extends: ../robots/drone.yaml, pose: {x: 5.1, y: 1.4}}
+  drone48: {extends: ../robots/drone.yaml, pose: {x: 6.0, y: 1.4}}

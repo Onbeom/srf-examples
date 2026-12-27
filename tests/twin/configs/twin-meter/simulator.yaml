@@ -8,4 +8,4 @@ packages:  # 로봇이 보낸 URDF 의 메시를 이 PC 에서 찾는 곳
 network:
   security: false
   servers:
-    - {host: 127.0.0.1, port: 9000}
+    simulator: {host: 127.0.0.1, port: 9000, connect: true}

@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
 
   auto network = srf_viz::qt::peer_network_options(options);
   network.name = "viz_qt";
-  network.relay = false;
+  network.relay.enabled = false;
   for (const auto& server : servers) network.servers.emplace_back(server.find(':') == std::string::npos ? server + ":9000" : server, servers.size() == 1 ? options.server_key : std::string());
   srf_engine::Context::Options app_options;
   app_options.network = std::move(network);
