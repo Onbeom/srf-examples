@@ -181,13 +181,14 @@ int main(int argc, char** argv) {
   srf_default_ws::sim::WafflePiArm* robot_model = nullptr;  // 월드가 가진다
   try {
     const auto app_config = srf_engine::AppConfig::load(config);
+    context_options.packages = app_config.packages();  // package:// (cartographer 의 자기 몸 거르기)
     if (port > 0) app_config.add_network(context_options.network);
-    auto world_config = srf_simulator::WorldConfig::load(world_file, srf_simulator::with_simulator_package(app_config.packages()));
+    auto world_config = srf_simulator::WorldConfig::load(world_file, srf_simulator::with_simulator_package(app_config.paths()));
     if (world_config.robots.size() != 1) throw std::runtime_error(world_file + ": robots 에 로봇이 하나 있어야 한다");
     if (args.value("--seed")) world_config.seed = srf_simulator::Seed{seed};
     if (pucks) std::erase_if(world_config.objects, [&](const auto& object) { return object.name.starts_with("puck_") && std::atoi(object.name.c_str() + 5) > *pucks; });
-    world = std::make_unique<srf_simulator::World>(world_config, [&](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) {
-      auto robot = std::make_unique<srf_default_ws::sim::WafflePiArm>(body, moves, noisy, seed);
+    world = std::make_unique<srf_simulator::World>(world_config, [&](const srf_simulator::RobotConfig& config) {
+      auto robot = std::make_unique<srf_default_ws::sim::WafflePiArm>(config, noisy, seed);
       robot_model = robot.get();
       return robot;
     });
@@ -282,7 +283,7 @@ int main(int argc, char** argv) {
     shared_scene.next_wall = wall + 1.0 / 60.0;
     std::vector<srf_simulator::render::Instance> instances;
     srf_simulator::render::add_basic_world_instances(current, instances);
-    camera.robot_mesh().add_instances(robot_model->pose, robot_model->joint_positions(), instances);
+    camera.robot_mesh().add_instances(*robot_model, robot_model->joint_positions(), instances);
     std::lock_guard<std::mutex> lock(shared_scene.mutex);
     shared_scene.instances = std::move(instances);
   });

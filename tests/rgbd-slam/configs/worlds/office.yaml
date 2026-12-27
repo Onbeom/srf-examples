@@ -81,6 +81,5 @@ objects:
   planter_2: {extends: package://srf_simulator/objects/planter.yaml, pose: {x: 15.5, y: 10.2}}
   pillar_3: {extends: package://srf_simulator/worlds/office/pillar.yaml, pose: {x: 14, y: 7.3}}
   bench: {extends: package://srf_simulator/objects/bench.yaml, pose: {x: 21, y: 8.8}}
-  body: {extends: ../robots/body.yaml, pose: {x: 0.02, y: 0.02}}
 robots:
-  body: {extends: ../robots/handheld_robot.yaml, object: body}
+  body: {extends: ../robots/handheld.yaml, pose: {x: 0.02, y: 0.02}}

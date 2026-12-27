@@ -33,8 +33,7 @@ struct ImuReading {
 
 class MobileManipulator : public srf_simulator::SimulatorRobot {
  public:
-  MobileManipulator();
-  explicit MobileManipulator(const srf_simulator::ObjectConfig& body) : MobileManipulator() { configure(body); }  // 월드 파일의 이름 · 자리로
+  explicit MobileManipulator(const srf_simulator::RobotConfig& config);  // 월드 파일의 이름 · 자리로
 
   void tick(double time, double dt) override;
   [[nodiscard]] std::string kind() const override { return "mobile_manipulator"; }

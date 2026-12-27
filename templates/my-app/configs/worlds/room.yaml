@@ -8,6 +8,5 @@ objects:
   west: {extends: package://srf_simulator/objects/wall.yaml, size: [4.0, 0.1, 1.0], pose: {x: -3.05, yaw: 1.570796}}
   box: {extends: package://srf_simulator/objects/box.yaml, size: [0.4, 0.3, 0.3], pose: {x: 1.4, y: 0.7}}
   barrel: {extends: package://srf_simulator/objects/barrel.yaml, pose: {x: -1.5, y: -1.0}}
-  turtlebot: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}
 robots:   # name = the app's name
-  my_app: {extends: ../robots/turtlebot_robot.yaml, object: turtlebot}
+  my_app: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}

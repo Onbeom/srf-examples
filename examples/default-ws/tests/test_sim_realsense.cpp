@@ -15,9 +15,9 @@
 //   컬러 = JPEG (실기 RealSenseDevice 처럼), 깊이 = 깊이 센서 크기 (D435 640x360) 16UC1, 한 번 가져가면 다음 프레임까지 없다
 SRF_TEST(sim_realsense_renders_color_and_depth) {
   const auto app = srf_engine::AppConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/app.yaml");
-  srf_simulator::World world(srf_simulator::WorldConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.packages())),
-                             [](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) { return std::make_unique<srf_default_ws::sim::WafflePiArm>(body, moves, false, 42); });
-  auto* model = dynamic_cast<srf_default_ws::sim::WafflePiArm*>(world.find("waffle_pi_arm"));
+  srf_simulator::World world(srf_simulator::WorldConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.paths())),
+                             [](const srf_simulator::RobotConfig& config) { return std::make_unique<srf_default_ws::sim::WafflePiArm>(config, false, 42); });
+  auto* model = dynamic_cast<srf_default_ws::sim::WafflePiArm*>(world.find("srf_default_ws"));
   CHECK(model != nullptr);
   if (model == nullptr) return;
   realsense_srf::sim::SimulatedRealSenseOptions options;

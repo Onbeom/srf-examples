@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "rl_recycling.common.blocked": "막힘"
   "rl_recycling.common.done": "완료"

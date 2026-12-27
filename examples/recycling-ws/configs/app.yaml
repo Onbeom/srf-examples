@@ -1,5 +1,5 @@
 # recycling-ws 의 PC App 설정 (시뮬레이터 · viz-web · cartographer · object-detector) — 실행 스크립트가 --config 로 넘긴다 (몰래 찾지 않는다)
-#   packages: URDF 의 package://<패키지>/<경로> → <경로 값>/<경로>. 상대 경로는 이 파일 기준 (저장소 배치가 같으면 어느 PC 에서나)
+#   packages: URDF 의 package://<패키지>/<경로> → <경로 값>/<경로>. ./ · ../ 는 이 파일 기준, 앞에 없으면 base: 칸 (안 적으면 configs/ 를 가진 폴더) 기준 (저장소 배치가 같으면 어느 PC 에서나)
 packages:
   srf_recycling_ws_description: ../engine/description/srf_recycling_ws_description
 network:

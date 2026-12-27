@@ -33,7 +33,7 @@ SimRobot make_handheld_lidar(const RobotArgs& a) {
         const auto base = body->base_pose();
         const auto [roll, pitch] = body->base_tilt();
         const auto pose = srf_simulator::render::Pose::rpy({base.x, base.y, body->base_height()}, {0.0, 0.0, base.theta}) *
-                          srf_simulator::render::Pose::rpy({0.0, 0.0, 0.0}, {roll, pitch, 0.0}) * srf_simulator::render::forward_kinematics(urdf, {}, {}).at("livox_frame");
+                          srf_simulator::render::Pose::rpy({0.0, 0.0, 0.0}, {roll, pitch, 0.0}) * srf_simulator::render::forward_kinematics(urdf, srf_simulator::render::Pose{}, {}).at("livox_frame");
         srf_simulator::sensors::SensorPose p;
         p.r = pose.r;
         p.t = {pose.t.x, pose.t.y, pose.t.z};

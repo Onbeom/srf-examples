@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
 
   RecyclingWorld world;
   auto* robot = static_cast<WafflePiArm*>(world.add(
-      std::make_unique<WafflePiArm>(world.robot_body(), world.robot_config(), true, seed)));
+      std::make_unique<WafflePiArm>(world.robot_config(), true, seed)));
   robot->set_manual_arm(false);
   opencr_srf::sim::SimulatedOpenCr opencr({true, seed, {}});
   opencr.attach(*robot, robot);  // Simulator 없이 월드를 직접 돌린다

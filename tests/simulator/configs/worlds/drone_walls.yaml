@@ -4,6 +4,5 @@
 objects:
   sill: {extends: package://srf_simulator/objects/wall.yaml, size: [0.1, 2.0, 0.10], pose: {x: 0.6}}
   wall: {extends: package://srf_simulator/objects/wall.yaml, size: [0.1, 2.0, 1.00], pose: {x: 1.6}}
-  drone: {extends: ../robots/drone.yaml}
 robots:
-  drone: {extends: ../robots/drone_robot.yaml, object: drone}
+  drone: {extends: ../robots/drone.yaml}

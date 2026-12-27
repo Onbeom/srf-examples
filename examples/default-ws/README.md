@@ -34,7 +34,7 @@ default-ws/
 │   └── tui/                 # terminal viewer
 ├── configs/
 │   ├── app.yaml             # viewer settings: package:// paths and network security
-│   ├── robots/              # turtlebot.yaml (body) · turtlebot_robot.yaml (how it moves)
+│   ├── robots/              # turtlebot.yaml (its URDF · wheels · motors · sensors · arm)
 │   └── worlds/maze.yaml     # simulator world
 ├── firmware/pak/            # OpenCR firmware (a copy of the one the driver expects)
 ├── tests/                   # app tests (driver tests live in each driver repo)
@@ -141,7 +141,7 @@ SRF_DEFAULT_WS_VIZ_WEB_BIND=0.0.0.0 ./run-viz-web.sh   # other devices too: ente
 ```
 
 - Options: `--world FILE.yaml` (default `configs/worlds/maze.yaml`), `--pucks`, `--seed`, `--no-noise`, `--slam`, `--arm` (on by default), `--config`, `--duration`.
-- The robot body is in `configs/robots/turtlebot.yaml`. Its motion settings are in `configs/robots/turtlebot_robot.yaml`.
+- The robot (its URDF and how it moves) is in `configs/robots/turtlebot.yaml`.
 - Edit the world by hand, or in the world editor: `srf_simulator_editor configs/worlds/maze.yaml --package default_ws_description=engine/description/default_ws_description`.
 - The simulator has no `--record` option. Record from the robot, or use [srf bag](../../libs/srf/docs/bag.md).
 

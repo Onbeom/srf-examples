@@ -2,16 +2,22 @@
 <!-- srf_simulator::Drone 의 모델: base_link (몸 가운데 아랫면) + 프로펠러 넷 + 앞을 30° 내려다보는 카메라.
      base_footprint (바닥에 내린 자리) → base_link (높이) 는 쓰는 쪽이 TF 로 낸다. -->
 <robot name="srf_drone">
-  <material name="dark"><color rgba="0.20 0.22 0.26 1.0"/></material>
-  <material name="light"><color rgba="0.60 0.65 0.72 1.0"/></material>
-  <material name="red"><color rgba="0.85 0.25 0.20 1.0"/></material>
+  <material name="white"><color rgba="0.68 0.69 0.71 1.0"/></material>
+  <material name="gray"><color rgba="0.34 0.36 0.39 1.0"/></material>
+  <material name="dark"><color rgba="0.10 0.11 0.13 1.0"/></material>
+  <material name="black"><color rgba="0.03 0.03 0.04 1.0"/></material>
+  <material name="orange"><color rgba="0.96 0.42 0.08 1.0"/></material>
+  <material name="red"><color rgba="0.95 0.12 0.10 1.0"/></material>
+  <material name="green"><color rgba="0.15 0.90 0.40 1.0"/></material>
 
   <link name="base_link">
-    <visual>
-      <origin xyz="0 0 0.03" rpy="0 0 0"/>
-      <geometry><box size="0.12 0.12 0.04"/></geometry>
-      <material name="dark"/>
-    </visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/body.stl"/></geometry><material name="white"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/arms.stl"/></geometry><material name="white"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/frame.stl"/></geometry><material name="dark"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/motors.stl"/></geometry><material name="gray"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/trim.stl"/></geometry><material name="orange"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/leds_front.stl"/></geometry><material name="green"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/leds_back.stl"/></geometry><material name="red"/></visual>
     <collision>
       <origin xyz="0 0 0.03" rpy="0 0 0"/>
       <geometry><cylinder radius="0.16" length="0.06"/></geometry>
@@ -24,7 +30,7 @@
     <child link="rotor_front_left_link"/>
   </joint>
   <link name="rotor_front_left_link">
-    <visual><geometry><cylinder radius="0.06" length="0.008"/></geometry><material name="light"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/propeller_cw.stl"/></geometry><material name="dark"/></visual>
   </link>
   <joint name="rotor_front_right_joint" type="fixed">
     <origin xyz="0.09 -0.09 0.06" rpy="0 0 0"/>
@@ -32,7 +38,7 @@
     <child link="rotor_front_right_link"/>
   </joint>
   <link name="rotor_front_right_link">
-    <visual><geometry><cylinder radius="0.06" length="0.008"/></geometry><material name="light"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/propeller_ccw.stl"/></geometry><material name="dark"/></visual>
   </link>
   <joint name="rotor_back_left_joint" type="fixed">
     <origin xyz="-0.09 0.09 0.06" rpy="0 0 0"/>
@@ -40,7 +46,7 @@
     <child link="rotor_back_left_link"/>
   </joint>
   <link name="rotor_back_left_link">
-    <visual><geometry><cylinder radius="0.06" length="0.008"/></geometry><material name="light"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/propeller_ccw.stl"/></geometry><material name="dark"/></visual>
   </link>
   <joint name="rotor_back_right_joint" type="fixed">
     <origin xyz="-0.09 -0.09 0.06" rpy="0 0 0"/>
@@ -48,7 +54,7 @@
     <child link="rotor_back_right_link"/>
   </joint>
   <link name="rotor_back_right_link">
-    <visual><geometry><cylinder radius="0.06" length="0.008"/></geometry><material name="light"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/propeller_cw.stl"/></geometry><material name="dark"/></visual>
   </link>
 
   <!-- 카메라: 몸 앞, 30° 아래를 본다 -->
@@ -58,7 +64,9 @@
     <child link="camera_link"/>
   </joint>
   <link name="camera_link">
-    <visual><geometry><box size="0.03 0.05 0.03"/></geometry><material name="red"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/camera.stl"/></geometry><material name="gray"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/camera_ring.stl"/></geometry><material name="dark"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/lens.stl"/></geometry><material name="black"/></visual>
   </link>
   <joint name="camera_rgb_optical_joint" type="fixed">
     <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
@@ -74,6 +82,7 @@
     <child link="lidar_link"/>
   </joint>
   <link name="lidar_link">
-    <visual><geometry><cylinder radius="0.03" length="0.03"/></geometry><material name="dark"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/lidar.stl"/></geometry><material name="gray"/></visual>
+    <visual><geometry><mesh filename="package://points_map_surface_description/meshes/drone/lidar_window.stl"/></geometry><material name="black"/></visual>
   </link>
 </robot>

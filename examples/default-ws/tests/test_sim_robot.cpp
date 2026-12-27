@@ -18,8 +18,8 @@ namespace {
 std::unique_ptr<srf_simulator::World> make_world() {
   const std::string configs = SRF_DEFAULT_WS_CONFIGS_DIR;
   const auto app = srf_engine::AppConfig::load(configs + "/app.yaml");
-  return std::make_unique<srf_simulator::World>(srf_simulator::WorldConfig::load(configs + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.packages())),
-                                                [](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) { return std::make_unique<WafflePiArm>(body, moves, false, 7); });
+  return std::make_unique<srf_simulator::World>(srf_simulator::WorldConfig::load(configs + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.paths())),
+                                                [](const srf_simulator::RobotConfig& config) { return std::make_unique<WafflePiArm>(config, false, 7); });
 }
 
 void run(srf_simulator::World& world, double seconds) {
@@ -35,7 +35,7 @@ void check_arm(const WafflePiArm::Joints& expected, const WafflePiArm& robot) {
 
 SRF_TEST(waffle_pi_arm_reaches_manual_and_controller_targets) {
   const auto world = make_world();
-  auto& robot = dynamic_cast<WafflePiArm&>(*world->find("waffle_pi_arm"));
+  auto& robot = dynamic_cast<WafflePiArm&>(*world->find("srf_default_ws"));
   robot.set_manual_arm(true);
   robot.set_arm_target(WafflePiArm::kStow);
   run(*world, 5.0);
@@ -48,7 +48,7 @@ SRF_TEST(waffle_pi_arm_reaches_manual_and_controller_targets) {
 
 SRF_TEST(waffle_pi_arm_turns_as_far_as_its_wheels_say) {
   const auto world = make_world();
-  auto& robot = dynamic_cast<WafflePiArm&>(*world->find("waffle_pi_arm"));
+  auto& robot = dynamic_cast<WafflePiArm&>(*world->find("srf_default_ws"));
   run(*world, 1.0);
   srf_engine::msgs::Twist turn;
   turn.angular.z = 0.8;

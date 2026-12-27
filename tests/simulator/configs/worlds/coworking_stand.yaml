@@ -160,6 +160,5 @@ objects:
   litter_8: {extends: package://srf_simulator/objects/litter.yaml, pose: {x: 10.135, y: 3.586}}
   litter_9: {extends: package://srf_simulator/objects/litter.yaml, pose: {x: 6.03, y: 8.353}}
   litter_10: {extends: package://srf_simulator/objects/litter.yaml, pose: {x: 10.523, y: 3.963}}
-  mobile_manipulator: {extends: ../robots/mobile_manipulator.yaml, pose: {x: 9.0, y: 5.3}}
 robots:
-  mobile_manipulator: {extends: ../robots/mobile_manipulator_robot.yaml, object: mobile_manipulator}
+  mobile_manipulator: {extends: ../robots/mobile_manipulator.yaml, pose: {x: 9.0, y: 5.3}}

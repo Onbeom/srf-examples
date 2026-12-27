@@ -18,12 +18,11 @@ constexpr double kPi = 3.14159265358979323846;
 srf_simulator::WorldConfig facility(const std::string& file, const std::string& app_config) {
   const std::string app = app_config.empty() ? SRF_RECYCLING_WS_APP_CONFIG : app_config;
   return srf_simulator::WorldConfig::load(file.empty() ? (std::filesystem::path(SRF_RECYCLING_WS_APP_CONFIG).parent_path() / "worlds" / "recycling-facility.yaml").string() : file,
-                                          srf_simulator::with_simulator_package(srf_engine::AppConfig::load(app).packages()));
+                                          srf_simulator::with_simulator_package(srf_engine::AppConfig::load(app).paths()));
 }
 
 // 로봇을 뺀 물건들
 srf_simulator::WorldConfig things(srf_simulator::WorldConfig config) {
-  for (const auto& robot : config.robots) std::erase_if(config.objects, [&](const auto& object) { return object.name == robot.object; });
   config.robots.clear();
   return config;
 }
@@ -34,8 +33,7 @@ RecyclingFacilityWorld::RecyclingFacilityWorld(const std::string& file, const st
 RecyclingFacilityWorld::RecyclingFacilityWorld(const srf_simulator::WorldConfig& config) : World(things(config)) {
   if (config.robots.size() != 1) throw std::runtime_error(config.path + ": robots 에 로봇이 하나 있어야 한다");
   robot_ = config.robots.front();
-  robot_body_ = *std::find_if(config.objects.begin(), config.objects.end(), [this](const auto& object) { return object.name == robot_.object; });
-  layout_.robot_start = {robot_body_.pose.x, robot_body_.pose.y, robot_body_.pose.yaw};
+  layout_.robot_start = {robot_.object.pose.x, robot_.object.pose.y, robot_.object.pose.yaw};
   std::vector<srf_simulator::RobotVisual> visuals;
   for (const auto& object : objects()) object->visuals(visuals);
   srf_simulator::render::add_visual_instances(visuals, -1, static_instances_);

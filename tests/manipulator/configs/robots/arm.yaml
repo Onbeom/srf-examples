@@ -1,6 +1,26 @@
-# 팔의 몸 (real · simulator · 월드의 objects 가 읽는다)
+# 팔: 모양은 URDF, 나머지는 모터 · 손의 값 (real · simulator · 월드가 읽는다). 바퀴가 없으니 (drive 가 없다) 작업대에 고정된다
+# 이 앱의 복사본: 이 로봇에 맞게 여기서 고친다
 urdf: package://manipulator_description/urdf/manipulator.urdf
 objects:   # 켤 때의 자세 (rad): home
   link3: {joint: {position: -1.0}}
   link4: {joint: {position: 0.7}}
   link5: {joint: {position: 0.3}}
+body: {link: base_link, radius: 0.11, height: 0.4, friction: 0.6, joint_damping: 0.05, joint_armature: 0.01}
+arm:
+  joints:                                # Dynamixel XM430-W350, 정지 토크 4.1 N·m
+    joint1: {gain: 30, speed_gain: 1, max_force: 4.1}
+    joint2: {gain: 30, speed_gain: 1, max_force: 4.1}
+    joint3: {gain: 30, speed_gain: 1, max_force: 4.1}
+    joint4: {gain: 30, speed_gain: 1, max_force: 4.1}
+  profile_speed: 1.4388494353441252                 # rad/s, OpenCR 펌웨어 ARM_PROFILE_VELOCITY 60 (× 0.229 rpm)
+  profile_acceleration: 7.490150298103745          # rad/s², ARM_PROFILE_ACCELERATION 20 (× 214.577 rev/min²)
+  hand_speed: 1.2                        # rad/s, 조종 패널로 움직일 때
+  tool: end_effector_link
+  srdf: package://manipulator_description/srdf/manipulator.srdf   # 자기 충돌에서 뺄 쌍
+  gripper:
+    left: {link: gripper_left_link}
+    right: {link: gripper_right_link}
+    motor: {gain: 1500, speed_gain: 5, max_force: 10}   # N, 손가락마다: 닫다가 물건에 닿으면 이 힘으로 누르고 멈춘다
+    hand_speed: 0.03                     # m/s
+    # 손가락 끝 (x 35 – 65 mm) 의 평평한 패드. 손가락 메시는 쐐기라서 (뿌리가 안쪽) 쥔 원통이 손끝 밖으로 빠진다
+    pad: {size: [0.030, 0.008, 0.024], x: 0.050, friction: 1.0, twist_friction: 0.01, contact_time: 0.005}

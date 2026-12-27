@@ -12,6 +12,5 @@ objects:
       south: {shape: box, size: [5.0, 0.1, 1.7], color: [0.8, 0.85, 0.85], collides: false, pose: {y: -2.5}}
       east: {shape: box, size: [0.1, 5.0, 1.7], color: [0.85, 0.85, 0.8], collides: false, pose: {x: 2.5}}
       north: {shape: box, size: [5.0, 0.1, 1.7], color: [0.8, 0.85, 0.85], collides: false, pose: {y: 2.5}}
-  arm: {extends: ../robots/arm.yaml}
 robots:   # 이름 = 앱의 이름
-  manipulator: {extends: ../robots/arm_robot.yaml, object: arm}
+  manipulator: {extends: ../robots/arm.yaml}

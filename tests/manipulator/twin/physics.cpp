@@ -7,7 +7,7 @@
 namespace manipulator::twin {
 
 namespace {
-constexpr const char *kObject = "arm", *kRobot = "arm_robot";  // configs/robots 의 파일 이름
+constexpr const char *kRobot = "arm";  // configs/robots 의 파일 이름
 constexpr std::array<const char*, 4> kMoved{"link2", "link3", "link4", "link5"};  // joint1 … joint4 가 움직이는 link
 constexpr std::array<const char*, 2> kArmLinks{"link3", "link4"};
 constexpr std::array<const char*, 5> kGripperLinks{"link5", "wrist_bracket", "camera_link", "gripper_left_link", "gripper_right_link"};
@@ -30,7 +30,7 @@ Values typical() {
 
 srf_simulator::PhysicsConfig to_config(const Values& v, const std::string& urdf) {
   srf_simulator::PhysicsConfig out;
-  auto& links = out.links[kObject];
+  auto& links = out.robot_links[kRobot];
   for (std::size_t i = 0; i < kMoved.size(); ++i) {
     auto& link = links[kMoved[i]];
     link.motor_gain = v.at(kGain1 + i), link.joint_friction = v.at(kFriction1 + i), link.joint_damping = v.at(kDamping1 + i), link.encoder_offset = v.at(kZero1 + i);
@@ -44,7 +44,7 @@ srf_simulator::PhysicsConfig to_config(const Values& v, const std::string& urdf)
 
 Values from_config(const srf_simulator::PhysicsConfig& config, const std::string& urdf) {
   Values out = typical();
-  if (const auto links = config.links.find(kObject); links != config.links.end()) {
+  if (const auto links = config.robot_links.find(kRobot); links != config.robot_links.end()) {
     const auto take = [&](const char* name, auto field, std::size_t into, double by = 1.0) {
       if (const auto link = links->second.find(name); link != links->second.end() && link->second.*field) out[into] = *(link->second.*field) / by;
     };

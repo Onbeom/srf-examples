@@ -87,7 +87,7 @@ App 마다 열쇠 한 쌍을 가진다. 보안을 켠 App 은 `network.clients` 
 
 ## 실기 로봇 설정
 
-로봇 엔진 (recycling-ws `srf_recycling_ws_real`, `./deploy-pi.sh <로봇>` 이 올린다) 는 로봇의 `run.sh` 가 `--config artifacts/<로봇>/configs/app.yaml` 로 넘긴 파일을 읽는다 (`srf_engine::AppConfig::load` — 엔진이 스스로 찾지 않는다). app.yaml 은 설정 파일 목록이다 (`configs: {realsense: realsense.yaml}`, 경로는 app.yaml 기준). 엔진은 `app.config("realsense")` 로 그 파일을 읽어 카메라 값으로 쓴다. 공통값 (424x240 · 30 fps · 10 Hz 발행 …) 은 `configs/realsense.yaml` 에 있고, 로봇 파일은 `extends: ../../../configs/realsense.yaml` 로 받아 시리얼만 둔다. 명령줄 `--camera-*` · 환경 변수가 파일보다 세다. app.yaml 의 `packages` 는 cartographer 자기 몸 거르기의 `package://` 메시 자리다. PC 의 viz (`run-viz-web.sh` · `run-viz-qt.sh`) 는 `--config artifacts/viz/configs/app.yaml` 로 로봇 URDF 메시를 찾는다 (웹: `/package/<패키지>/<경로>`). turtle11 은 카메라가 없어 설정이 없다.
+로봇 엔진 (recycling-ws `srf_recycling_ws_real`, `./deploy-pi.sh <로봇>` 이 올린다) 는 로봇의 `run.sh` 가 `--config artifacts/<로봇>/configs/app.yaml` 로 넘긴 파일을 읽는다 (`srf_engine::AppConfig::load` — 엔진이 스스로 찾지 않는다). app.yaml 은 설정 파일 목록이다 (`configs: {realsense: ./realsense.yaml}`, 경로는 app.yaml 기준). 엔진은 `app.config("realsense")` 로 그 파일을 읽어 카메라 값으로 쓴다. 공통값 (424x240 · 30 fps · 10 Hz 발행 …) 은 `configs/realsense.yaml` 에 있고, 로봇 파일은 `extends: ../../../configs/realsense.yaml` 로 받아 시리얼만 둔다. 명령줄 `--camera-*` · 환경 변수가 파일보다 세다. app.yaml 의 `packages` 는 cartographer 자기 몸 거르기의 `package://` 메시 자리다. PC 의 viz (`run-viz-web.sh` · `run-viz-qt.sh`) 는 `--config artifacts/viz/configs/app.yaml` 로 로봇 URDF 메시를 찾는다 (웹: `/package/<패키지>/<경로>`). turtle11 은 카메라가 없어 설정이 없다.
 
 ## viz 에서 보이는 것
 

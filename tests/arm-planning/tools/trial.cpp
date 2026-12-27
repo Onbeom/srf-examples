@@ -98,8 +98,8 @@ srf_simulator::WorldConfig desk_world(double desk_top, const std::string& urdf, 
     if (found == config.objects.end()) throw std::runtime_error(config.path + ": " + name + " 이 없다");
     return found;
   };
-  if (config.robots.size() != 1 || !config.robots[0].arm || config.robots[0].object != "robot") throw std::runtime_error(config.path + ": 팔 달린 robot 하나만 둔다");
-  of("robot")->urdf = urdf, config.robots[0].arm->srdf = srdf;
+  if (config.robots.size() != 1 || !config.robots[0].arm) throw std::runtime_error(config.path + ": 팔 달린 로봇 하나만 둔다");
+  config.robots[0].object.urdf = urdf, config.robots[0].arm->srdf = srdf;
   const auto desk = of("desk");
   auto& top = desk->parts.at(0).second;
   const auto same = [](double a, double b) { return std::abs(a - b) < 1e-6; };
@@ -129,7 +129,7 @@ struct Shape {  // 진실의 모양: 상자 (half) · 원기둥 (half[0] = 반�
 
 struct Setup {
   Setup(double top, unsigned seed, const std::string& urdf, const std::string& srdf)
-      : world(desk_world(top, urdf, srdf), [seed](const auto& body, const auto& config) { return std::make_unique<Robot>(body, config, false, seed); }), robot(&dynamic_cast<Robot&>(*world.find("robot"))), desk_top(top) {}
+      : world(desk_world(top, urdf, srdf), [seed](const auto& config) { return std::make_unique<Robot>(config, false, seed); }), robot(&dynamic_cast<Robot&>(*world.find("robot"))), desk_top(top) {}
   srf_simulator::World world;
   Robot* robot;
   double desk_top, tallest = 0.0;
@@ -632,7 +632,7 @@ void Trial::print_way(const Setup& s, unsigned seed, int goal_number, const std:
 void Trial::picture(const Setup& s, const std::string& file, const std::vector<std::array<double, 3>>& trail) const {
   std::vector<render::Instance> all;
   render::add_basic_world_instances(s.world, all);
-  mesh_.add_instances(s.robot->pose, s.robot->joint_positions(), all);
+  mesh_.add_instances(*s.robot, s.robot->joint_positions(), all);
   auto points = std::make_shared<render::PointSet>();
   points->size = 0.006F;
   for (const auto& p : trail) points->positions.push_back({static_cast<float>(p[0]), static_cast<float>(p[1]), static_cast<float>(p[2])}), points->colors.push_back({230, 40, 40});

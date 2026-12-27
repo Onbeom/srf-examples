@@ -41,13 +41,13 @@ int run(int argc, char** argv, const srf_engine::Args& args) {
   if (!headless) application = std::make_unique<QApplication>(argc, argv);
 
   // Declared in this order because they go in the opposite one: world, app and devices, simulator
-  const auto world_config = srf_simulator::WorldConfig::load(world_file, srf_simulator::with_simulator_package(config.packages()));
+  const auto world_config = srf_simulator::WorldConfig::load(world_file, srf_simulator::with_simulator_package(config.paths()));
   if (world_config.robots.size() != 1 || !world_config.robots.front().drive) throw std::runtime_error(world_file + ": robots must hold one robot with wheels");
   const auto& robot = world_config.robots.front();
-  my_app::AppWorld world(world_config, [noisy](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& moves) {
-    return std::make_unique<srf_simulator::robots::WheeledRobot>(body, moves, noisy, 42U);
+  my_app::AppWorld world(world_config, [noisy](const srf_simulator::RobotConfig& config) {
+    return std::make_unique<srf_simulator::robots::WheeledRobot>(config, noisy, 42U);
   });
-  auto& body = dynamic_cast<srf_simulator::robots::WheeledRobot&>(*world.find(robot.object));
+  auto& body = dynamic_cast<srf_simulator::robots::WheeledRobot&>(*world.find(robot.name));
 
   auto app_options = my_app::app_options(config, args.get("--name", robot.name), args.get("--bind", "127.0.0.1"), port);
   app_options.artifacts_directory = args.get("--artifacts", "artifacts");

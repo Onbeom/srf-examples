@@ -135,7 +135,7 @@ int main(int argc, char** argv) try {
   try {
     world = std::make_unique<World>(world_file, RL_RECYCLING_APP_CONFIG);
     world->randomize(scene);
-    robot = static_cast<rl_recycling::sim::WafflePiArm*>(world->add(std::make_unique<rl_recycling::sim::WafflePiArm>(world->robot_body(), world->robot_config(), true, seed)));
+    robot = static_cast<rl_recycling::sim::WafflePiArm*>(world->add(std::make_unique<rl_recycling::sim::WafflePiArm>(world->robot_config(), true, seed)));
   } catch (const std::exception& error) {
     return std::cerr << "월드를 만들지 못했다: " << error.what() << "\n", 1;
   }

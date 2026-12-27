@@ -21,9 +21,8 @@ class TwinWorld final : public srf_simulator::World, public srf_simulator::rende
     srf_simulator::render::add_basic_world_instances(*this, out);
     if (robot_ == nullptr) return;
     const std::size_t first = out.size();
-    mesh_->add_instances(robot_->pose, robot_->joint_positions(), out);
-    const auto lift = lifted();
-    for (std::size_t i = first; i < out.size(); ++i) out[i].pose = lift * out[i].pose, out[i].id = robot_id();
+    mesh_->add_instances(*robot_, robot_->joint_positions(), out);
+    for (std::size_t i = first; i < out.size(); ++i) out[i].id = robot_id();
   }
   // 카메라 렌즈: 바닥에서의 자리와 보는 쪽, 그리고 높이
   [[nodiscard]] std::pair<srf_engine::msgs::Pose2D, double> lens(const std::string& link) const {

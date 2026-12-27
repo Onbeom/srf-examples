@@ -6,7 +6,7 @@ A **deliberate copy** of ROBOTIS TurtleBot3 Waffle Pi from srf-simulator (`libs/
 
 | Folder | Contents |
 |---|---|
-| `urdf/turtlebot3_waffle_pi.urdf` | links, joints, collision shapes. How it moves (motors, noise) is in `configs/robots/turtlebot_robot.yaml` |
+| `urdf/turtlebot3_waffle_pi.urdf` | links, joints, collision shapes. How it moves (motors, noise) is in `configs/robots/turtlebot.yaml` |
 | `meshes/turtlebot3_waffle_pi/` | chassis, two tires, lidar |
 
 URDF and meshes are from ROBOTIS, Apache License 2.0: https://github.com/ROBOTIS-GIT/turtlebot3

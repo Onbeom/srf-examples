@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "default-ws.ai.accepted": "접수"
   "default-ws.ai.accepted_id": "요청 #%s 접수"

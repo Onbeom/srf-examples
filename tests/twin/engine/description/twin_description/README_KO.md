@@ -6,7 +6,7 @@ ROBOTIS TurtleBot3 와플 파이를 srf-simulator (`libs/srf-simulator/data/robo
 
 | 폴더 | 든 것 |
 |---|---|
-| `urdf/turtlebot3_waffle_pi.urdf` | 링크, 관절, 충돌 모양. 움직이는 법 (모터, 잡음) 은 `configs/robots/turtlebot_robot.yaml` |
+| `urdf/turtlebot3_waffle_pi.urdf` | 링크, 관절, 충돌 모양. 움직이는 법 (모터, 잡음) 은 `configs/robots/turtlebot.yaml` |
 | `meshes/turtlebot3_waffle_pi/` | 차체, 바퀴 둘, 라이다 |
 
 URDF 와 메시는 ROBOTIS 의 것이다 (Apache License 2.0): https://github.com/ROBOTIS-GIT/turtlebot3

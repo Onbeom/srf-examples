@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "iphone-slam.phone_points.as_the_camera_sees_it": "카메라가 보는 그대로 (두 번 눌러도 된다)"
   "iphone-slam.phone_points.iphone_camera": "iPhone 카메라"

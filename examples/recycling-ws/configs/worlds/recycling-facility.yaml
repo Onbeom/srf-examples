@@ -38,6 +38,5 @@ objects:   # 이 앱은 세상의 흰 바닥을 안 그린다: 카펫 · 수거�
   can: {extends: package://srf_simulator/objects/recycling_bin.yaml, seed: 1, pose: {x: 2.2, y: 0.5, z: 0}}
   pet: {extends: package://srf_simulator/objects/recycling_bin.yaml, parts: {mesh_1: {texture: package://srf_simulator/textures/apriltag_36h11_31.png}}, seed: 2, pose: {x: 2.2, y: 1, z: 0}}
   paper: {extends: package://srf_simulator/objects/recycling_bin.yaml, parts: {mesh_1: {texture: package://srf_simulator/textures/apriltag_36h11_32.png}}, seed: 3, pose: {x: 2.2, y: 1.5, z: 0}}
-  waffle_pi_arm: {extends: ../robots/turtlebot.yaml, pose: {x: 0.55, y: 0.55, yaw: 0}}   # 출발 자리
 robots:
-  srf_recycling_ws: {extends: ../robots/turtlebot_robot.yaml, object: waffle_pi_arm}
+  srf_recycling_ws: {extends: ../robots/turtlebot.yaml, pose: {x: 0.55, y: 0.55, yaw: 0}}   # 출발 자리

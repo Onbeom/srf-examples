@@ -16,7 +16,7 @@ using namespace srf_engine;
 
 class Handheld final : public srf_simulator::robots::FlyingRobot {
  public:
-  Handheld(const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot, bool noisy, std::uint32_t seed, int waves) : FlyingRobot(body, robot, noisy, 42U), shaking_(noisy), tremor_(seed), waves_(waves) {}
+  Handheld(const srf_simulator::RobotConfig& robot, bool noisy, std::uint32_t seed, int waves) : FlyingRobot(robot, noisy, 42U), shaking_(noisy), tremor_(seed), waves_(waves) {}
   void tick(double time, double dt) override {
     if (shaking_ && dt > 0.0) {  // FlyingRobot::tick 안에서 카메라가 찍는다: 흔들림을 먼저, 빠르기는 지난 걸음의 것
       tremor_.step(std::remainder(pose.theta - last_.theta, 2.0 * M_PI) / dt, std::hypot(pose.x - last_.x, pose.y - last_.y) / dt, dt);
@@ -59,8 +59,8 @@ class BodyNode final : public Node {
 };
 }  // namespace
 
-std::unique_ptr<srf_simulator::robots::FlyingRobot> make_handheld_body(const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot, bool noisy, std::uint32_t seed, int waves) {
-  return std::make_unique<Handheld>(body, robot, noisy, seed, waves);
+std::unique_ptr<srf_simulator::robots::FlyingRobot> make_handheld_body(const srf_simulator::RobotConfig& robot, bool noisy, std::uint32_t seed, int waves) {
+  return std::make_unique<Handheld>(robot, noisy, seed, waves);
 }
 
 SimRobot make_handheld(const RobotArgs& a) {

@@ -237,7 +237,9 @@ int main(int argc, char** argv) {
     options.network.announce = announce;
     if (!config_path.empty()) {
       try {
-        srf_engine::AppConfig::load(config_path).add_network(options.network);
+        const auto app_config = srf_engine::AppConfig::load(config_path);
+        options.packages = app_config.packages();  // package:// (cartographer 의 자기 몸 거르기)
+        app_config.add_network(options.network);
       } catch (const std::exception& error) {  // 목록을 못 읽었는데 아무나 받지 않는다
         std::cerr << "[srf_default_ws] " << error.what() << "\n";
         return 2;

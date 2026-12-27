@@ -1,4 +1,4 @@
 # app.yaml 에 더해 로봇마다 폰 (IMU) · 라즈베리파이 카메라를 단다: ./run-simulator.sh --config configs/app-devices.yaml
-extends: app.yaml
+extends: ./app.yaml
 configs:
-  devices: simulator_devices.yaml
+  devices: ./simulator_devices.yaml

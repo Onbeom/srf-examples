@@ -16,9 +16,9 @@ namespace srf_recycling_ws::sim {
 //   잡음은 장치 시뮬이 넣는다 (몸은 진실값만 — 두 번 넣지 않게)
 class WafflePiArm final : public srf_simulator::robots::ArmRobot {
  public:
-  // 몸 · 자리 · 물리값은 월드 파일에서 (RecyclingFacilityWorld::robot_body · robot_config). noisy: 장치 시뮬에 잡음을 켰나 (noise_summary 에 적는다 — 몸 자체는 잡음 없이 물리로 돈다)
-  WafflePiArm(const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot, bool noisy, std::optional<std::uint32_t> seed)
-      : ArmRobot(body, robot, false, seed), noisy_(noisy) {}
+  // 몸 · 자리 · 물리값은 월드 파일에서 (RecyclingFacilityWorld::robot_config). noisy: 장치 시뮬에 잡음을 켰나 (noise_summary 에 적는다 — 몸 자체는 잡음 없이 물리로 돈다)
+  WafflePiArm(const srf_simulator::RobotConfig& config, bool noisy, std::optional<std::uint32_t> seed)
+      : ArmRobot(config, false, seed), noisy_(noisy) {}
 
   [[nodiscard]] std::string kind() const override { return "waffle_pi_arm"; }
   [[nodiscard]] std::string noise_summary() const { return noisy_ ? "wheel slip: physical (MuJoCo contacts)" : "off (--no-noise)"; }

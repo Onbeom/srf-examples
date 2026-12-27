@@ -114,6 +114,8 @@ foreach(_prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRA
   endif()
 endforeach()
 
+target_include_directories(srf_recycling_ws_data_engine PRIVATE real)  # run.hpp
+
 # PC 전용 시뮬레이터. Pi(ARM)에서는 타깃을 만들지 않는다.
 if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|armv.*)$"))
   # 시뮬레이터 코어는 따로 레포 (srf-simulator, 하위 모듈)

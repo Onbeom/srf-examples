@@ -137,6 +137,5 @@ objects:
   cardboard_box_3: {extends: package://srf_simulator/worlds/classroom/cardboard_box_3.yaml, pose: {x: 2.147, y: 16.75, yaw: 0.0432}}
   cardboard_box_4: {extends: package://srf_simulator/worlds/classroom/cardboard_box_4.yaml, pose: {x: 2.83, y: 16.77, yaw: -0.0404}}
   potted_plant_3: {extends: package://srf_simulator/objects/potted_plant.yaml, pose: {x: 10.449, y: 0.628, yaw: -2.4053}}
-  body: {extends: ../robots/body.yaml, pose: {x: 1.9, y: 11.0}}
 robots:
-  body: {extends: ../robots/handheld_robot.yaml, object: body}
+  body: {extends: ../robots/handheld.yaml, pose: {x: 1.9, y: 11.0}}

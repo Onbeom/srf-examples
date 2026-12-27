@@ -8,16 +8,14 @@ namespace physical_ai::sim {
 
 using srf_engine::msgs::Pose2D;
 
-srf_simulator::Packages packages() { return srf_simulator::with_simulator_package(srf_engine::AppConfig::load(std::string(PHYSICAL_AI_CONFIGS_DIR) + "/app.yaml").packages()); }
+srf_simulator::Paths paths() { return srf_simulator::with_simulator_package(srf_engine::AppConfig::load(std::string(PHYSICAL_AI_CONFIGS_DIR) + "/app.yaml").paths()); }
 
 std::unique_ptr<HandGuidedTurtleBot> turtlebot(const std::string& name, const Pose2D& start, std::uint32_t seed) {
-  const std::string file = std::string(PHYSICAL_AI_CONFIGS_DIR) + "/robots/turtlebot";
-  const auto known = packages();
-  auto body = srf_simulator::ObjectConfig::load(file + ".yaml", known);
-  auto robot = srf_simulator::RobotConfig::load(file + "_robot.yaml", known, body.urdf);
-  body.name = robot.name = robot.object = name;
-  body.pose.x = start.x, body.pose.y = start.y, body.pose.yaw = start.theta;
-  return std::make_unique<HandGuidedTurtleBot>(body, robot, false, seed);
+  const std::string file = std::string(PHYSICAL_AI_CONFIGS_DIR) + "/robots/turtlebot.yaml";
+  auto robot = srf_simulator::RobotConfig::load(file, paths());
+  robot.name = robot.object.name = name;
+  robot.object.pose.x = start.x, robot.object.pose.y = start.y, robot.object.pose.yaw = start.theta;
+  return std::make_unique<HandGuidedTurtleBot>(robot, false, seed);
 }
 
 PhysicalAiWorld::PhysicalAiWorld(const srf_simulator::WorldConfig& config, const srf_simulator::World::MakeRobot& make_robot) : World(config, make_robot), desk_(find("desk")) {
@@ -34,7 +32,7 @@ void PhysicalAiWorld::place_objects(const Pose2D& target) {
 
 void PhysicalAiWorld::add_render_instances(std::vector<srf_simulator::render::Instance>& out, bool) const {
   srf_simulator::render::add_basic_world_instances(*this, out);
-  for (const auto& draw : robots_) draw.mesh->add_instances(draw.robot->pose, draw.robot->state().joints, out);
+  for (const auto& draw : robots_) draw.mesh->add_instances(*draw.robot, draw.robot->state().joints, out);
 }
 
 }  // namespace physical_ai::sim

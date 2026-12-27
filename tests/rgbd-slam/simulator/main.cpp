@@ -195,19 +195,19 @@ int main(int argc, char** argv) {
   std::unique_ptr<srf_simulator::World> world_owner;
   srf_simulator::RobotConfig body_config;
   try {
-    const auto packages = srf_simulator::with_simulator_package(config_path.empty() ? std::map<std::string, std::string>() : AppConfig::load(config_path).packages());
-    auto world_config = srf_simulator::WorldConfig::load(world_file, packages);
+    const auto paths = srf_simulator::with_simulator_package(config_path.empty() ? srf_simulator::Paths() : AppConfig::load(config_path).paths());
+    auto world_config = srf_simulator::WorldConfig::load(world_file, paths);
     if (args.value("--seed") || !world_config.seed) world_config.seed = srf_simulator::Seed{seed};
     if (world_config.robots.size() != 1 || !world_config.robots[0].fly) throw std::runtime_error(world_file + ": robots 에는 떠다니는 몸 (fly) 하나만 둔다");
     if (turtlebot) {
-      const std::string object = world_config.robots[0].object, name = world_config.robots[0].name;
-      world_config.robots[0] = srf_simulator::RobotConfig::load(std::string(RGBD_SLAM_CONFIGS_DIR) + "/robots/turtlebot_robot.yaml", packages);
-      world_config.robots[0].object = object, world_config.robots[0].name = name;
+      const auto written = world_config.robots[0].object;
+      world_config.robots[0] = srf_simulator::RobotConfig::load(std::string(RGBD_SLAM_CONFIGS_DIR) + "/robots/turtlebot.yaml", paths);
+      world_config.robots[0].name = world_config.robots[0].object.name = written.name, world_config.robots[0].object.pose = written.pose;
     }
     body_config = world_config.robots[0];
-    world_owner = std::make_unique<srf_simulator::World>(world_config, [&](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) -> std::unique_ptr<srf_simulator::SimulatorRobot> {
-      if (turtlebot) return std::make_unique<srf_simulator::robots::FlyingRobot>(body, robot, noisy, 42U);
-      return make_handheld_body(body, robot, noisy, seed, args.get("--wave", 0));
+    world_owner = std::make_unique<srf_simulator::World>(world_config, [&](const srf_simulator::RobotConfig& robot) -> std::unique_ptr<srf_simulator::SimulatorRobot> {
+      if (turtlebot) return std::make_unique<srf_simulator::robots::FlyingRobot>(robot, noisy, 42U);
+      return make_handheld_body(robot, noisy, seed, args.get("--wave", 0));
     });
   } catch (const std::exception& error) {
     std::fprintf(stderr, "[rgbd_slam_sim] %s\n", error.what());
@@ -254,7 +254,7 @@ int main(int argc, char** argv) {
   Context& context = app.context();
 
   // 지도 원점 = 출발 자리 (월드 파일의 pose): 벽면이 지도 칸의 경계에 걸리지 않게 2 cm 비킨다
-  const RobotArgs robot_args{context, dynamic_cast<srf_simulator::robots::FlyingRobot&>(*world.find(body_config.object)), noisy, args, body_config.fly->altitude, args.get("--tilt-deg", route.tilt_deg)};
+  const RobotArgs robot_args{context, dynamic_cast<srf_simulator::robots::FlyingRobot&>(*world.find(body_config.name)), noisy, args, body_config.fly->altitude, args.get("--tilt-deg", route.tilt_deg)};
   SimRobot bot = body_name == "turtlebot"    ? make_turtlebot(robot_args)
                  : body_name == "turtlebot2" ? make_turtlebot2(robot_args)
                  : body_name == "handheld2"  ? make_handheld2(robot_args)

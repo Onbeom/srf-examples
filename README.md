@@ -91,7 +91,7 @@ The apps in `examples/`, `tests/` and `templates/` all have the same shape. A fo
 ```
 <app>/
   build.sh  run-real.sh  run-simulator.sh  run-viz-web.sh  run-tests.sh  stop-*.sh
-  configs/     app.yaml · robots/ (the body, how it moves) · worlds/
+  configs/     app.yaml · robots/ (one file per robot) · worlds/
   engine/      the nodes, the same for real and simulator · nodes/ · description/ (URDF + meshes)
   real/        the program on the robot
   simulator/   the program on the PC with simulated devices · robots/ · world/ · panels/

@@ -1,6 +1,6 @@
 # 진짜 로봇: 로봇 몸이 지나온 곳은 빈 것으로 본다 (시뮬에서만 쟀다 — 지나온 뒤에 놓인 물건은 카메라가 보기 전까지 모른다).
 #   둘러보기는 사람이 둘레를 보고 부른다
-extends: arm.yaml
+extends: ./arm.yaml
 moveit_planner:
   unseen_space: swept_free
   self_collision_pairs: [link4/wrist_bracket]

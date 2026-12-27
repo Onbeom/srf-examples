@@ -114,7 +114,6 @@ class RecyclingFacilityWorld : public srf_simulator::World, public srf_simulator
   explicit RecyclingFacilityWorld(const std::string& file = {}, const std::string& app_config = {});
 
   // 월드 파일의 로봇. 월드에는 부르는 쪽이 넣는다 (장면을 흩뿌린 뒤에: 씨마다의 배치와 물리 번호가 그대로이게)
-  [[nodiscard]] const srf_simulator::ObjectConfig& robot_body() const { return robot_body_; }
   [[nodiscard]] const srf_simulator::RobotConfig& robot_config() const { return robot_; }
 
   [[nodiscard]] const RecyclingFacilityLayout& layout() const { return layout_; }
@@ -169,7 +168,6 @@ class RecyclingFacilityWorld : public srf_simulator::World, public srf_simulator
   void refresh_obstacle_view();                                                         // obstacle_view_ = 박스들의 지금 자리
 
   RecyclingFacilityLayout layout_;
-  srf_simulator::ObjectConfig robot_body_;
   srf_simulator::RobotConfig robot_;
   std::vector<srf_simulator::render::Instance> static_instances_;
   std::vector<srf_simulator::Solid*> obstacles_;  // 월드의 박스 물체 (월드가 가진다)

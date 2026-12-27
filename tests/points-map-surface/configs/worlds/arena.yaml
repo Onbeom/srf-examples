@@ -91,6 +91,5 @@ objects:
   maze_pillar_connector_32: {extends: package://srf_simulator/objects/maze_pillar_connector.yaml, pose: {x: 4.294, y: 2.135}}
   maze_pillar_connector_33: {extends: package://srf_simulator/objects/maze_pillar_connector.yaml, pose: {x: 4.294, y: 2.776}}
   maze_pillar_connector_34: {extends: package://srf_simulator/objects/maze_pillar_connector.yaml, pose: {x: 4.294, y: 3.418}}
-  points_map_surface_sim: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}
 robots:                                  # 이름 = App 이름. 적은 차례로 포트가 하나씩 (--port 부터)
-  points_map_surface_sim: {extends: ../robots/turtlebot_robot.yaml, object: points_map_surface_sim}
+  points_map_surface_sim: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}

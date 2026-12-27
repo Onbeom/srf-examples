@@ -91,7 +91,7 @@ submodule이 아닌 것: [ROS 2 bridge](https://github.com/dooboostore-robotics/
 ```
 <앱>/
   build.sh  run-real.sh  run-simulator.sh  run-viz-web.sh  run-tests.sh  stop-*.sh
-  configs/     app.yaml · robots/ (몸, 움직이는 법) · worlds/
+  configs/     app.yaml · robots/ (로봇마다 파일 하나) · worlds/
   engine/      노드들. 실기와 시뮬이 같다 · nodes/ · description/ (URDF + 메시)
   real/        로봇에서 도는 프로그램
   simulator/   PC 에서 시뮬 장치로 도는 프로그램 · robots/ · world/ · panels/

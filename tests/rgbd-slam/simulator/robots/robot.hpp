@@ -42,7 +42,7 @@ struct RobotArgs {
 };
 
 // 손 몸: 손 흔들림 (noisy) 과 --wave 가 든 FlyingRobot. 월드가 로봇을 만들 때 쓴다
-std::unique_ptr<srf_simulator::robots::FlyingRobot> make_handheld_body(const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot, bool noisy, std::uint32_t seed, int waves);
+std::unique_ptr<srf_simulator::robots::FlyingRobot> make_handheld_body(const srf_simulator::RobotConfig& robot, bool noisy, std::uint32_t seed, int waves);
 SimRobot make_handheld(const RobotArgs& a);
 SimRobot make_turtlebot(const RobotArgs& a);  // --body turtlebot: 바퀴 odom 이 있는 몸
 SimRobot make_turtlebot2(const RobotArgs& a);  // --body turtlebot2: 같은 몸 + 앞 · 뒤 RealSense 둘 (turtlebot2.urdf)

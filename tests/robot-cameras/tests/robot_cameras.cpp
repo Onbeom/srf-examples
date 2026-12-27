@@ -21,7 +21,7 @@ struct Seen {
 
 SRF_TEST(a_robot_with_a_realsense_and_a_picam_gets_the_frames_of_both) {
   srf_simulator::World world(srf_simulator::WorldConfig::load(ROBOT_CAMERAS_WORLD, srf_simulator::with_simulator_package({})),
-                             [](const auto& body, const auto& config) { return std::make_unique<srf_simulator::robots::ArmRobot>(body, config); });
+                             [](const srf_simulator::RobotConfig& config) { return std::make_unique<srf_simulator::robots::ArmRobot>(config); });
   auto& robot = dynamic_cast<srf_simulator::robots::ArmRobot&>(*world.find("turtlebot"));
   realsense_srf::sim::SimulatedRealSenseOptions wrist;
   wrist.urdf_text = kUrdf, wrist.color_link = wrist.depth_link = "wrist", wrist.width = 160, wrist.height = 90;

@@ -20,6 +20,5 @@ objects:
   ramp: {extends: package://srf_simulator/objects/ramp.yaml, pose: {x: 0.3, y: 1.6}}
   rug: {extends: package://srf_simulator/worlds/brick-room/rug.yaml, pose: {x: 1, y: 0.3}}
   a4_box: {extends: package://srf_simulator/objects/a4_box.yaml, pose: {x: 0.9, y: 0.9}}  # twin-meter 가 재는 데 쓰는 상자. 창에서 끌어 카메라 앞에 놓는다
-  turtlebot: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}
 robots:
-  turtlebot: {extends: ../robots/turtlebot_robot.yaml, object: turtlebot}
+  turtlebot: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}

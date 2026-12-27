@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
   scene.items = 0, scene.obstacles = 0, scene.lying_ratio = 0.0;
   RecyclingWorld world;
   world.randomize(scene);
-  auto* robot = static_cast<WafflePiArm*>(world.add(std::make_unique<WafflePiArm>(world.robot_body(), world.robot_config(), false, 1)));
+  auto* robot = static_cast<WafflePiArm*>(world.add(std::make_unique<WafflePiArm>(world.robot_config(), false, 1)));
   robot->set_manual_arm(false);
   robot->set_arm_command({-0.0001, -0.7636, -0.0893, 1.3569, 0.0175});  // 주행 자세, 손 열림
   for (int i = 0; i < 400; ++i) world.step(0.01);

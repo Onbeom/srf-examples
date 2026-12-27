@@ -1,6 +1,6 @@
 #pragma once
 // 팔 하나의 물리값 표: 진짜 역할 (truth) · 맞추기 · 채점이 모두 이 표 하나를 돈다. 파일로는 시뮬레이터의 물성 파일이다 (simulator --physics 로 그대로 넣는다)
-//   typical = 데이터시트 · configs/robots/arm_robot.yaml 의 보통 값, spread = 팔마다 그만큼 다를 수 있는 폭 (1σ), why = 폭의 근거
+//   typical = 데이터시트 · configs/robots/arm.yaml 의 보통 값, spread = 팔마다 그만큼 다를 수 있는 폭 (1σ), why = 폭의 근거
 #include <array>
 #include <cstddef>
 #include <string>
@@ -45,7 +45,7 @@ inline constexpr std::array<srf_twin::Parameter, kPhysicsCount> kPhysics{{
 using Values = std::vector<double>;  // 표의 차례
 [[nodiscard]] Values typical();
 
-// 물성 파일의 칸: objects.arm.links.<link> 와 robots.arm_robot
+// 물성 파일의 칸: robots.arm (그 안의 objects.<link> 와 current_ratio · command_delay · status_delay)
 [[nodiscard]] srf_simulator::PhysicsConfig to_config(const Values& values, const std::string& urdf);
 [[nodiscard]] Values from_config(const srf_simulator::PhysicsConfig& config, const std::string& urdf);  // 안 적힌 칸은 보통 값
 

@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
   const std::string path = argc > 1 ? argv[1] : std::string(SRF_SCENARIO_URDF_DIR) + "/mobile_manipulator.urdf";
   srf_simulator::World world;
   world.enable_physics();
-  world.add(std::make_unique<scenario::MobileManipulator>(), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0});
+  world.add(std::make_unique<scenario::MobileManipulator>(srf_simulator::RobotConfig{}), srf_engine::msgs::Pose2D{0.0, 0.0, 0.0});
   world.step(0.002);  // 첫 tick 에 몸을 MuJoCo 에 붙인다
   const std::string urdf = srf_simulator::robots::export_urdf(world.physics()->model(), "mm_base", "mobile_manipulator");
   if (urdf.empty()) {

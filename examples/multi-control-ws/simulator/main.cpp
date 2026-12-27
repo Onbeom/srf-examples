@@ -260,26 +260,22 @@ int main(int argc, char** argv) {
   srf_simulator::WorldConfig world_config;
   std::unique_ptr<multi_control::sim::MultiControlWorld> world_owner;
   try {
-    const auto known = srf_simulator::with_simulator_package(packages);
+    const auto known = srf_simulator::with_simulator_package({packages, config.base()});
     world_config = srf_simulator::WorldConfig::load(world_file, known);
-    if (!specs.empty()) {
-      std::erase_if(world_config.objects, [&](const auto& object) { return std::any_of(world_config.robots.begin(), world_config.robots.end(), [&](const auto& robot) { return robot.object == object.name; }); });
-      world_config.robots.clear();
-    }
+    if (!specs.empty()) world_config.robots.clear();
     for (std::size_t i = 0; i < specs.size(); ++i) {
       const auto& spec = specs[i];
       const std::string kind = spec.kind == "turtlebot-camera" ? "turtlebot" : spec.kind == "drone-lidar" ? "drone" : spec.kind;
-      const std::string file = std::string(MULTI_CONTROL_CONFIGS_DIR) + "/robots/" + kind;
-      auto body = srf_simulator::ObjectConfig::load(file + ".yaml", known);
-      auto robot = srf_simulator::RobotConfig::load(file + "_robot.yaml", known, body.urdf);
+      const std::string file = std::string(MULTI_CONTROL_CONFIGS_DIR) + "/robots/" + kind + ".yaml";
+      auto robot = srf_simulator::RobotConfig::load(file, known);
       // 출발 자리 = 지도 원점: 벽면이 지도 칸의 경계에 걸리지 않게 2 cm 비키고, 로봇끼리 0.8 m 씩 띄운다
       const msgs::Pose2D start = spec.start.value_or(msgs::Pose2D{0.02 + 0.8 * static_cast<double>(i), 0.02, 0.0});
-      body.name = robot.name = robot.object = spec.name;
-      body.pose.x = start.x, body.pose.y = start.y, body.pose.yaw = start.theta;
+      robot.name = robot.object.name = spec.name;
+      robot.object.pose.x = start.x, robot.object.pose.y = start.y, robot.object.pose.yaw = start.theta;
       if (robot.fly) robot.fly->altitude = profile.drone_altitude;
       if (spec.kind == "turtlebot-camera") devices[spec.name]["lidar"] = Json(false);
       if (spec.kind == "drone-lidar") devices[spec.name]["lidar3d"] = Json(true);
-      world_config.objects.push_back(body), world_config.robots.push_back(robot);
+      world_config.robots.push_back(robot);
     }
     if (world_config.robots.empty()) throw std::runtime_error(world_file + ": robots 에 로봇이 없다");
     if (args.value("--altitude"))
@@ -287,10 +283,10 @@ int main(int argc, char** argv) {
         if (robot.fly) robot.fly->altitude = args.get("--altitude", 0.0);
     for (const auto& [name, unused] : devices.as_object())
       if (std::none_of(world_config.robots.begin(), world_config.robots.end(), [&name](const auto& robot) { return robot.name == name; })) std::fprintf(stderr, "[multi_control_sim] devices 의 %s 는 이번에 띄우는 로봇이 아니다\n", name.c_str());
-    world_owner = std::make_unique<multi_control::sim::MultiControlWorld>(world_config, profile, [noisy](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) -> std::unique_ptr<srf_simulator::SimulatorRobot> {
-      if (robot.fly) return std::make_unique<srf_simulator::robots::FlyingRobot>(body, robot, noisy, 42U);
-      if (robot.arm) return std::make_unique<srf_simulator::robots::ArmRobot>(body, robot, noisy, 42U);
-      return std::make_unique<srf_simulator::robots::WheeledRobot>(body, robot, noisy, 42U);
+    world_owner = std::make_unique<multi_control::sim::MultiControlWorld>(world_config, profile, [noisy](const srf_simulator::RobotConfig& robot) -> std::unique_ptr<srf_simulator::SimulatorRobot> {
+      if (robot.fly) return std::make_unique<srf_simulator::robots::FlyingRobot>(robot, noisy, 42U);
+      if (robot.arm) return std::make_unique<srf_simulator::robots::ArmRobot>(robot, noisy, 42U);
+      return std::make_unique<srf_simulator::robots::WheeledRobot>(robot, noisy, 42U);
     });
   } catch (const std::exception& error) {
     std::fprintf(stderr, "[multi_control_sim] %s\n", error.what());
@@ -324,7 +320,7 @@ int main(int argc, char** argv) {
     Context& context = bot->app->context();
 
     // 장치 · engine 설정 (robots/)
-    const RobotArgs robot_args{context, dynamic_cast<srf_simulator::SimulatorRobot&>(*world.find(robot.object)), robot};
+    const RobotArgs robot_args{context, dynamic_cast<srf_simulator::SimulatorRobot&>(*world.find(robot.name)), robot};
     bot->sim = flies ? make_drone(robot_args, scans3d) : robot.arm ? make_turtlebot_manipulator(robot_args) : make_turtlebot(robot_args);
     if (bot->sim.engine.robot_description.empty()) {
       std::fprintf(stderr, "URDF 를 읽지 못했다 (%s)\n", MULTI_CONTROL_DESCRIPTION_DIR);

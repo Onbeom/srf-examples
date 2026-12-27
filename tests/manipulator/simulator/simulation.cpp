@@ -17,18 +17,18 @@ namespace manipulator::sim {
 
 Simulation::Simulation(SimulationOptions o) {
   const auto config = srf_engine::AppConfig::load(o.config);
-  const auto packages = srf_simulator::with_simulator_package(config.packages());
+  const auto paths = srf_simulator::with_simulator_package(config.paths());
   if (o.world.empty()) o.world = (std::filesystem::path(o.config).parent_path() / "worlds/bench.yaml").string();
-  auto world = srf_simulator::WorldConfig::load(o.world, packages);
+  auto world = srf_simulator::WorldConfig::load(o.world, paths);
   if (world.robots.size() != 1 || !world.robots.front().arm) throw std::runtime_error(o.world + ": robots 에 팔이 하나 있어야 한다");
   if (o.world_seed) world.seed = srf_simulator::Seed{*o.world_seed};
-  auto& moves = world.robots.front();
+  const auto& robot = world.robots.front();
   if (o.physics) (void)world.apply(*o.physics);
-  world_ = std::make_unique<BenchWorld>(world, [&o](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) { return std::make_unique<srf_simulator::robots::ArmRobot>(body, robot, o.noisy, o.seed); });
-  arm_ = &dynamic_cast<srf_simulator::robots::ArmRobot&>(*world_->find(moves.object));
+  world_ = std::make_unique<BenchWorld>(world, [&o](const srf_simulator::RobotConfig& robot) { return std::make_unique<srf_simulator::robots::ArmRobot>(robot, o.noisy, o.seed); });
+  arm_ = &dynamic_cast<srf_simulator::robots::ArmRobot&>(*world_->find(robot.name));
   arm_->set_manual_arm(false);  // 처음부터 제어기의 명령을 듣는다
 
-  auto app = app_options(config, o.name.empty() ? moves.name : o.name, o.host, o.port);
+  auto app = app_options(config, o.name.empty() ? robot.name : o.name, o.host, o.port);
   if (o.host.empty()) app.network = {};
   app.artifacts_directory = o.artifacts;
   app.time_source = std::make_shared<srf_engine::SimulatedTimeSource>();
@@ -42,7 +42,7 @@ Simulation::Simulation(SimulationOptions o) {
 
   auto engine = engine_options(config, o.config, "manipulation_simulator");
   engine.gripper_mask = engine.configs_directory + "/sim_realsense_gripper_ignore_mask.json";
-  const std::string urdf_dir = *srf_engine::resolve_package_uri(packages, "package://manipulator_description/urdf");
+  const std::string urdf_dir = *srf_engine::resolve_package_uri(paths.packages, "package://manipulator_description/urdf");
   auto mesh = std::make_shared<srf_simulator::render::RobotMesh>(engine.robot_description, urdf_dir);
   mesh->hide_link("end_effector_link");  // URDF 표시용 상자 (실물에는 없다)
   world_->draw(*arm_, std::move(mesh));
@@ -53,7 +53,7 @@ Simulation::Simulation(SimulationOptions o) {
   simulator_->add_plugin(*opencr_, slot);
   if (o.camera) {
     realsense_srf::sim::SimulatedRealSenseOptions wrist;
-    wrist.serial = moves.name;
+    wrist.serial = robot.name;
     wrist.urdf_text = engine.robot_description, wrist.urdf_dir = urdf_dir;
     wrist.hidden_links = {"end_effector_link"};
     wrist.noisy = o.noisy, wrist.seed = o.seed;

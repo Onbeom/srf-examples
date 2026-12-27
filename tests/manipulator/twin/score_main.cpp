@@ -33,7 +33,7 @@ int run(const srf_engine::Args& args) {
   std::vector<std::pair<const char*, std::string>> rows{{"before", ""}, {"after", found}};
   if (!answers.empty()) rows.emplace_back("floor", answers + "/physics.yaml");
   for (const auto& [label, file] : rows) {
-    const auto values = file.empty() ? twin::typical() : twin::from_config(srf_simulator::PhysicsConfig::load(file, app.packages()), urdf);
+    const auto values = file.empty() ? twin::typical() : twin::from_config(srf_simulator::PhysicsConfig::load(file, app.paths()), urdf);
     srf_twin::Score best;
     for (int i = 0; i < 5; ++i) {  // 이 녹화의 명령 박자는 모른다: 가장 잘 맞는 것으로 (세 줄이 다 그렇다)
       const auto s = srf_twin::score(readings, still, twin::respond(recording, config, values, urdf, 0.01 * i), twin::kArmJoints, fingertip);

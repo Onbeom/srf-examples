@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "recycling-ws.main.mission_missing": "mission 없음: %s"
   "recycling-ws.main.refused_another_skill_uses_the_same_resource": "거부 — 같은 자원을 다른 스킬이 쓰는 중 (skills/status 의 rejected)"

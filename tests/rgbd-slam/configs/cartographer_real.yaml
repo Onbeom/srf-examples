@@ -1,5 +1,5 @@
 # cartographer_node 파라미터 — 실기 손 RealSense 하나
-extends: variants/w1000_novis.yaml
+extends: ./variants/w1000_novis.yaml
 loop:
   plugin: srf_cartographer::VisualLoopCloser  # 영상으로 와 본 곳을 알아본다. 2026-12-22 실물 62 m 뒤: 끝 자리 0.98 m · 3.0° → 0.04 m · 0.5–1.1° (지도로 찾는 SubmapLoopCloser 는 못 찾았다)
 transform_timeout: 0.2  # ICP 가 그 장을 마칠 때까지: 안 기다렸더니 앞 장의 자세로 그리고, 영상 특징을 버려 와 본 곳을 자주 놓쳤다

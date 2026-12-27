@@ -24,7 +24,7 @@ SRF_TEST(twin_physics_survives_the_file) {
   const auto urdf = read_urdf(app);
   const auto file = (std::filesystem::temp_directory_path() / "manipulator_physics.yaml").string();
   twin::to_config(other_arm(), urdf).save(file);
-  const auto back = twin::from_config(srf_simulator::PhysicsConfig::load(file, app.packages()), urdf);
+  const auto back = twin::from_config(srf_simulator::PhysicsConfig::load(file, app.paths()), urdf);
   for (std::size_t i = 0; i < back.size(); ++i) CHECK_NEAR(other_arm()[i], back[i], 1e-9);
   std::filesystem::remove(file);
 }

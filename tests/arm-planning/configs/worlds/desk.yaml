@@ -12,6 +12,5 @@ objects:
       north: {shape: box, size: [5.0, 0.1, 2.4], color: [0.8, 0.85, 0.85], collides: false, pose: {y: 2.5}}
   # 높이는 seed 마다 6 – 12 cm 로 바뀐다 (--floor 면 책상이 없다). 깊이 · 폭 · 자리는 tools/trial.cpp 의 채점이 아는 값이다 (kDeskX …): 거기와 다르면 시작할 때 멈춘다
   desk: {body_type: static, shape: box, size: [0.45, 0.9, 0.09], color: [0.72, 0.55, 0.38], pose: {x: 0.335}}
-  robot: {extends: ../robots/turtlebot.yaml}   # --urdf 가 이 urdf 를 대신한다
 robots:
-  robot: {extends: ../robots/turtlebot_robot.yaml, object: robot}   # --srdf 가 arm.srdf 를 대신한다
+  robot: {extends: ../robots/turtlebot.yaml}   # --urdf · --srdf 가 이 파일의 urdf · arm.srdf 를 대신한다

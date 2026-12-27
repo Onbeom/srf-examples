@@ -19,7 +19,7 @@
 ```text
 my-app/
   CMakeLists.txt  build.sh  run-real.sh  run-simulator.sh  run-viz-web.sh
-  configs/     app.yaml · robots/ (몸, 움직이는 법) · worlds/
+  configs/     app.yaml · robots/ (로봇마다 파일 하나) · worlds/
   engine/      app.hpp · engine.hpp · engine.cpp (어떤 노드가 어떤 설정으로 도는지) · nodes/ (내 노드마다 폴더 하나) · description/ (URDF + meshes)
   real/        main.cpp: 로봇에서, 진짜 장치
   simulator/   main.cpp: PC 에서, 시뮬 장치 · world/

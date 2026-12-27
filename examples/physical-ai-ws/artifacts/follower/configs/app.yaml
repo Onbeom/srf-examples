@@ -1,7 +1,7 @@
 # follower App 설정 — leader_follower 가 있으면 그 로봇이 팔로워다
 configs:
-  leader_follower: leader_follower.yaml
-  realsense: realsense.yaml
+  leader_follower: ./leader_follower.yaml
+  realsense: ./realsense.yaml
 network:
   security: false  # 개발 중: 누구나 붙는다. 켜려면 true 와 key_file · clients (srf-engine 의 docs/peer-network.md §5)
   servers:

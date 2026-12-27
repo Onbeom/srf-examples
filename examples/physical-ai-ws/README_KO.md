@@ -191,7 +191,7 @@ truth · twin · 시뮬레이터의 App 은 이 PC 에서만 붙을 수 있다 (
 ## 폴더
 
 ```
-configs/      app.yaml · robots/ (몸, 움직이는 법) · worlds/ · 그리퍼 가림
+configs/      app.yaml · robots/ (로봇마다 파일 하나) · worlds/ · 그리퍼 가림
 engine/       engine (노드 묶음) · description/ (URDF, SRDF, 메시) · (leader_follower 노드는 srf-teleop, torque 노드는 opencr-srf)
 real/         main: 로봇에서 도는 프로그램
 simulator/    simulation (월드 + 두 로봇) · robots/ (손으로 잡는 로봇) · operator (가짜 손) · trial · replay · world/

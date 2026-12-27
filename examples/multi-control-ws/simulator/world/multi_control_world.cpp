@@ -54,12 +54,7 @@ void MultiControlWorld::add_render_instances(std::vector<render::Instance>& out,
   }
   // 로봇들: 카메라 시뮬은 자기 로봇을 한 번 더 그린다 (같은 자리 같은 메시 — 겹쳐도 그림은 같다).
   // ponytail: 자기 몸이 두 번 그려진다 (삼각형 수만큼 렌더가 더 든다) — 무거워지면 SceneSource 에 "뺄 로봇" 을 넘긴다
-  for (const auto& draw : robots_) {
-    const render::Pose lift = render::Pose::translation(0.0, 0.0, draw.robot->z);  // 드론: 떠 있는 높이
-    const std::size_t begin = out.size();
-    draw.mesh->add_instances(draw.robot->pose, draw.joints(), out);
-    for (std::size_t i = begin; i < out.size(); ++i) out[i].pose = lift * out[i].pose;
-  }
+  for (const auto& draw : robots_) draw.mesh->add_instances(*draw.robot, draw.joints(), out);
 }
 
 }  // namespace multi_control::sim

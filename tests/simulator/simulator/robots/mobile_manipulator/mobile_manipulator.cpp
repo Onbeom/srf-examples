@@ -91,7 +91,7 @@ MobileManipulator::JointLimit MobileManipulator::joint_limit(const std::string& 
 std::string MobileManipulator::arm_prefix(Camera arm) { return kPrefixes[static_cast<std::size_t>(arm)]; }
 double MobileManipulator::camera_vertical_fov_deg(Camera camera) { return tool_for(static_cast<std::size_t>(camera)).camera_vertical_fov_deg; }
 
-MobileManipulator::MobileManipulator() {
+MobileManipulator::MobileManipulator(const srf_simulator::RobotConfig& config) : SimulatorRobot(config) {
   radius = 0.35;
   height = 1.3;
   mass = 130.0;

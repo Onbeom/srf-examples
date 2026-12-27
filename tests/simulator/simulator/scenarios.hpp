@@ -34,10 +34,10 @@ struct Scenario {
 inline std::unique_ptr<srf_simulator::World> new_world(const Scenario& scene, const std::string& file = {}) {
   const auto config = srf_simulator::WorldConfig::load(file.empty() ? std::string(SRF_SCENARIO_CONFIGS_DIR) + "/worlds/" + scene.name + ".yaml" : file, srf_simulator::with_simulator_package({}));
   if (config.robots.size() != 1) throw std::runtime_error(config.path + ": 시나리오의 로봇은 하나다");
-  return std::make_unique<srf_simulator::World>(config, [](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) -> std::unique_ptr<srf_simulator::SimulatorRobot> {
-    if (std::filesystem::path(body.urdf).stem() == "mobile_manipulator") return std::make_unique<MobileManipulator>(body);
-    if (robot.fly) return std::make_unique<srf_simulator::robots::FlyingRobot>(body, robot);
-    return std::make_unique<srf_simulator::robots::WheeledRobot>(body, robot);
+  return std::make_unique<srf_simulator::World>(config, [](const srf_simulator::RobotConfig& robot) -> std::unique_ptr<srf_simulator::SimulatorRobot> {
+    if (std::filesystem::path(robot.object.urdf).stem() == "mobile_manipulator") return std::make_unique<MobileManipulator>(robot);
+    if (robot.fly) return std::make_unique<srf_simulator::robots::FlyingRobot>(robot);
+    return std::make_unique<srf_simulator::robots::WheeledRobot>(robot);
   });
 }
 inline srf_simulator::SimulatorRobot* robot_of(const srf_simulator::World& world) {

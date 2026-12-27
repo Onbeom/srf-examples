@@ -31,7 +31,7 @@ class Body {
  public:
   explicit Body(const render::RobotMesh& mesh) : mesh_(mesh) {
     std::vector<render::Instance> a, b;
-    mesh.add_instances({}, names({0, 0, 0, 0}), a), mesh.add_instances({}, names({0.7, 0.5, 0.4, 0.3}), b);
+    mesh.add_instances(srf_engine::msgs::Pose2D{}, names({0, 0, 0, 0}), a), mesh.add_instances(srf_engine::msgs::Pose2D{}, names({0.7, 0.5, 0.4, 0.3}), b);
     for (std::size_t i = 0; i < a.size(); ++i) {
       moves_.push_back(std::hypot(a[i].pose.t.x - b[i].pose.t.x, a[i].pose.t.y - b[i].pose.t.y, a[i].pose.t.z - b[i].pose.t.z) > 1e-6 || std::abs(a[i].pose.r[0][0] - b[i].pose.r[0][0]) > 1e-6);
       std::map<std::array<int, 3>, render::Vec3> sparse;  // 8 mm 칸마다 하나

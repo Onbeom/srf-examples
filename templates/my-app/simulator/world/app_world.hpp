@@ -20,7 +20,7 @@ class AppWorld final : public srf_simulator::World, public srf_simulator::render
     srf_simulator::render::add_basic_world_instances(*this, out);
     if (body_ == nullptr) return;
     const std::size_t first = out.size();
-    mesh_->add_instances(body_->pose, body_->joint_positions(), out);
+    mesh_->add_instances(*body_, body_->joint_positions(), out);
     const auto lift = lifted();
     for (std::size_t i = first; i < out.size(); ++i) out[i].pose = lift * out[i].pose, out[i].id = body_id();
   }

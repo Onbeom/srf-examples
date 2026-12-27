@@ -27,6 +27,5 @@ objects:
   street_lamp_3: {extends: package://srf_simulator/objects/street_lamp.yaml, pose: {x: 0.95, y: -0.95}}
   street_lamp_4: {extends: package://srf_simulator/objects/street_lamp.yaml, pose: {x: -0.95, y: -0.95}}
   hot_air_balloon: {extends: package://srf_simulator/objects/hot_air_balloon.yaml, pose: {}}
-  drone1: {extends: ../robots/drone.yaml, pose: {x: 0.02, y: 0.02}}
 robots:
-  drone1: {extends: ../robots/drone_robot.yaml, object: drone1, fly: {altitude: 1.0}}   # 지붕 위
+  drone1: {extends: ../robots/drone.yaml, pose: {x: 0.02, y: 0.02}, fly: {altitude: 1.0}}   # 지붕 위

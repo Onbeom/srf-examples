@@ -1,5 +1,5 @@
 # 작업대 위의 물건이 seed 마다 다른 자리 · 크기: 계획기들을 견줄 때 쓴다 (./run-compare.sh). seed 를 안 적으면 적힌 그대로다
-extends: bench.yaml
+extends: ./bench.yaml
 objects:
   front:
     body_type: static

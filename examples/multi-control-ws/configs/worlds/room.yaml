@@ -22,8 +22,6 @@ objects:
   grass_hill: {extends: package://srf_simulator/objects/grass_hill.yaml, pose: {x: 2.1, y: -0.9}}
   ramp: {extends: package://srf_simulator/objects/ramp.yaml, pose: {x: 0.3, y: 1.6}}
   rug: {extends: package://srf_simulator/worlds/brick-room/rug.yaml, pose: {x: 1, y: 0.3}}
+robots:                                  # 이름 = App 이름. 적은 차례로 포트가 하나씩 (--port 부터)
   robot1: {extends: ../robots/turtlebot.yaml, pose: {x: 0.02, y: 0.02}}
   robot2: {extends: ../robots/turtlebot.yaml, pose: {x: 0.82, y: 0.02}}
-robots:                                  # 이름 = App 이름. 적은 차례로 포트가 하나씩 (--port 부터)
-  robot1: {extends: ../robots/turtlebot_robot.yaml, object: robot1}
-  robot2: {extends: ../robots/turtlebot_robot.yaml, object: robot2}

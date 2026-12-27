@@ -64,26 +64,25 @@ std::optional<std::string> run_simulator(int argc, char** argv, const srf_engine
   if (!headless) application = std::make_unique<QApplication>(argc, argv);
 
   // 선언 차례 = 수명: 월드 > App · 장치 > 시뮬레이터
-  const auto packages = srf_simulator::with_simulator_package(config.packages());
-  auto world_config = srf_simulator::WorldConfig::load(world_file, packages);
+  const auto paths = srf_simulator::with_simulator_package(config.paths());
+  auto world_config = srf_simulator::WorldConfig::load(world_file, paths);
   if (world_config.robots.size() != 1 || !world_config.robots.front().drive) throw std::runtime_error(world_file + ": robots 에 바퀴 로봇이 하나 있어야 한다");
   auto& robot_config = world_config.robots.front();
   std::string urdf = twin_test::read_robot_urdf(config);
   auto camera_model = realsense_srf::sim::DepthModel::d435();
   if (body_known) {
-    const auto body_object = std::find_if(world_config.objects.begin(), world_config.objects.end(), [&](const auto& one) { return one.name == robot_config.object; });
     const auto file = fs::absolute(fs::path(args.get("--artifacts", "artifacts")) / "measured_robot.urdf");
     fs::create_directories(file.parent_path());
     body_known->write(urdf, robot_config, kLens, file.string());
     body_known->see(camera_model);
     urdf = read_file(file.string());
-    body_object->urdf = file.string(), body_object->pose = body_known->start();
+    robot_config.object.urdf = file.string(), robot_config.object.pose = body_known->start();
     robot_config.drive->wheel_radius = body_known->wheel_radius(), robot_config.drive->wheel_separation = body_known->wheel_separation();
     robot_config.drive->motor.max_speed = body_known->wheel_speed(), robot_config.physics.command_delay = body_known->command_delay();
     std::printf("[simulator] 잰 몸: 바퀴 %.1f mm · 바퀴 사이 %.0f mm · 가장 빠른 속도 %.2f m/s · 늦음 %.0f ms\n", 1e3 * body_known->wheel_radius(), 1e3 * body_known->wheel_separation(), body_known->wheel_speed() * body_known->wheel_radius(), 1e3 * body_known->command_delay());
   } else if (!measured.empty()) std::printf("[simulator] %s 에는 잰 몸이 없다: 세상만 불러온다\n", measured.c_str());
-  twin_test::TwinWorld world(world_config, [noisy](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) { return std::make_unique<srf_simulator::robots::WheeledRobot>(body, robot, noisy, 42U); });
-  auto& body = dynamic_cast<srf_simulator::robots::WheeledRobot&>(*world.find(robot_config.object));
+  twin_test::TwinWorld world(world_config, [noisy](const srf_simulator::RobotConfig& robot) { return std::make_unique<srf_simulator::robots::WheeledRobot>(robot, noisy, 42U); });
+  auto& body = dynamic_cast<srf_simulator::robots::WheeledRobot&>(*world.find(robot_config.name));
 
   auto app_options = twin_test::robot_app(config, args.get("--name", robot_config.name), args.get("--bind", "127.0.0.1"), port);
   app_options.artifacts_directory = args.get("--artifacts", "artifacts");
@@ -103,7 +102,7 @@ std::optional<std::string> run_simulator(int argc, char** argv, const srf_engine
   camera_options.model = camera_model;
   camera_options.serial = robot_config.name;
   camera_options.urdf_text = options.robot_description;
-  camera_options.urdf_dir = *srf_engine::resolve_package_uri(packages, "package://twin_description/urdf");
+  camera_options.urdf_dir = *srf_engine::resolve_package_uri(paths.packages, "package://twin_description/urdf");
   camera_options.color_link = camera_options.depth_link = kLens;
   camera_options.noisy = noisy;
   realsense_srf::sim::SimulatedRealSense camera(camera_options);

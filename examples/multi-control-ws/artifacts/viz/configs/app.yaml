@@ -1,5 +1,5 @@
 # viz 중앙 서버 App (multi_control_viz_web · multi_control_viz_qt) 설정 — run-viz-web.sh · run-viz-qt.sh 가 --config 로 넘긴다 (몰래 찾지 않는다)
-#   packages: 로봇들이 robot_description 으로 보낸 URDF 의 package:// 메시를 이 PC 에서 찾는 곳 (웹: /package/<패키지>/<경로>). 상대 경로는 이 파일 기준
+#   packages: 로봇들이 robot_description 으로 보낸 URDF 의 package:// 메시를 이 PC 에서 찾는 곳 (웹: /package/<패키지>/<경로>). ./ · ../ 는 이 파일 기준, 앞에 없으면 base: 칸 (안 적으면 configs/ 를 가진 폴더) 기준
 packages:
   multi_control_description: ../../../engine/description/multi_control_description  # 이 앱의 시뮬 로봇들
   srf_recycling_ws_description: ../../../engine/description/srf_recycling_ws_description  # 실기 로봇 (pak · pa23 · sikpi — recycling-ws 엔진)

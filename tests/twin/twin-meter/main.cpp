@@ -439,11 +439,11 @@ int run(int argc, char** argv) {
       boxes.push_back(std::move(one));
     }
     // 시뮬레이터의 월드 파일로: 로봇만 있는 세상 (--robot-world) + 다시 만든 방. simulator --measured 가 연다
-    const auto packages = srf_simulator::with_simulator_package(config.packages());
+    const auto paths = srf_simulator::with_simulator_package(config.paths());
     const std::string folder = (std::filesystem::path(out) / "world").string(), file = folder + "/world.yaml";
-    auto exported = robot_world.empty() ? srf_simulator::WorldConfig() : srf_simulator::WorldConfig::load(robot_world, packages);
+    auto exported = robot_world.empty() ? srf_simulator::WorldConfig() : srf_simulator::WorldConfig::load(robot_world, paths);
     exported.objects.push_back(map->object("room", folder));
-    exported.save(file, packages);
+    exported.save(file, paths);
     std::printf("[twin-meter] 월드 파일: %s · 부딪히는 상자 %zu 개\n", file.c_str(), map->boxes().size());
     return true;
   };

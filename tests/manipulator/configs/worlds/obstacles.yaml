@@ -1,5 +1,5 @@
 # 작업대 위의 팔과 물건: 곧게 가면 부딪힌다
-extends: bench.yaml
+extends: ./bench.yaml
 objects:
   box_front: {extends: package://srf_simulator/objects/box.yaml, size: [0.06, 0.10, 0.20], color: [0.62, 0.46, 0.3], pose: {x: 0.24, y: 0.02}}
   box_left: {extends: package://srf_simulator/objects/box.yaml, size: [0.10, 0.07, 0.12], color: [0.3, 0.45, 0.65], pose: {x: 0.15, y: 0.24, yaw: 0.5}}

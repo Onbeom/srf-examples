@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "rgbd-slam.handheld.axis_pitch": "앞뒤로 끄덕이기 (\"네\")"
   "rgbd-slam.handheld.axis_roll": "기울이기 (\"갸우뚱\")"

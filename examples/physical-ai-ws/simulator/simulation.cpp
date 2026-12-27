@@ -49,13 +49,12 @@ srf_simulator::WorldConfig world_config(const SimulationOptions& options) {
       if (on) file += (file.empty() ? "" : "-") + std::string(name);
     file = std::string(PHYSICAL_AI_CONFIGS_DIR) + "/worlds/" + (file.empty() ? "floor" : file) + ".yaml";
   }
-  auto config = srf_simulator::WorldConfig::load(file, packages());
+  auto config = srf_simulator::WorldConfig::load(file, paths());
   for (const auto& [name, start] : {std::pair{std::string("leader"), options.leader_start}, {std::string("follower"), options.follower_start}}) {
     const auto robot = std::find_if(config.robots.begin(), config.robots.end(), [&](const auto& one) { return one.name == name; });
-    const auto body = std::find_if(config.objects.begin(), config.objects.end(), [&](const auto& one) { return one.name == name; });
-    if (robot == config.robots.end() || body == config.objects.end() || robot->object != name || !robot->arm) throw std::runtime_error(file + ": 팔 달린 로봇 " + name + " (몸의 이름도 " + name + ") 가 없다");
-    if (name == "leader" && !options.with_leader) config.robots.erase(robot), config.objects.erase(body);
-    else if (start) body->pose.x = start->x, body->pose.y = start->y, body->pose.yaw = start->theta;
+    if (robot == config.robots.end() || !robot->arm) throw std::runtime_error(file + ": 팔 달린 로봇 " + name + " 가 없다");
+    if (name == "leader" && !options.with_leader) config.robots.erase(robot);
+    else if (start) robot->object.pose.x = start->x, robot->object.pose.y = start->y, robot->object.pose.yaw = start->theta;
   }
   if (config.robots.size() != (options.with_leader ? 2U : 1U)) throw std::runtime_error(file + ": 로봇은 leader 와 follower 둘이다");
   return config;
@@ -64,8 +63,8 @@ srf_simulator::WorldConfig world_config(const SimulationOptions& options) {
 
 Simulation::Simulation(SimulationOptions options)
     : options_(std::move(options)), time_(std::make_shared<srf_engine::SimulatedTimeSource>()), 
-      world_(world_config(options_), [this](const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) {  // 몸은 진실만, 잡음은 장치가 넣는다
-        return std::make_unique<HandGuidedTurtleBot>(body, robot, false, options_.seed + (robot.name == "leader" ? 0 : 1));
+      world_(world_config(options_), [this](const srf_simulator::RobotConfig& robot) {  // 몸은 진실만, 잡음은 장치가 넣는다
+        return std::make_unique<HandGuidedTurtleBot>(robot, false, options_.seed + (robot.name == "leader" ? 0 : 1));
       }),
        simulator_(std::make_unique<srf_simulator::Simulator>(world_)) {
   if (options_.desk_camera) {

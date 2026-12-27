@@ -1,6 +1,6 @@
-# Settings of this app: real, simulator and the web viewer read this one file (--config). Paths are relative to this file
+# Settings of this app: real, simulator and the web viewer read this one file (--config). ./ and ../ start at this file, a bare path at `base:` (left out: the folder that holds configs/)
 configs:
-  robot: robots/turtlebot.yaml
+  robot: ./robots/turtlebot.yaml
 packages:  # where package://<name>/... of the URDF and the world files is found
   my_app_description: ../engine/description/my_app_description
 network:

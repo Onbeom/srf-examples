@@ -22,15 +22,15 @@
 
 namespace {
 double body_radius() {
-  static const double radius = srf_simulator::RobotConfig::load("package://srf_simulator/robots/drone_robot.yaml", srf_simulator::with_simulator_package({})).body.radius;  // 전역으로 두면 라이브러리의 표보다 먼저 읽힐 수 있다
+  static const double radius = srf_simulator::RobotConfig::load("package://srf_simulator/robots/drone.yaml", srf_simulator::with_simulator_package({})).body.radius;  // 전역으로 두면 라이브러리의 표보다 먼저 읽힐 수 있다
   return radius;
 }
-srf_simulator::WorldConfig world_file(const std::string& name, std::uint32_t seed) {  // configs/worlds 의 것 (로봇의 몸도 물건 하나)
+srf_simulator::WorldConfig world_file(const std::string& name, std::uint32_t seed) {  // configs/worlds 의 것
   auto config = srf_simulator::WorldConfig::load(std::string(RGBD_SLAM_CONFIGS_DIR) + "/worlds/" + name + ".yaml", srf_simulator::with_simulator_package({}));
   config.seed = srf_simulator::Seed{seed};
   return config;
 }
-std::unique_ptr<srf_simulator::SimulatorRobot> make_body(const srf_simulator::ObjectConfig& body, const srf_simulator::RobotConfig& robot) { return std::make_unique<srf_simulator::robots::FlyingRobot>(body, robot); }
+std::unique_ptr<srf_simulator::SimulatorRobot> make_body(const srf_simulator::RobotConfig& robot) { return std::make_unique<srf_simulator::robots::FlyingRobot>(robot); }
 }  // namespace
 
 SRF_TEST(walker_follows_the_office_route_twice_at_walking_pace) {
@@ -91,9 +91,9 @@ SRF_TEST(every_world_file_lets_its_body_walk_the_route) {
       walk::WorldRoute route;
       CHECK(walk::world_route(name, wheeled, route));
       auto config = world_file(name, 42);
-      if (wheeled) config.robots.at(0).fly = srf_simulator::RobotConfig::load(std::string(RGBD_SLAM_CONFIGS_DIR) + "/robots/turtlebot_robot.yaml", srf_simulator::with_simulator_package({})).fly;
+      if (wheeled) config.robots.at(0).fly = srf_simulator::RobotConfig::load(std::string(RGBD_SLAM_CONFIGS_DIR) + "/robots/turtlebot.yaml", srf_simulator::with_simulator_package({})).fly;
       srf_simulator::World world(config, make_body);
-      auto& body = dynamic_cast<srf_simulator::robots::FlyingRobot&>(*world.find(config.robots.at(0).object));
+      auto& body = dynamic_cast<srf_simulator::robots::FlyingRobot&>(*world.find(config.robots.at(0).name));
       CHECK_NEAR(route.start.x, body.pose.x, 1e-9), CHECK_NEAR(route.start.y, body.pose.y, 1e-9), CHECK_NEAR(route.start.theta, body.pose.theta, 1e-9);
       world.step(0.01);  // 물건이 물리에 붙는다
       body.z = config.robots[0].fly->altitude;

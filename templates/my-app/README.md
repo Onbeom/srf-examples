@@ -19,7 +19,7 @@ On the robot: `./run-real.sh` (`--opencr PORT`, `--lidar PORT` when they are not
 ```text
 my-app/
   CMakeLists.txt  build.sh  run-real.sh  run-simulator.sh  run-viz-web.sh
-  configs/     app.yaml · robots/ (the body and how it moves) · worlds/
+  configs/     app.yaml · robots/ (one file per robot) · worlds/
   engine/      app.hpp · engine.hpp · engine.cpp (which nodes run, with which settings) · nodes/ (one folder per node of yours) · description/ (URDF + meshes)
   real/        main.cpp: on the robot, real devices
   simulator/   main.cpp: on the PC, simulated devices · world/

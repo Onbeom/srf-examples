@@ -191,7 +191,7 @@ When switching on for the first time: lift the wheels off the ground, clear the 
 ## Folders
 
 ```
-configs/      app.yaml · robots/ (the body, how it moves) · worlds/ · gripper masks
+configs/      app.yaml · robots/ (one file per robot) · worlds/ · gripper masks
 engine/       engine (the set of nodes) · description/ (URDF, SRDF, meshes) · (the leader_follower node is in srf-teleop, the torque nodes in opencr-srf)
 real/         main: the program on the robot
 simulator/    simulation (world + two robots) · robots/ (the one held by hand) · operator (the fake hand) · trial · replay · world/

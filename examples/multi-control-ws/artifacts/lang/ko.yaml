@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "multi-control-ws.common.not_sent_home": "출발점으로 보내지 못했다"
   "multi-control-ws.dispatcher.a_mission_is_already_running": "미션이 이미 돌고 있다"

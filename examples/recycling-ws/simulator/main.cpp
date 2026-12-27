@@ -287,7 +287,7 @@ int main(int argc, char** argv) {
   try {
     world = std::make_unique<srf_recycling_ws::sim::RecyclingWorld>(world_file, config);
     world->randomize(scene);
-    robot_model = static_cast<srf_recycling_ws::sim::WafflePiArm*>(world->add(std::make_unique<srf_recycling_ws::sim::WafflePiArm>(world->robot_body(), world->robot_config(), noisy, seed)));
+    robot_model = static_cast<srf_recycling_ws::sim::WafflePiArm*>(world->add(std::make_unique<srf_recycling_ws::sim::WafflePiArm>(world->robot_config(), noisy, seed)));
   } catch (const std::exception& error) {
     std::cerr << "[srf_recycling_ws_sim] 월드를 만들지 못했다: " << error.what() << "\n";
     return 1;
@@ -571,7 +571,7 @@ int main(int argc, char** argv) {
     std::vector<srf_simulator::render::Instance> instances;
     static_cast<srf_recycling_ws::sim::RecyclingWorld&>(current).add_render_instances(instances, true);
     const std::size_t robot_begin = instances.size();
-    camera.robot_mesh().add_instances(robot_model->pose, robot_model->joint_positions(), instances);
+    camera.robot_mesh().add_instances(*robot_model, robot_model->joint_positions(), instances);
     // truth 3D 뷰에서는 로봇 메시도 불투명하게 (아크릴/바퀴 투시 방지).
     for (std::size_t i = robot_begin; i < instances.size(); ++i) {
       instances[i].material.blend = srf_simulator::render::Blend::Opaque;
