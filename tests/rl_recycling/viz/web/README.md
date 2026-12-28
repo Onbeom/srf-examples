@@ -23,7 +23,7 @@ Start the app with `--relay`. The object-detector is also a program that connect
 | Recycling panel | `Recycle.ts` | Start · stop, the current step, whether it is blocked and waiting | `recycle/status` |
 | Mission panel · mission-marker tab | `Skills.ts` · `MissionMap.ts` | Skill state · running skills, placing bins · cells · search points | `skills/status` · map markers |
 
-The panels are TypeScript (SWC): `index.ts` puts them on the page, and `build.mjs` bundles them into `artifacts/viz/web/rl_recycling.js`, the one file the viewer loads. Change the `.ts`, never the `.js`; the build of the viewer runs `build.mjs` when a source changed.
+The panels are TypeScript (SWC) in `front/`: `index.ts` puts them on the page, and `build.mjs` bundles them into `artifacts/viz/web/rl_recycling.js`, the one file the viewer loads. Change the `.ts`, never the `.js`; the build of the viewer runs `build.mjs` when a source changed.
 
 The other panels (map · SLAM · Navigation · MoveIt · Manipulator · Teleop · Diagnostics · drivers …) come from the `viz/` of each library.
 

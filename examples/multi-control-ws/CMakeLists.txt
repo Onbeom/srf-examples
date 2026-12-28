@@ -90,7 +90,7 @@ target_link_libraries(multi_control_viz_web PRIVATE srf_nav::srf_nav srf_map::sr
 target_compile_definitions(multi_control_viz_web PRIVATE MULTI_CONTROL_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web"
   MULTI_CONTROL_VIZ_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts")
 target_compile_options(multi_control_viz_web PRIVATE -Wall -Wextra -Wpedantic)
-srf_viz_web_library(multi_control_viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/*.ts → artifacts/viz/web/multi_control_ws.js
+srf_viz_web_library(multi_control_viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts → artifacts/viz/web/multi_control_ws.js
 
 srf_engine_translations(multi_control_viz_web)  # artifacts/lang
 

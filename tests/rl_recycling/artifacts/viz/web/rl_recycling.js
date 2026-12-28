@@ -1,4 +1,4 @@
-// made from viz/web by build.mjs · src 4f7a7418c4f7316454a013323affbf2dce1eabb6f0a0958829ea5dd74b3efc74 · js 196d381e24b14b62f18f86f27038e768e1d7bc2749ba575af9316cad003a164a
+// made from viz/web/front by build.mjs · src b35d9454b5bcf716dc1b2ee3922cfc28bd8a7e084fb07b20182b050bb532f29c · js 196d381e24b14b62f18f86f27038e768e1d7bc2749ba575af9316cad003a164a
 var Fe=Object.defineProperty;var qe=Object.getOwnPropertyDescriptor;var p=(o,s,r,c)=>{for(var g=c>1?void 0:c?qe(s,r):s,e=o.length-1,t;e>=0;e--)(t=o[e])&&(g=(c?t(s,r,g):t(g))||g);return c&&g&&Fe(s,r,g),g};import{t as Q}from"/i18n.js";import{elementDefine as Ze,onConnectedAfter as Ue,onConnectedBody as Je,query as U}from"/swc.js";import{t as $}from"/i18n.js";import{setLevel as C}from"/plugins/util.js";var k=(o,s,r="-")=>`<div class="field"><label>${s}</label><div class="value ${o}">${r}</div></div>`;var Pe=o=>{let s="rl-recycling-detection";if(o.customElements.get(s))return s;let r=class extends o.HTMLElement{constructor(){super(...arguments);this.seen=null}render(){return`
         <style>rl-recycling-detection { display: contents; }</style>
         ${k("app",$("rl_recycling.rl.detector_app"))}

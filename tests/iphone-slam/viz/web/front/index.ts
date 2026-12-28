@@ -3,7 +3,7 @@ import { liveOf, type Cloud } from './cloud.ts';
 import definePhoneCamera, { type Image, type PhoneCamera } from './PhoneCamera.ts';
 
 // 1) 'iPhone 카메라' 탭: 색 영상과 점 구름을 나란히 (PhoneCamera.ts)
-// 2) 3D 탭: 폰이 지금 보는 점 구름 (pointcloud). 받은 장마다 한 번 풀고, 폰의 프레임을 map 으로 옮겨 그린다 (realsense-srf viz/web/index.ts 의 drawLivePoints 와 같은 방식)
+// 2) 3D 탭: 폰이 지금 보는 점 구름 (pointcloud). 받은 장마다 한 번 풀고, 폰의 프레임을 map 으로 옮겨 그린다 (realsense-srf viz/web/front/index.ts 의 drawLivePoints 와 같은 방식)
 const COLOR = 'color_image/compressed', TOPIC = 'pointcloud';
 type PhoneHost = {
   onTopic(name: typeof COLOR, callback: (image: Image) => void): () => void;

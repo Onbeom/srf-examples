@@ -23,7 +23,7 @@ SERVER=127.0.0.1:9750 WEB_PORT=8095 ./run-viz-web.sh
 | 분리수거 패널 | `Recycle.ts` | 시작 · 중지, 지금 단계, 막혀 기다리는지 | `recycle/status` |
 | 미션 패널 · 미션-마커 탭 | `Skills.ts` · `MissionMap.ts` | 스킬 상태 · 실행, 회수통 · 셀 · 탐색 점 찍기 | `skills/status` · 지도 마커 |
 
-패널은 TypeScript (SWC) 입니다. `index.ts` 가 화면에 붙이고 `build.mjs` 가 `artifacts/viz/web/rl_recycling.js` 하나로 묶습니다. 뷰어는 이 파일만 읽습니다. 고칠 때는 `.js` 가 아니라 `.ts` 를 고칩니다. 소스가 바뀌면 뷰어 빌드가 `build.mjs` 를 돌립니다.
+패널은 `front/` 안의 TypeScript (SWC) 입니다. `index.ts` 가 화면에 붙이고 `build.mjs` 가 `artifacts/viz/web/rl_recycling.js` 하나로 묶습니다. 뷰어는 이 파일만 읽습니다. 고칠 때는 `.js` 가 아니라 `.ts` 를 고칩니다. 소스가 바뀌면 뷰어 빌드가 `build.mjs` 를 돌립니다.
 
 나머지 패널 (지도 · SLAM · Navigation · MoveIt · Manipulator · Teleop · Diagnostics · 드라이버 …) 은 각 라이브러리의 `viz/` 가 준다.
 

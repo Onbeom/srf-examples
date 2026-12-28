@@ -13,4 +13,4 @@ target_link_libraries(rl_recycling_viz_web PRIVATE srf_viz::web srf_manipulation
   srf_teleop::viz_web srf_tf::viz_web srf_localization::viz_web srf_manipulation::viz_web)
 target_compile_definitions(rl_recycling_viz_web PRIVATE RL_RECYCLING_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../../artifacts/viz/web")
 target_compile_options(rl_recycling_viz_web PRIVATE -Wall -Wextra -Wpedantic)
-srf_viz_web_library(rl_recycling_viz_web "${CMAKE_CURRENT_SOURCE_DIR}/../..")  # *.ts → artifacts/viz/web/rl_recycling.js
+srf_viz_web_library(rl_recycling_viz_web "${CMAKE_CURRENT_SOURCE_DIR}/../..")  # front/*.ts → artifacts/viz/web/rl_recycling.js

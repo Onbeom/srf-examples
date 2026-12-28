@@ -1,11 +1,11 @@
 // index.ts and all that it imports → artifacts/viz/web/multi_control_ws.js, one file: node build.mjs (pnpm build)
 import * as esbuild from 'esbuild';
-import { srfViz } from '../../../../libs/srf-viz/src/web/front/esbuild_plugin.mjs';  // SWC, srf-viz/i18n, srf-viz/util … stay outside: the viewer serves them once for all
+import { srfViz } from '../../../../../libs/srf-viz/src/web/front/esbuild_plugin.mjs';  // SWC, srf-viz/i18n, srf-viz/util … stay outside: the viewer serves them once for all
 
 await esbuild.build({
   absWorkingDir: import.meta.dirname,
   entryPoints: { multi_control_ws: 'index.ts' },
-  outdir: '../../artifacts/viz/web',
+  outdir: '../../../artifacts/viz/web',
   bundle: true, format: 'esm', target: 'es2022', charset: 'utf8', legalComments: 'none', minify: true,
   plugins: [srfViz],
 }).catch(() => process.exit(1));  // esbuild has said why, and the file stays as it was
