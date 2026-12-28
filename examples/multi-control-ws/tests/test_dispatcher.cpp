@@ -58,6 +58,31 @@ struct Robot {
 };
 }  // namespace
 
+SRF_TEST(a_drive_that_ends_with_an_error_code_is_not_an_arrival) {
+  srf_nav::register_codecs();
+  srf_engine::Context robot(options("pak", 9679));
+  srf_engine::Node node(robot, "robot");
+  std::atomic<int> goals{0};
+  srf_engine::ActionServer<srf_nav::NavigateToPoseGoal, srf_nav::NavigateToPoseFeedback, srf_nav::NavigateToPoseResult> drive(node, srf_nav::NAVIGATE_TO_POSE_ACTION, [&](auto&) {
+    ++goals;
+    srf_nav::NavigateToPoseResult result;  // bt_navigator 는 못 가도 결과를 돌려준다
+    result.error_code = srf_nav::NavigateToPoseResult::UNKNOWN, result.error_msg = "no way";
+    return result;
+  });
+  auto center = options("viz", 9680);
+  center.network.add_server("127.0.0.1", 9679);
+  srf_engine::Context viz(center);
+  const std::string fleet_folder = std::string(MULTI_CONTROL_VIZ_ARTIFACTS) + "/fleet/";
+  const auto mission = fleet::Mission::load(fleet_folder + "mission.json");
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(fleet_folder + mission.graph));
+  traffic.place("pak", mission.robots[0].home);
+  std::atomic<bool> arrived{false};
+  CHECK(traffic.assign("pak", mission.robots[0].goal, "order", [&] { arrived = true; }));
+  CHECK(wait_for([&] { return goals > 1; }));  // 같은 구간을 다시 보낸다
+  CHECK_EQ(mission.robots[0].home, traffic.status()["pak"]["at"].as_string());  // 떠난 적이 없다
+  CHECK(!arrived);
+}
+
 SRF_TEST(e_stop_of_one_robot_ends_the_mission_and_the_reset_starts_nothing) {
   srf_nav::register_codecs(), srf_map::register_codecs();
   Robot pak("pak", 9671), pa23("pa23", 9672);
