@@ -24,6 +24,7 @@ OpenArm 의 launch 가 떠 있어야 한다. 두 명령 모두 그것과 같은 
 
 ## 알아 둘 것
 
+- OpenArm 패널은 두 팔의 관절이 한계 사이 어디에 있는지 보여 주고, ROS 2 가 끊기면 알린다. 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
 - 받기만 한다. 그 ROS 노드에는 발행 · 서비스 · 액션이 하나도 없다.
 - 이 로봇에는 `base_link` 가 없고 뿌리가 `world` 다. 화면의 고정 좌표 `map` 을 그 자리에 둔다.
 - 메시는 이 저장소에 없다. 화면이 ROS 2 에 깔린 `openarm_description` · `realsense2_description` 에서 읽는다. 겉모습 메시 (`.dae`) 는 못 읽어 충돌 메시 (STL) 로 그린다.

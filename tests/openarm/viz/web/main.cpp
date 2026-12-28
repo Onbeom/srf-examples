@@ -1,4 +1,4 @@
-// 웹 화면: 두 팔의 모양과 좌표. bridge 에 붙는다
+// 웹 화면: 두 팔의 모양과 좌표, 관절 값 (front/). bridge 에 붙는다
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -12,6 +12,7 @@
 
 int main(int argc, char** argv) {
   srf_viz::web::VizWebOptions options;
+  options.overlay_root = OPENARM_VIZ_WEB_ROOT;
   bool help = false;
   std::string error;
   if (!srf_viz::web::parse_viz_web_options(argc, argv, options, help, error)) {
@@ -21,6 +22,7 @@ int main(int argc, char** argv) {
   if (help) return 0;
 
   srf_viz::web::VizWebPluginRegistry registry;
+  registry.add("openarm", "OpenArm", "/openarm.js");
   srf_tf::viz::register_web_plugins(registry, {"tf"});
   srf_viz::web::register_web_plugins(registry, {"diagnostics"});
 

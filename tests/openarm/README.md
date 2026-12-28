@@ -24,6 +24,7 @@ The settings file decides the domain, not `ROS_DOMAIN_ID` of the shell: a value 
 
 ## Good to know
 
+- The OpenArm panel shows the joints of both arms between their limits, and says when ROS 2 stops sending them. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
 - It only receives. Its ROS node has no publishers, services or actions.
 - This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
 - The meshes are not in this repository. The viewer reads them from `openarm_description` and `realsense2_description` as installed in ROS 2. It cannot read the visual meshes (`.dae`) and draws the collision meshes (STL).

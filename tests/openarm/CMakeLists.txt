@@ -41,4 +41,7 @@ endif()
 add_subdirectory(${_libs}/srf-tf/viz ${CMAKE_CURRENT_BINARY_DIR}/srf-tf_viz)
 add_executable(viz_web viz/web/main.cpp)
 target_link_libraries(viz_web PRIVATE srf_viz::web srf_tf::viz_web)
+target_compile_definitions(viz_web PRIVATE OPENARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
+srf_viz_web_library(viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts → artifacts/viz/web/openarm.js
+srf_engine_translations(viz_web)  # artifacts/lang
 target_compile_options(viz_web PRIVATE -Wall -Wextra -Wpedantic)

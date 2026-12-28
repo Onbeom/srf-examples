@@ -1,0 +1,10 @@
+# The texts people read, in English. A translation is a file next to this one, named by its language (ko.yaml), that extends it
+translation:
+  "openarm.connected": "ROS 2 connected"
+  "openarm.gripper": "Gripper"
+  "openarm.left": "Left arm"
+  "openarm.other": "Other joints"
+  "openarm.panel": "OpenArm"
+  "openarm.right": "Right arm"
+  "openarm.silent": "No joint values for %s s: ROS 2 is not connected"
+  "openarm.waiting": "No joint values from ROS 2 yet"

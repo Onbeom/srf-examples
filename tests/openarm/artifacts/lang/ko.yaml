@@ -1,0 +1,10 @@
+extends: ./default.yaml
+translation:
+  "openarm.connected": "ROS 2 연결됨"
+  "openarm.gripper": "그리퍼"
+  "openarm.left": "왼팔"
+  "openarm.other": "다른 관절"
+  "openarm.panel": "OpenArm"
+  "openarm.right": "오른팔"
+  "openarm.silent": "%s초째 관절 값이 안 옵니다: ROS 2 가 끊겼습니다"
+  "openarm.waiting": "ROS 2 에서 온 관절 값이 아직 없습니다"
