@@ -1,5 +1,5 @@
 // default-ws 터미널 Viz: srf-viz TUI 기본 기능 + 라이브러리 기능 (드라이버 · srf-nav · srf-tf · srf-localization · srf-map · srf-manipulation · srf-system-agent).
-//   srf-viz 의 src/tui/launch/main.cpp 와 같고 registry 에 더하는 것만 다르다.
+//   srf-viz 의 src/tui/main.cpp 와 같고 registry 에 더하는 것만 다르다.
 #include <cstdio>
 #include <memory>
 
