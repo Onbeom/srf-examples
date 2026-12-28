@@ -1,8 +1,8 @@
 # openarm: ROS 2 로 도는 두 팔 (OpenArm) 을 srf 에서 보고 움직인다. ROS 와는 ros2-bridge-srf 로만 말한다
-#   engine/ 브리지 · 문지기   bridge/ 그 app   viz/ 화면 (web)   tools/ 관절 옮기기 (move)   tests/ 시험과 가짜 팔
+#   simulator/ 물리 속의 팔 (openarm-srf, ROS 없이)   engine/ 브리지 · 문지기 · 로봇의 노드들   bridge/ 그 app   viz/ 화면 (web)   tools/ 관절 옮기기 (move)   tests/ 시험과 가짜 팔
 #   독립 프로젝트: tests/CMakeLists.txt 에 넣지 않고 이 폴더만으로 빌드한다 (./build.sh). bridge 는 ROS 2 를 source 한 셸에서만 생긴다
 cmake_minimum_required(VERSION 3.25)
-project(openarm LANGUAGES CXX)
+project(openarm LANGUAGES C CXX)  # C: 물리 (MuJoCo)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -15,7 +15,7 @@ set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_VIZ_TUI OFF)
 set(SRF_BUILD_TOOLS OFF)
 set(BUILD_TESTING OFF)
-foreach(lib srf-engine srf-tf srf-viz srf-manipulation)
+foreach(lib srf-engine srf-tf srf-viz srf-control srf-manipulation opencr-srf openarm-srf srf-simulator)  # opencr-srf: E-STOP 노드만
   add_subdirectory(${_libs}/${lib} ${CMAKE_CURRENT_BINARY_DIR}/${lib})
 endforeach()
 
@@ -44,6 +44,13 @@ if(ament_cmake_FOUND)
 else()
   message(STATUS "openarm: ROS 2 가 없다 — 화면만 빌드한다")
 endif()
+
+# 시뮬레이터: ROS 가 없어도 된다
+add_subdirectory(${_libs}/openarm-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_simulator)
+add_executable(simulator simulator/main.cpp engine/robot.cpp)
+target_include_directories(simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(simulator PRIVATE openarm_srf::simulator opencr_srf::opencr_srf srf_control::srf_control srf_tf::srf_tf srf_simulator::robots)
+target_compile_options(simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(move tools/move.cpp)
 target_link_libraries(move PRIVATE srf_engine::srf_engine)

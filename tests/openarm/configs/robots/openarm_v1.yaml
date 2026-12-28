@@ -1,0 +1,28 @@
+# OpenArm v1.0 두 팔 (손가락은 미끄러진다). gain · speed_gain 은 제조사 드라이버가 모터에 주는 값 (openarm_hardware 의 control_gains), 그래서 진짜처럼 무게에 몇 도 처진다.
+#   손가락: 모터 5 N·m/rad 를 44 mm = 1.0472 rad 로 바꾼 것을 두 손가락에 나눈 어림. armature · profile 도 어림
+urdf: package://openarm_v1_description/urdf/openarm_v1.urdf
+body: {link: openarm_body_link0, radius: 0.25, height: 1.0, friction: 0.9}
+arm:
+  joints:
+    openarm_right_joint1: {gain: 70, speed_gain: 2.75, max_force: 40, armature: 0.016}
+    openarm_right_joint2: {gain: 70, speed_gain: 2.5, max_force: 40, armature: 0.016}
+    openarm_right_joint3: {gain: 70, speed_gain: 2, max_force: 27, armature: 0.03}
+    openarm_right_joint4: {gain: 60, speed_gain: 2, max_force: 27, armature: 0.03}
+    openarm_right_joint5: {gain: 10, speed_gain: 0.7, max_force: 7, armature: 0.002}
+    openarm_right_joint6: {gain: 10, speed_gain: 0.6, max_force: 7, armature: 0.002}
+    openarm_right_joint7: {gain: 10, speed_gain: 0.5, max_force: 7, armature: 0.002}
+    openarm_right_finger_joint1: {gain: 1400, speed_gain: 28, max_force: 80, armature: 0.1}
+    openarm_right_finger_joint2: {gain: 1400, speed_gain: 28, max_force: 80, armature: 0.1}
+    openarm_left_joint1: {gain: 70, speed_gain: 2.75, max_force: 40, armature: 0.016}
+    openarm_left_joint2: {gain: 70, speed_gain: 2.5, max_force: 40, armature: 0.016}
+    openarm_left_joint3: {gain: 70, speed_gain: 2, max_force: 27, armature: 0.03}
+    openarm_left_joint4: {gain: 60, speed_gain: 2, max_force: 27, armature: 0.03}
+    openarm_left_joint5: {gain: 10, speed_gain: 0.7, max_force: 7, armature: 0.002}
+    openarm_left_joint6: {gain: 10, speed_gain: 0.6, max_force: 7, armature: 0.002}
+    openarm_left_joint7: {gain: 10, speed_gain: 0.5, max_force: 7, armature: 0.002}
+    openarm_left_finger_joint1: {gain: 1400, speed_gain: 28, max_force: 80, armature: 0.1}
+    openarm_left_finger_joint2: {gain: 1400, speed_gain: 28, max_force: 80, armature: 0.1}
+  profile_speed: 2.0
+  profile_acceleration: 20.0
+  hand_speed: 0.6
+  tool: openarm_right_hand_tcp

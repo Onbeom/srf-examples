@@ -1,8 +1,8 @@
 [English](README.md) · 한국어
 
-# openarm — ROS 2 의 두 팔을 srf 에서
+# openarm — OpenArm 두 팔을 srf 에서
 
-ROS 2 로 도는 OpenArm (두 팔, 관절 일곱씩과 그리퍼) 을 srf 에서 본다. 팔 쪽은 손대지 않는다: 떠 있는 노드에 [ros2-bridge-srf](https://github.com/dooboostore-robotics/ros2-bridge-srf) 로 붙는다. 진짜 팔에서는 아직 안 돌렸다 (가짜 하드웨어만).
+OpenArm (두 팔, 관절 일곱씩과 그리퍼) 을 srf 에서 보고 손으로 움직여 본다: [시뮬레이터에서](#시뮬레이터에서-돌리기), 또는 ROS 2 로 도는 것을. ROS 2 의 팔 쪽은 손대지 않는다: 떠 있는 노드에 [ros2-bridge-srf](https://github.com/dooboostore-robotics/ros2-bridge-srf) 로 붙는다. 진짜 팔에서는 아직 안 돌렸다 (가짜 하드웨어만).
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,22 @@ flowchart LR
   B -- "follow_joint_trajectory" --> R
 ```
 
-## 돌리기
+## 시뮬레이터에서 돌리기
+
+팔도 ROS 노드도 없이: OpenArm v1.0 이 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 의 물리 속에 서 있고 [openarm-srf](https://github.com/dooboostore-robotics/openarm-srf) 가 움직인다. 로봇의 몸은 ROS 2 에 깔린 `openarm_description` 에서 읽으므로 `source <OpenArm 작업공간>/install/setup.bash` 한 셸에서 부른다.
+
+```bash
+./run-simulator.sh   # PORT=9000. 다리가 그 포트를 쓰고 있으면 PORT=9010, 화면에는 SERVER=127.0.0.1:9010
+./run-viz-web.sh     # http://localhost:8080/
+./stop-simulator.sh
+```
+
+화면은 ROS 2 때와 같다 ([팔 움직이기](#팔-움직이기)). 시뮬레이터는 E-STOP 도 받는다: 오른쪽 위 대상 메뉴에 **E-PAUSE** 와 **E-STOP** 이 있고, 켜진 단추를 1 초 누르면 풀린다. E-STOP 뒤에는 팔이 떨어진다.
+
+- 모터의 세기는 제조사 드라이버의 값이고 중력 보상이 없다: 팔이 목표보다 몇 도, 손끝은 몇 cm 아래에 선다.
+- `configs/arms.yaml`: 제어기 · 빠르기 한계 · 손끝. `configs/robots/openarm_v1.yaml`: 모터. `configs/worlds/stand.yaml`: 둘레에 있는 것.
+
+## ROS 2 에 붙여 돌리기
 
 OpenArm 의 launch 가 떠 있어야 한다. 두 명령 모두 그것과 같은 셸에서 (`source <OpenArm 작업공간>/install/setup.bash`).
 
@@ -26,7 +41,7 @@ OpenArm 의 launch 가 떠 있어야 한다. 두 명령 모두 그것과 같은 
 
 ## 알아 둘 것
 
-- OpenArm 패널은 두 팔의 관절이 한계 사이 어디에 있는지 보여 주고, ROS 2 가 끊기면 알리고, 명령이 켜져 있으면 관절을 움직인다. 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
+- OpenArm 패널은 두 팔의 관절이 한계 사이 어디에 있는지 보여 주고, 값이 끊기면 알리고, 명령이 켜져 있으면 관절을 움직인다. 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
 - 토픽은 받기만 한다. ROS 로 내는 토픽은 없다.
 - 이 로봇에는 `base_link` 가 없고 뿌리가 `world` 다. 화면의 고정 좌표 `map` 을 그 자리에 둔다.
 - 메시는 이 저장소에 없다. 화면이 ROS 2 에 깔린 `openarm_description` · `realsense2_description` 에서 읽는다. 겉모습 메시 (`.dae`) 가 커서 화면을 연 뒤 몇 초 있어야 팔이 다 나온다.
@@ -45,7 +60,7 @@ http://localhost:8080/ 의 OpenArm 패널에서 **팔 움직이기**를 켜고 �
 
 가운데 **OpenArm** 탭에서는 손끝을 끌어서 움직인다. 팔마다 TCP 에 손잡이가 있다. 공을 끌면 옮기고, 화살표는 한 축으로만, 고리는 돌린다. 비쳐 보이는 팔이 관절이 갈 자리이고, 빨간색이면 닿지 않는 곳이다. 놓아도 팔은 안 움직인다. [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) 이 거기까지의 궤적을 세우고, 아래 칸이 그것을 보여 준다: 노란 선이 손끝의 길이고 비쳐 보이는 팔이 그 길을 간다. **실행**을 눌러야 (**팔 움직이기**가 켜져 있어야 한다) 팔이 간다. **방법**은 직선 (안 되면 관절 길) 이나 관절 길이다.
 
-- 계획은 화면 프로그램 안에서 한다: `configs/ros2.yaml` 의 `tips` 에 적은 팔마다 계획 노드 하나. 목표의 관절값은 화면이 구한다 (`viz/web/front/ik.ts`).
+- 계획은 화면 프로그램 안에서 한다: `configs/arms.yaml` 의 `tips` 에 적은 팔마다 계획 노드 하나. 목표의 관절값은 화면이 구한다 (`viz/web/front/ik.ts`).
 - 가는 동안 화면이 살아 있다고 자꾸 알린다. 0.5 초 동안 알림이 없으면 궤적을 취소한다. 브라우저는 가려진 탭의 알림을 늦추므로 **다른 탭으로 가도 팔이 선다**.
 - 가짜 팔에서 잰, 설 때까지의 시간: **팔 멈추기** 0.02 초, 화면을 닫음 0.5 초, 화면 프로그램이 `kill -9` 로 죽음 0.1 초.
 - **충돌은 확인하지 않는다** (다른 팔과의 충돌도).

@@ -1,8 +1,8 @@
 English · [한국어](README_KO.md)
 
-# openarm — the two arms of ROS 2, in srf
+# openarm — the two arms of OpenArm, in srf
 
-Shows an OpenArm (two arms of seven joints, each with a gripper) that runs on ROS 2 in srf. Nothing changes on the side of the arm: this app joins the running nodes through [ros2-bridge-srf](https://github.com/dooboostore-robotics/ros2-bridge-srf). Not run on the real arms yet (fake hardware only).
+An OpenArm (two arms of seven joints, each with a gripper) in srf, to look at and to move by hand: [in the simulator](#run-it-in-the-simulator), or one that runs on ROS 2. With ROS 2 nothing changes on the side of the arm: this app joins the running nodes through [ros2-bridge-srf](https://github.com/dooboostore-robotics/ros2-bridge-srf). Not run on the real arms yet (fake hardware only).
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,22 @@ flowchart LR
   B -- "follow_joint_trajectory" --> R
 ```
 
-## Run
+## Run it in the simulator
+
+No arm and no ROS nodes: the OpenArm v1.0 stands in the physics of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator), driven by [openarm-srf](https://github.com/dooboostore-robotics/openarm-srf). Its body is read from the `openarm_description` that is installed in ROS 2, so use a shell with `source <OpenArm workspace>/install/setup.bash`.
+
+```bash
+./run-simulator.sh   # PORT=9000. When the bridge has that port: PORT=9010, and SERVER=127.0.0.1:9010 for the viewer
+./run-viz-web.sh     # http://localhost:8080/
+./stop-simulator.sh
+```
+
+The viewer is the same as with ROS 2 ([Move the arms](#move-the-arms)). The simulator also takes the E-STOP: **E-PAUSE** and **E-STOP** are in the target menu at the top right, hold the lit button for 1 s to reset. After an E-STOP the arms fall.
+
+- The motors have the gains of the maker's driver and no gravity compensation: the arms stand a few degrees under their target, and the hand a few centimeters.
+- `configs/arms.yaml`: controllers, speed limits, tips. `configs/robots/openarm_v1.yaml`: motors. `configs/worlds/stand.yaml`: what stands around it.
+
+## Run it with ROS 2
 
 The launch file of the OpenArm has to be running. Both commands in the same kind of shell as that one (`source <OpenArm workspace>/install/setup.bash`).
 
@@ -26,7 +41,7 @@ The settings file decides the domain, not `ROS_DOMAIN_ID` of the shell: a value 
 
 ## Good to know
 
-- The OpenArm panel shows the joints of both arms between their limits, says when ROS 2 stops sending them, and moves them when commands are on. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
+- The OpenArm panel shows the joints of both arms between their limits, says when they stop coming, and moves them when commands are on. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
 - It does not publish topics into ROS. Topics only come in.
 - This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
 - The meshes are not in this repository. The viewer reads them from `openarm_description` and `realsense2_description` as installed in ROS 2. The visual meshes (`.dae`) are large: the arms are complete a few seconds after the page opens.
@@ -45,7 +60,7 @@ In the OpenArm panel of http://localhost:8080/ turn on **Move the arms** and dra
 
 The **OpenArm** tab does the same by the hand: each arm has a handle at its TCP. Drag the ball to move it, an arrow to move it along one axis, a ring to turn it. The see-through arm shows where the joints would go, red = out of reach. Letting go moves nothing: [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) plans the trajectory there and the bar below shows it. The yellow line is the way of the TCP, and the see-through arm goes along it. The arm goes when you press **Execute** (with **Move the arms** on). **Path** is straight (a joint path when that does not work) or a joint path.
 
-- The viewer plans: one planner node for each arm named under `tips` in `configs/ros2.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
+- The viewer plans: one planner node for each arm named under `tips` in `configs/arms.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
 - While the arm goes, the page keeps saying that it is there. After 0.5 s without that word the trajectory is canceled. Browsers slow down hidden tabs, so **the arm also stops when you switch to another tab**.
 - Time until the arm stood still, measured on the fake arm: **Stop the arms** 0.02 s, page closed 0.5 s, viewer killed with `kill -9` 0.1 s.
 - **Nothing checks collisions**, not with the other arm either.

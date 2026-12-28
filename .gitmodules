@@ -122,3 +122,7 @@
 	path = libs/ros2-bridge-srf
 	url = https://github.com/dooboostore-robotics/ros2-bridge-srf.git
 	branch = main
+[submodule "libs/openarm-srf"]
+	path = libs/openarm-srf
+	url = https://github.com/dooboostore-robotics/openarm-srf.git
+	branch = main

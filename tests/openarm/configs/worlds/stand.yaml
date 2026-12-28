@@ -1,0 +1,3 @@
+# 바닥에 선 OpenArm 하나
+robots:
+  openarm: {extends: ../robots/openarm_v1.yaml}

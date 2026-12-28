@@ -1,0 +1,13 @@
+# 두 팔: 제어기 · 한계 · 손끝. ROS 의 팔 (ros2.yaml) 과 우리 장치로 도는 팔 (simulator) 이 같이 쓴다
+root_frame: world            # 로봇의 뿌리. 화면의 고정 좌표 map 을 여기에 둔다
+limits:                      # 넘지 않는 것. URDF 의 속도 한계는 너무 커서 (5–21 rad/s) 쓰지 않는다
+  rad_per_s: 1.0
+  m_per_s: 0.1               # 그리퍼 손가락
+controllers:                 # 이름은 OpenArm 의 ROS 패키지와 같다. 궤적은 그 제어기의 관절을 모두 적어야 한다
+  left_joint_trajectory_controller: [openarm_left_joint1, openarm_left_joint2, openarm_left_joint3, openarm_left_joint4, openarm_left_joint5, openarm_left_joint6, openarm_left_joint7]
+  right_joint_trajectory_controller: [openarm_right_joint1, openarm_right_joint2, openarm_right_joint3, openarm_right_joint4, openarm_right_joint5, openarm_right_joint6, openarm_right_joint7]
+  left_gripper_controller: [openarm_left_finger_joint1]
+  right_gripper_controller: [openarm_right_finger_joint1]
+tips:                        # 손끝의 링크. 적은 제어기마다 화면이 궤적을 세운다 (srf-manipulation 의 계획 노드)
+  left_joint_trajectory_controller: openarm_left_hand_tcp
+  right_joint_trajectory_controller: openarm_right_hand_tcp

@@ -67,6 +67,7 @@ libs/                     the libraries and tools these examples use, as git sub
   srf-gym/                Python tools for learning in the simulator (reinforcement learning)
   opencr-srf/             ROBOTIS OpenCR driver (wheels, arm, IMU) + board firmware
   lds03-srf/              ROBOTIS LDS-03 lidar driver
+  openarm-srf/            OpenArm driver (two arms, in the simulator so far)
   realsense-srf/          Intel RealSense D400 camera driver
   iphone-srf/             iPhone on USB: IMU, camera, depth (SensorStream app)
   android-srf/            Android phone over USB or Wi-Fi: IMU (SensorServer app)
@@ -239,6 +240,7 @@ Add a library in `CMakeLists.txt` and its nodes in `engine/engine.cpp`:
 | [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf) | An iPhone on USB as an IMU, camera and depth sensor (SensorStream app). IMU and GPS work on a real iPhone; its camera did not arrive | `iphone_srf::iphone_srf` · `iphone_srf::viz_web` / `viz_qt` / `viz_tui` |
 | [android-srf](https://github.com/dooboostore-robotics/android-srf) | An Android phone as an IMU (SensorServer app). Not yet tried with a real phone | `android_srf::android_srf` · `android_srf::viz_web` / `viz_qt` / `viz_tui` |
 | [picam-srf](https://github.com/dooboostore-robotics/picam-srf) | The Raspberry Pi camera (CSI, libcamera) as a color camera. Not yet tried with a real Raspberry Pi | `picam_srf::picam_srf` · `picam_srf::device` · `picam_srf::viz_web` / `viz_qt` / `viz_tui` |
+| [openarm-srf](https://github.com/dooboostore-robotics/openarm-srf) | OpenArm, two arms with grippers: E-STOP, limits, srf-control hardware interface. In the simulator so far, not on the real arms | `openarm_srf::openarm_srf` · `openarm_srf::simulator` |
 | [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf) · [lds03-srf](https://github.com/dooboostore-robotics/lds03-srf) · [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) | Hardware drivers: ROBOTIS OpenCR board (wheels, arm, IMU), LDS-03 lidar, RealSense D400 camera (libjpeg; librealsense2 for the real camera) | `opencr_srf::opencr_srf` · `lds03_srf::lds03_srf` · `realsense_srf::realsense_srf` |
 
 ### 5. Where to go next
