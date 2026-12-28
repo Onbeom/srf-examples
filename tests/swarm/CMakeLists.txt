@@ -51,9 +51,10 @@ target_compile_options(swarm_simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(swarm_viz_web viz/web/main.cpp)
 target_link_libraries(swarm_viz_web PRIVATE srf_viz::web srf_tf::viz_web)
-target_compile_definitions(swarm_viz_web PRIVATE SWARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/viz/web/www")
+target_compile_definitions(swarm_viz_web PRIVATE SWARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
 target_compile_options(swarm_viz_web PRIVATE -Wall -Wextra -Wpedantic)
 srf_engine_translations(swarm_viz_web)  # artifacts/lang
+srf_viz_web_library(swarm_viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts → artifacts/viz/web/swarm.js
 
 enable_testing()
 add_executable(swarm_tests tests/test_light.cpp tests/test_mavlink.cpp ${_libs}/srf-engine/tests/test_main.cpp)

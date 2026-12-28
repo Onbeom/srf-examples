@@ -90,7 +90,7 @@ export const STYLE = `
 .sw .sw-drop { display: flex; flex-direction: column; gap: 4px; align-items: center; width: 100%; margin-top: 7px; padding: 14px 8px; border: 1.5px dashed #5b83c9; background: #14213b; white-space: normal; } .sw .sw-drop:hover { background: #1c3058; }
 .sw-lamp::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--line); background: var(--lamp); vertical-align: -1px; }
 .sw-tabs .only-small { display: none; }
-/* 휴대폰 (swarm.js 가 너비를 보고 small · wide 를 붙인다): 세우면 마당 아래에 판, 눕히면 마당 옆에 판 */
+/* 휴대폰 (Swarm.ts 가 너비를 보고 small · wide 를 붙인다): 세우면 마당 아래에 판, 눕히면 마당 옆에 판 */
 .sw.small { grid-template: 50px minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
 .sw.small.lying { grid-template: 50px minmax(0, 1fr) / minmax(0, 1fr) 316px; }
 .sw.small .only-small { display: block; }

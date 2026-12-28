@@ -1,4 +1,4 @@
-// 떼의 조종 화면: srf-viz + 떼 플러그인 하나 (www/plugins/swarm.js)
+// 떼의 조종 화면: srf-viz + 떼 플러그인 하나 (front/*.ts → artifacts/viz/web/swarm.js)
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -16,7 +16,7 @@
 namespace {
 class SwarmWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
-  SwarmWebPlugin() : VizWebPlugin({"swarm", srf_engine::i18n::english("swarm.main.swarm"), "/plugins/swarm.js"}) {}
+  SwarmWebPlugin() : VizWebPlugin({"swarm", srf_engine::i18n::english("swarm.main.swarm"), "/swarm.js"}) {}
   void configure(srf_viz::web::VizWebHost& host) override {
     host.add_topic({"swarm/command", srf_engine::net::Kind::String});
     host.add_topic({"swarm/preview", srf_engine::net::Kind::String});
