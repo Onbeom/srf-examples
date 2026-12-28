@@ -41,7 +41,8 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 |---|---|
 | `viz/web/main.cpp` | Plugin registration · relayed topics · RPCs (below) |
 | `viz/web/CMakeLists.txt` | Added by the app's `CMakeLists.txt` (`./build.sh viz-web`) |
-| `viz/web/www/plugins/*.js` | Project plugins. Looked up before the srf core `www` |
+| `viz/web/front/*.ts` | The panels of this app (SWC elements). `build.mjs` (`pnpm build`, also run by CMake) bundles `index.ts` and all that it imports into `artifacts/viz/web/recycling_ws.js` |
+| `artifacts/viz/web/` | Only what is built. Never edit it: change the `.ts` and build |
 
 ## Screen — center tabs (views)
 
@@ -50,8 +51,8 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | Map · 3D | srf-viz (`app.js`) | 2D map · 3D scene (robot · laser · path …) |
 | Map Editor | srf-nav `mapeditor` | Paint map cells · save |
 | **Camera** | (realsense-srf) | Wrist D435 color · depth · point cloud — the [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) web plugin's Camera tab |
-| **MoveIt** | `moveit.js` | Set the arm target pose by dragging |
-| **미션-마커** (Mission markers) | `mission.js` | Place bin areas, approach spots, start point (`robot_home`), cells, gates and search points on the map and save them to the map's `markers`; cell path planning, preview and move |
+| **MoveIt** | `moveit_view.ts` | Set the arm target pose by dragging |
+| **미션-마커** (Mission markers) | `MissionMap.ts` | Place bin areas, approach spots, start point (`robot_home`), cells, gates and search points on the map and save them to the map's `markers`; cell path planning, preview and move |
 
 ## Screen — right-hand panels
 
@@ -69,13 +70,13 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | *OpenCR* | `../../libs/opencr-srf/viz/web` | Board status (`diagnostics` "OpenCR"): battery (3S 9.6–12.6 V, rough %) · wheel temperature and current · last error · link counters · uptime, buzzer Beep |
 | *LDS-03* | `../../libs/lds03-srf/viz/web` | Lidar status (`diagnostics` "LDS-03"): scans · bad packets · scan age, polar plot of the latest `scan` |
 | *RealSense* | `../../libs/realsense-srf/viz/web` | Camera status (`diagnostics` "RealSense D435"): color / depth fps and frame age · frame counts · serial · firmware; wrist depth processing (`depth_processor`): one toggle per step (mask, range, floor fit, body, gap filling) and this frame's floor correction and filled pixels |
-| **MoveIt** | `moveit.js` | HOME · STOW presets, Plan · Execute · Cancel, planner and controller selection, trajectory scrubbing (`moveit/*` RPCs) |
-| **Manipulator** | `manipulator.js` | Joint sliders (joint1–4 · gripper), torque for all or per joint, 팔 멈추기 (stop the arm), pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
-| **분리수거** (Recycling) | `recycle.js` | Recycle · stop · stop and return to start, mission policy selection (`recycle/policies`), handling of VLA failures, detection view, status (`recycle/status`), detection and VLA lines |
-| **미션** (Mission) | `mission.js` | Skill list, status and resources in use (`skills/status`), run a single skill (`recycle/start {skill}`) · stop (`skills/stop`) |
-| **VLA** | `vla.js` | Grasp method (script · VLA server; cloude-ai is still listed but picks by script) · server and model selection (`vla_pilot/model`), last result · requests · stats |
+| **MoveIt** | `MoveIt.ts` | HOME · STOW presets, Plan · Execute · Cancel, planner and controller selection, trajectory scrubbing (`moveit/*` RPCs) |
+| **Manipulator** | `Manipulator.ts` | Joint sliders (joint1–4 · gripper), torque for all or per joint, 팔 멈추기 (stop the arm), pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
+| **분리수거** (Recycling) | `Recycle.ts` | Recycle · stop · stop and return to start, mission policy selection (`recycle/policies`), handling of VLA failures, detection view, status (`recycle/status`), detection and VLA lines |
+| **미션** (Mission) | `Skills.ts` | Skill list, status and resources in use (`skills/status`), run a single skill (`recycle/start {skill}`) · stop (`skills/stop`) |
+| **VLA** | `Vla.ts` | Grasp method (script · VLA server; cloude-ai is still listed but picks by script) · server and model selection (`vla_pilot/model`), last result · requests · stats |
 
-Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `viz/web/www` (see the driver README "Viewer plugins"). The other panels come from the `viz/web` folder of the library named in the table (for example `srf_nav::viz::register_web_plugins`).
+Bold entries are this folder's plugins (`registry.add` in `main.cpp`). *Italic* entries are the hardware drivers' panels: `main.cpp` calls each driver's `register_web_plugin(registry)`, `CMakeLists.txt` adds the driver's `viz/` folder, and the plugin's `configure()` serves the driver's own `artifacts/viz/web` (see the driver README "Viewer plugins"). The other panels come from the `viz/web` folder of the library named in the table (for example `srf_nav::viz::register_web_plugins`).
 
 ## What the gateway does (`main.cpp`)
 

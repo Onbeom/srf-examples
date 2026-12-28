@@ -44,7 +44,7 @@ artifacts/srf_recycling_ws/maps/
 
 ## 열기 · 저장 (서비스)
 
-`map_catalog` 노드 (srf-map) 가 이 폴더를 맡는다. 웹 viz 의 지도 편집기 (srf-nav) 와 미션 패널 (`viz/web/www/plugins/mission.js`) 이 이 서비스를 부른다.
+`map_catalog` 노드 (srf-map) 가 이 폴더를 맡는다. 웹 viz 의 지도 편집기 (srf-nav) 와 미션 패널 (`viz/web/front/MissionMap.ts`) 이 이 서비스를 부른다.
 
 | 서비스 | 하는 일 |
 |---|---|

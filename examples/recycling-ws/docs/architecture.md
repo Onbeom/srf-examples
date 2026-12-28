@@ -12,7 +12,7 @@ Node and topic details: [engine.md](engine.md); mission flow: [mission.md](missi
 | `engine/` | The robot program. `engine.cpp` assembles the nodes; `run.cpp` plugs in the real devices. `nodes/` = mission · nav · vla · status · camera, `description/` = URDF · SRDF · meshes. Device drivers (OpenCR · LDS-03 · RealSense, with their sensor / control nodes) come from the `../../libs/opencr-srf`, `../../libs/lds03-srf`, `../../libs/realsense-srf` submodules |
 | `object-detector/` · `cartographer/` | Programs that run on the PC and connect to the robot: finding objects (3D reconstruction + detection server), and SLAM when the Pi should not do it |
 | `simulator/` | `main.cpp` plugs the drivers' simulated devices into the same `Engine`. `world/` maze · items · bins, `robot/` robot physics, `panels/` window panels, `assets/` source photos, `tools/` snapshot · dataset · VLA demos · test scripts |
-| `viz/web/` | Web viz gateway (C++) + browser plugins (`www/plugins/`) |
+| `viz/web/` | Web viz gateway (C++) + browser panels (`viz/web/front/*.ts` → `artifacts/viz/web/recycling_ws.js`) |
 | `tools/` | AI servers (`detector.py` detection, `vla_server.py` VLA, `cloude/` AI API gateway), cross-build (`cross/`) |
 | `ml/` | Training — `yolo-obb` · `yolo-seg` · `detector` (detection), `vla` (SmolVLA), `vlm` · `llm` (not currently used by the engine) |
 | `data-maker/` | Real-robot photo collection app (`maker/`), the script that starts the labeler (`run-labeler.sh`; the labeler itself is `../../libs/data-studio`), simulator data engines (`engines/`) |

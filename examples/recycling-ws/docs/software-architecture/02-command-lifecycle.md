@@ -13,7 +13,7 @@ From the moment a command arrives until it ends: (1) no two commands use the sam
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant W as viz web (recycle.js · mission.js)
+  participant W as viz web (Recycle.ts · Skills.ts)
   participant S as viz-web server (viz/web/main.cpp)
   participant M as mission_manager
   participant D as object_detector (PC)

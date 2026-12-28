@@ -13,7 +13,7 @@
 ```mermaid
 sequenceDiagram
   actor U as 사용자
-  participant W as viz 웹 (recycle.js · mission.js)
+  participant W as viz 웹 (Recycle.ts · Skills.ts)
   participant S as viz-web 서버 (viz/web/main.cpp)
   participant M as mission_manager
   participant D as object_detector (PC)

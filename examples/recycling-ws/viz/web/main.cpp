@@ -32,7 +32,7 @@
 #include "realsense_srf_web_plugin.hpp"
 
 #ifndef SRF_RECYCLING_WS_VIZ_WEB_ROOT
-#define SRF_RECYCLING_WS_VIZ_WEB_ROOT "viz/web/www"
+#define SRF_RECYCLING_WS_VIZ_WEB_ROOT "artifacts/viz/web"
 #endif
 
 namespace {
@@ -280,11 +280,11 @@ int main(int argc, char** argv) {
   opencr_srf::viz::register_web_plugin(registry);
   lds03_srf::viz::register_web_plugin(registry);
   realsense_srf::viz::register_web_plugin(registry);
-  registry.add("moveit", "MoveIt", "/plugins/moveit.js");
-  registry.add("manipulator", "Manipulator", "/plugins/manipulator.js");
-  registry.add("recycle", "Recycling", "/plugins/recycle.js");
-  registry.add("mission", "Mission", "/plugins/mission.js");
-  registry.add("vla", "VLA", "/plugins/vla.js");
+  registry.add("moveit", "MoveIt", "/recycling_ws.js");
+  registry.add("manipulator", "Manipulator", "/recycling_ws.js");
+  registry.add("recycle", "Recycling", "/recycling_ws.js");
+  registry.add("mission", "Mission", "/recycling_ws.js");
+  registry.add("vla", "VLA", "/recycling_ws.js");
 
   // 프로젝트 플러그인이 쓰는 토픽. 코어 웹 게이트웨이는 기본 토픽만 안다.
   options.forward_topics = {

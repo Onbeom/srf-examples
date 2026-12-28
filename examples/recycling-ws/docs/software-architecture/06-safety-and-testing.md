@@ -34,7 +34,7 @@ So that wrong AI answers, map markers or detections never get the robot hurt or 
 
 - **E-STOP**, in the window of the viewer that chooses the apps, stops the whole robot: the wheels stop, the arm holds the pose it has, the gripper keeps its grip, and every goal ends (mission, skills, Nav2 also when sent from the viz, `vla_pick`). It takes no command until a person resets it. Nothing starts again by itself ([opencr-srf](https://github.com/dooboostore-robotics/opencr-srf#e-stop)).
 - **팔 멈추기** (stop arm) in the Manipulator tab calls `arm/stop`: it cancels the MoveIt trajectory, ends the mission and every skill, and holds the arm. **This button is not the E-STOP**: it stops the arm and the mission and locks nothing, and a Nav2 goal sent from the viz goes on.
-- **This web page does not check the answer**: after 팔 멈추기 it shows "팔 멈추기: 현재 자세 유지" ("Stop the arm: keeping the current pose") even when the robot is disconnected, so the robot must be watched (`viz/web/www/plugins/manipulator.js`). The `manipulator` panels of srf-manipulation (web · Qt) show in red "멈췄는지 확인 못 했다" ("could not confirm the stop") when there is no answer.
+- **This web page does not check the answer**: after 팔 멈추기 it shows "팔 멈추기: 현재 자세 유지" ("Stop the arm: keeping the current pose") even when the robot is disconnected, so the robot must be watched (`viz/web/front/Manipulator.ts`). The `manipulator` panels of srf-manipulation (web · Qt) show in red "멈췄는지 확인 못 했다" ("could not confirm the stop") when there is no answer.
 
 ### Time limits
 

@@ -36,7 +36,8 @@ target_link_libraries(srf_recycling_ws_viz_web PRIVATE srf_tf::viz_web)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../../libs/srf-localization/viz" "${CMAKE_CURRENT_BINARY_DIR}/srf_localization_viz")
 target_link_libraries(srf_recycling_ws_viz_web PRIVATE srf_localization::viz_web)
 target_compile_definitions(srf_recycling_ws_viz_web PRIVATE
-  SRF_RECYCLING_WS_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/www")
+  SRF_RECYCLING_WS_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../../artifacts/viz/web")
+srf_viz_web_library(srf_recycling_ws_viz_web "${CMAKE_CURRENT_SOURCE_DIR}/../..")  # front/*.ts → artifacts/viz/web/recycling_ws.js
 target_compile_options(srf_recycling_ws_viz_web PRIVATE -Wall -Wextra -Wpedantic)
 set_target_properties(srf_recycling_ws_viz_web PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/viz/web"

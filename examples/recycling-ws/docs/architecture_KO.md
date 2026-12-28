@@ -12,7 +12,7 @@
 | `engine/` | 로봇 프로그램. `engine.cpp` 가 노드를 짜고 `run.cpp` 가 진짜 장치를 끼운다. `nodes/` = mission · nav · vla · status · camera, `description/` = URDF · SRDF · 메시. 장치 드라이버 (OpenCR · LDS-03 · RealSense 와 그 센서 / 제어 노드) 는 submodule `../../libs/opencr-srf`, `../../libs/lds03-srf`, `../../libs/realsense-srf` 에서 온다 |
 | `object-detector/` · `cartographer/` | PC 에서 돌며 로봇에 붙는 프로그램: 물체 찾기 (3D 재구성 + 검출 서버), 그리고 Pi 에 맡기지 않을 때의 SLAM |
 | `simulator/` | `main.cpp` 가 드라이버의 가짜 장치를 같은 `Engine` 에 끼운다. `world/` 미로 · 물품 · 수거함, `robot/` 로봇 물리, `panels/` 창의 패널, `assets/` 원본 사진, `tools/` 그림 뽑기 · 데이터셋 · VLA 시범 · 시험 스크립트 |
-| `viz/web/` | 웹 viz 관문 (C++) + 브라우저 플러그인 (`www/plugins/`) |
+| `viz/web/` | 웹 viz 관문 (C++) + 브라우저 패널 (`viz/web/front/*.ts` → `artifacts/viz/web/recycling_ws.js`) |
 | `tools/` | AI 서버 (`detector.py` 검출, `vla_server.py` VLA, `cloude/` AI API 관문), 크로스 빌드 (`cross/`) |
 | `ml/` | 학습 — `yolo-obb` · `yolo-seg` · `detector` (검출), `vla` (SmolVLA), `vlm` · `llm` (지금 엔진은 안 쓴다) |
 | `data-maker/` | 진짜 로봇 사진 모으는 앱 (`maker/`), 라벨러를 켜는 스크립트 (`run-labeler.sh`, 라벨러는 `../../libs/data-studio`), 시뮬레이터 데이터 엔진 (`engines/`) |

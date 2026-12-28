@@ -44,7 +44,7 @@ because the robot is placed back at the start on every launch. The real robot st
 
 ## Load · save (services)
 
-The `map_catalog` node (srf-map) manages this folder. The web viz map editor (srf-nav) and mission panel (`viz/web/www/plugins/mission.js`) call these services.
+The `map_catalog` node (srf-map) manages this folder. The web viz map editor (srf-nav) and mission panel (`viz/web/front/MissionMap.ts`) call these services.
 
 | Service | What it does |
 |---|---|

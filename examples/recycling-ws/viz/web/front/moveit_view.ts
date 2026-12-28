@@ -1,38 +1,47 @@
-import { t } from '../i18n.js';
-import { button, buttonRow, parseFields, row, setLevel } from './util.js';
+// The MoveIt tab: the arm, the target and the plan on a canvas, and the drag of the target
+import { tr } from 'srf-viz/i18n';
+import type { MoveIt } from './MoveIt.ts';
 
-export function init(host) {
-  // MoveIt 뷰가 구독하는 토픽을 Subscriptions 패널에 MoveIt 소유로 표시한다.
-  // 이미 gateways가 구독 중이면 재구독하지 않는다.
-  host.registerTopic({ name: 'moveit_target_pose', kind: 12, source: 'MoveIt' }).catch(() => {});
-  host.registerTopic({ name: 'moveit_arm', kind: 9, source: 'MoveIt' }).catch(() => {});
-  host.registerTopic({ name: 'moveit_path', kind: 9, source: 'MoveIt' }).catch(() => {});
+type Point = { x: number; y: number; z: number };
+type Projected = { x: number; y: number; depth: number };
+type Orientation = Point & { w: number };
+type Matrix = readonly (readonly number[])[];
+type Primitive = ReturnType<SrfViz.Host['urdfPrimitives']>[number];
+type Mesh = ReturnType<SrfViz.Host['urdfMeshItems']>[number];
+export type ViewHost = {
+  latest(name: 'moveit_path' | 'moveit_arm'): SrfViz.Messages[9] | undefined;
+  latest(name: 'moveit_target_pose'): SrfViz.Messages[12] | undefined;
+  /** joint1 회전축의 base_link 좌표 */
+  urdfArmOrigin(): Point;
+  /** where the tip gets with this pitch */
+  urdfWorkspace(pitch: number, q1: number, steps: number): number[][];
+} & SrfViz.Host;
+
+const all = <T>(list: (T | null)[]): list is T[] => list.every(Boolean);
+
+export function moveitView(host: ViewHost, panel: MoveIt) {
+  const { edit } = panel;
   const view = host.addView({ id: 'moveit', title: 'MoveIt' });
   const canvas = document.createElement('canvas');
   canvas.className = 'moveit-canvas';
   view.panel.append(canvas);
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d')!;
 
   const camera = { yaw: -0.6, pitch: 0.45, distance: 1.05, tx: 0.15, ty: 0.0, tz: 0.18 };
-  // joint1 회전축의 base_link 좌표. workspace 평면과 target yaw를 IK와 같은 기준으로 맞춘다.
-  const armOrigin = host.urdfArmOrigin ? host.urdfArmOrigin() : { x: -0.08, y: 0.0, z: 0.108 };
-  const armYaw = (x, y) => Math.atan2(y - armOrigin.y, x - armOrigin.x);
-  let targetScreenPoint = null;
-  let workspacePoints = [];
+  const armOrigin = host.urdfArmOrigin();  // workspace 평면과 target yaw를 IK와 같은 기준으로 맞춘다
+  const armYaw = (x: number, y: number) => Math.atan2(y - armOrigin.y, x - armOrigin.x);
+  let targetScreenPoint: Projected | null = null;
+  let workspacePoints: number[][] = [];
   let workspaceKey = '';
-  let draggingTarget = false;
-  let targetHold = false;       // 드래그 후 서버 target 갱신 전까지 로컬 목표 유지
-  let targetHoldKey = '';
-  let lastLocalEdit = 0;
 
-  const targetKey = (target) => {
+  const targetKey = (target: SrfViz.Messages[12] | undefined) => {
     if (!target || !target.pose || !target.pose.position || !target.pose.orientation) return '';
     const p = target.pose.position;
     const q = target.pose.orientation;
     return [p.x, p.y, p.z, q.x, q.y, q.z, q.w].map((value) => Number(value).toFixed(5)).join(',');
   };
 
-  function project(point, width, height) {
+  function project(point: Point, width: number, height: number): Projected | null {
     const dx = (Number(point.x) || 0) - camera.tx;
     const dy = (Number(point.y) || 0) - camera.ty;
     const dz = (Number(point.z) || 0) - camera.tz;
@@ -48,12 +57,12 @@ export function init(host) {
     return { x: width * 0.5 + rx * scale, y: height * 0.58 - (ry * cp + dz * sp) * scale, depth };
   }
 
-  function drawBox(box, width, height) {
+  function drawBox(box: { corners: number[][] }, width: number, height: number) {
     const edges = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7],
                    [4, 5], [4, 6], [5, 7], [6, 7]];
     const points = box.corners.map((corner) => project(
         { x: corner[0], y: corner[1], z: corner[2] }, width, height));
-    if (points.some((point) => point === null)) return;
+    if (!all(points)) return;
     context.strokeStyle = '#b8c2d2';
     context.lineWidth = 1.5;
     context.beginPath();
@@ -70,7 +79,7 @@ export function init(host) {
     context.fill();
   }
 
-  function applyMatrix(matrix, point) {
+  function applyMatrix(matrix: Matrix, point: readonly number[]) {
     return [
       matrix[0][0] * point[0] + matrix[0][1] * point[1] + matrix[0][2] * point[2] + matrix[0][3],
       matrix[1][0] * point[0] + matrix[1][1] * point[1] + matrix[1][2] * point[2] + matrix[1][3],
@@ -80,7 +89,7 @@ export function init(host) {
 
   // 로컬 입력값(위치/pitch)으로 목표 자세 행렬을 만든다.
   // 드래그 중에는 서버 응답을 기다리지 않고 이 값으로 원반을 즉시 회전시킨다.
-  function localRotation(x, y, pitchDegrees) {
+  function localRotation(x: number, y: number, pitchDegrees: number) {
     const pitch = pitchDegrees * Math.PI / 180.0;
     const yaw = armYaw(x, y);
     const cy = Math.cos(yaw);
@@ -94,7 +103,7 @@ export function init(host) {
       [-sp, 0, cp],
     ];
   }
-  function quatToMatrix(quaternion) {
+  function quatToMatrix(quaternion: Orientation | null) {
     if (!quaternion || ![quaternion.x, quaternion.y, quaternion.z, quaternion.w].every(Number.isFinite)) {
       return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     }
@@ -110,15 +119,15 @@ export function init(host) {
     ];
   }
 
-  function drawPrimitive(primitive, width, height) {
+  function drawPrimitive(primitive: Primitive, width: number, height: number) {
     if (primitive.type === 'box') {
       drawBox(primitive, width, height);
       return;
     }
     if (primitive.type === 'cylinder') {
       const count = 12;
-      const top = [];
-      const bottom = [];
+      const top: number[][] = [];
+      const bottom: number[][] = [];
       for (let i = 0; i < count; ++i) {
         const angle = (i / count) * Math.PI * 2;
         const x = Math.cos(angle) * primitive.radius;
@@ -128,7 +137,7 @@ export function init(host) {
       }
       const projectedTop = top.map((point) => project({ x: point[0], y: point[1], z: point[2] }, width, height));
       const projectedBottom = bottom.map((point) => project({ x: point[0], y: point[1], z: point[2] }, width, height));
-      if (projectedTop.some((point) => !point) || projectedBottom.some((point) => !point)) return;
+      if (!all(projectedTop) || !all(projectedBottom)) return;
       context.strokeStyle = '#b8c2d2';
       context.lineWidth = 1.2;
       context.beginPath();
@@ -159,24 +168,16 @@ export function init(host) {
     }
   }
 
-  function applyMat4(matrix, point) {
-    return [
-      matrix[0][0] * point[0] + matrix[0][1] * point[1] + matrix[0][2] * point[2] + matrix[0][3],
-      matrix[1][0] * point[0] + matrix[1][1] * point[1] + matrix[1][2] * point[2] + matrix[1][3],
-      matrix[2][0] * point[0] + matrix[2][1] * point[1] + matrix[2][2] * point[2] + matrix[2][3],
-    ];
-  }
-
   // URDF STL mesh: 3D 뷰와 같은 정점/삼각형을 이 뷰의 카메라로 투영해 깊이 정렬 후 채운다.
-  function drawMesh(item, width, height, options = {}) {
+  function drawMesh(item: Mesh, width: number, height: number, options: { color?: number[]; alpha?: number } = {}) {
     const color = options.color || [185, 195, 210];
     const alpha = options.alpha ?? 1.0;  // 3D 뷰는 불투명
     const light = [0.35, -0.45, 0.82];
-    const faces = [];
+    const faces: { depth: number; shade: number; points: Projected[] }[] = [];
     for (const triangle of item.triangles) {
-      const base = triangle.map((vertex) => applyMat4(item.transform, vertex));
+      const base = triangle.map((vertex) => applyMatrix(item.transform, vertex));
       const projected = base.map((point) => project({ x: point[0], y: point[1], z: point[2] }, width, height));
-      if (projected.some((point) => !point)) continue;
+      if (!all(projected)) continue;
       const area = (projected[1].x - projected[0].x) * (projected[2].y - projected[0].y) -
                    (projected[2].x - projected[0].x) * (projected[1].y - projected[0].y);
       if (Math.abs(area) < 0.08) continue;
@@ -217,7 +218,7 @@ export function init(host) {
       context.clearRect(0, 0, width, height);
       context.fillStyle = '#5f7188';
       context.font = '12px system-ui';
-      context.fillText(t('recycling-ws.moveit.drag_the_tcp_shift_z_ctrl_horizontal_pitch_down_ctrl_vertica'),
+      context.fillText(tr('recycling-ws.moveit.drag_the_tcp_shift_z_ctrl_horizontal_pitch_down_ctrl_vertica'),
                        12, height - 12);
 
       context.strokeStyle = '#141c27';
@@ -233,7 +234,7 @@ export function init(host) {
 
       // 계획된 TCP 궤적 (Qt Viz와 동일한 moveit_path).
       const path = host.latest('moveit_path');
-      if (path && Array.isArray(path.poses) && path.poses.length > 1) {
+      if (path && path.poses?.length > 1) {
         context.strokeStyle = 'rgba(95, 211, 160, 0.9)';
         context.lineWidth = 2;
         context.beginPath();
@@ -257,9 +258,9 @@ export function init(host) {
 
       // 미리보기/스크럽 자세의 링크 체인 (계획 시점의 moveit_arm).
       const previewArm = host.latest('moveit_arm');
-      if (previewArm && Array.isArray(previewArm.poses) && previewArm.poses.length > 1) {
+      if (previewArm && previewArm.poses?.length > 1) {
         const points = previewArm.poses.map((stamped) => project(stamped.pose.position, width, height))
-            .filter(Boolean);
+            .filter((point) => point !== null);
         if (points.length > 1) {
           context.strokeStyle = '#6aa9ff';
           context.lineWidth = 1.5;
@@ -273,7 +274,7 @@ export function init(host) {
       }
 
       // 현재 target pitch에서 4DOF wrist가 실제로 닿는 공간. FK 샘플 → 2cm 셀 영역.
-      if (workspaceToggle && workspaceToggle.checked) {
+      if (panel.workspace) {
         updateWorkspace();
         if (workspacePoints.length > 0) {
           const cell = 0.02;
@@ -300,7 +301,7 @@ export function init(host) {
               [x - cell / 2, y + cell / 2, z + cell / 2],
               [x + cell / 2, y + cell / 2, z + cell / 2],
             ].map((corner) => project({ x: corner[0], y: corner[1], z: corner[2] }, width, height));
-            if (corners.some((corner) => !corner)) continue;
+            if (!all(corners)) continue;
             context.beginPath();
             for (const [a, b] of edges) {
               context.moveTo(corners[a].x, corners[a].y);
@@ -312,23 +313,22 @@ export function init(host) {
       }
 
       if (host.settings.urdf_visual) {
-        for (const primitive of (host.urdfPrimitives ? host.urdfPrimitives((name) => !host.isArmLink(name), true) : [])) {
+        for (const primitive of host.urdfPrimitives((name) => !host.isArmLink(name), true)) {
           drawPrimitive(primitive, width, height);
         }
         // 팔 visual: 3D 뷰와 같은 URDF STL mesh. 로딩 전/실패면 primitive/스틱.
-        const armMeshes = host.urdfMeshItems
-          ? host.urdfMeshItems((name) => host.isArmLink(name), true) : [];
+        const armMeshes = host.urdfMeshItems((name) => host.isArmLink(name), true);
         if (armMeshes.length > 0) {
           for (const item of armMeshes) drawMesh(item, width, height);
         }
-        const armPrimitives = armMeshes.length > 0 || !host.urdfPrimitives
+        const armPrimitives = armMeshes.length > 0
           ? [] : host.urdfPrimitives((name) => host.isArmLink(name), true);
         if (armPrimitives.length > 0) {
           for (const primitive of armPrimitives) drawPrimitive(primitive, width, height);
         }
-        const arm = host.armPoints ? host.armPoints() : [];
+        const arm = host.armPoints();
         const points = (armMeshes.length > 0 || armPrimitives.length > 0) ? []
-          : arm.map((point) => project(point, width, height)).filter(Boolean);
+          : arm.map((point) => project(point, width, height)).filter((point) => point !== null);
         if (points.length > 1) {
           context.strokeStyle = '#d7dde8';
           context.lineWidth = 2;
@@ -344,10 +344,10 @@ export function init(host) {
       }
 
       if (host.settings.urdf_collision) {
-        for (const primitive of (host.urdfPrimitives ? host.urdfPrimitives() : [])) {
+        for (const primitive of host.urdfPrimitives()) {
           drawPrimitive(primitive, width, height);
         }
-        const collisionMeshes = host.urdfMeshItems ? host.urdfMeshItems(null, false) : [];
+        const collisionMeshes = host.urdfMeshItems(null, false);
         for (const item of collisionMeshes) {
           drawMesh(item, width, height, { color: [255, 107, 107], alpha: 0.30 });
         }
@@ -355,7 +355,7 @@ export function init(host) {
 
       if (host.settings.axes) {
         const origin = project({ x: 0, y: 0, z: 0 }, width, height);
-        const axes = [
+        const axes: [Projected | null, string][] = [
           [project({ x: 0.08, y: 0, z: 0 }, width, height), '#ff6b6b'],
           [project({ x: 0, y: 0.08, z: 0 }, width, height), '#54d18c'],
           [project({ x: 0, y: 0, z: 0.08 }, width, height), '#6aa9ff'],
@@ -371,7 +371,7 @@ export function init(host) {
       }
       if (host.settings.joint_axes) {
         // 관절의 실제 회전축(URDF axis)을 그린다. 전역 XYZ가 아니다.
-        for (const joint of (host.urdfJointAxes ? host.urdfJointAxes() : [])) {
+        for (const joint of host.urdfJointAxes()) {
           const origin = project(joint.point, width, height);
           if (!origin) continue;
           const length = 0.045;
@@ -399,20 +399,16 @@ export function init(host) {
       // 드래그 중에는 네트워크 왕복을 기다리지 않고 입력값으로 즉시 그린다.
       // 드래그가 끝난 뒤에도 서버가 새 target을 발행할 때까지 로컬 값을 유지한다.
       // (preview가 늦거나 IK 실패일 때 옛 위치로 순간적으로 튀는 것을 막는다.)
-      if (targetHold && targetKey(target) !== targetHoldKey) {
-        targetHold = false;
+      if (edit.hold && targetKey(target) !== edit.holdKey) {
+        edit.hold = false;
       }
       // 현재 TCP는 하드코딩 체인이 아니라 URDF end_effector_link의 FK를 쓴다.
       // moveit_arm/preview와 같은 링크 기준이라 카메라 회전 중에도 마커가 붙어 있다.
-      const linkFrames = host.urdfLinkFrames ? host.urdfLinkFrames() : [];
-      const endFrame = linkFrames.find((frame) => frame.name === 'end_effector_link');
-      // urdfLinkFrames().point 는 [x,y,z] 배열이다. draw/project는 {x,y,z}를 쓴다.
-      const currentTcp = endFrame && Array.isArray(endFrame.point)
-        ? { x: endFrame.point[0], y: endFrame.point[1], z: endFrame.point[2] }
-        : endFrame ? endFrame.point : null;
-      let pose = target ? target.pose.position : null;
-      let orientation = target ? target.pose.orientation : null;
-      if (followCurrent && currentTcp) {
+      const [tipX, tipY, tipZ] = host.urdfLinkFrames().find((frame) => frame.name === 'end_effector_link')?.point ?? [];
+      const currentTcp = tipX === undefined ? null : { x: tipX, y: tipY, z: tipZ };
+      let pose: Point | null = target ? target.pose.position : null;
+      let orientation: Orientation | null = target ? target.pose.orientation : null;
+      if (edit.follow && currentTcp) {
         // 뷰에 처음 들어왔을 때는 서버에 남아 있는 옛 moveit_target_pose가 아니라
         // 지금 팔끝(TCP)에 목표 원반을 둔다.
         pose = currentTcp;
@@ -420,9 +416,9 @@ export function init(host) {
         pose = currentTcp;
         orientation = { x: 0, y: 0, z: 0, w: 1 };
       }
-      const local = followCurrent || draggingTarget || targetHold || performance.now() - lastLocalEdit < 250;
-      if ((draggingTarget || targetHold || performance.now() - lastLocalEdit < 250) && !followCurrent) {
-        pose = { x: Number(xInput.value), y: Number(yInput.value), z: Number(zInput.value) };
+      const local = edit.follow || edit.dragging || edit.hold || performance.now() - edit.at < 250;
+      if ((edit.dragging || edit.hold || performance.now() - edit.at < 250) && !edit.follow) {
+        pose = { x: Number(panel.values.x), y: Number(panel.values.y), z: Number(panel.values.z) };
       }
       if (pose && Number.isFinite(pose.x) && Number.isFinite(pose.y) && Number.isFinite(pose.z)) {
         const point = project(pose, width, height);
@@ -430,22 +426,22 @@ export function init(host) {
           targetScreenPoint = point;
           // Qt Viz처럼 목표 자세 평면에 놓인 동그란 판(링) + 3축으로 그린다.
           // 드래그/입력 중에는 로컬 pitch로 즉시 회전한다 (응답 대기 없음).
-          const r = followCurrent ? localRotation(pose.x, pose.y, currentPitch)
-                    : local ? localRotation(pose.x, pose.y, Number(pitchInput.value) || 0)
+          const r = edit.follow ? localRotation(pose.x, pose.y, edit.pitch)
+                    : local ? localRotation(pose.x, pose.y, Number(panel.values.pitch) || 0)
                             : quatToMatrix(orientation);
-          const toWorld = (local) => ({
-            x: pose.x + r[0][0] * local[0] + r[0][1] * local[1] + r[0][2] * local[2],
-            y: pose.y + r[1][0] * local[0] + r[1][1] * local[1] + r[1][2] * local[2],
-            z: pose.z + r[2][0] * local[0] + r[2][1] * local[1] + r[2][2] * local[2],
+          const { x: px, y: py, z: pz } = pose;
+          const toWorld = (local: number[]) => ({
+            x: px + r[0][0] * local[0] + r[0][1] * local[1] + r[0][2] * local[2],
+            y: py + r[1][0] * local[0] + r[1][1] * local[1] + r[1][2] * local[2],
+            z: pz + r[2][0] * local[0] + r[2][1] * local[1] + r[2][2] * local[2],
           });
-          const ring = [];
+          const ring: (Projected | null)[] = [];
           for (let i = 0; i <= 32; ++i) {
             const angle = (i / 32) * Math.PI * 2;
             ring.push(project(toWorld([0.042 * Math.cos(angle), 0.042 * Math.sin(angle), 0]),
                               width, height));
           }
-          const ringOk = ring.every(Boolean);
-          if (ringOk) {
+          if (all(ring)) {
             context.beginPath();
             context.moveTo(ring[0].x, ring[0].y);
             for (const item of ring.slice(1)) context.lineTo(item.x, item.y);
@@ -465,7 +461,7 @@ export function init(host) {
           context.strokeStyle = 'rgba(255, 220, 90, 0.9)';
           context.lineWidth = 1.8;
           context.stroke();
-          const axes = [
+          const axes: [Point, string][] = [
             [toWorld([0.055, 0, 0]), '#ff6b6b'],
             [toWorld([0, 0.055, 0]), '#54d18c'],
             [toWorld([0, 0, 0.055]), '#6aa9ff'],
@@ -485,16 +481,16 @@ export function init(host) {
 
           // 목표 그리퍼 크기: TCP 링 안의 작은 원이 grip(0~27mm)에 비례해 차오른다.
           // 0mm=작은 점, 27mm=바깥 링을 거의 꽉 채움. 방향/자세와 무관하게 크기만 보여준다.
-          const gripMm = Math.max(0, Number(gripInput.value) || 0);
+          const gripMm = Math.max(0, Number(panel.values.grip) || 0);
           const gripRatio = Math.min(1, gripMm / 27);
           const innerRadius = 0.004 + (0.042 - 0.004) * gripRatio;
-          const inner = [];
+          const inner: (Projected | null)[] = [];
           for (let i = 0; i <= 32; ++i) {
             const angle = (i / 32) * Math.PI * 2;
             inner.push(project(toWorld([innerRadius * Math.cos(angle), innerRadius * Math.sin(angle), 0]),
                                width, height));
           }
-          if (inner.every(Boolean)) {
+          if (all(inner)) {
             context.beginPath();
             context.moveTo(inner[0].x, inner[0].y);
             for (const item of inner.slice(1)) context.lineTo(item.x, item.y);
@@ -538,171 +534,11 @@ export function init(host) {
   }
   requestAnimationFrame(draw);
 
-  const body = host.addPanel('MoveIt');
-  const status = row(body, 'status');
-  const state = row(body, 'state');
 
-  const grid = document.createElement('div');
-  grid.className = 'moveit-grid';
-  body.append(grid);
-  // 숫자 입력은 라이브 input 대신 클릭 → 확인 다이얼로그로 받는다 (costmap과 같은 패턴).
-  const editDialog = document.createElement('dialog');
-  editDialog.className = 'edit-dialog';
-  const editForm = document.createElement('form');
-  const editTitle = document.createElement('div');
-  editTitle.className = 'edit-title';
-  const editCurrent = document.createElement('div');
-  editCurrent.className = 'edit-current';
-  const editLabel = document.createElement('label');
-  const editCaption = document.createElement('span');
-  editCaption.textContent = t('recycling-ws.moveit.new_value');
-  const editInput = document.createElement('input');
-  editInput.type = 'number';
-  editInput.step = 'any';
-  editInput.required = true;
-  editLabel.append(editCaption, editInput);
-  const editButtons = document.createElement('div');
-  editButtons.className = 'btn-row';
-  editForm.append(editTitle, editCurrent, editLabel, editButtons);
-  editDialog.append(editForm);
-  body.append(editDialog);
-
-  let editResolve = null;
-  const finishEdit = (value) => {
-    if (!editResolve) return;
-    const resolve = editResolve;
-    editResolve = null;
-    if (editDialog.open) editDialog.close();
-    resolve(value);
-  };
-  editForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const value = Number(editInput.value);
-    if (!Number.isFinite(value)) {
-      editInput.reportValidity();
-      return;
-    }
-    finishEdit(value);
-  });
-  editDialog.addEventListener('cancel', (event) => {
-    event.preventDefault();
-    finishEdit(null);
-  });
-  editDialog.addEventListener('close', () => finishEdit(null));
-  const cancelEdit = document.createElement('button');
-  cancelEdit.type = 'button';
-  cancelEdit.textContent = t('recycling-ws.manipulator.cancel');
-  cancelEdit.addEventListener('click', () => finishEdit(null));
-  const applyEdit = document.createElement('button');
-  applyEdit.type = 'button';
-  applyEdit.className = 'primary';
-  applyEdit.textContent = t('recycling-ws.moveit.ok');
-  applyEdit.addEventListener('click', () => editForm.requestSubmit());
-  editButtons.append(cancelEdit, applyEdit);
-
-  const openNumberDialog = (caption, value, step) => new Promise((resolve) => {
-    editResolve = resolve;
-    editTitle.textContent = caption;
-    editCurrent.textContent = t((tr) => `${tr('recycling-ws.moveit.current_value')}: ${value}`);
-    editCaption.textContent = t('recycling-ws.moveit.new_value');
-    editInput.step = step > 0 ? String(step) : 'any';
-    editInput.value = String(value);
-    editDialog.showModal();
-    editInput.focus();
-    editInput.select();
-  });
-
-  const numeric = (label, value, step) => {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'moveit-field';
-    const name = document.createElement('label');
-    name.textContent = label;
-    const field = document.createElement('button');
-    field.type = 'button';
-    field.className = 'value-button';
-    field.title = t('recycling-ws.moveit.click_to_edit');
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.step = String(step);
-    input.hidden = true;
-    let current = String(value);
-    // 기존 코드는 input.value를 읽고 쓴다. 드래그/Current/상태 갱신도
-    // 버튼 텍스트에 바로 반영되도록 value를 own accessor로 가린다.
-    Object.defineProperty(input, 'value', {
-      configurable: true,
-      get() { return current; },
-      set(next) {
-        current = String(next);
-        field.textContent = current;
-      },
-    });
-    field.textContent = current;
-    field.addEventListener('click', async () => {
-      const next = await openNumberDialog(label, current, step);
-      if (next === null) return;
-      input.value = String(next);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    wrapper.append(name, field, input);
-    grid.append(wrapper);
-    return input;
-  };
-  const xInput = numeric('X', 0.334, 0.0001);
-  const yInput = numeric('Y', 0.0, 0.0001);
-  const zInput = numeric('Z', 0.318, 0.0001);
-  const pitchInput = numeric('Pitch', 0.0, 0.01);
-  const gripInput = numeric('Grip', 0.0, 0.1);
-  const speedInput = numeric('Speed ×', 1.0, 0.1);
-  const plannerWrap = document.createElement('div');
-  plannerWrap.className = 'moveit-field';
-  const plannerLabel = document.createElement('label');
-  plannerLabel.textContent = 'Planner';
-  const plannerSelect = document.createElement('select');
-  plannerSelect.className = 'value-button';
-  for (const name of ['srf_moveit/CartesianPlanner', 'srf_moveit/JointSpacePlanner']) {
-    const option = document.createElement('option');
-    option.value = name;
-    option.textContent = name.replace('srf_moveit/', '');
-    plannerSelect.append(option);
-  }
-  plannerWrap.append(plannerLabel, plannerSelect);
-  grid.append(plannerWrap);
-  const controllerWrap = document.createElement('div');
-  controllerWrap.className = 'moveit-field';
-  const controllerLabel = document.createElement('label');
-  controllerLabel.textContent = 'Controller';
-  const controllerSelect = document.createElement('select');
-  controllerSelect.className = 'value-button';
-  const defaultController = document.createElement('option');
-  defaultController.value = 'srf_moveit/SimpleControllerManager';
-  defaultController.textContent = 'SimpleControllerManager';
-  controllerSelect.append(defaultController);
-  controllerWrap.append(controllerLabel, controllerSelect);
-  grid.append(controllerWrap);
-  const cartesianRow = document.createElement('label');
-  cartesianRow.className = 'moveit-check';
-  const cartesian = document.createElement('input');
-  cartesian.type = 'checkbox';
-  cartesian.checked = true;
-  cartesianRow.append(cartesian, document.createTextNode('Cartesian'));
-  grid.append(cartesianRow);
-  const workspaceRow = document.createElement('label');
-  workspaceRow.className = 'moveit-check';
-  const workspaceToggle = document.createElement('input');
-  workspaceToggle.type = 'checkbox';
-  workspaceToggle.checked = true;
-  workspaceRow.append(workspaceToggle, document.createTextNode(t('recycling-ws.moveit.reachable_space')));
-  grid.append(workspaceRow);
-  workspaceToggle.addEventListener('change', () => { workspaceKey = ''; });
   function updateWorkspace() {
-    if (!workspaceToggle.checked) {
-      workspacePoints = [];
-      workspaceKey = 'off';
-      return;
-    }
-    const pitchDeg = Number(pitchInput.value) || 0;
-    const x = Number(xInput.value) || 0;
-    const y = Number(yInput.value) || 0;
+    const pitchDeg = Number(panel.values.pitch) || 0;
+    const x = Number(panel.values.x) || 0;
+    const y = Number(panel.values.y) || 0;
     const q1 = armYaw(x, y);
     const key = `${pitchDeg.toFixed(1)}|${q1.toFixed(2)}`;
     if (key === workspaceKey) return;
@@ -711,7 +547,7 @@ export function init(host) {
     const pitchKey = pitchDeg.toFixed(1);
     if (pitchKey !== workspaceBaseKey) {
       workspaceBaseKey = pitchKey;
-      workspaceBase = host.urdfWorkspace ? host.urdfWorkspace(pitchDeg * Math.PI / 180, 0, 18) : [];
+      workspaceBase = host.urdfWorkspace(pitchDeg * Math.PI / 180, 0, 18);
     }
     const yaw = Math.max(-2.8274, Math.min(2.8274, q1));  // joint1 한계 (±162°)
     const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -720,131 +556,17 @@ export function init(host) {
       return [armOrigin.x + c * dx - s * dy, armOrigin.y + s * dx + c * dy, pz];
     });
   }
-  let workspaceBase = [];
+  let workspaceBase: number[][] = [];
   let workspaceBaseKey = '';
 
-  let updating = false;
-  let targetInitialized = false;
-  let followCurrent = true;   // 첫 진입: 서버의 옛 target 대신 실제 TCP에 마커
-  let currentPitch = 0;
-  let previewTimer = null;
-  let currentGoal = null;
-  const sendGoal = async (planOnly, preset = '') => {
-    if (updating) return;
-    if (followCurrent) {
-      // 첫 진입 후 필드를 건드리지 않았으면 지금 TCP를 목표로 삼는다.
-      const frames = host.urdfLinkFrames ? host.urdfLinkFrames() : [];
-      const tcp = frames.find((frame) => frame.name === 'end_effector_link')?.point;
-      if (tcp) {
-        updating = true;
-        xInput.value = String(tcp.x);
-        yInput.value = String(tcp.y);
-        zInput.value = String(tcp.z);
-        pitchInput.value = String(currentPitch);
-        updating = false;
-      }
-    }
-    followCurrent = false;
-    const params = {
-      x: Number(xInput.value),
-      y: Number(yInput.value),
-      z: Number(zInput.value),
-      pitch: Number(pitchInput.value),
-      grip: Number(gripInput.value),
-      speed: Number(speedInput.value) || 1.0,
-      planner_id: plannerSelect.value,
-      controller: controllerSelect.value,
-      cartesian: cartesian.checked,
-      plan_only: planOnly,
-    };
-    if (preset) params.preset = preset;
-    try {
-      const response = await host.rpc('moveit/send_goal', params);
-      if (!response.accepted) {
-        setLevel(status, `MoveIt: ${response.error || t('recycling-ws.moveit.goal_refused')}`, 'warn');
-        return;
-      }
-      currentGoal = response.goal_id;
-      setLevel(status, planOnly ? t('recycling-ws.moveit.plan_request') : t('recycling-ws.moveit.execute_request'), 'warn');
-    } catch (error) {
-      setLevel(status, t((tr) => `${tr('recycling-ws.manipulator.moveit_failed')}: ${error.message}`), 'bad');
-    }
-  };
-  const schedulePreview = () => {
-    if (updating || draggingTarget) return;
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => sendGoal(true), 180);
-  };
-  for (const input of [xInput, yInput, zInput, pitchInput, gripInput]) {
-    input.addEventListener('input', () => {
-      followCurrent = false;
-      lastLocalEdit = performance.now();
-      schedulePreview();
-    });
-  }
-  cartesian.addEventListener('change', schedulePreview);
-
-  const gripRow = document.createElement('div');
-  gripRow.className = 'field';
-  const gripLabel = document.createElement('label');
-  gripLabel.textContent = 'grip';
-  const gripSlider = document.createElement('input');
-  gripSlider.type = 'range';
-  gripSlider.min = '0';
-  gripSlider.max = '27';
-  gripSlider.step = '0.1';
-  gripSlider.value = gripInput.value;
-  const gripValue = document.createElement('div');
-  gripValue.className = 'moveit-grip-value';
-  const gripVisual = document.createElement('div');
-  gripVisual.className = 'moveit-grip-visual';
-  const jawLeft = document.createElement('span');
-  jawLeft.className = 'jaw';
-  const jawRight = document.createElement('span');
-  jawRight.className = 'jaw';
-  gripVisual.append(jawLeft, jawRight);
-  gripRow.append(gripLabel, gripSlider, gripVisual, gripValue);
-  body.append(gripRow);
-  const updateGripUi = () => {
-    const value = Number(gripInput.value);
-    const valid = Number.isFinite(value) ? value : 0;
-    gripValue.textContent = `${valid.toFixed(1)} mm`;
-    gripSlider.value = gripInput.value;
-    gripVisual.style.setProperty('--grip-gap', `${2 + Math.max(0, valid) * 0.8}px`);
-  };
-  gripSlider.addEventListener('input', () => {
-    gripInput.value = gripSlider.value;
-    updateGripUi();
-    schedulePreview();
-  });
-  gripInput.addEventListener('input', () => {
-    updateGripUi();
-  });
-  updateGripUi();
-
-  const modeRow = buttonRow(body);
-  const modeHint = document.createElement('div');
-  modeHint.className = 'muted';
-  modeHint.textContent = t('recycling-ws.moveit.drag_mode_pick_an_item_then_drag_the_tcp_marker_pitch_down');
-  body.append(modeHint);
-  const modeButtons = new Map();
-  for (const [label, mode] of [['XY', 'xy'], ['Z', 'z'], ['Pitch', 'pitch'], ['Grip', 'grip']]) {
-    const modeButton = button(modeRow, label, () => {
-      dragOverride = mode;
-      for (const [key, item] of modeButtons) item.className = key === mode ? 'primary' : '';
-    });
-    if (mode === 'xy') modeButton.className = 'primary';
-    modeButtons.set(mode, modeButton);
-  }
 
   // MoveIt 뷰에서 TCP target을 직접 드래그한다.
   // Ctrl+가로=Pitch, Ctrl+세로=Grip, Shift=Z, Alt=Grip.
   let dragView = false;
   let dragMode = 'xy';
-  let dragOverride = 'xy';  // 모바일용: XY/Z/Pitch/Grip 모드 버튼
-  let dragAxis = null;      // Ctrl 드래그에서 첫 이동 방향으로 축을 고정
+  let dragAxis: 'pitch' | 'grip' | null = null;      // Ctrl 드래그에서 첫 이동 방향으로 축을 고정
   let dragLast = { x: 0, y: 0 };
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
   canvas.style.touchAction = 'none';
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   canvas.addEventListener('pointerdown', (event) => {
@@ -853,18 +575,18 @@ export function init(host) {
     const localY = event.clientY - rect.top;
     const hit = targetScreenPoint !== null &&
       Math.hypot(localX - targetScreenPoint.x, localY - targetScreenPoint.y) <= 34;
-    if (hit && followCurrent) {
+    if (hit && edit.follow) {
       // 필드는 state 핸들러가 현재 TCP로 계속 맞춰 놓았다. 여기서는 추적만 끈다.
-      followCurrent = false;
+      edit.follow = false;
     }
     dragView = true;
     dragMode = event.button === 2 || !hit ? 'orbit'
       : event.altKey ? 'grip'
       : event.shiftKey ? 'z'
-      : event.ctrlKey || event.metaKey ? 'pitch_grip' : dragOverride;
+      : event.ctrlKey || event.metaKey ? 'pitch_grip' : panel.mode;
     dragAxis = null;
     dragLast = { x: event.clientX, y: event.clientY };
-    draggingTarget = dragMode !== 'orbit';
+    edit.dragging = dragMode !== 'orbit';
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
@@ -878,25 +600,23 @@ export function init(host) {
       camera.yaw -= dx * 0.008;
       camera.pitch = clamp(camera.pitch - dy * 0.008, 0.12, 1.25);
     } else if (dragMode === 'grip') {
-      gripInput.value = clamp(Number(gripInput.value) - dy * 0.1, 0, 27).toFixed(1);
-      updateGripUi();
-      schedulePreview();
+      panel.set('grip', clamp(Number(panel.values.grip) - dy * 0.1, 0, 27).toFixed(1));
+      panel.preview();
     } else if (dragMode === 'z') {
-      zInput.value = clamp(Number(zInput.value) - dy * step, 0.02, 0.7).toFixed(4);
+      panel.set('z', clamp(Number(panel.values.z) - dy * step, 0.02, 0.7).toFixed(4));
     } else if (dragMode === 'pitch') {
-      pitchInput.value = clamp(Number(pitchInput.value) + dx * 0.25, -90, 90).toFixed(2);
+      panel.set('pitch', clamp(Number(panel.values.pitch) + dx * 0.25, -90, 90).toFixed(2));
     } else if (dragMode === 'pitch_grip') {
       // Ctrl 드래그: 처음 움직인 축으로 고정한다. 가로=Pitch, 세로=Grip.
       if (dragAxis === null && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
         dragAxis = Math.abs(dx) >= Math.abs(dy) ? 'pitch' : 'grip';
       }
       if (dragAxis === 'pitch') {
-        pitchInput.value = clamp(Number(pitchInput.value) + dx * 0.25, -90, 90).toFixed(2);
+        panel.set('pitch', clamp(Number(panel.values.pitch) + dx * 0.25, -90, 90).toFixed(2));
       } else if (dragAxis === 'grip') {
-        gripInput.value = clamp(Number(gripInput.value) - dy * 0.1, 0, 27).toFixed(1);
-        updateGripUi();
+        panel.set('grip', clamp(Number(panel.values.grip) - dy * 0.1, 0, 27).toFixed(1));
       }
-      schedulePreview();
+      panel.preview();
     } else {
       // 화면에서 끈 방향 그대로 TCP가 따라오도록 현재 카메라 yaw/pitch 기준으로
       // 월드 XY를 계산한다. 카메라를 돌린 뒤에도 '보고 있는 화면' 기준으로 움직인다.
@@ -907,165 +627,32 @@ export function init(host) {
       const down = (dy / Math.max(0.2, cp)) * step;
       const moveX = cy * right + sy * down;
       const moveY = sy * right - cy * down;
-      xInput.value = clamp(Number(xInput.value) + moveX, -0.40, 0.55).toFixed(4);
-      yInput.value = clamp(Number(yInput.value) + moveY, -0.45, 0.45).toFixed(4);
+      panel.set('x', clamp(Number(panel.values.x) + moveX, -0.40, 0.55).toFixed(4));
+      panel.set('y', clamp(Number(panel.values.y) + moveY, -0.45, 0.45).toFixed(4));
     }
     // 드래그 중에는 네트워크로 보내지 않는다. 마커는 로컬 입력값으로 즉시 움직이고
-    // (draw()가 draggingTarget일 때 입력값을 그린다), 손을 뗄 때 한 번만 보낸다.
+    // (draw()가 edit.dragging일 때 입력값을 그린다), 손을 뗄 때 한 번만 보낸다.
     // orbit 중에는 local edit로 취급하면 안 된다. 그러면 회전 중 TCP target이
     // 입력 필드 값으로 250ms 동안 튀었다가 제자리로 돌아온다.
     if (dragMode !== 'orbit') {
-      lastLocalEdit = performance.now();
+      edit.at = performance.now();
     }
     event.preventDefault();
   });
   canvas.addEventListener('pointerup', (event) => {
     if (dragView && dragMode !== 'orbit') {
-      lastLocalEdit = performance.now();
-      targetHold = true;
-      targetHoldKey = targetKey(host.latest('moveit_target_pose'));
-      schedulePreview();
+      edit.at = performance.now();
+      edit.hold = true;
+      edit.holdKey = targetKey(host.latest('moveit_target_pose'));
+      panel.preview();
     }
     dragView = false;
-    draggingTarget = false;
+    edit.dragging = false;
     event.preventDefault();
   });
-  canvas.addEventListener('pointercancel', () => { dragView = false; draggingTarget = false; });
+  canvas.addEventListener('pointercancel', () => { dragView = false; edit.dragging = false; });
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
     camera.distance = clamp(camera.distance * (event.deltaY < 0 ? 0.9 : 1.1), 0.35, 4.0);
   }, { passive: false });
-
-  const presetRow = buttonRow(body);
-  const preset = async (mode) => {
-    followCurrent = false;
-    host.setArmTorque(true);
-    sendGoal(false, mode);  // 컨트롤러 전환 없음 — joint_state_mux 가 MoveIt · 손 조작을 고른다
-  };
-  button(presetRow, t('recycling-ws.moveit.drive_pose'), () => preset('cruise'));
-  button(presetRow, 'STOW', () => preset('stow'), 'primary');
-
-  const actionRow = buttonRow(body);
-  button(actionRow, 'Current', () => {
-    targetHold = false;
-    lastLocalEdit = 0;
-    followCurrent = true;
-    const values = parseFields(host.latest('moveit_state')?.data);
-    const tcp = (values.get('tcp') || '0,0,0').split(',').map(Number);
-    updating = true;
-    xInput.value = String(tcp[0] || 0);
-    yInput.value = String(tcp[1] || 0);
-    zInput.value = String(tcp[2] || 0);
-    pitchInput.value = String(Number(values.get('pitch')) || 0);
-    gripInput.value = String(Number(values.get('grip')) || 0);
-    updating = false;
-    schedulePreview();
-  });
-  button(actionRow, 'Plan', () => sendGoal(true));
-  button(actionRow, 'Execute', () => sendGoal(false), 'primary');
-  button(actionRow, 'Cancel', async () => {
-    try {
-      const response = await host.rpc('moveit/cancel', { goal_id: currentGoal || '' });
-      setLevel(status, response.ok ? t('recycling-ws.moveit.cancel_request') : t('recycling-ws.moveit.no_goal_to_cancel'), response.ok ? 'warn' : 'bad');
-    } catch (error) {
-      setLevel(status, t((tr) => `${tr('recycling-ws.moveit.cancel_failed')}: ${error.message}`), 'bad');
-    }
-  }, 'danger');
-
-  const scrubRow = document.createElement('div');
-  scrubRow.className = 'field';
-  const scrubLabel = document.createElement('label');
-  scrubLabel.textContent = 'trajectory';
-  const scrub = document.createElement('input');
-  scrub.type = 'range';
-  scrub.min = '0';
-  scrub.max = '0';
-  scrub.value = '0';
-  scrub.disabled = true;
-  scrubRow.append(scrubLabel, scrub);
-  body.append(scrubRow);
-  let scrubTimer = null;
-  scrub.addEventListener('input', () => {
-    if (scrubTimer) clearTimeout(scrubTimer);
-    scrubTimer = setTimeout(() => {
-      host.rpc('moveit/scrub', { index: Number(scrub.value) }).catch((error) => {
-        setLevel(status, t((tr) => `${tr('recycling-ws.moveit.preview_failed')}: ${error.message}`), 'bad');
-      });
-    }, 60);
-  });
-
-  host.onEvent('moveit/feedback', (params) => {
-    setLevel(status, `MoveIt: ${params.state || '-'} ${Math.round((params.progress || 0) * 100)}%`, 'warn');
-  });
-  host.onTopic('moveit_status', (message) => {
-    const text = message.data || '-';
-    const level = /fail|error|reject|abort/i.test(text) ? 'bad'
-      : /ok|done|succeed|ready|완료/i.test(text) ? 'ok' : 'warn';
-    // 위치는 가까운데 pitch만 안 맞는 경우가 많다 — 4DOF wrist 한계.
-    const ik = /IK 도달 불가 \(pos err ([\d.]+) m, pitch err ([\d.]+)°\)/.exec(text);
-    const hint = ik && Number(ik[1]) < 0.06 && Number(ik[2]) > 1
-      ? t((tr) => ` — ${tr('recycling-ws.moveit.position_reached_pose_pitch_limit_lower_the_pitch_or_pick_a')}`)
-      : '';
-    setLevel(status, text + hint, level);
-  });
-  host.onTopic('moveit/planner_list', (message) => {
-    const names = String(message.data || '').split(',').filter(Boolean);
-    if (names.length === 0) return;
-    const current = plannerSelect.value;
-    plannerSelect.replaceChildren();
-    for (const name of names) {
-      const option = document.createElement('option');
-      option.value = name;
-      option.textContent = name.replace('srf_moveit/', '');
-      plannerSelect.append(option);
-    }
-    plannerSelect.value = names.includes(current) ? current : names[0];
-  });
-  host.onTopic('moveit/controller_list', (message) => {
-    const names = String(message.data || '').split(',').filter(Boolean);
-    if (names.length === 0) return;
-    const current = controllerSelect.value;
-    controllerSelect.replaceChildren();
-    for (const name of names) {
-      const option = document.createElement('option');
-      option.value = name;
-      option.textContent = name.replace('srf_moveit/', '');
-      controllerSelect.append(option);
-    }
-    controllerSelect.value = names.includes(current) ? current : names[0];
-  });
-  host.onTopic('moveit_state', (message) => {
-    const values = parseFields(message.data);
-    const tcp = values.get('tcp') || '-';
-    const pitch = values.get('pitch') || '-';
-    const grip = values.get('grip') || '-';
-    const points = Number(values.get('points') || 0);
-    const index = Number(values.get('index') || 0);
-    const executing = values.get('executing') === '1';
-    const hasPlan = values.get('has_plan') === '1';
-    if (Number.isFinite(Number(pitch))) currentPitch = Number(pitch);
-    setLevel(state, `tcp ${tcp} · pitch ${pitch}° · grip ${grip} mm · points ${points}` +
-                    `${executing ? ' · executing' : hasPlan ? ' · plan ready' : ''}`,
-             executing ? 'warn' : hasPlan ? 'ok' : '');
-    scrub.max = String(Math.max(0, points - 1));
-    scrub.value = String(Math.min(index, Number(scrub.max)));
-    scrub.disabled = executing || !hasPlan || points <= 1;
-    if ((followCurrent || !targetInitialized) && tcp !== '-') {
-      const parts = tcp.split(',').map(Number);
-      if (parts.length >= 3 && parts.every(Number.isFinite)) {
-        updating = true;
-        xInput.value = String(parts[0]);
-        yInput.value = String(parts[1]);
-        zInput.value = String(parts[2]);
-        if (Number.isFinite(Number(pitch))) pitchInput.value = String(pitch);
-        if (Number.isFinite(Number(grip))) {
-          gripInput.value = String(grip);
-          gripSlider.value = gripInput.value;
-          updateGripUi();
-        }
-        updating = false;
-        targetInitialized = true;
-      }
-    }
-  });
 }
