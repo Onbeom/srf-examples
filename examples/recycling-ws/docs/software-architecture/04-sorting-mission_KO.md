@@ -69,6 +69,7 @@ flowchart TD
 1. 그 종류의 `role=bin_approach` 마커와 `kind=bin` 구역을 찾아 그리로 간다. 하나라도 없으면 실패.
 2. **던지기** — `deliver.toss_ratio` (0.5) 의 확률로, 수거함 가운데가 0.30 m 앞에 오게 서서 팔을 휘두르며 도중에 그리퍼를 연다. 종이는 던지지 않는다 (`toss_paper: false`): 멀리 안 날아간다. 4 s 안에 수거함 앞에 새 마커가 생기면 밖에 떨어진 것이다.
 3. **놓기** — 아니면 수거함 앞면이 0.17 m 앞에 올 때까지 3 cm/s 로 다가가 (라이다; 물체가 가리면 지도의 수거함 구역), 손을 수거함 위, 테두리보다 6 cm 높은 곳으로 옮기고 연다. 손끝이 수거함 구역 + 1 cm 안이었을 때만 넣은 것으로 센다.
+   던지기와 놓기 모두 먼저 지도의 수거함 가운데를 라이다로 바로잡는다 (`open_box_fit.hpp`: 한쪽이 열린 상자의 뒷벽과 옆벽, 크기는 지도 것). 확실히 못 재면 지도 자리를 그대로 쓴다.
 4. 들어온 길로 나간다: 들어선 점까지 곧게 뒤로.
 
 ## 5. 다시 시도와 끝
@@ -128,6 +129,7 @@ flowchart TD
 | `pick.vla.execute_steps` / `hz` / `timeout_s` | 2 / 10 / 40 | VLA 를 다시 묻는 간격 · 빠르기 · 한도 |
 | `pick.vla.url` | `http://pa200.local:8766/act` | VLA 서버 (model.json 의 `vla.url` 이 있으면 그것이 먼저) |
 | `deliver.bin_stop_m` / `inside_margin_m` / `backoff_m` | 0.17 / 0.01 / 0.05 | 넣기 |
+| `deliver.bin_fit` / `bin_fit_shift_m` / `bin_fit_turn_deg` / `bin_fit_wall_m` / `bin_fit_min_points` | true / 0.20 / 16 / 0.015 / 8 | 라이다로 수거함 가운데 바로잡기 |
 | `deliver.toss_ratio` / `toss_center_m` / `toss_paper` | 0.5 / 0.30 / false | 던지기 |
 
 정책 파일에는 옛 lock-on 흐름의 값이 아직 있다 (`lockon.*` 의 대부분, `approach.turns_rad`, `pick.align.*`, `pick.realign_*`, `search.max_tries`, …). 읽고 검사하지만 코드는 이제 쓰지 않는다.

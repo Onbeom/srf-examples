@@ -69,6 +69,7 @@ flowchart TD
 1. Finds the `role=bin_approach` marker and the `kind=bin` zone of that type and drives there. Fails if either is missing.
 2. **Toss** — with probability `deliver.toss_ratio` (0.5) it stands so that the bin center is 0.30 m ahead, swings the arm and opens the gripper on the way. Paper is never tossed (`toss_paper: false`): it does not fly far enough. A new marker in front of the bin within 4 s means it landed outside.
 3. **Set in** — otherwise it closes in at 3 cm/s until the bin front is 0.17 m away (lidar; the map's bin zone if the object hides it), moves the hand over the bin, 6 cm above its rim, and opens. It counts as placed only if the fingertips were inside the bin zone + 1 cm.
+   For the toss and for this, the bin center of the map is first corrected with the lidar (`open_box_fit.hpp`: the back and side walls of a box open on one side, the size from the map). When the fit is not certain the map's place is used as it is.
 4. It leaves the way it came in: straight back to the point where it entered.
 
 ## 5. Retries and finish
@@ -128,6 +129,7 @@ Once all three types are placed, or all spots are used, it turns detection off, 
 | `pick.vla.execute_steps` / `hz` / `timeout_s` | 2 / 10 / 40 | VLA re-query interval · rate · limit |
 | `pick.vla.url` | `http://pa200.local:8766/act` | VLA server (model.json `vla.url` takes precedence if set) |
 | `deliver.bin_stop_m` / `inside_margin_m` / `backoff_m` | 0.17 / 0.01 / 0.05 | Placing |
+| `deliver.bin_fit` / `bin_fit_shift_m` / `bin_fit_turn_deg` / `bin_fit_wall_m` / `bin_fit_min_points` | true / 0.20 / 16 / 0.015 / 8 | Correcting the bin center with the lidar |
 | `deliver.toss_ratio` / `toss_center_m` / `toss_paper` | 0.5 / 0.30 / false | Tossing |
 
 The policy file still holds values of the older lock-on flow (most of `lockon.*`, `approach.turns_rad`, `pick.align.*`, `pick.realign_*`, `search.max_tries`, …). They are read and checked, but the code no longer uses them.
