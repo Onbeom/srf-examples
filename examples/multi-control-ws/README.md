@@ -150,6 +150,11 @@ sequenceDiagram
 - E-STOP on one robot of the mission ends the whole mission, and also the way to the start positions: the other robots stop driving too (they are not locked), and the reset starts nothing. Start it again yourself.
 - Dispatch (`viz/nodes/dispatcher`): `keep` = the first owner stays, `reassign` = J17 goes to the robot that finishes earliest.
 - Traffic (`viz/nodes/traffic_scheduler`): vertices and shared sections (C · E · D · W) are used by one robot at a time.
+- **A robot that disconnects during a mission** gets a red border in the panel, the target list and the app table, and the mission goes on:
+  - Its vertex, lane and shared section stay blocked, because it may still stand there. The robots behind it wait. No way around is searched (the arena graph is one one-way loop).
+  - Each order that it has not reached goes to the nearest robot that stands still without an order. When every way there is blocked, the order waits.
+  - When the same app connects again, it goes on from where it stands. If its order was given away, it drives back to its start.
+  - When a person has carried it out of the arena, `Taken away: free its place` opens the blocked place. When it connects again, it counts as standing at its start.
 - Simulation: start `./run-viz-web.sh`, then `./run-mission.sh` puts four robots at their start positions with the names in `mission.json` (`pak` · `pa23` · `sikpi` · `turtle11`). With other names the dispatcher does not recognize the robots.
 
 ## Measured

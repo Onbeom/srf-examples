@@ -34,7 +34,7 @@ bool TrafficSchedulerNode::assign(const std::string& name, const std::string& go
   {
     std::lock_guard<std::mutex> lock(mutex_);
     auto& robot = robots_[name];
-    if (robot.at < 0 || robot.heading >= 0 || !robot.path.empty()) return false;
+    if (robot.lost || robot.at < 0 || robot.heading >= 0 || !robot.path.empty()) return false;
     auto path = graph_.path(robot.at, graph_.find(goal));
     if (path.empty()) return false;
     path.erase(path.begin());  // 지금 정점
@@ -50,7 +50,13 @@ bool TrafficSchedulerNode::assign(const std::string& name, const std::string& go
 void TrafficSchedulerNode::cancel_all() {
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto& [name, robot] : robots_) {
-    robot.path.clear(), robot.done = nullptr, robot.order.clear(), robot.goal.clear(), robot.waiting.clear();
+    robot.path.clear(), robot.done = nullptr, robot.order.clear(), robot.goal.clear();
+    if (robot.lost) {
+      robot.stopped = true;  // 자리는 막아 둔 채 그대로, 다시 붙어도 저절로 가지 않게
+    } else {
+      robot.waiting.clear();
+      if (!robot.handle) robot.heading = -1;  // 다시 붙어 가던 차선을 다시 보내려던 로봇
+    }
     if (robot.handle) {
       srf_engine::net::detail::PublishTargetScope scope(srf_engine::net::app_named(name));  // 그 로봇의 bt_navigator 에게만 (ActionClient 에 받을 App 인자가 없다 — srf-viz web_rpc 와 같은 방법)
       try {
@@ -66,6 +72,30 @@ void TrafficSchedulerNode::remove(const std::string& name) {
   robots_.erase(name);
 }
 
+void TrafficSchedulerNode::hold(const std::string& name) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = robots_.find(name);
+  if (it == robots_.end()) return;
+  auto& robot = it->second;
+  // 주문은 버린다 (배차가 다른 로봇에게 넘기거나, 다시 붙으면 이 로봇에게 다시 준다). 로봇은 받은 구간 목표를 계속한다 (ROS 2 와 같다) — 끝 정점까지 가거나 그 사이에 있다
+  robot.stopped = robot.path.empty();  // 가는 중인데 남은 정점이 없다 = 끊기기 바로 전에 멈추라고 했다
+  robot.lost = true, robot.path.clear(), robot.done = nullptr, robot.order.clear(), robot.goal.clear(), robot.handle.reset();
+  const auto vname = [this](int v) { return graph_.vertices()[static_cast<std::size_t>(v)].name; };
+  robot.waiting = robot.at < 0        ? std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_off_the_graph"))
+                  : robot.heading < 0 ? std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_its_vertex_stays")) + ": " + vname(robot.at)
+                                      : std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_its_lane_stays")) + ": " + vname(robot.at) + " → " + vname(robot.heading);
+}
+
+bool TrafficSchedulerNode::resume(const std::string& name) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = robots_.find(name);
+  if (it == robots_.end() || !it->second.lost) return false;
+  // 가던 차선이 있으면 걸음이 끝 정점을 다시 보낸다 (끊긴 동안 취소됐거나 결과를 못 받았다 — 이미 닿았으면 바로 성공)
+  if (it->second.stopped) it->second.heading = -1;
+  it->second.lost = false, it->second.retry_at = 0.0, it->second.waiting.clear();
+  return true;
+}
+
 std::set<std::string> TrafficSchedulerNode::mutexes_for(int vertex, int from) const {
   std::set<std::string> out;
   if (vertex >= 0 && !graph_.vertices()[static_cast<std::size_t>(vertex)].mutex.empty()) out.insert(graph_.vertices()[static_cast<std::size_t>(vertex)].mutex);
@@ -73,18 +103,23 @@ std::set<std::string> TrafficSchedulerNode::mutexes_for(int vertex, int from) co
   return out;
 }
 
-bool TrafficSchedulerNode::vertex_free(const std::string& name, int vertex) const {
+std::string TrafficSchedulerNode::vertex_user(const std::string& name, int vertex) const {
   for (const auto& [other, robot] : robots_) {
-    if (other != name && (robot.at == vertex || robot.heading == vertex)) return false;
+    if (other != name && (robot.at == vertex || robot.heading == vertex)) return other;
   }
-  return true;
+  return {};
 }
 
-bool TrafficSchedulerNode::mutex_free(const std::string& name, const std::string& mutex) const {
+std::string TrafficSchedulerNode::mutex_user(const std::string& name, const std::string& mutex) const {
   for (const auto& [other, robot] : robots_) {
-    if (other != name && robot.mutexes.count(mutex) != 0) return false;
+    if (other != name && robot.mutexes.count(mutex) != 0) return other;
   }
-  return true;
+  return {};
+}
+
+bool TrafficSchedulerNode::is_lost(const std::string& name) const {
+  const auto it = robots_.find(name);
+  return it != robots_.end() && it->second.lost;
 }
 
 bool TrafficSchedulerNode::send_segment(const std::string& name, Robot& robot, int next) {
@@ -112,6 +147,13 @@ void TrafficSchedulerNode::step() {
   std::unique_lock<std::mutex> lock(mutex_);
   const double t = wall_now();
   for (auto& [name, robot] : robots_) {
+    if (robot.lost) continue;  // 연결 끊김: 잡은 자리를 그대로 막아 둔다 (hold)
+    if (robot.heading >= 0 && !robot.handle) {  // 다시 붙은 로봇의 가던 차선: 끝 정점을 다시 보낸다
+      if (t >= robot.retry_at && !send_segment(name, robot, robot.heading)) {
+        robot.retry_at = t + 1.0, robot.waiting = srf_engine::i18n::english("multi-control-ws.traffic_scheduler.the_next_goal_was_not");
+      }
+      continue;
+    }
     if (robot.heading >= 0) {  // 가는 중: 결과를 본다
       const auto status = robot.handle ? robot.handle->status() : srf_engine::GoalStatus::Aborted;
       if (status == srf_engine::GoalStatus::Succeeded) {
@@ -132,17 +174,18 @@ void TrafficSchedulerNode::step() {
     }
     if (robot.path.empty() || t < robot.retry_at) continue;
     const int next = robot.path.front();
-    if (!vertex_free(name, next)) {
-      robot.waiting = std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.another_robot_is_on_the")) + ": " + graph_.vertices()[static_cast<std::size_t>(next)].name;
+    if (const auto other = vertex_user(name, next); !other.empty()) {
+      robot.waiting = std::string(is_lost(other) ? srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_is_on_the_vertex") : srf_engine::i18n::english("multi-control-ws.traffic_scheduler.another_robot_is_on_the")) + ": " +
+                      graph_.vertices()[static_cast<std::size_t>(next)].name + " (" + other + ")";
       continue;
     }
     const auto need = mutexes_for(next, robot.at);
-    std::string busy;
+    std::string busy, other;
     for (const auto& m : need) {
-      if (!mutex_free(name, m)) busy = m;
+      if (auto user = mutex_user(name, m); !user.empty()) busy = m, other = std::move(user);
     }
     if (!busy.empty()) {
-      robot.waiting = std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.another_robot_is_in_the")) + ": " + busy;
+      robot.waiting = std::string(is_lost(other) ? srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_is_in_the_shared") : srf_engine::i18n::english("multi-control-ws.traffic_scheduler.another_robot_is_in_the")) + ": " + busy + " (" + other + ")";
       continue;
     }
     robot.waiting.clear();
@@ -166,6 +209,25 @@ void TrafficSchedulerNode::loop() {
   }
 }
 
+std::string TrafficSchedulerNode::lost_block(const std::string& name, const std::string& goal) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = robots_.find(name);
+  const auto path = it == robots_.end() ? std::vector<int>{} : graph_.path(it->second.at, graph_.find(goal));
+  if (path.empty()) return std::string(srf_engine::i18n::english("multi-control-ws.fleet.there_is_no_way_to")) + ": " + goal;
+  const auto vname = [this](int v) { return graph_.vertices()[static_cast<std::size_t>(v)].name; };
+  for (std::size_t i = 1; i < path.size(); ++i) {
+    const auto need = mutexes_for(path[i], path[i - 1]);
+    for (const auto& [other, robot] : robots_) {
+      if (other == name || !robot.lost) continue;
+      if (robot.at == path[i] || robot.heading == path[i]) return std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_is_on_the_vertex")) + ": " + vname(path[i]) + " (" + other + ")";
+      for (const auto& m : need) {
+        if (robot.mutexes.count(m) != 0) return std::string(srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_is_in_the_shared")) + ": " + m + " (" + other + ")";
+      }
+    }
+  }
+  return {};
+}
+
 srf_engine::Json TrafficSchedulerNode::status() const {
   std::lock_guard<std::mutex> lock(mutex_);
   srf_engine::Json out = srf_engine::Json::object();
@@ -177,6 +239,7 @@ srf_engine::Json TrafficSchedulerNode::status() const {
     r["order"] = robot.order;
     r["goal"] = robot.goal;
     r["waiting"] = robot.waiting;
+    r["lost"] = robot.lost;
     srf_engine::Json path = srf_engine::Json::array();
     for (const int v : robot.path) path.push(vname(v));
     r["path"] = std::move(path);

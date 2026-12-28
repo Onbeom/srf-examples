@@ -74,6 +74,14 @@ class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
       out["error"] = why;
       return out;
     });
+    host.rpc().add("fleet/clear", [d, missing](const srf_engine::Json& p, const srf_viz::web::WebRpc::Notify&) {  // 치움: 끊긴 로봇의 자리를 푼다
+      if (!d) return missing();
+      const std::string why = d->clear_lost(p["robot"].as_string());
+      srf_engine::Json out = srf_engine::Json::object();
+      out["ok"] = why.empty();
+      out["error"] = why;
+      return out;
+    });
     host.rpc().add("fleet/stop", [d, missing](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
       if (!d) return missing();
       d->stop();

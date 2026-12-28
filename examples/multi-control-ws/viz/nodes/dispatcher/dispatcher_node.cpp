@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
+#include <set>
 #include <sstream>
 #include <vector>
 
@@ -21,6 +23,9 @@
 namespace multi_control {
 
 namespace {
+// 교통 관제가 모는 중이다: 정점 사이에 있거나 남은 경로가 있다 (교통 관제 status 의 한 로봇)
+bool moving(const srf_engine::Json& traffic) { return !traffic["heading"].as_string().empty() || !traffic["path"].as_array().empty(); }
+
 std::vector<std::uint8_t> read_file(const std::string& path) {
   std::ifstream file(path, std::ios::binary);
   if (!file) throw std::runtime_error(std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.cannot_read")) + ": " + path);
@@ -112,6 +117,7 @@ std::string DispatcherNode::run(const std::string& policy, double handoff) {
   std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", std::localtime(&t));
   r.folder = artifacts_ + "/runs/" + std::string(stamp) + "_" + policy;
   run_ = std::move(r);
+  parking_.clear();
   std::puts(srf_engine::i18n::text("multi-control-ws.dispatcher.dispatcher_mission_started_handover_s", policy.c_str(), handoff, mission_.reassign_order.c_str(), run_->plan.owner.c_str()).c_str());
   return {};
 }
@@ -138,9 +144,28 @@ std::string DispatcherNode::go_home() {
 void DispatcherNode::stop() {
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (run_ && !run_->finished) run_->finished = true;
+    if (run_) run_->finished = run_->stopped = true;
+    parking_.clear();  // 사람이 멈췄다: 돌려보내지도 않는다
   }
   traffic_.cancel_all();
+}
+
+std::string DispatcherNode::clear_lost(const std::string& name) {
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = robots_.find(name);
+    if (it == robots_.end()) return std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.not_an_app_of_the_mission")) + ": " + name;
+    auto& robot = it->second;
+    if (!robot.lost) return std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.the_app_is_connected")) + ": " + name;
+    if (robot.cleared) return std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.already_taken_away")) + ": " + name;
+    // 다시 붙으면 새로 켜진 것처럼 (같은 App 이어도 지도 · 출발점부터 — 사람이 옮겼으니 끊긴 자리가 아니다)
+    robot.cleared = true, robot.app = 0, robot.next_try = 0.0;
+    robot.detail = std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.taken_away_when_it_connects")) + ": " + robot.spec.home;
+    parking_.erase(name);
+  }
+  traffic_.remove(name);  // 막아 둔 정점 · 차선 · 공용 구간을 놓는다 — 다음 걸음에 넘기기가 이 로봇 주문을 다른 로봇에게 준다
+  std::printf("[dispatcher] %s was taken away, its place is free\n", name.c_str());
+  return {};
 }
 
 void DispatcherNode::reset_robot(const std::string& name) {
@@ -148,13 +173,15 @@ void DispatcherNode::reset_robot(const std::string& name) {
   if (auto it = robots_.find(name); it != robots_.end()) it->second.state = "waiting", it->second.next_try = 0.0;
 }
 
-void DispatcherNode::setup(Robot& robot) {
+void DispatcherNode::setup(const Robot& robot, std::uint64_t app) {
   const std::string name = robot.spec.name;
   const std::string folder = artifacts_ + "/maps/" + mission_.map;
   const auto& graph = traffic_.graph();
   const int home = graph.find(robot.spec.home);
   if (home < 0) throw std::runtime_error(std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.the_graph_has_no_such")) + ": " + robot.spec.home);
-  const auto to = srf_engine::net::app_named(name);  // 아래 서비스는 이 로봇의 map_catalog 에게만
+  // 아래 서비스는 이 로봇의 map_catalog 에게만 — 이름이 아니라 App id 로: 같은 이름의 옛 App (꺼지는 중) 이 함께 붙어 있으면
+  //   이름으로 부른 지도가 그 App 으로 가고, 새 App 은 지도 없이 SLAM 으로 남았다
+  const auto to = srf_engine::net::app_id(app);
   const auto put = [&](const std::string& file, std::vector<std::uint8_t> data) {
     const auto reply = context().services().call<srf_map::PutMapFileRequest, srf_map::PutMapFileResponse>("map_catalog/put_map_file", {mission_.map, file, std::move(data)}, to);
     if (!reply.result) throw std::runtime_error(std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_did_not_take")) + ": " + file + " (" + reply.message + ")");
@@ -170,15 +197,109 @@ void DispatcherNode::setup(Robot& robot) {
 
 std::vector<fleet::Job> DispatcherNode::due_jobs_locked() {
   std::vector<fleet::Job> due;
-  if (run_ && run_->halts != traffic_.halts()) run_->finished = true;
+  if (run_ && run_->halts != traffic_.halts()) run_->finished = run_->stopped = true, parking_.clear();
   if (!run_ || run_->finished) return due;
   const double t = now_mission() - run_->start;
   for (const auto& job : run_->plan.jobs) {
-    if (run_->sent.count(job.order) != 0 || t + 1e-9 < job.release) continue;
+    if (run_->sent.count(job.order) != 0 || run_->pending.count(job.order) != 0 || t + 1e-9 < job.release) continue;
     run_->sent[job.order] = t;  // 보낸 것으로 적어 둔다 (못 넘기면 지운다)
     due.push_back(job);
   }
   return due;
+}
+
+bool DispatcherNode::has_order_locked(const std::string& name) const {
+  if (!run_ || run_->finished) return false;
+  for (const auto& job : run_->plan.jobs) {
+    if (job.robot == name && run_->arrived.count(job.order) == 0 && run_->pending.count(job.order) == 0) return true;
+  }
+  return false;
+}
+
+void DispatcherNode::orphan_locked(const std::string& name) {
+  if (!run_ || run_->finished) return;
+  parking_.erase(name);
+  for (const auto& job : run_->plan.jobs) {
+    if (job.robot != name || run_->arrived.count(job.order) != 0 || run_->pending.count(job.order) != 0) continue;
+    run_->sent.erase(job.order);  // 받을 로봇이 정해지면 다시 보낸다 (교통 관제 hold 가 이 로봇의 경로 · 도착 콜백을 버렸다)
+    run_->pending[job.order].clear();
+    std::printf("[dispatcher] %s disconnected, looking for another app for %s (to %s)\n", name.c_str(), job.order.c_str(), job.goal.c_str());
+  }
+}
+
+void DispatcherNode::hand_over_locked() {
+  if (!run_ || run_->finished || run_->pending.empty()) return;
+  const auto traffic = traffic_.status();
+  const auto& graph = traffic_.graph();
+  const double t = now_mission() - run_->start;
+  for (auto& job : run_->plan.jobs) {
+    const auto it = run_->pending.find(job.order);
+    if (it == run_->pending.end()) continue;
+    if (run_->arrived.count(job.order) != 0) {  // 끊기기 바로 전에 닿았다
+      run_->pending.erase(it);
+      continue;
+    }
+    // 받을 로봇: 붙어 있고 준비됐고, 정점에 서 있고 (가는 중 · 그래프 밖이 아니다), 맡은 주문이 없다. 그중 목적지까지 그래프 거리가 가장 짧은 것
+    //   shortcut: 서 있는 로봇만 본다 — 가는 중인 로봇이 끝낸 뒤 받는 편이 더 빠를 때도 기다리지 않고 서 있는 로봇에게 준다 (끝나는 시각 예측은 안 한다)
+    std::string best, blocked, busy;
+    double best_distance = std::numeric_limits<double>::infinity();
+    for (const auto& [name, robot] : robots_) {
+      if (robot.lost || robot.state != "ready") continue;
+      const std::string at = traffic[name]["at"].as_string();
+      if (at.empty() || moving(traffic[name]) || has_order_locked(name)) {
+        busy = name;
+        continue;
+      }
+      if (const auto why = traffic_.lost_block(name, job.goal); !why.empty()) {
+        blocked = why;
+        continue;
+      }
+      const double distance = graph.distance(graph.find(at), graph.find(job.goal));
+      if (distance < best_distance) best = name, best_distance = distance;
+    }
+    if (best.empty()) {
+      it->second = !blocked.empty() ? blocked
+                   : !busy.empty()  ? srf_engine::i18n::english("multi-control-ws.dispatcher.every_other_app_has_an")
+                                    : srf_engine::i18n::english("multi-control-ws.dispatcher.no_robot_is_ready");
+      continue;
+    }
+    const std::string from = job.robot;
+    job.robot = best;
+    run_->pending.erase(it);
+    parking_.erase(best);
+    if (best == from) {
+      std::printf("[dispatcher] +%.1f s %s: %s is back and goes on\n", t, job.order.c_str(), best.c_str());
+    } else {
+      run_->handed[job.order] = {from, best, t};
+      if (const auto f = robots_.find(from); f != robots_.end() && !f->second.lost) parking_.insert(from);  // 새 App 으로 다시 켜진 로봇 (지도부터): 서면 출발점으로
+      std::printf("[dispatcher] +%.1f s %s (to %s): handed over from %s to %s (%.2f m)\n", t, job.order.c_str(), job.goal.c_str(), from.c_str(), best.c_str(), best_distance);
+    }
+  }
+}
+
+std::vector<std::pair<std::string, std::string>> DispatcherNode::parking_locked() {
+  std::vector<std::pair<std::string, std::string>> out;
+  if (parking_.empty()) return out;
+  const auto traffic = traffic_.status();
+  for (auto it = parking_.begin(); it != parking_.end();) {
+    const auto& robot = robots_.at(*it);
+    const std::string at = traffic[*it]["at"].as_string();
+    if (has_order_locked(*it)) {  // 다시 주문을 받았다
+      it = parking_.erase(it);
+      continue;
+    }
+    if (robot.lost || robot.state != "ready" || at.empty() || moving(traffic[*it])) {  // 끊김 · 그래프 밖 · 가는 중 (끊긴 차선 끝으로): 서면 다시 본다
+      ++it;  // (가는 중이면 at 은 떠난 정점이다 — 출발점을 떠나는 중인데 "이미 출발점" 으로 보지 않게 먼저 거른다)
+      continue;
+    }
+    if (at == robot.spec.home) {  // 이미 출발점에 섰다
+      it = parking_.erase(it);
+      continue;
+    }
+    out.emplace_back(*it, robot.spec.home);
+    it = parking_.erase(it);
+  }
+  return out;
 }
 
 void DispatcherNode::release(const fleet::Job& job) {  // 잠금 밖: 교통 관제가 도착 콜백을 바로 부를 수 있다
@@ -187,6 +308,7 @@ void DispatcherNode::release(const fleet::Job& job) {  // 잠금 밖: 교통 관
     std::lock_guard<std::mutex> lock(mutex_);
     if (!run_ || run_->arrived.count(order) != 0) return;
     run_->arrived[order] = now_mission() - run_->start;
+    run_->pending.erase(order);  // 끊기기 바로 전에 닿았다 (넘기지 않는다)
     std::puts(srf_engine::i18n::text("multi-control-ws.dispatcher.dispatcher_arrived_s", order.c_str(), run_->arrived[order]).c_str());
     if (run_->arrived.size() == run_->plan.jobs.size()) finish_run_locked();
   });
@@ -210,6 +332,13 @@ void DispatcherNode::finish_run_locked() {
   for (const auto& [order, at] : run_->arrived) arrived[order] = at;
   result["sent"] = std::move(sent);
   result["arrived"] = std::move(arrived);
+  srf_engine::Json handed = srf_engine::Json::object();
+  for (const auto& [order, h] : run_->handed) {
+    srf_engine::Json row = srf_engine::Json::object();
+    row["from"] = h.from, row["to"] = h.to, row["at"] = h.at;
+    handed[order] = std::move(row);
+  }
+  result["handed"] = std::move(handed);
   result["last"] = last;
   result["spread"] = last - first;
   try {
@@ -223,29 +352,72 @@ void DispatcherNode::finish_run_locked() {
 
 void DispatcherNode::loop() {
   while (!stop_) {
-    std::vector<std::string> connected;
+    std::map<std::string, std::uint64_t> connected;  // 이름 → App id
+    std::set<std::uint64_t> alive;
     if (const auto* network = context().peer_network()) {
-      for (const auto& peer : network->peers()) connected.push_back(peer.name);
+      for (const auto& peer : network->peers()) connected[peer.name] = peer.id, alive.insert(peer.id);
     }
-    std::vector<std::string> todo, gone;
+    std::vector<std::string> gone, back;
+    std::vector<std::pair<std::string, std::string>> park;
+    std::vector<std::pair<std::string, std::uint64_t>> todo;
     std::vector<fleet::Job> due;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       const double t = now_wall();
       for (auto& [name, robot] : robots_) {
-        const bool here = std::find(connected.begin(), connected.end(), name) != connected.end();
-        if (!here) {
-          if (robot.state != "waiting") robot.state = "waiting", robot.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_disconnected"), gone.push_back(name);
+        const auto here = connected.find(name);
+        const bool same = alive.count(robot.app) != 0;  // 지도를 넣은 그 App 이 붙어 있다
+        if (here == connected.end() || (robot.state == "ready" && !same)) {  // 같은 이름의 다른 App 만 있다 (다시 켜졌다) = 그 App 은 끊겼다
+          if (robot.state != "waiting") robot.state = "waiting", robot.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_disconnected"), robot.lost = true, gone.push_back(name);
           continue;
         }
-        if ((robot.state == "waiting" || robot.state == "error") && t >= robot.next_try) robot.state = "map", todo.push_back(name);
+        if (robot.lost && same) {  // 같은 App: 연결만 끊겼다 — 지도를 다시 넣지 않는다 (넣으면 위치가 출발점으로 튄다)
+          robot.lost = false, robot.cleared = false, robot.state = "ready", robot.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.connected_again_it_goes_on"), back.push_back(name);
+          continue;
+        }
+        robot.lost = false, robot.cleared = false;
+        if ((robot.state == "waiting" || robot.state == "error") && t >= robot.next_try) robot.state = "map", todo.emplace_back(name, same ? robot.app : here->second);
       }
-      due = due_jobs_locked();
-      if (!gone.empty() && run_ && !run_->finished) run_->finished = true;  // 미션 중에 로봇이 빠지면 멈춘다
+      for (const auto& name : gone) orphan_locked(name);  // 미션은 멈추지 않는다: 닿지 않은 주문을 넘길 주문으로
     }
-    for (const auto& name : gone) traffic_.remove(name);
+    for (const auto& name : gone) traffic_.hold(name);  // 멈춰 선 자리를 다른 로봇이 피하게 (예약을 그대로 둔다)
+    std::vector<std::string> resumed;
+    for (const auto& name : back) {
+      if (traffic_.resume(name)) {
+        resumed.push_back(name);
+        continue;
+      }
+      std::lock_guard<std::mutex> lock(mutex_);  // 막아 둔 자리가 없다 (정점에 선 적이 없다): 처음처럼 지도부터
+      robots_[name].state = "waiting", robots_[name].next_try = 0.0;
+    }
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      for (const auto& name : resumed) {
+        if (!run_ || run_->stopped) break;
+        // 아직 못 넘긴 자기 주문은 바로 돌려준다: 끊긴 차선 끝으로 가는 동안은 "서 있는 로봇" 이 아니라 hand_over 가 다른 로봇에게 주고,
+        //   그러면 이 로봇이 주문 없이 순환로에 남아 그 로봇의 길을 막는다 (보내기는 차선 끝에 선 뒤 due_jobs 가 다시 해 본다)
+        for (const auto& job : run_->plan.jobs) {
+          if (job.robot == name && run_->pending.erase(job.order) != 0) std::printf("[dispatcher] %s: %s is back and goes on\n", job.order.c_str(), name.c_str());
+        }
+        bool gave = false;  // 주문을 넘긴 로봇: 끊긴 차선 끝에 서면 출발점으로
+        for (const auto& [order, h] : run_->handed) gave = gave || h.from == name;
+        if (gave && !has_order_locked(name)) parking_.insert(name);
+      }
+      hand_over_locked();  // hold 뒤에 — 막힌 길 검사가 방금 끊긴 로봇을 본다
+      due = due_jobs_locked();
+      park = parking_locked();
+    }
     for (const auto& job : due) release(job);
-    for (const auto& name : todo) {  // 지도 배포 · 불러오기 (잠금 밖 — 서비스 호출이 몇 초 걸린다)
+    for (const auto& [name, home] : park) {
+      if (traffic_.assign(name, home, "home:" + name, nullptr)) {
+        std::printf("[dispatcher] %s: its order was handed over, back to its start %s\n", name.c_str(), home.c_str());
+      } else {
+        std::lock_guard<std::mutex> lock(mutex_);
+        parking_.insert(name);  // 다음 걸음에 다시
+      }
+    }
+    for (const auto& [name, app] : todo) {  // 지도 배포 · 불러오기 (잠금 밖 — 서비스 호출이 몇 초 걸린다)
+      traffic_.remove(name);  // 새 App (다시 켜졌다): 막아 둔 자리를 놓고 출발점부터 (로봇이 출발점에 없으면 위치가 틀린다 — 사람이 옮긴다)
       Robot copy;
       {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -253,7 +425,7 @@ void DispatcherNode::loop() {
       }
       std::string error;
       try {
-        setup(copy);
+        setup(copy, app);
       } catch (const std::exception& e) {
         error = e.what();
       }
@@ -261,6 +433,7 @@ void DispatcherNode::loop() {
       std::lock_guard<std::mutex> lock(mutex_);
       auto& robot = robots_[name];
       robot.state = error.empty() ? "ready" : "error";
+      if (error.empty()) robot.app = app;
       robot.detail = error.empty() ? std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.shared_map_and_start")) + ": " + mission_.map + " · " + copy.spec.home : error;
       robot.next_try = now_wall() + 5.0;
       std::printf("[dispatcher] %s: %s\n", name.c_str(), robot.detail.c_str());
@@ -278,6 +451,8 @@ srf_engine::Json DispatcherNode::status() const {
     const auto& robot = robots_.at(spec.name);
     srf_engine::Json r = srf_engine::Json::object();
     r["key"] = spec.key, r["name"] = spec.name, r["home"] = spec.home, r["state"] = robot.state, r["detail"] = robot.detail;
+    r["lost"] = robot.lost;
+    r["cleared"] = robot.cleared;
     r["traffic"] = traffic[spec.name];
     robots.push(std::move(r));
   }
@@ -293,6 +468,15 @@ srf_engine::Json DispatcherNode::status() const {
     for (const auto& [order, at] : run_->arrived) arrived[order] = at;
     run["sent"] = std::move(sent);
     run["arrived"] = std::move(arrived);
+    srf_engine::Json pending = srf_engine::Json::object(), handed = srf_engine::Json::object();
+    for (const auto& [order, why] : run_->pending) pending[order] = why;
+    for (const auto& [order, h] : run_->handed) {
+      srf_engine::Json row = srf_engine::Json::object();
+      row["from"] = h.from, row["to"] = h.to, row["at"] = h.at;
+      handed[order] = std::move(row);
+    }
+    run["pending"] = std::move(pending);
+    run["handed"] = std::move(handed);
     run["folder"] = run_->folder;
     out["run"] = std::move(run);
   }

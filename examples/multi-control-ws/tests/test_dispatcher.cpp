@@ -1,6 +1,7 @@
-// 배차 · 교통 관제: 로봇의 E-STOP 이 미션을 끝낸다. 풀어도 저절로 다시 가지 않는다
+// 배차 · 교통 관제: 로봇의 E-STOP 이 미션을 끝낸다. 풀어도 저절로 다시 가지 않는다. 끊긴 로봇의 주문은 다른 로봇이 한다
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -99,4 +100,58 @@ SRF_TEST(e_stop_of_one_robot_ends_the_mission_and_the_reset_starts_nothing) {
   before = pak.goals;
   std::this_thread::sleep_for(3s);
   CHECK_EQ(before, pak.goals.load());
+}
+
+SRF_TEST(a_robot_told_to_stop_while_disconnected_does_not_go_on_when_it_is_back) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  Robot pak("pak", 9674);
+  auto center = options("viz", 9675);
+  center.network.add_server("127.0.0.1", 9674);
+  srf_engine::Context viz(center);
+  const std::string fleet_folder = std::string(MULTI_CONTROL_VIZ_ARTIFACTS) + "/fleet/";
+  const auto mission = fleet::Mission::load(fleet_folder + "mission.json");
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(fleet_folder + mission.graph));
+  traffic.place("pak", mission.robots[0].home);
+  CHECK(traffic.assign("pak", mission.robots[0].goal, "order", nullptr));
+  CHECK(wait_for([&] { return pak.goals > 0; }));
+
+  const auto cut = [&] {  // 끊긴 동안 하던 주행이 끝났다
+    traffic.hold("pak");
+    pak.on = true;
+    std::this_thread::sleep_for(300ms);
+    pak.on = false;
+  };
+  cut();
+  int before = pak.goals;
+  CHECK(traffic.resume("pak"));
+  CHECK(wait_for([&] { return pak.goals > before; }));  // 연결만 끊겼다 다시 붙었다: 가던 차선의 끝까지 간다
+
+  cut();
+  before = pak.goals;
+  traffic.halt();  // 끊긴 동안 다른 로봇의 E-STOP
+  std::this_thread::sleep_for(500ms);
+  CHECK(traffic.resume("pak"));
+  std::this_thread::sleep_for(2s);
+  CHECK_EQ(before, pak.goals.load());
+}
+
+SRF_TEST(the_order_of_a_disconnected_robot_goes_to_another_robot) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  Robot pak("pak", 9676);
+  auto pa23 = std::make_unique<Robot>("pa23", 9677);
+  auto center = options("viz", 9678);
+  for (const int port : {9676, 9677}) center.network.add_server("127.0.0.1", static_cast<std::uint16_t>(port));
+  srf_engine::Context viz(center);
+  const std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS;
+  auto mission = fleet::Mission::load(artifacts + "/fleet/mission.json");
+  for (auto& robot : mission.robots) robot.backlog = 0.0;
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(artifacts + "/fleet/" + mission.graph));
+  DispatcherNode dispatcher(viz, traffic, mission, artifacts);
+  CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 2 && dispatcher.run("keep", 0.0).empty(); }));
+  CHECK(wait_for([&] { return pa23->goals > 0; }));
+  pak.arrives = true;
+  pa23.reset();
+  CHECK(wait_for([&] { return traffic.status()["pa23"]["lost"].as_bool(); }));  // 자리는 막아 둔다
+  CHECK(dispatcher.clear_lost("pa23").empty());  // 사람이 치웠다
+  CHECK(wait_for([&] { return dispatcher.status()["run"]["finished"].as_bool(); }));  // pak 이 두 주문을 다 했다
 }
