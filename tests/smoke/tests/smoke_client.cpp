@@ -9,6 +9,7 @@
 //   smoke_client silence             cmd_vel 을 보내던 다른 프로세스가 0 을 안 보내고 말이 없어진다
 //   smoke_client arm_stop            MoveIt 이 팔을 움직이는 도중에 arm/stop 만 부른다
 //   smoke_client arm_e_stop          같은 때에 E-STOP: 서고, 풀어도 저절로 안 움직이고, 새 goal 은 간다
+//   smoke_client held --topic T --how HOW   명령을 이어서 내는 도중에 E-STOP 을 누르고 푼다. 내는 동안 저절로 움직이지 않고, 그만두면 풀린다 (HOW 는 held 위)
 //   --server HOST:PORT 로 붙거나, --listen PORT 로 로봇이 붙어 오기를 기다린다 (viz 서버 자리).  --seconds N: 기다리는 끝
 #include <signal.h>
 #ifdef __linux__
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <any>
+#include <atomic>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -353,6 +355,81 @@ int arm_stop(Client& client, bool e_stop) {
   return std::printf("%s %s\n", what.c_str(), text), 0;
 }
 
+// 명령을 이어서 내는 화면 (슬라이더 · 조이스틱 · topic pub) 이 움직이던 도중에 E-STOP. 3 초 뒤 풀고, 풀린 뒤 5 초 동안 움직이나
+//   ramp: 끝점까지 8 초에 걸쳐 0.05 초마다 조금씩 (Qt 의 슬라이더), 풀린 뒤에도 그대로 이어서   once: 누르자 그만 낸다   hold: 같은 것을 20 Hz 로 내내   slide: 조금씩 바뀌는 것을 20 Hz 로 내내   slow: 조금씩 바뀌는 것을 1 Hz 로 내내   nudge: hold 로 내다가 풀린 1 초 뒤 조금 바꾼다
+int held(Client& client, const std::string& topic, const std::string& how) {
+  const bool wheels = topic.find("cmd_vel") != std::string::npos;
+  const std::string what = topic + " " + how;
+  if (!wheels) {  // 수납 자세에서 joint1 을 돌리면 제 몸에 걸려 서고, 그것이 멈춤으로 보인다
+    srf_manipulation::MoveGroupGoal goal;
+    srf_manipulation::MoveGroupResult done;
+    goal.preset = "cruise";
+    if (const auto error = act<srf_manipulation::MoveGroupGoal, srf_manipulation::MoveGroupFeedback>(client.context(), srf_manipulation::MOVE_ACTION, goal, done); !error.empty()) return fail(what + ": 주행 자세로 못 갔다: " + error);
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+  }
+  std::optional<Client::Joints> begin;
+  if (!until([&] { return (begin = client.joints()) && client.odom(); })) return fail(what + ": joint_states · odom 이 안 온다");
+  const double way = begin->at[0] > 0.0 ? -0.8 : 0.8;
+  std::atomic<bool> stop{false}, nudged{false};
+  std::thread sender([&] {
+    for (int i = 0; !stop; ++i) {
+      const double part = how == "ramp" ? std::min(1.0, 0.05 * i / 8.0) : 1.0;
+      const double wave = how == "slide" || how == "slow" ? (i % 2 == 0 ? 0.02 : -0.02) : nudged ? 0.02 : 0.0;
+      if (wheels) {
+        msgs::Twist twist;
+        twist.angular.z = how == "ramp" ? 0.3 + 0.3 * part : 0.6 + wave;
+        client.publish(topic, twist, QOS_CMD_VEL);
+      } else {
+        msgs::JointState command;
+        command.name = {"joint1", "joint2", "joint3", "joint4"};
+        command.position = {begin->at[0] + way * part + wave, begin->at[1], begin->at[2], begin->at[3]};
+        client.publish(topic, command, QOS_COMMAND);
+      }
+      for (int k = 0; k < (how == "slow" ? 20 : 1) && !stop; ++k) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  });
+  const auto end = [&] {
+    stop = true;
+    if (sender.joinable()) sender.join();
+  };
+  struct Guard {
+    std::function<void()> run;
+    ~Guard() { run(); }
+  } guard{end};
+  const auto turned = [&] {
+    const auto joints = client.joints();
+    return joints ? std::abs(joints->at[0] - begin->at[0]) : 0.0;
+  };
+  const auto began = Clock::now();
+  while (wheels ? !client.odom() || client.odom()->angular < 0.2 : turned() < 0.1) {
+    if (Clock::now() - began > std::chrono::seconds(10)) return fail(what + ": 보내도 안 움직인다");
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  const double at_press = turned();
+  if (!client.call_service<msgs::TriggerRequest, msgs::TriggerResponse>("hardware/e_stop_trigger", {}).success) return fail(what + ": E-STOP 이 안 걸린다");
+  if (how == "once") end();
+  std::this_thread::sleep_for(std::chrono::seconds(3));
+  const double before = turned();
+  const std::string refused = client.reset_e_stop();
+  const auto reset = Clock::now();
+  double after = 0.0, speed = 0.0, when = -1.0;
+  for (double t = 0.0; t < 5.0; std::this_thread::sleep_for(std::chrono::milliseconds(10))) {
+    t = std::chrono::duration<double>(Clock::now() - reset).count();
+    if (t > 1.0 && how == "nudge") nudged = true;
+    after = std::max(after, std::abs(turned() - before));
+    if (const auto odom = client.odom()) speed = std::max(speed, odom->angular);
+    if (when < 0.0 && (wheels ? speed > 0.05 : after > 0.02)) when = t;
+  }
+  end();
+  const std::string answer = refused.empty() ? "풀림" : "거절: " + refused;
+  const std::string still = refused.empty() ? "" : client.reset_e_stop();  // 그만 냈으니 곧 풀려야 한다
+  if (!still.empty()) return fail(what + ": 그만 냈는데 안 풀린다: " + still);
+  std::printf("%-26s %-6s 누를 때 %.2f rad, 걸린 동안 %.3f rad, %s, 그 뒤 5 초 %s %.3f%s\n", topic.c_str(), how.c_str(), at_press, std::abs(before - at_press), answer.c_str(), wheels ? "rad/s" : "rad", wheels ? speed : after,
+              when < 0.0 ? "" : (" 다시 움직임 (" + std::to_string(when).substr(0, 4) + " 초)").c_str());
+  std::this_thread::sleep_for(std::chrono::milliseconds(1200));  // 다음 것이 새 명령이 되게
+  return when < 0.0 ? 0 : 1;
+}
+
 int plan(Client& client) {
   srf_manipulation::MoveGroupGoal goal;
   goal.target_pose.header.frame_id = "base_link";
@@ -399,12 +476,12 @@ int moved(Client& client, double distance) {
 
 int main(int argc, char** argv) try {
   const Args args(argc, argv);
-  const std::string robot = args.get("--server", std::string()), topic = args.get("--topic", std::string()), map_name = args.get("--name", std::string("smoke"));
+  const std::string robot = args.get("--server", std::string()), topic = args.get("--topic", std::string()), map_name = args.get("--name", std::string("smoke")), how = args.get("--how", std::string("hold"));
   const int listen = args.get("--listen", 0);
   const double x = args.get("--x", 0.0), y = args.get("--y", 0.0), distance = args.get("--distance", 0.5), seconds = args.get("--seconds", 60.0);
   const auto work = args.positional();
   if (work.size() != 1 || robot.empty() == (listen == 0) || !args.unknown().empty())
-    return std::fprintf(stderr, "usage: smoke_client drive|plan|save|moved|cancel|e_stop|silence|arm_stop|arm_e_stop --server HOST:PORT|--listen PORT [--seconds N] (맨 위 주석)\n"), 2;
+    return std::fprintf(stderr, "usage: smoke_client drive|plan|save|moved|cancel|e_stop|silence|arm_stop|arm_e_stop|held --server HOST:PORT|--listen PORT [--seconds N] (맨 위 주석)\n"), 2;
   deadline = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
   const bool pushes = work[0] == "silence";
   if (pushes && robot.empty()) return std::fprintf(stderr, "silence 는 --server 로만\n"), 2;
@@ -422,7 +499,7 @@ int main(int argc, char** argv) try {
   Client* client = nullptr;
   App app([&](Context& context) {
     std::vector<std::unique_ptr<Node>> nodes;
-    auto node = std::make_unique<Client>(context, topic);
+    auto node = std::make_unique<Client>(context, work[0] == "moved" ? topic : std::string());
     client = node.get();
     nodes.push_back(std::move(node));
     return nodes;
@@ -437,6 +514,7 @@ int main(int argc, char** argv) try {
     return code;
   }
   if (work[0] == "arm_stop" || work[0] == "arm_e_stop") return arm_stop(*client, work[0] == "arm_e_stop");
+  if (work[0] == "held" && !topic.empty()) return held(*client, topic, how);
   if (work[0] == "plan") return plan(*client);
   if (work[0] == "save") return save(*client, map_name);
   if (work[0] == "moved" && !topic.empty()) return moved(*client, distance);

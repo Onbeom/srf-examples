@@ -82,15 +82,16 @@ finish() {  # [또 받아 주는 끝값]: 일이 끝난 뒤에도 살아 있고,
 ask() { alive; timeout -k 5 200 "$client" "$@" 2>> "$dir/client.log" || { alive; return 1; }; }
 
 # 멈춤: 하나가 안 서도 나머지를 다 잰다
-stops() {  # 포트 일…: cancel 은 "cancel X Y"
+stops() {  # 포트 일…: cancel 은 "cancel X Y", held 는 "held 토픽 꼴"
   local at="$1" bad=0 one
   shift
   for one in "$@"; do
     # shellcheck disable=SC2086
     set -- $one
-    ask "$1" --server "127.0.0.1:$at" ${2:+--x "$2" --y "$3"} --seconds 60 || bad=1
+    case "$1" in held) set -- "$1" --topic "$2" --how "$3" ;; *) set -- "$1" ${2:+--x "$2" --y "$3"} ;; esac
+    ask "$@" --server "127.0.0.1:$at" --seconds 60 || bad=1
   done
-  ! grep -aho -m 1 '팔 충돌로 멈춤.*' "$dir/app.log" || { echo "그래서 arm/stop 이 세운 것인지 모른다"; bad=1; }
+  ! grep -aho -m 1 'the arm would collide.*' "$dir/app.log" || { echo "그래서 arm/stop 이 세운 것인지 모른다"; bad=1; }
   [ "$bad" = 0 ]
 }
 
@@ -156,7 +157,8 @@ run_rl_recycling-stop() {  # 미션 없이 앱만: YOLO · GPU 를 안 쓴다
   cp -r "$root/tests/rl_recycling/artifacts/rl_recycling" "$dir/artifacts/"
   start app "$port" env -C "$dir" RL_RECYCLING_SLAM_SENSORS=lidar RL_RECYCLING_ARTIFACTS_DIR="$dir/artifacts" RL_RECYCLING_CONFIG_DIR="$dir/artifacts/rl_recycling/configs" "$build/tests/rl_recycling/rl_recycling" --port "$port" --items 0 --obstacles 0 --artifacts "$dir/artifacts"
   wait_log app 'localized=yes' 60
-  stops "$port" "cancel 1.35 0.55" "e_stop 1.35 0.55" silence arm_stop arm_e_stop || bad=1
+  stops "$port" "cancel 1.35 0.55" "e_stop 1.35 0.55" silence arm_stop arm_e_stop \
+    "held cmd_vel_teleop slow" "held arm_joint_command slow" "held arm_joint_command nudge" "held arm_servo/joint_target nudge" || bad=1  # 고치기 전에 풀자 저절로 움직이던 넷
   finish
   [ "$bad" = 0 ]
 }
