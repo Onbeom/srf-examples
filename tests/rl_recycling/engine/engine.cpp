@@ -22,6 +22,7 @@
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_point_cloud_reconstruction/nodes/esdf_node.hpp"
+#include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_point_cloud_reconstruction/nodes/point_cloud_reconstruction_node.hpp"
 #include "srf_nav/nodes/collision_monitor_node.hpp"
 #include "srf_localization/nodes/ekf_node.hpp"
@@ -365,6 +366,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
             {"restore", options_.slam ? std::string("off") : options_.map_restore},
             {"startup_map", options_.startup_map},
             {"default_map", options_.default_map}});
+    map_merge_ = std::make_unique<srf_cartographer::MapMergeNode>(context_, "map_merge", std::map<std::string, srf_engine::ParamValue>{{"maps_directory", options_.maps_dir}});  // 저장된 지도 여럿 → 새 지도, 부를 때만 돈다
   }
 
   if (options_.enable_nav2) {

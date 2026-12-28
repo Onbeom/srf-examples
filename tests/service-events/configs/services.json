@@ -31,6 +31,11 @@
    "this->name() + \"/load_state\"": "a file path"
   }
  },
+ "libs/srf-cartographer/src/nodes/map_merge_node.cpp": {
+  "shown": {
+   "action this->name()": "names of maps, and where each was placed"
+  }
+ },
  "libs/srf-control/src/nodes/controller_manager_node.cpp": {
   "shown": {
    "this->name() + \"/list_controllers\"": "names and states of controllers",

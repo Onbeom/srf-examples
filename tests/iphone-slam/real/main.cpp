@@ -16,6 +16,7 @@
 #include "iphone_srf/nodes/rgbd/rgbd_node.hpp"
 #include "iphone_srf/nodes/sensor_stream/sensor_stream_node.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
+#include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/math.hpp"
@@ -104,6 +105,7 @@ int main(int argc, char** argv) {
       Params catalog = parameters("map_catalog");
       catalog["maps_directory"] = maps;
       add(std::make_unique<srf_map::MapCatalogNode>(context, "map_catalog", std::move(catalog)));
+      add(std::make_unique<srf_cartographer::MapMergeNode>(context, "map_merge", Params{{"maps_directory", maps}}));
       add(std::make_unique<iphone_srf::SensorStreamNode>(context, "sensor_stream", parameters("sensor_stream")));
       return nodes;
     }, options);

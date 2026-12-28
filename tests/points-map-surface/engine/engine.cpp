@@ -13,6 +13,7 @@
 #include "realsense_srf/nodes/realsense_node.hpp"
 #include "realsense_srf/realsense_camera.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
+#include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
@@ -154,6 +155,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, l
   add(std::make_unique<srf_map::MapCatalogNode>(
       context, "map_catalog",
       Params{{"maps_directory", o.maps_directory}, {"map_server", std::string("map_server")}, {"map_saver", std::string("map_saver")}, {"list_period", 1.0}}));
+  add(std::make_unique<srf_cartographer::MapMergeNode>(context, "map_merge", Params{{"maps_directory", o.maps_directory}}));  // 저장된 지도 여럿 → 새 지도 (Viz 의 지도 합치기). 부를 때만 돈다
   // 주행 (Nav2 짜임, recycling-ws 와 같다): Viz 의 Navigation 탭이 찍은 목표 → bt_navigator (navigate_to_pose) → planner_server (global_costmap)
   //   → controller_server (local_costmap) → cmd_vel_nav. 막히면 behavior_server (spin · backup · wait). SLAM 으로 만드는 지도 (map) 위에서 바로 간다
   //   드론 (o.flies): srf-nav 의 3D 를 켠다 — costmap voxel_layer (map_surface 의 높이 층), 3D planner + keep_altitude (Viz 의 2D 목표는 지금 높이로),

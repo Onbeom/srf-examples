@@ -10,6 +10,7 @@
 #include "realsense_srf/nodes/realsense_node.hpp"
 #include "realsense_srf/realsense_camera.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
+#include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
 #include "srf_engine/sensor/sensor_manager.hpp"
 #include "srf_map/codecs.hpp"
@@ -170,6 +171,7 @@ Engine::Engine(srf_engine::Context& context, const EngineOptions& o, std::vector
   add(std::make_unique<srf_map::MapCatalogNode>(
       context, "map_catalog",
       Params{{"maps_directory", o.maps_directory}, {"map_server", std::string("map_server")}, {"map_saver", std::string("map_saver")}, {"list_period", 1.0}}));
+  add(std::make_unique<srf_cartographer::MapMergeNode>(context, "map_merge", Params{{"maps_directory", o.maps_directory}}));  // 저장된 지도 여럿 → 새 지도 (Viz 의 지도 합치기). 부를 때만 돈다
 }
 
 Engine::~Engine() {

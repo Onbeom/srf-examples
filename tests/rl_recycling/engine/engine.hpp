@@ -22,6 +22,7 @@ class PointCloudReconstructionNode;
 }
 namespace srf_cartographer {
 class CartographerNode;
+class MapMergeNode;
 }
 namespace srf_system_agent {
 class SystemAgentNode;  // 장비 CPU·RAM·GPU → diagnostics, system/command · 터미널
@@ -202,6 +203,7 @@ class Engine {
   std::unique_ptr<srf_map::MapSaverNode> map_saver_;
   std::unique_ptr<srf_map::MapMarkerNode> map_marker_;
   std::unique_ptr<srf_map::MapCatalogNode> map_catalog_;
+  std::unique_ptr<srf_cartographer::MapMergeNode> map_merge_;
   std::unique_ptr<srf_tf::RobotStatePublisherNode> robot_state_;
 
   std::unique_ptr<srf_nav::CostmapNode> global_costmap_;
