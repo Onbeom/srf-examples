@@ -77,7 +77,7 @@ Phase names are published as `phase` on `recycle/status`: `탐색 지점` (to a 
 
 | Judgement | Criterion (code) |
 |---|---|
-| Holding | gripper current ≥ `pick.hold_current_a` (0.30 A). Without a current reading, a gripper that did not fully close means holding |
+| Holding | gripper current ≥ `pick.hold_current_a` (0.30 A), or the gripper was told to close and then stood still for `pick.hold_still_s` (0.5 s) without closing fully: a soft item drops below the current limit while it is still held |
 | Placed (one success) | set in: at release, the fingertip (map) is within the bin zone box + 1 cm (`deliver.inside_margin_m`). Tossed: no new marker in front of the bin within 4 s |
 | Dropped while carrying | an empty hand for more than 1 s while driving → the arm sweeps the chassis, and the nearest marker is chosen again |
 | Mission `done` | all three types placed, **or all search spots used**. `placed` and `missing` in the result tell which |

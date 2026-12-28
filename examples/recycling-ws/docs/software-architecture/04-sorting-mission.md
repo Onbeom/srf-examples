@@ -62,7 +62,7 @@ flowchart TD
 - **Type** — votes from the detector during the approach. If the type stays unknown and only one type is left, it is taken to be that one; otherwise it counts as a failure, and after three the object is skipped.
 - **Script** (`skills/pick.cpp`) — wrist at 88° for a standing object, 60° for a lying one. Go 8 cm above with the gripper open → down → close and hold 0.5 s → lift slowly → driving pose with the gripper kept closed.
 - **VLA** — see [03](03-ai-responsibilities.md#vla-server--vla_pilot).
-- **Holding?** — gripper current of 0.30 A or more (`pick.hold_current_a`). Without a current reading, a gripper that did not close fully (−8 mm) means holding.
+- **Holding?** — gripper current of 0.30 A or more (`pick.hold_current_a`), or a gripper that was told to close and then stood still for `pick.hold_still_s` without closing fully (−8 mm).
 
 ## 4. Placing (`deliver`)
 
@@ -123,6 +123,7 @@ Once all three types are placed, or all spots are used, it turns detection off, 
 | `lockon.pick_x_m` | 0.22 | Preferred distance to the object when picking (15 cm from the front edge of the body) |
 | `pick.grip_open` / `grip_closed` | 0.0175 / -0.010 | Gripper (m). 19 mm hits the end stop and overloads |
 | `pick.hold_current_a` | 0.30 | Grasp current |
+| `pick.hold_still_s` | 0.5 | Told to close and still this long without closing fully = holding |
 | `pick.pre_grasp_m` | 0.08 | Height above the grasp point before going down |
 | `pick.vla.enabled` / `attempts` / `fallback` | false / 3 / true | VLA picking |
 | `pick.vla.execute_steps` / `hz` / `timeout_s` | 2 / 10 / 40 | VLA re-query interval · rate · limit |

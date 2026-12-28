@@ -62,7 +62,7 @@ flowchart TD
 - **종류** — 다가가는 동안 검출기가 던진 표. 끝까지 모르는데 남은 종류가 하나뿐이면 그것으로 보고, 아니면 실패로 센다. 세 번이면 그 물체를 건너뛴다.
 - **정해진 동작** (`skills/pick.cpp`) — 손목은 선 물체에 88°, 누운 물체에 60°. 그리퍼를 열고 8 cm 위로 → 내려가기 → 닫고 0.5 s 있기 → 천천히 들기 → 그리퍼를 닫은 채 주행 자세.
 - **VLA** — [03](03-ai-responsibilities_KO.md#vla-서버--vla_pilot) 을 본다.
-- **쥐었나?** — 그리퍼 전류 0.30 A 이상 (`pick.hold_current_a`). 전류를 못 읽으면, 그리퍼가 끝까지 안 닫힌 것 (−8 mm) 을 쥔 것으로 본다.
+- **쥐었나?** — 그리퍼 전류 0.30 A 이상 (`pick.hold_current_a`), 또는 닫으라고 한 그리퍼가 끝까지 안 닫힌 채 (−8 mm) `pick.hold_still_s` 동안 멈춘 것.
 
 ## 4. 넣기 (`deliver`)
 
@@ -123,6 +123,7 @@ flowchart TD
 | `lockon.pick_x_m` | 0.22 | 집을 때 물체까지 두고 싶은 거리 (몸 앞 끝에서 15 cm) |
 | `pick.grip_open` / `grip_closed` | 0.0175 / -0.010 | 그리퍼 (m). 19 mm 는 끝에 닿아 과부하가 걸린다 |
 | `pick.hold_current_a` | 0.30 | 쥔 것으로 보는 전류 |
+| `pick.hold_still_s` | 0.5 | 닫으라고 한 뒤 끝까지 안 닫힌 채 이만큼 멈추면 쥔 것 |
 | `pick.pre_grasp_m` | 0.08 | 내려가기 전, 쥘 점 위의 높이 |
 | `pick.vla.enabled` / `attempts` / `fallback` | false / 3 / true | VLA 집기 |
 | `pick.vla.execute_steps` / `hz` / `timeout_s` | 2 / 10 / 40 | VLA 를 다시 묻는 간격 · 빠르기 · 한도 |
