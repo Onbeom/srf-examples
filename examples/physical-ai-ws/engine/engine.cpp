@@ -7,6 +7,7 @@
 
 #include "lds03_srf/lds_device.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
+#include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/nodes/torque_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
@@ -29,6 +30,7 @@ namespace {
 // 토크 상태를 내는 쪽 (opencr-srf) 과 듣는 쪽 (srf-teleop) 은 서로 모른다. 둘을 잇는 여기서 약속이 같은지 본다
 static_assert(std::string_view(opencr_srf::ARM_TORQUE_STATE_TOPIC_NAME) == srf_teleop::ARM_TORQUE_STATE_TOPIC_NAME);
 static_assert(std::string_view(opencr_srf::WHEEL_TORQUE_STATE_TOPIC_NAME) == srf_teleop::WHEEL_TORQUE_STATE_TOPIC_NAME);
+static_assert(std::string_view(opencr_srf::E_STOP_TOPIC_NAME) == srf_teleop::E_STOP_TOPIC_NAME);
 static_assert(opencr_srf::QOS_TORQUE_STATE.lifespan == srf_teleop::QOS_TORQUE_STATE.lifespan);
 
 using Params = std::map<std::string, srf_engine::ParamValue>;
@@ -51,7 +53,7 @@ class StartPoseNode final : public srf_engine::Node {  // 고정 TF map → odom
 }  // namespace
 
 std::vector<std::string> recorded_topics() {
-  return {"leader/joint_states", "leader_follower/state", "joint_states", "arm_joint_command", "arm/torque_state", "cmd_vel", "odom", "scan",
+  return {"leader/joint_states", "leader_follower/state", "joint_states", "arm_joint_command", "arm/torque_state", "hardware/e_stop", "cmd_vel", "odom", "scan",
           "camera/color/image_raw", "camera/color/camera_info", "camera/depth/image_rect_raw", "camera/depth/camera_info", "desk_camera/color/image_raw", "desk_camera/color/camera_info", "tf", "tf_static", "robot_description"};
 }
 
@@ -80,6 +82,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   add(std::move(controller_manager));
   add(std::move(opencr_node));
   add(std::make_unique<opencr_srf::TorqueNode>(context, opencr));
+  add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
   add(std::make_unique<srf_tf::RobotStatePublisherNode>(context, "robot_state_publisher", Params{{"robot_description", o.robot_description}}));
   add(std::make_unique<srf_engine::nodes::DiagnosticAggregatorNode>(context));
   if (o.start) add(std::make_unique<StartPoseNode>(context, *o.start));

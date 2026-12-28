@@ -380,10 +380,11 @@ MissionManagerNode::MissionManagerNode(srf_engine::Context& context, std::vector
     stop_all();
     return srf_engine::msgs::TriggerResponse{true, "중지"};
   });
-  // E-STOP (MoveIt 의 정지 토픽): 팔 goal 만 취소되면 미션이 다음 goal 을 보내 또 움직이고 바퀴는 계속 갔다 — 미션도 끝낸다. 이어서 하려면 사람이 다시 시작한다
+  // 멈춤 (MoveIt 의 정지 토픽: 팔 멈추기 · E-STOP): 팔 goal 만 취소되면 미션이 다음 goal 을 보내 또 움직이고 바퀴는 계속 갔다 — 미션도 끝낸다. 이어서 하려면 사람이 다시 시작한다
   subscribe<srf_engine::msgs::String>("trajectory_execution_event", [this, stop_all](const srf_engine::msgs::String& event) {
     if (event.data != "stop") return;
-    logger().warn("MissionManager: [정지] E-STOP → 하던 것을 모두 멈춘다");
+    if (active_.load() != 0 || skills_.running("drive_track") || skills_.running("grip_check"))  // E-STOP 이 걸린 동안에는 0.5 s 마다 온다
+      logger().warn("MissionManager: stop arm or E-STOP: ends everything it was doing");
     stop_all();
   }, srf_engine::QOS_DEFAULT);
   // 스킬 하나 중지: {"skill": 이름} (또는 이름만)
@@ -439,7 +440,7 @@ MissionManagerNode::MissionManagerNode(srf_engine::Context& context, std::vector
         logger().warn("MissionManager: 켜짐 → 팔 수납 실패 (%d/5): %s", k, r["error"].as_string().c_str());
         if (r["state"].as_string() == "rejected") break;  // 다른 스킬이 팔을 쓴다 — 그 스킬에 맡긴다
         for (int w = 0; w < 30 && !closing_; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        if (generation_ != before + 1) break;  // 그 사이 멈추라 했거나 (E-STOP · 중지) 다른 스킬이 시작했다 — 다시 접지 않는다
+        if (generation_ != before + 1) break;  // 그 사이 멈추라 했거나 (팔 멈추기 · E-STOP · 중지) 다른 스킬이 시작했다 — 다시 접지 않는다
       }
     }
   });
@@ -2507,7 +2508,7 @@ bool MissionManagerNode::arm(Handle& handle, int generation, srf_manipulation::M
     sim_sleep(pol_.lockon.release_wait_s);
     head_held_ = false;
   }
-  if (!alive(handle, generation)) {  // 멈춘 뒤 (E-STOP · 중지) 에는 보내지 않는다 — 보냈다 취소하면 그 사이 움직인다
+  if (!alive(handle, generation)) {  // 멈춘 뒤 (팔 멈추기 · E-STOP · 중지) 에는 보내지 않는다 — 보냈다 취소하면 그 사이 움직인다
     error = "중지";
     return false;
   }

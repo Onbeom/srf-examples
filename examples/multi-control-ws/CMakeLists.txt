@@ -93,6 +93,14 @@ target_compile_options(multi_control_viz_web PRIVATE -Wall -Wextra -Wpedantic)
 
 srf_engine_translations(multi_control_viz_web)  # artifacts/lang
 
+# 시험: 배차 · 교통 관제 (cmake --build build --target multi_control_tests && build/multi_control_tests)
+add_executable(multi_control_tests EXCLUDE_FROM_ALL tests/test_dispatcher.cpp viz/nodes/fleet/fleet.cpp viz/nodes/dispatcher/dispatcher_node.cpp viz/nodes/traffic_scheduler/traffic_scheduler_node.cpp ${_libs}/srf-engine/tests/test_main.cpp)
+target_include_directories(multi_control_tests PRIVATE viz ${_libs}/srf-engine/tests)
+target_link_libraries(multi_control_tests PRIVATE srf_nav::srf_nav srf_map::srf_map)
+target_compile_definitions(multi_control_tests PRIVATE MULTI_CONTROL_VIZ_ARTIFACTS="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz")
+target_compile_options(multi_control_tests PRIVATE -Wall -Wextra -Wpedantic)
+srf_engine_translations(multi_control_tests)
+
 # Qt viz (./run-viz-qt.sh): srf-viz Qt 뷰어 + 라이브러리 패널. App 에 바로 붙는다 (--server 여러 번)
 if(MULTI_CONTROL_BUILD_VIZ_QT AND TARGET srf_viz::qt)
   add_executable(multi_control_viz_qt viz/qt/main.cpp)

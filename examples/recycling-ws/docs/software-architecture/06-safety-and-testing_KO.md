@@ -32,10 +32,9 @@ AI 의 답, 지도 마커, 검출이 틀려도 로봇이 다치거나 엉뚱한 
 
 ### 사람이 세우기 (E-STOP)
 
-- 웹 Manipulator 탭의 E-STOP 단추는 `arm/stop` 을 부른다. 로봇은 MoveIt 궤적을 취소하고, 미션과 모든 스킬을 끝내고 (미션이 보낸 Nav2 goal 과 `vla_pick` 을 취소하고 바퀴를 세운다), 팔을 지금 자세로 잡아 둔다 (`robot_status_node.cpp`, `mission_manager_node.cpp`, `vla_pilot_node.cpp`).
-- 저절로 다시 시작하는 것은 없다. 이어서 하려면 사람이 미션을 다시 시작해야 한다.
-- viz 에서 보낸 Nav2 goal 은 세우지 않는다: viz 에서 따로 취소해야 한다.
-- **이 웹 화면은 답을 확인하지 않는다**: 로봇이 끊겨 있어도 "E-STOP: 현재 자세 유지" 라고 보이니 로봇을 눈으로 확인해야 한다 (`viz/web/www/plugins/manipulator.js`). srf-manipulation 의 `manipulator` 패널 (웹 · Qt) 은 답이 없으면 빨간 글로 "멈췄는지 확인 못 했다" 라고 한다.
+- App 고르는 창의 **E-STOP** 은 로봇을 통째로 세운다. 바퀴가 서고, 팔은 있던 자세로 버티고, 그리퍼는 쥔 채로 있고, 모든 goal 이 끝난다 (미션, 스킬, viz 에서 보낸 것까지 Nav2, `vla_pick`). 사람이 풀 때까지 명령을 받지 않는다. 풀어도 저절로 다시 시작하는 것은 없다 ([opencr-srf](https://github.com/dooboostore-robotics/opencr-srf/blob/main/README_KO.md#e-stop)).
+- Manipulator 탭의 **팔 멈추기** 는 `arm/stop` 을 부른다. MoveIt 궤적을 취소하고, 미션과 모든 스킬을 끝내고, 팔을 잡아 둔다. **이 단추는 E-STOP 이 아니다**: 팔과 미션을 멈추고 잠그지 않는다. viz 에서 보낸 Nav2 goal 은 계속 간다.
+- **이 웹 화면은 답을 확인하지 않는다**: 로봇이 끊겨 있어도 "팔 멈추기: 현재 자세 유지" 라고 보이니 로봇을 눈으로 확인해야 한다 (`viz/web/www/plugins/manipulator.js`). srf-manipulation 의 `manipulator` 패널 (웹 · Qt) 은 답이 없으면 빨간 글로 "멈췄는지 확인 못 했다" 라고 한다.
 
 ### 시간 한도
 

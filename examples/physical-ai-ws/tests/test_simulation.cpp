@@ -169,3 +169,62 @@ SRF_TEST(wrist_camera_rides_on_the_arm) {
   simulation.world().add_render_instances(seen);
   CHECK(std::none_of(seen.begin(), seen.end(), [](const auto& one) { return one.material.color[0] > 0.7F && one.material.color[1] < 0.05F && one.material.color[2] < 0.05F; }));
 }
+
+// E-STOP: 명령이 어느 길로 쏟아져도 바퀴도 팔도 움직이지 않는다. 풀면 쌓인 팔 목표로 튀지 않고, 새 명령부터 듣는다
+SRF_TEST(e_stop_holds_the_robot_whichever_way_commands_come) {
+  Simulation sim(floor_only());
+  sim.run(1.0);
+  auto& robot = sim.follower();
+  auto& context = robot.app->context();
+  const auto trigger = [&](const char* service) {
+    return context.services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(service, {}).success;
+  };
+  srf_engine::msgs::Twist fast;
+  fast.linear.x = 0.2;
+  srf_engine::msgs::JointState far;
+  far.name = {"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"};
+  const auto flood = [&](double seconds, double joint1) {
+    far.position = {joint1, 0.4, -0.4, 0.4, 0.015};
+    for (int i = 0; i < static_cast<int>(seconds * 100); ++i) {
+      for (const char* topic : {"cmd_vel_teleop", "cmd_vel_leader", "cmd_vel_mux", "cmd_vel"}) context.topics().publish(topic, fast, srf_engine::QOS_CMD_VEL);
+      context.topics().publish("arm_joint_command", far, srf_engine::QOS_COMMAND);
+      robot.opencr->write(fast);  // 노드를 거치지 않고 장치에 바로
+      robot.opencr->write_arm({joint1, 0.4, -0.4, 0.4, 0.015});
+      robot.opencr->reboot_arm({true, true, true, true, true});
+      sim.step();
+    }
+  };
+  const double start_x = robot.body->pose.x;
+  flood(1.0, 0.8);
+  CHECK(robot.body->pose.x - start_x > 0.05);  // 이 길들이 정말 로봇을 움직인다
+  const auto moving = robot.body->arm_state().position;
+  CHECK(trigger("hardware/e_stop_trigger"));
+  sim.run(1.0);
+  const auto pose = robot.body->pose;
+  const auto arm = robot.body->arm_state().position;
+  CHECK_NEAR(moving[0], arm[0], 0.15);  // 누른 자리에 선다
+  flood(3.0, -0.8);
+  CHECK_NEAR(pose.x, robot.body->pose.x, 0.003);
+  for (std::size_t j = 0; j < 5; ++j) CHECK_NEAR(arm[j], robot.body->arm_state().position[j], j == 4 ? 0.001 : 0.02);
+
+  std::atomic<bool> reset{false};  // the way of a screen: it names the press that the robot told
+  auto told = context.topics().subscribe<srf_engine::msgs::String>("hardware/e_stop_press", [&](const srf_engine::msgs::String& press) {
+    if (!reset) reset = context.services().call<srf_engine::msgs::String, srf_engine::msgs::TriggerResponse>("hardware/e_stop_reset", press).success;
+  }, srf_engine::QOS_LATCHED);
+  for (int i = 0; i < 1000 && !reset; ++i) sim.step(), std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  told.cancel();
+  CHECK(reset);
+  sim.run(2.0);  // 컨트롤러는 마지막 명령 (-0.8) 을 계속 되풀이한다
+  CHECK_NEAR(pose.x, robot.body->pose.x, 0.003);
+  for (std::size_t j = 0; j < 4; ++j) CHECK_NEAR(arm[j], robot.body->arm_state().position[j], 0.02);
+  // The way of a drive (mux, smoother, collision monitor, controller): after 0.5 s without commands the wheels take a new one that never says zero
+  const double before = robot.body->pose.x;
+  for (int i = 0; i < 200; ++i) {
+    context.topics().publish("cmd_vel_teleop", fast, srf_engine::QOS_CMD_VEL);
+    sim.step();
+  }
+  CHECK(robot.body->pose.x > before + 0.1);
+  flood(3.0, 0.3);
+  CHECK_NEAR(0.3, robot.body->arm_state().position[0], 0.05);
+  CHECK(robot.body->pose.x > pose.x + 0.1);
+}

@@ -147,6 +147,7 @@ sequenceDiagram
     D->>D: runs/time/result.json
 ```
 
+- E-STOP on one robot of the mission ends the whole mission, and also the way to the start positions: the other robots stop driving too (they are not locked), and the reset starts nothing. Start it again yourself.
 - Dispatch (`viz/nodes/dispatcher`): `keep` = the first owner stays, `reassign` = J17 goes to the robot that finishes earliest.
 - Traffic (`viz/nodes/traffic_scheduler`): vertices and shared sections (C · E · D · W) are used by one robot at a time.
 - Simulation: start `./run-viz-web.sh`, then `./run-mission.sh` puts four robots at their start positions with the names in `mission.json` (`pak` · `pa23` · `sikpi` · `turtle11`). With other names the dispatcher does not recognize the robots.

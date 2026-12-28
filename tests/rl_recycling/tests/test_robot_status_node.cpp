@@ -1,4 +1,4 @@
-// robot_status: arm/stop (E-STOP) 이 바로 낸 팔 명령도 끊는다
+// robot_status: arm/stop (팔 멈추기) 이 바로 낸 팔 명령도 끊는다
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -18,14 +18,14 @@ class FakeOpenCr final : public opencr_srf::OpenCrDevice {  // 팔이 joint1 0.3
   void connect() override {}
   void disconnect() override {}
   [[nodiscard]] bool is_connected() const override { return true; }
-  void write(const srf_engine::msgs::Twist&) override {}
-  void write_arm(const std::array<double, 5>&) override {}
-  void set_arm_torque(bool) override {}
-  void set_wheel_torque(bool) override {}
+  void send_wheels(const srf_engine::msgs::Twist&) override {}
+  void send_arm(const std::array<double, 5>&) override {}
+  void send_arm_torque(bool) override {}
+  void send_wheel_torque(bool) override {}
   [[nodiscard]] std::optional<bool> arm_torque() const override { return true; }
   [[nodiscard]] std::optional<bool> wheel_torque() const override { return true; }
   void buzzer(int, int) override {}
-  void reboot_arm(const std::array<bool, 5>&) override {}
+  void send_arm_reboot(const std::array<bool, 5>&) override {}
   void tick() override {}
   [[nodiscard]] std::optional<srf_engine::msgs::Imu> consume_imu() override { return std::nullopt; }
   [[nodiscard]] opencr_srf::ArmStatus arm_status() const override {

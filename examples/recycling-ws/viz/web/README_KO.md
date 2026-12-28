@@ -70,7 +70,7 @@ SRF_RECYCLING_WS_VIZ_HOST=192.0.2.203 ./run-viz-web.sh
 | *LDS-03* | `../../libs/lds03-srf/viz/web` | 라이다 상태 (`diagnostics` "LDS-03"): scan 수 · 깨진 패킷 · scan 나이, 가장 새 `scan` 의 둥근 그림 |
 | *RealSense* | `../../libs/realsense-srf/viz/web` | 카메라 상태 (`diagnostics` "RealSense D435"): 색 / 깊이 fps 와 프레임 나이 · 프레임 수 · 시리얼 · 펌웨어; 손목 깊이 다듬기 (`depth_processor`): 단계마다 켜고 끄기 (가림, 거리, 바닥 맞춤, 몸, 구멍 채우기) 와 이 프레임의 바닥 보정 · 채운 픽셀 |
 | **MoveIt** | `moveit.js` | HOME · STOW 자세, Plan · Execute · Cancel, planner 와 controller 고르기, 궤적 훑어보기 (`moveit/*` RPC) |
-| **Manipulator** | `manipulator.js` | 관절 슬라이더 (joint1–4 · 그리퍼), 전체 또는 관절마다 토크, E-STOP, 자세, 지금 값 복사, 손으로 움직인 팔 적기 (0.1 s 마다 한 줄) |
+| **Manipulator** | `manipulator.js` | 관절 슬라이더 (joint1–4 · 그리퍼), 전체 또는 관절마다 토크, 팔 멈추기, 자세, 지금 값 복사, 손으로 움직인 팔 적기 (0.1 s 마다 한 줄) |
 | **분리수거** | `recycle.js` | 분리수거 · 중지 · 중지하고 처음 위치로, 미션 정책 고르기 (`recycle/policies`), VLA 가 실패했을 때 할 일, 검출 보기, 상태 (`recycle/status`), 검출 줄과 VLA 줄 |
 | **미션** | `mission.js` | 스킬 목록, 상태와 쓰는 자원 (`skills/status`), 스킬 하나 돌리기 (`recycle/start {skill}`) · 멈추기 (`skills/stop`) |
 | **VLA** | `vla.js` | 쥐는 방법 (정해진 동작 · VLA 서버; cloude-ai 도 목록에 있지만 정해진 동작으로 집는다) · 서버와 모델 고르기 (`vla_pilot/model`), 마지막 결과 · 요청 · 통계 |

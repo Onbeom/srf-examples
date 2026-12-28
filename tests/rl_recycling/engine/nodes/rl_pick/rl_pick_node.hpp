@@ -20,7 +20,7 @@ namespace rl_recycling {
 // 집기 정책의 자리: move_action 을 받아 그대로 base_action 으로 넘기되, enable 이면 집기의 "내리기" goal 하나만 스스로 한다 (arm_servo/joint_target).
 //   내리기 = 바로 앞에 성공한 goal 이 "집게를 grip_open 으로 열고 위에" 이고, 이번이 같은 x · y 에서 pre_grasp_m 아래 · 집게 유지 (grip < 0).
 //   미션은 실패하면 같은 자리를 다른 손목 각으로 다시 보낸다 — 앞의 "위" 를 기억해 그것도 받는다 (attempts 는 집기마다 한 번, intercepted 는 goal 마다).
-//   움직이기 전에 길 전체를 본다: 관절 한도 · 손끝 높이 (min_tcp_z) · 자기 충돌 · 손가락 아닌 것과 바닥. 도는 중에는 joint_states 가 낡거나 trajectory_execution_event "stop" (E-STOP) 이 오면 멈춘다.
+//   움직이기 전에 길 전체를 본다: 관절 한도 · 손끝 높이 (min_tcp_z) · 자기 충돌 · 손가락 아닌 것과 바닥. 도는 중에는 joint_states 가 낡거나 trajectory_execution_event "stop" (팔 멈추기 · E-STOP) 이 오면 멈춘다.
 // shortcut: 지금은 정책 대신 곧은 내리기 (손끝 직선) — 정책은 2단계 (tests/rl_recycling/ml/rl_pick) 에서 descend() 의 목표만 바꾼다
 class RlPickNode final : public srf_engine::Node {
  public:

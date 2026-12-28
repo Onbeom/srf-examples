@@ -48,6 +48,7 @@
 #include "srf_engine/urdf.hpp"
 
 #include "opencr_srf/opencr_control.hpp"
+#include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "opencr_srf/opencr_device.hpp"
@@ -119,6 +120,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
                                              {"imu_topic", options_.imu_topic},
                                              {"imu_frame", options_.imu_frame},
                                              {"imu_period", options_.imu_period}});
+  e_stop_ = std::make_unique<opencr_srf::EStopNode>(context_, opencr_);
   if (lidar_ != nullptr) {
     lds_node_ = std::make_unique<lds03_srf::Lds03Node>(
         context_, *lidar_, "lds03",

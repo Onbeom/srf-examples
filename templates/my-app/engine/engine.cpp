@@ -7,6 +7,7 @@
 #include "engine/nodes/nearest/nearest_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
+#include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
 #include "opencr_srf/opencr_device.hpp"
@@ -53,6 +54,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   controls_.set_control_hook([manager = controllers.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(controllers));
   add(std::move(opencr_node));
+  add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
   add(std::make_unique<srf_localization::EkfNode>(context, "ekf_filter_node",  // wheels: forward and turning speed, IMU: turning speed
       Params{{"odom0", std::string("odom")}, {"odom0_config", ekf_config({6, 11})}, {"imu0", std::string("imu")}, {"imu0_config", ekf_config({11})}, {"frequency", 50.0}, {"publish_tf", true}}));
   add(std::make_unique<srf_mux::TwistMuxNode>(context, "twist_mux",  // who may drive. Add {"navigation", ...} here when you add srf-nav

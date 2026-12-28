@@ -157,7 +157,7 @@ SRF_TEST(vla_front_window) {
   CHECK_NEAR(3.0, rl_recycling::vla_front_m(scan), 1e-6);  // 3 m 까지 (학습 데이터와 같게)
 }
 
-// 미션 없이 부른 VLA 집기도 정지 토픽 (E-STOP) 에 스스로 끝난다
+// 미션 없이 부른 VLA 집기도 정지 토픽 (팔 멈추기 · E-STOP) 에 스스로 끝난다
 SRF_TEST(vla_pick_ends_at_the_stop_event) {
   using srf_engine::msgs::String;
   srf_engine::Context context;

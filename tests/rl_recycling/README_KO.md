@@ -31,7 +31,7 @@ flowchart LR
 
 - 주행: 정책이 꺼져 있거나 없거나, `scan` · `imu` · `joint_states` 가 `sensor_timeout` (0.35 s) 넘게 낡으면 원래의 컨트롤러 (RPP) 가 몬다.
 - 집기: `rl_pick` 은 `move_action` 자리를 넘겨받고, 내리기 goal 하나만 스스로 한다. 정책은 아직 없어 켜도 곧은 내리기다. 나머지는 `move_action_base` (move_group) 로 넘긴다.
-- 사람이 세우기: E-STOP 은 MoveIt 궤적을 취소하고 미션을 끝내고 미션이 몰던 바퀴를 세운다. 이어서 하려면 사람이 미션을 다시 시작해야 한다. 답이 없으면 Manipulator 패널이 빨간 글로 "멈췄는지 확인 못 했다" 라고 한다.
+- 사람이 세우기: App 고르는 창의 **E-STOP** 은 바퀴와 팔을 통째로 세우고, 모든 goal 을 끝내고, 풀 때까지 명령을 받지 않는다 ([opencr-srf](../../libs/opencr-srf/README_KO.md#e-stop)). Manipulator 패널의 "팔 멈추기" 는 MoveIt 궤적을 취소하고 미션을 끝내고 미션이 몰던 바퀴를 세우지만 잠그지는 않는다. 답이 없으면 빨간 글로 "멈췄는지 확인 못 했다" 라고 한다. 어느 쪽이든 이어서 하려면 사람이 미션을 다시 시작해야 한다.
 
 | 파라미터 ([configs/rl_recycling.yaml](configs/rl_recycling.yaml)) | 기본 |
 |---|---|

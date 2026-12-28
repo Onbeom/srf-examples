@@ -70,7 +70,7 @@ with the detection server as well: `./run-simulator-vizweb-ai.sh` (stop with `./
 | *LDS-03* | `../../libs/lds03-srf/viz/web` | Lidar status (`diagnostics` "LDS-03"): scans · bad packets · scan age, polar plot of the latest `scan` |
 | *RealSense* | `../../libs/realsense-srf/viz/web` | Camera status (`diagnostics` "RealSense D435"): color / depth fps and frame age · frame counts · serial · firmware; wrist depth processing (`depth_processor`): one toggle per step (mask, range, floor fit, body, gap filling) and this frame's floor correction and filled pixels |
 | **MoveIt** | `moveit.js` | HOME · STOW presets, Plan · Execute · Cancel, planner and controller selection, trajectory scrubbing (`moveit/*` RPCs) |
-| **Manipulator** | `manipulator.js` | Joint sliders (joint1–4 · gripper), torque for all or per joint, E-STOP, pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
+| **Manipulator** | `manipulator.js` | Joint sliders (joint1–4 · gripper), torque for all or per joint, 팔 멈추기 (stop the arm), pose presets, copy current values, record an arm moved by hand (one line every 0.1 s) |
 | **분리수거** (Recycling) | `recycle.js` | Recycle · stop · stop and return to start, mission policy selection (`recycle/policies`), handling of VLA failures, detection view, status (`recycle/status`), detection and VLA lines |
 | **미션** (Mission) | `mission.js` | Skill list, status and resources in use (`skills/status`), run a single skill (`recycle/start {skill}`) · stop (`skills/stop`) |
 | **VLA** | `vla.js` | Grasp method (script · VLA server; cloude-ai is still listed but picks by script) · server and model selection (`vla_pilot/model`), last result · requests · stats |

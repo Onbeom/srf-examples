@@ -10,6 +10,7 @@
 #include "iphone_srf/nodes/sensor_stream/sensor_stream_node.hpp"
 #include "lds03_srf/lds_device.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
+#include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
 #include "opencr_srf/opencr_device.hpp"
@@ -102,6 +103,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, l
     controls_.set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
     add(std::move(controller_manager));
     add(std::move(opencr_node));
+    add(std::make_unique<opencr_srf::EStopNode>(context, *opencr_));
     // robot_localization 표준 (recycling-ws 와 같다): 바퀴는 직진 · 회전 속도, IMU 는 회전 속도
     add(std::make_unique<srf_localization::EkfNode>(
         context, "ekf_filter_node",

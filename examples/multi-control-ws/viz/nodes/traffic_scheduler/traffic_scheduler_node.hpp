@@ -32,6 +32,9 @@ class TrafficSchedulerNode final : public srf_engine::Node {
   // 목적지로 보낸다. 다 가면 done (스레드: 이 노드의 걸음). 가는 중이면 false
   bool assign(const std::string& robot, const std::string& goal, const std::string& order, std::function<void()> done);
   void cancel_all();
+  // cancel_all 을 이 노드의 스레드가 곧 (0.2 초 안에, 다음 구간을 보내기 전에) 하게 한다. 기다리지 않으니 받은 메시지의 콜백에서 불러도 된다 — cancel_all 은 답을 그 스레드로 받아야 해서 거기서는 막힌다
+  void halt() { ++halts_; }
+  [[nodiscard]] unsigned halts() const { return halts_; }  // 지금까지 몇 번
   void remove(const std::string& robot);  // 연결이 끊긴 로봇을 잊는다 (잡은 정점 · 공용 구간을 놓는다 — 다시 붙으면 place 부터)  // 모든 로봇의 경로를 비우고 주행 목표를 취소한다
   [[nodiscard]] srf_engine::Json status() const;  // 로봇마다 정점 · 다음 정점 · 기다림 · 잡은 공용 구간
   [[nodiscard]] const fleet::Graph& graph() const { return graph_; }
@@ -59,6 +62,7 @@ class TrafficSchedulerNode final : public srf_engine::Node {
   Nav nav_;
   mutable std::mutex mutex_;
   std::map<std::string, Robot> robots_;
+  std::atomic<unsigned> halts_{0};
   std::atomic<bool> stop_{false};
   std::thread thread_;
 };

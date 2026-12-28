@@ -50,6 +50,7 @@ class SceneViewNode final : public srf_engine::Node {
   SceneViewNode(srf_engine::Context& context, std::string urdf_dir, std::string name = "scene_view",
                 std::map<std::string, srf_engine::ParamValue> parameters = {});
   SceneViewNode(const SceneViewNode&) = delete;
+  ~SceneViewNode() override { shutdown(); }  // before the members go: a running callback still uses them
   SceneViewNode& operator=(const SceneViewNode&) = delete;
 
   // 화면이 읽는다: 장면 (srf_simulator::render::Instance) 과 로봇 자리 · 라이다 (SimulatorSnapshot 꼴 — 진실 화면과 같은 뷰를 쓴다)

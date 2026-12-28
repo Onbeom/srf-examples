@@ -7,6 +7,7 @@
 
 #include "engine/controllers/rl_reach_controller.hpp"
 #include "engine/gripper_mask.hpp"
+#include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/nodes/torque_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
@@ -81,6 +82,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, r
   controls_.set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(manager));
   add(std::move(opencr_node));
+  add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
   add(std::make_unique<opencr_srf::TorqueNode>(context, opencr));
   add(std::make_unique<FixedBaseNode>(context));
   add(std::make_unique<srf_tf::RobotStatePublisherNode>(context, "robot_state_publisher", Params{{"robot_description", o.robot_description}}));

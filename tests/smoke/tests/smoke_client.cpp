@@ -3,10 +3,12 @@
 //   smoke_client plan                move_action 을 plan_only 로 (지금 손끝에서 2 cm 위)
 //   smoke_client save --name N       지도에 벽이 있나 보고 map_catalog/save_map
 //   smoke_client moved --topic T --distance M   PoseStamped 토픽의 로봇이 처음 자리에서 M 만큼 떠났나
-//   멈춤 (셋 다 1 초 안에 서서 3 초까지 그대로):
+//   멈춤 (모두 1 초 안에 서서 3 초까지 그대로):
 //   smoke_client cancel --x X --y Y  그 자리로 가는 도중에 주행 goal 을 취소한다
+//   smoke_client e_stop --x X --y Y  가는 도중에 E-STOP 을 누른다. 풀어도 서 있고, 바로 새로 보낸 goal 은 간다
 //   smoke_client silence             cmd_vel 을 보내던 다른 프로세스가 0 을 안 보내고 말이 없어진다
 //   smoke_client arm_stop            MoveIt 이 팔을 움직이는 도중에 arm/stop 만 부른다
+//   smoke_client arm_e_stop          같은 때에 E-STOP: 서고, 풀어도 저절로 안 움직이고, 새 goal 은 간다
 //   --server HOST:PORT 로 붙거나, --listen PORT 로 로봇이 붙어 오기를 기다린다 (viz 서버 자리).  --seconds N: 기다리는 끝
 #include <signal.h>
 #ifdef __linux__
@@ -126,6 +128,10 @@ class Client final : public Node {
       }
       joints_ = joints;
     }, QOS_SENSOR_DATA);
+    subscribe<msgs::String>("hardware/e_stop_press", [this](const msgs::String& press) {
+      std::lock_guard<std::mutex> lock(mutex_);
+      press_ = press.data;
+    }, QOS_LATCHED);
     if (!pose_topic.empty())
       subscribe<msgs::PoseStamped>(pose_topic, [this](const msgs::PoseStamped& m) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -146,6 +152,16 @@ class Client final : public Node {
     const auto body = at("map", "base_footprint");
     return body ? std::optional(body->translation) : std::nullopt;
   }
+  std::string press() { return std::lock_guard<std::mutex>(mutex_), press_; }
+  // 화면처럼 로봇이 알린 누름의 이름을 대고 푼다. goal 이 끝나는 동안과 새 누름의 이름이 오기 전에는 거절되니 되풀이한다
+  std::string reset_e_stop() {
+    msgs::TriggerResponse answer;
+    for (int i = 0; i < 60 && !answer.success; ++i) {
+      if (i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      answer = call_service<msgs::String, msgs::TriggerResponse>("hardware/e_stop_reset", {press()});
+    }
+    return answer.success ? "" : answer.message;
+  }
   long walls() { return std::lock_guard<std::mutex>(mutex_), walls_; }
   double away() { return std::lock_guard<std::mutex>(mutex_), first_ ? away_ : -1.0; }
   // 0.5 초 안에 온 것만: 토픽이 끊긴 것을 멈춘 것으로 읽지 않게
@@ -161,6 +177,7 @@ class Client final : public Node {
   std::optional<Joints> joints_;
   std::mutex mutex_;
   long walls_ = 0;
+  std::string press_;
   std::optional<msgs::Point> first_;
   double away_ = 0.0;
   srf_tf::Buffer buffer_;
@@ -208,26 +225,43 @@ int drive(Client& client, double x, double y) {
   return std::printf("%s\n", text), 0;
 }
 
-int cancel(Client& client, double x, double y) {
+int cancel(Client& client, double x, double y, bool e_stop) {
+  const auto call = [&](const char* service) { return client.context().services().call<msgs::TriggerRequest, msgs::TriggerResponse>(service, {}).success; };
+  const std::string what = e_stop ? "E-STOP" : "취소";
   std::optional<msgs::Vector3> from;
   srf_nav::NavigateToPoseGoal goal;
   std::string error, text;
   if (const auto why = aim(client, x, y, from, goal); !why.empty()) return fail(why);
   ActionClient<srf_nav::NavigateToPoseGoal, srf_nav::NavigateToPoseFeedback, srf_nav::NavigateToPoseResult> action(client.context(), srf_nav::NAVIGATE_TO_POSE_ACTION);
   const auto handle = send(action, goal, error);
-  if (!handle) return fail("취소: " + error);
-  until([&] {
-    const auto odom = client.odom();
-    return handle->status() != GoalStatus::Accepted || (odom && (odom->linear > 0.05 || odom->angular > 0.2));
-  });
+  if (!handle) return fail(what + ": " + error);
+  const auto rolls = [&](const auto& goal) {
+    return until([&] {
+      const auto odom = client.odom();
+      return goal->status() != GoalStatus::Accepted || (odom && (odom->linear > 0.05 || odom->angular > 0.2));
+    }) && goal->status() == GoalStatus::Accepted;
+  };
+  rolls(handle);
   const auto odom = client.odom();
-  if (handle->status() != GoalStatus::Accepted || !odom || !odom->moving()) return fail(std::string("취소: 달리는 중이 아니라 못 쟀다 (") + name(handle->status()) + ")");
-  if (!handle->cancel()) return fail("취소: 안 받아 준다");
+  if (handle->status() != GoalStatus::Accepted || !odom || !odom->moving()) return fail(what + std::string(": 달리는 중이 아니라 못 쟀다 (") + name(handle->status()) + ")");
+  if (!(e_stop ? call("hardware/e_stop_trigger") : handle->cancel())) return fail(what + ": 안 받아 준다");
   error = wheels_stop(client, odom->stamp, text);
+  const auto still = client.odom();
+  if (e_stop && !client.reset_e_stop().empty()) return fail("E-STOP: 풀리지 않는다");  // 아래에서 떨어져도 다음 일이 잠긴 로봇을 재지 않게
   const auto end = handle->result(0.0).status;
-  if (!error.empty()) return fail("취소: " + error + " (" + text + ")");
-  if (end == GoalStatus::Succeeded) return fail("취소: 취소한 goal 이 성공이라 한다");
-  return std::printf("취소 %s\n", text.c_str()), 0;
+  if (!error.empty()) return fail(what + ": " + error + " (" + text + ")");
+  if (end == GoalStatus::Succeeded) return fail(what + ": 취소한 goal 이 성공이라 한다");
+  if (e_stop) {
+    if (!still) return fail("E-STOP: odom 이 끊겼다");
+    std::string after;
+    if (const auto why = wheels_stop(client, still->stamp, after); !why.empty() || after != "0.00 초 만에 섬") return fail("E-STOP: 풀자 저절로 움직였다 (" + after + ")");
+    if (!call("hardware/e_stop_trigger") || !client.reset_e_stop().empty()) return fail("E-STOP: 다시 누르고 풀기가 안 된다");
+    if (const auto why = aim(client, x, y, from, goal); !why.empty()) return fail(why);
+    const auto next = send(action, goal, error);
+    if (!next || !rolls(next)) return fail("E-STOP: 푼 뒤 새 goal 이 안 간다 " + error);
+    next->cancel();
+  }
+  return std::printf("%s %s\n", e_stop ? "E-STOP (풀고 새 goal 도 감)" : "취소", text.c_str()), 0;
 }
 
 // 다른 프로세스가 cmd_vel 로 제자리에서 돌리다가 (벽에 안 닿는다) 말이 없어진다. SIGSTOP 이라 연결은 열린 채다: Wi-Fi 가 끊긴 것과 같고, 앱이 알아챌 것은 시간뿐이다
@@ -255,16 +289,17 @@ int silence(Client& client, pid_t sender) {
 }
 
 // 앱의 화면이 먼저 내는 trajectory_execution_event 는 일부러 안 낸다: arm/stop 하나로 서야 한다
-int arm_stop(Client& client) {
+int arm_stop(Client& client, bool e_stop) {
+  const std::string what = e_stop ? "팔 E-STOP" : "arm/stop";
   using Goal = srf_manipulation::MoveGroupGoal;
   using Feedback = srf_manipulation::MoveGroupFeedback;
   using Result = srf_manipulation::MoveGroupResult;
   Goal goal;
   Result done;
   goal.preset = "stow";  // 앱이 늘 오가는 두 자세: 아무 관절이나 돌리면 제 몸에 걸려 서고, 그것이 멈춤으로 보인다
-  if (const auto error = act<Goal, Feedback>(client.context(), srf_manipulation::MOVE_ACTION, goal, done); !error.empty()) return fail("arm/stop: 수납 자세로 못 갔다: " + error);
+  if (const auto error = act<Goal, Feedback>(client.context(), srf_manipulation::MOVE_ACTION, goal, done); !error.empty()) return fail(what + ": 수납 자세로 못 갔다: " + error);
   const auto begin = client.joints();
-  if (!begin) return fail("arm/stop: joint_states 에 joint1~4 가 안 온다");
+  if (!begin) return fail(what + ": joint_states 에 joint1~4 가 안 온다");
   const auto apart = [](const Client::Joints& a, const Client::Joints& b) {
     double most = 0.0;
     for (std::size_t i = 0; i < a.at.size(); ++i) most = std::max(most, std::abs(a.at[i] - b.at[i]));
@@ -275,21 +310,21 @@ int arm_stop(Client& client) {
   std::string error;
   ActionClient<Goal, Feedback, Result> action(client.context(), srf_manipulation::MOVE_ACTION);
   const auto handle = send(action, goal, error);
-  if (!handle) return fail("arm/stop: " + error);
+  if (!handle) return fail(what + ": " + error);
   std::optional<Client::Joints> now;
   until([&] { return handle->status() != GoalStatus::Accepted || ((now = client.joints()) && apart(*now, *begin) > 0.2); });
   if (handle->status() != GoalStatus::Accepted || !now || apart(*now, *begin) < 0.2 || apart(*now, *begin) > 0.8) {
     const auto end = handle->result(0.0);
     const auto* value = std::any_cast<Result>(&end.result);
-    return fail(std::string("arm/stop: 팔이 움직이는 중이 아니라 못 쟀다 (") + name(end.status) + (value ? " " + value->error_msg : "") + ")");
+    return fail((what + ": 팔이 움직이는 중이 아니라 못 쟀다 (") + name(end.status) + (value ? " " + value->error_msg : "") + ")");
   }
-  const auto response = client.context().services().call<msgs::TriggerRequest, msgs::TriggerResponse>("arm/stop", {});
-  if (!response.success) return fail("arm/stop: 안 됐다고 한다 " + response.message);
+  const auto response = client.context().services().call<msgs::TriggerRequest, msgs::TriggerResponse>(e_stop ? "hardware/e_stop_trigger" : "arm/stop", {});
+  if (!response.success) return fail(what + ": 안 됐다고 한다 " + response.message);
   std::optional<Client::Joints> held;  // 1 초 뒤의 자세
   double off = 0.0;
   for (double t = 0.0; t < 4.0; std::this_thread::sleep_for(std::chrono::milliseconds(20))) {
     const auto joints = client.joints();
-    if (!joints || left() <= 0.0) return fail("arm/stop: joint_states 가 끊겨 섰는지 모른다");
+    if (!joints || left() <= 0.0) return fail(what + ": joint_states 가 끊겨 섰는지 모른다");
     t = joints->stamp - now->stamp;
     if (t < 1.0) continue;
     if (!held) held = joints;
@@ -299,9 +334,23 @@ int arm_stop(Client& client) {
   const auto* value = std::any_cast<Result>(&end.result);
   char text[160];
   std::snprintf(text, sizeof text, "부른 뒤 1 초 동안 %.3f rad, 그 뒤 3 초 동안 %.3f rad, goal %s", apart(*held, *now), off, name(end.status));
-  if (off > 0.02) return fail(std::string("arm/stop: 팔이 안 선다 (") + text + ")");
-  if (end.status == GoalStatus::Succeeded && (value == nullptr || value->error_code == Result::NONE)) return fail(std::string("arm/stop: 멈춘 goal 이 성공이라 한다 (") + text + ")");
-  return std::printf("arm/stop %s\n", text), 0;
+  if (off > 0.02) return fail((what + ": 팔이 안 선다 (") + text + ")");
+  if (end.status == GoalStatus::Succeeded && (value == nullptr || value->error_code == Result::NONE)) return fail((what + ": 멈춘 goal 이 성공이라 한다 (") + text + ")");
+  if (e_stop) {  // 풀어도 저절로 움직이지 않고, 새 goal 은 간다
+    if (const auto why = client.reset_e_stop(); !why.empty()) return fail(what + ": 안 풀린다 " + why);
+    const auto freed = client.joints();
+    double moved = 0.0;
+    for (double t = 0.0; freed && t < 3.0; std::this_thread::sleep_for(std::chrono::milliseconds(20))) {
+      const auto joints = client.joints();
+      if (!joints || left() <= 0.0) return fail(what + ": joint_states 가 끊겨 풀고 난 뒤를 모른다");
+      t = joints->stamp - freed->stamp;
+      moved = std::max(moved, apart(*joints, *freed));
+    }
+    if (!freed || moved > 0.02) return fail(what + ": 풀자 저절로 움직였다 " + std::to_string(moved) + " rad");
+    goal.preset = "stow";
+    if (const auto error = act<Goal, Feedback>(client.context(), srf_manipulation::MOVE_ACTION, goal, done); !error.empty()) return fail(what + ": 푼 뒤 새 goal 이 안 간다 " + error);
+  }
+  return std::printf("%s %s\n", what.c_str(), text), 0;
 }
 
 int plan(Client& client) {
@@ -355,7 +404,7 @@ int main(int argc, char** argv) try {
   const double x = args.get("--x", 0.0), y = args.get("--y", 0.0), distance = args.get("--distance", 0.5), seconds = args.get("--seconds", 60.0);
   const auto work = args.positional();
   if (work.size() != 1 || robot.empty() == (listen == 0) || !args.unknown().empty())
-    return std::fprintf(stderr, "usage: smoke_client drive|plan|save|moved|cancel|silence|arm_stop --server HOST:PORT|--listen PORT [--seconds N] (맨 위 주석)\n"), 2;
+    return std::fprintf(stderr, "usage: smoke_client drive|plan|save|moved|cancel|e_stop|silence|arm_stop|arm_e_stop --server HOST:PORT|--listen PORT [--seconds N] (맨 위 주석)\n"), 2;
   deadline = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
   const bool pushes = work[0] == "silence";
   if (pushes && robot.empty()) return std::fprintf(stderr, "silence 는 --server 로만\n"), 2;
@@ -379,14 +428,15 @@ int main(int argc, char** argv) try {
     return nodes;
   }, network);
   if (work[0] == "drive") return drive(*client, x, y);
-  if (work[0] == "cancel") return cancel(*client, x, y);
+  if (work[0] == "cancel") return cancel(*client, x, y, false);
+  if (work[0] == "e_stop") return cancel(*client, x, y, true);
   if (work[0] == "silence") {
     const int code = silence(*client, sender);
     ::kill(sender, SIGKILL);
     ::waitpid(sender, nullptr, 0);
     return code;
   }
-  if (work[0] == "arm_stop") return arm_stop(*client);
+  if (work[0] == "arm_stop" || work[0] == "arm_e_stop") return arm_stop(*client, work[0] == "arm_e_stop");
   if (work[0] == "plan") return plan(*client);
   if (work[0] == "save") return save(*client, map_name);
   if (work[0] == "moved" && !topic.empty()) return moved(*client, distance);

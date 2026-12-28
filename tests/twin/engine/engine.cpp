@@ -6,6 +6,7 @@
 
 #include "lds03_srf/lds_device.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
+#include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
 #include "opencr_srf/opencr_device.hpp"
@@ -65,6 +66,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, l
   controls_.set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(controller_manager));
   add(std::move(opencr_node));
+  add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
   add(std::make_unique<srf_localization::EkfNode>(  // 바퀴는 직진 · 회전 속도, IMU 는 회전 속도
       context, "ekf_filter_node",
       Params{{"odom0", std::string("odom")}, {"odom0_config", ekf_config({6, 11})}, {"imu0", std::string("imu")}, {"imu0_config", ekf_config({11})}, {"frequency", 50.0}, {"publish_tf", true}}));

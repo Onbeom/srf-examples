@@ -158,7 +158,9 @@ void TrafficSchedulerNode::step() {
 }
 
 void TrafficSchedulerNode::loop() {
+  unsigned done = 0;
   while (!stop_) {
+    if (const unsigned halts = halts_; halts != done) cancel_all(), done = halts;
     step();
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
   }

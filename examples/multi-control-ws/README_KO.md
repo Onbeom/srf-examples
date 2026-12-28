@@ -147,6 +147,7 @@ sequenceDiagram
     D->>D: runs/시각/result.json
 ```
 
+- 미션의 로봇 하나에 E-STOP 이 걸리면 미션 전체가 끝난다. "출발점으로" 가던 길도 마찬가지다. 다른 로봇도 주행을 멈추고 (잠기지는 않는다), 풀어도 저절로 다시 가지 않는다. 다시 시작하는 것은 사람이 한다.
 - 배차 (`viz/nodes/dispatcher`): `keep` = 처음 담당 그대로, `reassign` = J17 을 가장 빨리 끝낼 로봇에게.
 - 교통 (`viz/nodes/traffic_scheduler`): 정점과 공용 구간 (C · E · D · W) 은 한 대만 쓴다.
 - 시뮬: `./run-viz-web.sh` 를 띄운 뒤 `./run-mission.sh` 가 `mission.json` 의 이름 그대로 (`pak` · `pa23` · `sikpi` · `turtle11`) 네 대를 출발점에 세운다. 이름이 다르면 배차가 그 로봇을 못 알아본다.

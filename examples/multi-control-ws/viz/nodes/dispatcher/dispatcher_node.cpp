@@ -56,9 +56,14 @@ DispatcherNode::DispatcherNode(srf_engine::Context& context, TrafficSchedulerNod
     }
   });
   thread_ = std::thread([this] { loop(); });
+  // 교통 관제는 실패한 구간을 1 초 뒤 다시 보낸다. 로봇은 걸린 동안 0.5 초마다 알린다: 그때마다 버린다
+  e_stop_sub_ = subscribe<srf_engine::msgs::Bool>("hardware/e_stop", [this](const srf_engine::msgs::Bool& message) {
+    if (message.data && robots_.count(srf_engine::net::app_name(srf_engine::net::message_origin().id)) != 0) traffic_.halt();  // robots_ 의 이름은 만든 뒤 바뀌지 않는다
+  }, srf_engine::QoS{32, srf_engine::Durability::TransientLocal});  // 로봇 모두가 한 토픽에 낸다
 }
 
 DispatcherNode::~DispatcherNode() {
+  shutdown();  // 멤버보다 먼저: 도는 콜백이 멤버를 쓴다
   stop_ = true;
   thread_.join();
 }
@@ -101,6 +106,7 @@ std::string DispatcherNode::run(const std::string& policy, double handoff) {
   Run r;
   r.plan = std::move(plan);
   r.start = now_mission();
+  r.halts = traffic_.halts();
   char stamp[32];
   const std::time_t t = std::time(nullptr);
   std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", std::localtime(&t));
@@ -164,6 +170,7 @@ void DispatcherNode::setup(Robot& robot) {
 
 std::vector<fleet::Job> DispatcherNode::due_jobs_locked() {
   std::vector<fleet::Job> due;
+  if (run_ && run_->halts != traffic_.halts()) run_->finished = true;
   if (!run_ || run_->finished) return due;
   const double t = now_mission() - run_->start;
   for (const auto& job : run_->plan.jobs) {

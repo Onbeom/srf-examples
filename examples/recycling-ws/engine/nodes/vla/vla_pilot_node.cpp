@@ -154,7 +154,7 @@ VlaPilotNode::VlaPilotNode(srf_engine::Context& context, std::string offset_path
   });
   server_ = std::make_unique<Server>(context, "vla_pick", [this](Handle& handle) { return run(handle); }, Server::GoalCallback{}, 1,
                                      srf_engine::ServiceIntrospection::Metadata);  // 서버 주소에 열쇠가 들었을 수 있다
-  // MoveIt 의 정지 토픽 (E-STOP): 팔 · 바퀴에 바로 내니 스스로 듣고 받은 goal 을 취소한다 (RlPickNode 와 같다)
+  // MoveIt 의 정지 토픽 (팔 멈추기 · E-STOP): 팔 · 바퀴에 바로 내니 스스로 듣고 받은 goal 을 취소한다 (RlPickNode 와 같다)
   subscribe<srf_engine::msgs::String>("trajectory_execution_event", [this](const srf_engine::msgs::String& event) {
     if (event.data == "stop") (void)this->context().services().call<srf_engine::CancelGoalRequest, srf_engine::CancelGoalResponse>("vla_pick/cancel_goal", {});
   }, srf_engine::QOS_DEFAULT);

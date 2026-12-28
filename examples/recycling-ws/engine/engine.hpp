@@ -64,6 +64,7 @@ class VelocitySmootherNode;
 
 namespace opencr_srf {
 class OpenCrDevice;
+class EStopNode;
 class OpenCrNode;
 }  // namespace opencr_srf
 namespace lds03_srf {
@@ -174,6 +175,7 @@ class Engine {
   std::string urdf_;
 
   srf_control::ControlManager controls_;  // 노드보다 먼저 만든다 (노드가 소멸할 때 떼어 낸다)
+  std::unique_ptr<opencr_srf::EStopNode> e_stop_;
   std::unique_ptr<opencr_srf::OpenCrNode> opencr_node_;  // 하드웨어 드라이버 노드 (장치 + Sensor · Control 을 매니저에 붙인다)
   std::unique_ptr<lds03_srf::Lds03Node> lds_node_;
   std::unique_ptr<realsense_srf::RealSenseNode> realsense_node_;

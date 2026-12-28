@@ -28,7 +28,7 @@ RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenC
   }
   create_service<srf_engine::msgs::SetBoolRequest, srf_engine::msgs::SetBoolResponse>(
       "arm/set_torque", [this](const srf_engine::msgs::SetBoolRequest& request) {
-        opencr_.set_arm_torque(request.data);
+        if (!opencr_.set_arm_torque(request.data)) return srf_engine::msgs::SetBoolResponse{false, opencr_srf::TORQUE_REFUSED};
         return srf_engine::msgs::SetBoolResponse{true, request.data ? "torque on" : "torque off"};
       });
   // 관절별 토크 (사용자 2026-12-10: 토크 먹힌 관절만 따로) — "1,0,,1," = joint1~4 · 그리퍼 (1 켬 · 0 끔 · 빈칸 그대로)
@@ -41,7 +41,7 @@ RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenC
           if (field == "1" || field == "0") on[i] = field == "1";
           else if (!field.empty()) return srf_engine::msgs::TriggerResponse{false, "칸마다 1 · 0 · 빈칸 (joint1~4, 그리퍼): " + request.data};
         }
-        opencr_.set_arm_torque_joints(on);
+        if (!opencr_.set_arm_torque_joints(on)) return srf_engine::msgs::TriggerResponse{false, opencr_srf::TORQUE_REFUSED};
         return srf_engine::msgs::TriggerResponse{true, "torque " + request.data};
       });
   create_service<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(
@@ -118,7 +118,7 @@ RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenC
             }
           }
         }
-        opencr_.reboot_arm(mask);
+        if (!opencr_.reboot_arm(mask)) return srf_manipulation::ArmResetResponse{false, "The E-STOP is on: reset it first"};
         logger().info("팔 리셋(AR): j1=%d j2=%d j3=%d j4=%d grip=%d", mask[0], mask[1], mask[2],
                       mask[3], mask[4]);
         return srf_manipulation::ArmResetResponse{true, "arm reset"};

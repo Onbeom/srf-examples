@@ -34,7 +34,7 @@ SRF_TEST(mission_stops_running_skill_before_it_goes) {
   }
 }
 
-// E-STOP (정지 토픽): 팔 goal 이 취소됐다고 다시 보내지 않는다 — 켜질 때 수납의 되풀이도 끝난다. 사람이 다시 시키면 움직인다
+// 멈춤 (정지 토픽: 팔 멈추기 · E-STOP): 팔 goal 이 취소됐다고 다시 보내지 않는다 — 켜질 때 수납의 되풀이도 끝난다. 사람이 다시 시키면 움직인다
 SRF_TEST(mission_does_not_move_again_after_the_stop_event) {
   using namespace srf_manipulation;
   srf_engine::Context context;

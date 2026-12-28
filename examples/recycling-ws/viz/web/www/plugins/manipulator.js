@@ -79,10 +79,10 @@ export function init(host) {
       setLevel(status, t((tr) => `${tr('recycling-ws.manipulator.moveit_failed')}: ${error.message}`), 'bad');
     }
   };
-  const estop = button(actions, 'E-STOP', () => {
+  const stopArm = button(actions, t('recycling-ws.manipulator.stop_arm'), () => {  // E-STOP 이 아니다: 팔과 미션을 멈추고 잠그지 않는다
     moving = false;
     host.stopArm();
-    setLevel(status, t('recycling-ws.manipulator.e_stop_keeping_the_current_pose'), 'warn');
+    setLevel(status, t('recycling-ws.manipulator.stop_arm_keeping_the_current_pose'), 'warn');
   }, 'danger');
   // 자세 버튼: 엔진이 알려 준 자세 목록 (skills/status 의 poses — artifacts/srf_recycling_ws/configs/poses/manipulator.json) 마다 하나. 자세가 늘면 viz 수정 없이 생긴다
   const poseButtons = new Map();
@@ -97,7 +97,7 @@ export function init(host) {
       if (poseButtons.has(p.name)) continue;
       const b = button(actions, p.title || p.name, () => preset(p.name), poseButtons.size === 0 ? 'primary' : '');
       b.title = t((tr) => `${p.name} ${tr('recycling-ws.manipulator.pose_moveit_preset')}`);
-      actions.insertBefore(b, estop);
+      actions.insertBefore(b, stopArm);
       poseButtons.set(p.name, b);
     }
   }, { kind: 2, qos: 'latched' });

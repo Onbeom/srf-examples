@@ -27,6 +27,7 @@ namespace rl_recycling {
 class RobotStatusNode final : public srf_engine::Node {
  public:
   RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar);
+  ~RobotStatusNode() override { shutdown(); }  // before the members go: a running callback still uses them
 
   void poll();
 

@@ -20,6 +20,7 @@ int run(const srf_engine::Args& args) {
   const auto config = srf_engine::AppConfig::load(args.get("--config", ""));
   const int port = args.get("--port", 9000);
   auto app_options = my_app::app_options(config, args.get("--name", "my_app"), args.get("--bind", "0.0.0.0"), port);
+  app_options.executor_threads = 4;  // with 0 the E-STOP waits for the callback before it
   app_options.artifacts_directory = args.get("--artifacts", "artifacts");
   srf_engine::Context context(std::move(app_options));
   my_app::EngineOptions options;

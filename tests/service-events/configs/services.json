@@ -1,4 +1,10 @@
 {
+ "libs/opencr-srf/src/nodes/e_stop_node.cpp": {
+  "shown": {
+   "E_STOP_TRIGGER_SERVICE_NAME": "empty",
+   "E_STOP_RESET_SERVICE_NAME": "name of a press"
+  }
+ },
  "libs/opencr-srf/src/nodes/torque_node.cpp": {
   "shown": {
    "\"arm/set_torque\"": "motor on or off",

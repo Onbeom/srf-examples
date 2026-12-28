@@ -26,6 +26,7 @@ int run(const srf_engine::Args& args) {
   const std::string opencr_port = args.get("--opencr", "/dev/opencr");
   const int port = args.get("--port", 9000);
   auto app_options = manipulator::app_options(config, args.get("--name", "real"), args.get("--bind", "0.0.0.0"), port);
+  app_options.executor_threads = 4;  // 0 이면 앞 콜백이 끝나야 E-STOP 이 처리된다
   app_options.artifacts_directory = args.get("--artifacts", "artifacts");
   srf_engine::Context context(std::move(app_options));
   auto options = manipulator::engine_options(config, config_file, "manipulation_real");

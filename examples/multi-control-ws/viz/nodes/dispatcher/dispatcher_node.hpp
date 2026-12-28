@@ -30,7 +30,7 @@ class DispatcherNode final : public srf_engine::Node {
   std::string go_home();  // 빈 문자열 = 보냈다, 아니면 이유
   // 미션을 시작한다 (모든 로봇이 준비 · 서 있을 때만). 못 하면 까닭을 돌려준다 (빈 문자열 = 시작)
   std::string run(const std::string& policy, double handoff);
-  void stop();  // 남은 주문을 버리고 주행을 멈춘다
+  void stop();  // 남은 주문을 버리고 주행을 멈춘다. 미션의 로봇 하나라도 E-STOP 이 걸리면 스스로 그렇게 한다
   void reset_robot(const std::string& name);  // 지도 배포부터 다시
   [[nodiscard]] srf_engine::Json status() const;
 
@@ -48,6 +48,7 @@ class DispatcherNode final : public srf_engine::Node {
     std::map<std::string, double> arrived; // 주문 → 도착 시각
     std::string folder;
     bool finished = false;
+    unsigned halts = 0;  // 시작할 때의 TrafficSchedulerNode::halts(): 달라지면 E-STOP 이 걸렸다
   };
   void loop();
   void setup(Robot& robot);  // 지도 배포 + 불러오기 (자기 스레드)
@@ -69,6 +70,7 @@ class DispatcherNode final : public srf_engine::Node {
   std::optional<Run> run_;
   std::atomic<bool> stop_{false};
   std::thread thread_;
+  srf_engine::Subscription<srf_engine::msgs::Bool> e_stop_sub_;  // 로봇의 E-STOP 이 걸린 동안은 미션이 없다: 풀어도 저절로 다시 가지 않게
 };
 
 }  // namespace multi_control

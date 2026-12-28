@@ -156,7 +156,7 @@ run_rl_recycling-stop() {  # 미션 없이 앱만: YOLO · GPU 를 안 쓴다
   cp -r "$root/tests/rl_recycling/artifacts/rl_recycling" "$dir/artifacts/"
   start app "$port" env -C "$dir" RL_RECYCLING_SLAM_SENSORS=lidar RL_RECYCLING_ARTIFACTS_DIR="$dir/artifacts" RL_RECYCLING_CONFIG_DIR="$dir/artifacts/rl_recycling/configs" "$build/tests/rl_recycling/rl_recycling" --port "$port" --items 0 --obstacles 0 --artifacts "$dir/artifacts"
   wait_log app 'localized=yes' 60
-  stops "$port" "cancel 1.35 0.55" silence arm_stop || bad=1
+  stops "$port" "cancel 1.35 0.55" "e_stop 1.35 0.55" silence arm_stop arm_e_stop || bad=1
   finish
   [ "$bad" = 0 ]
 }

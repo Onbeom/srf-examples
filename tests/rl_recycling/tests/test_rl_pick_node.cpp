@@ -100,7 +100,7 @@ SRF_TEST(rl_pick_stops_when_joint_states_are_stale_and_takes_the_retry) {
   CHECK_EQ(1, bench.base_goals.load());
 }
 
-// 내리기는 move_group 을 안 거친다: 정지 토픽 (E-STOP) 을 스스로 듣고 그 자리에 선다
+// 내리기는 move_group 을 안 거친다: 정지 토픽 (팔 멈추기 · E-STOP) 을 스스로 듣고 그 자리에 선다
 SRF_TEST(rl_pick_descent_ends_at_the_stop_event) {
   Bench bench;
   bench.enable(true);

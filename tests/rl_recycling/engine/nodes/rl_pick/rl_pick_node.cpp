@@ -66,7 +66,7 @@ RlPickNode::RlPickNode(srf_engine::Context& context, std::string name, std::map<
     std::lock_guard<std::mutex> lock(mutex_);
     measured_ = joints, measured_at_ = now();
   });
-  // MoveIt 의 정지 토픽 (E-STOP): 받은 goal 을 모두 취소한다. 내리기는 move_group 을 안 거치니 여기서도 듣는다
+  // MoveIt 의 정지 토픽 (팔 멈추기 · E-STOP): 받은 goal 을 모두 취소한다. 내리기는 move_group 을 안 거치니 여기서도 듣는다
   subscribe<srf_engine::msgs::String>("trajectory_execution_event", [this](const srf_engine::msgs::String& event) {
     if (event.data != "stop" || !action_) return;
     (void)this->context().services().call<srf_engine::CancelGoalRequest, srf_engine::CancelGoalResponse>(action_->name() + "/cancel_goal", {});

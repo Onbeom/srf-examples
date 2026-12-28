@@ -49,6 +49,7 @@ srf_nav::NavigateThroughPosesGoal through_poses_goal(const CellPlan& plan, const
 class NavCellPlannerNode final : public srf_engine::Node {
  public:
   explicit NavCellPlannerNode(srf_engine::Context& context);
+  ~NavCellPlannerNode() override { shutdown(); }  // before the members go: a running callback still uses them
 
  private:
   using ThroughClient = srf_engine::ActionClient<srf_nav::NavigateThroughPosesGoal, srf_nav::NavigateThroughPosesFeedback,
