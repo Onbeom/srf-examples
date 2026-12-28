@@ -118,3 +118,7 @@
 	path = libs/dooboostore-develop/packages
 	url = https://github.com/dooboostore-develop/packages.git
 	branch = main
+[submodule "libs/ros2-bridge-srf"]
+	path = libs/ros2-bridge-srf
+	url = https://github.com/dooboostore-robotics/ros2-bridge-srf.git
+	branch = main

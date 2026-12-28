@@ -1,0 +1,4 @@
+# ROS 2 의 어디에 붙어 무엇을 받나
+domain_id: 99
+discovery_range: LOCALHOST   # 이 컴퓨터 안의 노드만
+root_frame: world            # 로봇의 뿌리. 화면의 고정 좌표 map 을 여기에 둔다
