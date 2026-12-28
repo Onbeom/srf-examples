@@ -87,9 +87,10 @@ add_executable(multi_control_viz_web viz/web/main.cpp viz/nodes/fleet/fleet.cpp 
 target_include_directories(multi_control_viz_web PRIVATE viz)
 target_link_libraries(multi_control_viz_web PRIVATE srf_nav::srf_nav srf_map::srf_map srf_viz::web srf_teleop::viz_web srf_map::viz_web srf_tf::viz_web srf_localization::viz_web srf_nav::viz_web realsense_srf::viz_web lds03_srf::viz_web opencr_srf::viz_web
   iphone_srf::viz_web android_srf::viz_web picam_srf::viz_web)
-target_compile_definitions(multi_control_viz_web PRIVATE MULTI_CONTROL_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/viz/web/www"
+target_compile_definitions(multi_control_viz_web PRIVATE MULTI_CONTROL_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web"
   MULTI_CONTROL_VIZ_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts")
 target_compile_options(multi_control_viz_web PRIVATE -Wall -Wextra -Wpedantic)
+srf_viz_web_library(multi_control_viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/*.ts → artifacts/viz/web/multi_control_ws.js
 
 srf_engine_translations(multi_control_viz_web)  # artifacts/lang
 

@@ -36,10 +36,10 @@
 #include "srf_viz/web/viz_web_plugins.hpp"
 #include "srf_engine/util/i18n.hpp"
 
-// 미션 패널 (www/plugins/fleet.js): 배차 (DispatcherNode) 의 계획 · 시작 · 정지 · 진행 — 로봇마다 준비 (공유 지도) · 교통 (정점 · 기다림)
+// 미션 패널 (Fleet.ts): 배차 (DispatcherNode) 의 계획 · 시작 · 정지 · 진행 — 로봇마다 준비 (공유 지도) · 교통 (정점 · 기다림)
 class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
-  explicit FleetWebPlugin(multi_control::DispatcherNode* dispatcher) : VizWebPlugin({"fleet", srf_engine::i18n::english("multi-control-ws.main.fleet"), "/plugins/fleet.js"}), dispatcher_(dispatcher) {}
+  explicit FleetWebPlugin(multi_control::DispatcherNode* dispatcher) : VizWebPlugin({"fleet", srf_engine::i18n::english("multi-control-ws.main.fleet"), "/multi_control_ws.js"}), dispatcher_(dispatcher) {}
   void configure(srf_viz::web::VizWebHost& host) override {
     auto* d = dispatcher_;
     const auto missing = [] {

@@ -1,0 +1,33 @@
+// made from viz/web by build.mjs · src 9f5f89f1b5e13bac3fa3da4e0df514355eabab9c128c906d34fc59a4bca46aa8 · js deb59856c54a6dfd53e004d9aba7b8d65af7dbe9120a55644a93c3cffb98e826
+var T=Object.defineProperty;var k=Object.getOwnPropertyDescriptor;var i=(n,l,o,c)=>{for(var t=c>1?void 0:c?k(l,o):l,r=n.length-1,s;r>=0;r--)(s=n[r])&&(t=(c?s(l,o,t):s(t))||t);return c&&t&&T(l,o,t),t};import{t as M}from"/i18n.js";import{elementDefine as H,eventClickDelegateLight as g,onConnectedAfter as R,onConnectedBody as j,query as f}from"/swc.js";import{say as h,t as e}from"/i18n.js";import{element as _}from"/plugins/util.js";var E={waiting:e("multi-control-ws.fleet.not_connected"),map:e("multi-control-ws.fleet.sending_the_map"),ready:e("multi-control-ws.fleet.ready"),error:e("multi-control-ws.fleet.error")},w=n=>{let l=n.indexOf(": ");return l<0?e(n):e(o=>o(n.slice(0,l))+n.slice(l))},x=n=>n===void 0?"-":`+${Number(n).toFixed(1)}`,$=n=>{let l="multi-control-fleet";if(n.customElements.get(l))return l;let o=class extends n.HTMLElement{render(){return`
+        <style>
+          multi-control-fleet { display: block; }
+          multi-control-fleet table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+          multi-control-fleet th, multi-control-fleet td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+          multi-control-fleet th { color: var(--muted); font-weight: 500; }
+          multi-control-fleet .ok { color: var(--ok, #4c9); }
+          multi-control-fleet .bad { color: var(--danger, #e66); }
+          multi-control-fleet .wait { color: var(--warn, #db4); }
+          multi-control-fleet .muted { color: var(--muted); font-size: 12px; }
+          multi-control-fleet .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+          multi-control-fleet select, multi-control-fleet input { font: inherit; padding: 2px 4px; }
+          multi-control-fleet input { width: 56px; }
+        </style>
+        <div class="controls">
+          <select class="policy"><option value="reassign"></option><option value="keep"></option></select>
+          <span class="muted">${e("multi-control-ws.fleet.handover_s")}</span>
+          <input class="handoff" type="number" min="0" max="60" value="3">
+        </div>
+        <div class="btn-row">
+          <button type="button" class="show-plan">${e("multi-control-ws.fleet.show_the_plan")}</button>
+          <button type="button" class="start">${e("multi-control-ws.fleet.start_the_mission")}</button>
+          <button type="button" class="home">${e("multi-control-ws.fleet.go_home")}</button>
+          <button type="button" class="stop">${e("multi-control-ws.fleet.stop")}</button>
+        </div>
+        <div class="message muted"></div>
+        <div class="muted">${e("multi-control-ws.fleet.robots")}</div>
+        <table class="robots"></table>
+        <div class="plan-title muted"></div>
+        <table class="jobs"></table>
+        <div class="run"></div>
+      `}policies(){let[t,r]=this.policy.options;h(t,e("multi-control-ws.fleet.reassign")),h(r,e("multi-control-ws.fleet.keep_the_robot"))}params(){return{policy:this.policy.value,handoff:Number(this.handoff.value)||0}}answer(t,r=!1){h(this.message,t),this.message.className=`message ${r?"bad":"muted"}`}async onPlan(){let t=await this.call("plan",this.params());if(t?.error){this.answer(w(t.error),!0);return}this.showPlan(t),this.answer(e("multi-control-ws.fleet.plan_handover_s_j17",t.policy,t.handoff,t.owner))}async onStart(){let t=await this.call("run",this.params());this.answer(t?.ok?e("multi-control-ws.fleet.mission_started"):t?.error?w(t.error):e("multi-control-ws.fleet.not_started"),!t?.ok)}async onHome(){let t=await this.call("home");this.answer(t?.ok?e("multi-control-ws.fleet.all_robots_are_on_the"):t?.error?w(t.error):e("multi-control-ws.common.not_sent_home"),!t?.ok)}async onStop(){await this.call("stop"),this.answer(e("multi-control-ws.fleet.stopped_the_orders_left_are"))}show(t){if(t?.error){this.answer(w(t.error),!0);return}this.showRobots(t?.robots??[]);let r=t?.run;if(!r)return;this.showPlan(r.plan,r);let s=Object.values(r.arrived??{}),a=(r.plan.jobs??[]).length;h(this.run,r.finished?s.length===a?e("multi-control-ws.fleet.done_last_arrival_s_spread",Math.max(...s).toFixed(1),(Math.max(...s)-Math.min(...s)).toFixed(1),r.folder):e("multi-control-ws.fleet.stopped"):e("multi-control-ws.fleet.running_s_arrived",Number(r.elapsed).toFixed(1),s.length,a))}fill(t,r,s){let a=u=>{let d=_("tr");return d.append(...u),d};t.replaceChildren(a(r.map(u=>_("th","",u))),...s.map(u=>a(u.map(([d,p,m])=>{let b=_("td",p,d);return m===void 0?b:h(b,m,"title")}))))}showRobots(t){this.fill(this.robots,[e("multi-control-ws.fleet.robot"),e("multi-control-ws.fleet.state"),e("multi-control-ws.fleet.vertex_next"),e("multi-control-ws.fleet.order"),e("multi-control-ws.fleet.traffic")],t.map(({key:r,name:s,state:a,detail:u,traffic:d})=>{let{at:p,heading:m,order:b,goal:S,waiting:v,mutexes:y}=d??{};return[[`${r} ${s}`],[E[a]??a,a==="ready"?"ok":a==="error"?"bad":"wait",w(u??"")],[p?`${p}${m?` → ${m}`:""}`:"-"],[b?`${b} → ${S}`:"-"],[v?w(v):y?.length?e("multi-control-ws.fleet.shared",y.join(" ")):"",v?"wait":"muted"]]}))}showPlan(t,r){h(this.planTitle,e("multi-control-ws.fleet.plan_handover_s_j17_last",t.policy,t.handoff,t.owner,Number(t.predicted_last).toFixed(1))),this.fill(this.jobs,[e("multi-control-ws.fleet.order"),e("multi-control-ws.fleet.robot"),e("multi-control-ws.fleet.destination"),e("multi-control-ws.fleet.sent_plan_real"),e("multi-control-ws.fleet.arrived_expected_real")],(t.jobs??[]).map(({order:s,robot:a,goal:u,release:d,predicted:p})=>{let m=r?.arrived?.[s];return[[s],[a],[u],[`+${d} · ${x(r?.sent?.[s])}`],[`+${Number(p).toFixed(1)} · ${x(m)}`,m===void 0?"":"ok"]]}))}};return i([f(".policy")],o.prototype,"policy",2),i([f(".handoff")],o.prototype,"handoff",2),i([f(".message")],o.prototype,"message",2),i([f(".robots")],o.prototype,"robots",2),i([f(".plan-title")],o.prototype,"planTitle",2),i([f(".jobs")],o.prototype,"jobs",2),i([f(".run")],o.prototype,"run",2),i([j],o.prototype,"render",1),i([R],o.prototype,"policies",1),i([g(".show-plan")],o.prototype,"onPlan",1),i([g(".start")],o.prototype,"onStart",1),i([g(".home")],o.prototype,"onHome",1),i([g(".stop")],o.prototype,"onStop",1),o=i([H(l,{window:n})],o),l};var O={fleet(n){let l=document.createElement($(window));l.call=(c,t={})=>n.rpc(`fleet/${c}`,t),n.addPanel(M("multi-control-ws.fleet.fleet_mission"),{allApps:!0}).append(l);let o=async()=>{let c=await n.rpc("fleet/status",{}).catch(()=>{});c!==void 0&&l.show(c)};o(),setInterval(o,500)}};export{O as plugins};
