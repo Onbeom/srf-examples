@@ -68,7 +68,7 @@ def services():
     for top in ("libs", "examples", "tests", "templates"):
         for path in sorted((ROOT / top).rglob("*.[ch]pp")):
             relative = path.relative_to(ROOT)
-            if SKIP & set(relative.parts) or "tests" in relative.parts[1:]:
+            if SKIP & set(relative.parts) or {"tests", "test"} & set(relative.parts[1:]):
                 continue
             text = path.read_text(encoding="utf-8")
             for call in CALL.finditer(text):

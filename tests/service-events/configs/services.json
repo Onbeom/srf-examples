@@ -1,4 +1,11 @@
 {
+ "libs/ros2-bridge-srf/src/ros2_bridge.cpp": {
+  "shown": {
+   "ros_name": "a service of the ROS node, not of srf",
+   "route.name": "SetBool and Trigger only: on or off",
+   "action route.name": "NavigateToPose only: a pose"
+  }
+ },
  "libs/opencr-srf/src/nodes/e_stop_node.cpp": {
   "shown": {
    "E_STOP_TRIGGER_SERVICE_NAME": "empty",
