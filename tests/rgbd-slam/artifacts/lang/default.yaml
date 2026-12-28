@@ -14,6 +14,5 @@ translation:
   "rgbd-slam.handheld.start": "▶ Start (in 5 s)"
   "rgbd-slam.handheld.stop": "■ End"
   "rgbd-slam.handheld.turn_hint": "Turn the laptop (the bundle) as a whole, each way three times. About 2 s each, big: 25–30°"
-  "rgbd-slam.handheld.turn_shake": "Shake in place"
   "rgbd-slam.handheld.turn_still_wait": "Don't walk yet — shake in place"
   "rgbd-slam.handheld.walking_without_phone": "Walking without the iPhone"

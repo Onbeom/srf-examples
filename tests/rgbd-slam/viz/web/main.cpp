@@ -24,10 +24,10 @@
 #include "srf_viz/web/viz_web_plugins.hpp"
 
 namespace {
-// 테스트 패널 (www/plugins/handheld.js): 실기 (rgbd_slam_real) 의 시작 · 끝 서비스를 부른다. 시뮬레이터에는 그 서비스가 없다 — --handheld 일 때만 붙인다
+// 테스트 패널 (index.ts): 실기 (rgbd_slam_real) 의 시작 · 끝 서비스를 부른다. 시뮬레이터에는 그 서비스가 없다 — --handheld 일 때만 붙인다
 class HandheldWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
-  HandheldWebPlugin() : VizWebPlugin({"handheld", "SLAM Test", "/plugins/handheld.js"}) {}
+  HandheldWebPlugin() : VizWebPlugin({"handheld", "SLAM Test", "/rgbd_slam.js"}) {}
   void configure(srf_viz::web::VizWebHost& host) override {
     host.add_topic({"handheld/session", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED});
     host.add_topic({"handheld/rates", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT});

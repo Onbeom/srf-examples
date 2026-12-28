@@ -63,8 +63,9 @@ foreach(lib srf-map srf-tf srf-localization srf-nav realsense-srf iphone-srf)  #
 endforeach()
 add_executable(rgbd_slam_viz_web viz/web/main.cpp)
 target_link_libraries(rgbd_slam_viz_web PRIVATE srf_viz::web srf_teleop::viz_web srf_map::viz_web srf_tf::viz_web srf_localization::viz_web srf_nav::viz_web realsense_srf::viz_web iphone_srf::viz_web)
-target_compile_definitions(rgbd_slam_viz_web PRIVATE RGBD_SLAM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/viz/web/www")
+target_compile_definitions(rgbd_slam_viz_web PRIVATE RGBD_SLAM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
 target_compile_options(rgbd_slam_viz_web PRIVATE -Wall -Wextra -Wpedantic)
+srf_viz_web_library(rgbd_slam_viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/*.ts → artifacts/viz/web/rgbd_slam.js
 srf_engine_translations(rgbd_slam_viz_web)  # artifacts/lang
 
 # 5) 시뮬레이터에 붙어 걷는 동안 SLAM 오차를 재는 확인 (ctest 가 아니다 — ./tests/sim.sh 가 시뮬레이터를 띄우고 이걸 돌린다)

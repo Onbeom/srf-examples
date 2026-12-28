@@ -1,4 +1,4 @@
-// iphone-slam 의 웹 Viz: 2D · 3D 지도 · TF · SLAM · 지도 패널 · iPhone 패널 + 3D 탭의 지금 보는 점 구름 (www/plugins/phone_points.js)
+// iphone-slam 의 웹 Viz: 2D · 3D 지도 · TF · SLAM · 지도 패널 · iPhone 패널 + 3D 탭의 지금 보는 점 구름 (index.ts)
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -19,7 +19,7 @@
 namespace {
 class PhonePointsPlugin final : public srf_viz::web::VizWebPlugin {
  public:
-  PhonePointsPlugin() : VizWebPlugin({"phone_points", "iPhone points", "/plugins/phone_points.js"}) {}
+  PhonePointsPlugin() : VizWebPlugin({"phone_points", "iPhone points", "/iphone_slam.js"}) {}
   void configure(srf_viz::web::VizWebHost& host) override { host.add_topic({"pointcloud", srf_engine::net::Kind::PointCloud, srf_engine::QOS_SENSOR_DATA}); }
 };
 }  // namespace

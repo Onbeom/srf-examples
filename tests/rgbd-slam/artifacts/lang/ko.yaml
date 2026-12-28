@@ -14,6 +14,5 @@ translation:
   "rgbd-slam.handheld.start": "▶ 시작 (5초 뒤)"
   "rgbd-slam.handheld.stop": "■ 끝"
   "rgbd-slam.handheld.turn_hint": "노트북 (묶은 덩어리) 째로, 저마다 세 번. 한 번에 2 초쯤, 25–30° 로 크게"
-  "rgbd-slam.handheld.turn_shake": "제자리에서 흔들기"
   "rgbd-slam.handheld.turn_still_wait": "아직 걷지 마세요 — 제자리에서 흔들기"
   "rgbd-slam.handheld.walking_without_phone": "아이폰 없이 가는 중"
