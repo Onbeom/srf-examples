@@ -11,5 +11,6 @@ target_include_directories(rl_recycling_viz_web PRIVATE ${CMAKE_CURRENT_SOURCE_D
 target_link_libraries(rl_recycling_viz_web PRIVATE srf_viz::web srf_manipulation::srf_manipulation  # mission_manager_node.hpp 가 moveit 헤더를 쓴다
   realsense_srf::viz_web lds03_srf::viz_web opencr_srf::viz_web srf_nav::viz_web srf_system_agent::viz_web srf_map::viz_web
   srf_teleop::viz_web srf_tf::viz_web srf_localization::viz_web srf_manipulation::viz_web)
-target_compile_definitions(rl_recycling_viz_web PRIVATE RL_RECYCLING_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/www")
+target_compile_definitions(rl_recycling_viz_web PRIVATE RL_RECYCLING_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../../artifacts/viz/web")
 target_compile_options(rl_recycling_viz_web PRIVATE -Wall -Wextra -Wpedantic)
+srf_viz_web_library(rl_recycling_viz_web "${CMAKE_CURRENT_SOURCE_DIR}/../..")  # *.ts → artifacts/viz/web/rl_recycling.js

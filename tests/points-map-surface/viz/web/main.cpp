@@ -33,7 +33,6 @@ int main(int argc, char** argv) {
   argc = static_cast<int>(rest.size());
   argv = rest.data();
   srf_viz::web::VizWebOptions options;
-  options.overlay_root = POINTS_MAP_SURFACE_VIZ_WEB_ROOT;
   bool help = false;
   std::string error;
   if (!srf_viz::web::parse_viz_web_options(argc, argv, options, help, error)) {

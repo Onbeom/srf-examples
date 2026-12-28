@@ -18,10 +18,12 @@ SERVER=127.0.0.1:9750 WEB_PORT=8095 ./run-viz-web.sh
 
 | 화면 | 파일 | 보이는 것 | 어디서 오나 |
 |---|---|---|---|
-| 학습 정책 (RL) 패널 | `rl.js` | 지금 정책이 모는지 기본 컨트롤러 (RPP) 가 모는지, 주행 모델 이름, 넘겨준 횟수와 까닭, 집기 상태, 켜고 끄는 버튼 둘 | `diagnostics` 의 `rl_controller_server: …` · `rl_pick: …`, 파라미터 `FollowPath.policy_folder` |
-| 검출 서버 패널 | `rl.js` | 검출 앱이 붙었는지, 서버가 살았는지, 쓰는 모델, 검출 속도 | `object_detector/status` (3 초마다) |
-| 분리수거 패널 | `recycle.js` | 시작 · 중지, 지금 단계, 막혀 기다리는지 | `recycle/status` |
-| 미션 패널 · 미션-마커 탭 | `mission.js` | 스킬 상태 · 실행, 회수통 · 셀 · 탐색 점 찍기 | `skills/status` · 지도 마커 |
+| 학습 정책 (RL) 패널 | `Policy.ts` | 지금 정책이 모는지 기본 컨트롤러 (RPP) 가 모는지, 주행 모델 이름, 넘겨준 횟수와 까닭, 집기 상태, 켜고 끄는 버튼 둘 | `diagnostics` 의 `rl_controller_server: …` · `rl_pick: …`, 파라미터 `FollowPath.policy_folder` |
+| 검출 서버 패널 | `Detection.ts` | 검출 앱이 붙었는지, 서버가 살았는지, 쓰는 모델, 검출 속도 | `object_detector/status` (3 초마다) |
+| 분리수거 패널 | `Recycle.ts` | 시작 · 중지, 지금 단계, 막혀 기다리는지 | `recycle/status` |
+| 미션 패널 · 미션-마커 탭 | `Skills.ts` · `MissionMap.ts` | 스킬 상태 · 실행, 회수통 · 셀 · 탐색 점 찍기 | `skills/status` · 지도 마커 |
+
+패널은 TypeScript (SWC) 입니다. `index.ts` 가 화면에 붙이고 `build.mjs` 가 `artifacts/viz/web/rl_recycling.js` 하나로 묶습니다. 뷰어는 이 파일만 읽습니다. 고칠 때는 `.js` 가 아니라 `.ts` 를 고칩니다. 소스가 바뀌면 뷰어 빌드가 `build.mjs` 를 돌립니다.
 
 나머지 패널 (지도 · SLAM · Navigation · MoveIt · Manipulator · Teleop · Diagnostics · 드라이버 …) 은 각 라이브러리의 `viz/` 가 준다.
 

@@ -1,4 +1,4 @@
-// rl_recycling 의 웹 Viz: 지도 · 주행 · 팔 · 드라이버 패널 + 분리수거 · 미션 · 학습 정책 · 검출 서버 (www/plugins).
+// rl_recycling 의 웹 Viz: 지도 · 주행 · 팔 · 드라이버 패널 + 분리수거 · 미션 · 학습 정책 · 검출 서버 (index.ts).
 //   examples/recycling-ws/viz/web 에서 왔다 (VLA 화면 없음). 이 PC 에서만 열린다 — 다른 기기에도 열려면 --bind 0.0.0.0 (PIN 을 넣는다)
 #include <cstdio>
 #include <memory>
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  // 라이브러리 플러그인 + 이 프로젝트의 플러그인 (www/plugins)
+  // 라이브러리 플러그인 + 이 프로젝트의 플러그인 (index.ts)
   srf_viz::web::VizWebPluginRegistry registry;
   // 지도 · TF · 로봇 모델 · odom 표시: 각 라이브러리의 viz/web (패널 없이 지도 위에 그린다)
   srf_map::viz::register_web_plugins(registry, {"map"});
@@ -136,9 +136,9 @@ int main(int argc, char** argv) {
                                                .joint_torque = true,
                                                .arm_servo = true,
                                                .pose_titles = {{"stow", srf_engine::i18n::tr_later("rl_recycling.main.stow")}, {"cruise", srf_engine::i18n::tr_later("rl_recycling.main.drive_pose")}}});
-  registry.add("recycle", "Recycling", "/plugins/recycle.js");
-  registry.add("mission", "Mission", "/plugins/mission.js");
-  registry.add("rl", "Learned policy (RL)", "/plugins/rl.js");  // 검출 서버 패널도
+  registry.add("recycle", "Recycling", "/rl_recycling.js");
+  registry.add("mission", "Mission", "/rl_recycling.js");
+  registry.add("rl", "Learned policy (RL)", "/rl_recycling.js");  // 검출 서버 패널도
 
   // 프로젝트 플러그인이 쓰는 토픽. 코어 웹 게이트웨이는 기본 토픽만 안다.
   options.forward_topics = {
