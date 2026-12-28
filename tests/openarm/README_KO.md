@@ -29,7 +29,7 @@ OpenArm 의 launch 가 떠 있어야 한다. 두 명령 모두 그것과 같은 
 - OpenArm 패널은 두 팔의 관절이 한계 사이 어디에 있는지 보여 주고, ROS 2 가 끊기면 알리고, 명령이 켜져 있으면 관절을 움직인다. 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
 - 토픽은 받기만 한다. ROS 로 내는 토픽은 없다.
 - 이 로봇에는 `base_link` 가 없고 뿌리가 `world` 다. 화면의 고정 좌표 `map` 을 그 자리에 둔다.
-- 메시는 이 저장소에 없다. 화면이 ROS 2 에 깔린 `openarm_description` · `realsense2_description` 에서 읽는다. 겉모습 메시 (`.dae`) 는 못 읽어 충돌 메시 (STL) 로 그린다.
+- 메시는 이 저장소에 없다. 화면이 ROS 2 에 깔린 `openarm_description` · `realsense2_description` 에서 읽는다. 겉모습 메시 (`.dae`) 가 커서 화면을 연 뒤 몇 초 있어야 팔이 다 나온다.
 - OpenArm 이 꺼졌다 켜져도 다시 붙일 것은 없다. `joint_states` 가 안 오는 동안 화면의 Diagnostics 에 `ros2` 가 오류로 뜬다. 그림의 팔은 마지막 자세 그대로 있다.
 
 ## 팔 움직이기

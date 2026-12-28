@@ -29,7 +29,7 @@ The settings file decides the domain, not `ROS_DOMAIN_ID` of the shell: a value 
 - The OpenArm panel shows the joints of both arms between their limits, says when ROS 2 stops sending them, and moves them when commands are on. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
 - It does not publish topics into ROS. Topics only come in.
 - This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
-- The meshes are not in this repository. The viewer reads them from `openarm_description` and `realsense2_description` as installed in ROS 2. It cannot read the visual meshes (`.dae`) and draws the collision meshes (STL).
+- The meshes are not in this repository. The viewer reads them from `openarm_description` and `realsense2_description` as installed in ROS 2. The visual meshes (`.dae`) are large: the arms are complete a few seconds after the page opens.
 - When the OpenArm is stopped and started again, nothing has to be connected again. While no `joint_states` come, the viewer shows `ros2` as an error in Diagnostics; the arms on the screen stay in their last pose.
 
 ## Move the arms
