@@ -11,3 +11,6 @@ controllers:                 # ROS 의 이름 그대로. 궤적은 그 제어기
   right_joint_trajectory_controller: [openarm_right_joint1, openarm_right_joint2, openarm_right_joint3, openarm_right_joint4, openarm_right_joint5, openarm_right_joint6, openarm_right_joint7]
   left_gripper_controller: [openarm_left_finger_joint1]
   right_gripper_controller: [openarm_right_finger_joint1]
+tips:                        # 손끝의 링크. 적은 제어기마다 화면이 궤적을 세운다 (srf-manipulation 의 계획 노드)
+  left_joint_trajectory_controller: openarm_left_hand_tcp
+  right_joint_trajectory_controller: openarm_right_hand_tcp

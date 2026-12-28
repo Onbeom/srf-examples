@@ -34,9 +34,10 @@ int main(int argc, char** argv) {
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
   app_options.packages = config.packages();  // URDF 메시 (/package/…)
   config.add_tool_network(app_options.network, false, options.security);
+  const auto ros2 = config.config("ros2").value_or(srf_engine::Json::object());
+  app_options.remappings = openarm::ArmTeleop::remappings(ros2);
   srf_engine::App app(nullptr, app_options);
-  const auto ros2 = config.config("ros2");
-  openarm::ArmTeleop teleop(app.context(), ros2 ? (*ros2)["controllers"] : srf_engine::Json::object());
+  openarm::ArmTeleop teleop(app.context(), ros2);
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   teleop.add_rpc(web.rpc());
   if (!web.initialize(error)) {

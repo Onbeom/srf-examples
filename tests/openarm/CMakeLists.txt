@@ -15,7 +15,7 @@ set(SRF_BUILD_VIZ OFF)
 set(SRF_BUILD_VIZ_TUI OFF)
 set(SRF_BUILD_TOOLS OFF)
 set(BUILD_TESTING OFF)
-foreach(lib srf-engine srf-tf srf-viz)
+foreach(lib srf-engine srf-tf srf-viz srf-manipulation)
   add_subdirectory(${_libs}/${lib} ${CMAKE_CURRENT_BINARY_DIR}/${lib})
 endforeach()
 
@@ -52,7 +52,7 @@ target_compile_options(move PRIVATE -Wall -Wextra -Wpedantic)
 add_subdirectory(${_libs}/srf-tf/viz ${CMAKE_CURRENT_BINARY_DIR}/srf-tf_viz)
 add_executable(viz_web viz/web/main.cpp)
 target_include_directories(viz_web PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(viz_web PRIVATE srf_viz::web srf_tf::viz_web)
+target_link_libraries(viz_web PRIVATE srf_viz::web srf_tf::viz_web srf_manipulation::srf_manipulation)  # 계획 노드 (arm_teleop.hpp)
 target_compile_definitions(viz_web PRIVATE OPENARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
 srf_viz_web_library(viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts → artifacts/viz/web/openarm.js
 srf_engine_translations(viz_web)  # artifacts/lang

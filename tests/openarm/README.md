@@ -43,7 +43,12 @@ Only fake arms move: unless every `ros2_control` of `robot_description` is `mock
 
 In the OpenArm panel of http://localhost:8080/ turn on **Move the arms** and drag a slider. The arm goes there at 0.5 rad/s (fingers 0.05 m/s). **Stop the arms** cancels every goal that went through this bridge. One page moves the arms at a time, the last one that turned it on. When the page is closed or dies, the arm stops within 0.5 s.
 
-The **OpenArm** tab does the same by the hand: each arm has a handle at its TCP. Drag the ball to move it, an arrow to move it along one axis, a ring to turn it. The see-through arm shows where the joints would go, red = out of reach. Let go and the arm goes there. The joints are found in the page (`viz/web/front/ik.ts`, inside the limits of the URDF) and run straight from here to there: **no trajectory planner yet, and nothing checks collisions**, not with the other arm either.
+The **OpenArm** tab does the same by the hand: each arm has a handle at its TCP. Drag the ball to move it, an arrow to move it along one axis, a ring to turn it. The see-through arm shows where the joints would go, red = out of reach. Letting go moves nothing: [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) plans the trajectory there and the bar below shows it. The yellow line is the way of the TCP, and the see-through arm goes along it. The arm goes when you press **Execute** (with **Move the arms** on). **Path** is straight (a joint path when that does not work) or a joint path.
+
+- The viewer plans: one planner node for each arm named under `tips` in `configs/ros2.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
+- While the arm goes, the page keeps saying that it is there. After 0.5 s without that word the trajectory is canceled. Browsers slow down hidden tabs, so **the arm also stops when you switch to another tab**.
+- Time until the arm stood still, measured on the fake arm: **Stop the arms** 0.02 s, page closed 0.5 s, viewer killed with `kill -9` 0.1 s.
+- **Nothing checks collisions**, not with the other arm either.
 
 Plain `./run-bridge.sh` only receives (`commands: false` in `configs/ros2.yaml`). With `commands: true` it opens one action for each controller, `<controller>/follow_joint_trajectory`, and passes goals, cancels and results on. From the command line:
 

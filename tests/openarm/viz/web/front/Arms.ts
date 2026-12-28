@@ -13,21 +13,33 @@ export interface Drive {
   start(): Promise<{ token: number; controllers: Record<string, string[]> }>;
   move(goal: { token: number; controller: string; positions: number[]; seconds: number }): Promise<{ taken?: boolean; error?: string }>;
   stop(): Promise<{ error?: string }>;
+  /** start and goal: joint → value. Nothing moves */
+  plan(ask: { start: Record<string, number>; goal: Record<string, number>; planner: string }): Promise<Plan & { error?: string }>;
+  execute(ask: { token: number; controller: string; plan: number }): Promise<{ taken?: boolean; error?: string }>;
+  alive(ask: { token: number }): Promise<{ taken?: boolean; running?: Record<string, boolean>; errors?: Record<string, string> }>;
 }
+/** a trajectory of one arm: where its joints are at each of the times */
+export interface Plan { plan: number; controller: string; joints: string[]; seconds: number; straight: boolean; times: number[]; points: number[][] }
 
 export interface Arms extends HTMLElement {
   drive: Drive;
   /** joint_states as it came, and the URDF */
   show(names: readonly string[], positions: readonly number[], urdf: string): void;
   clear(): void;
-  /** moves these joints there, false = "Move the arms" is off */
-  go(goals: ReadonlyMap<string, number>): boolean;
+  /** a trajectory from where the arm is, by srf-manipulation. Throws the reason when there is none */
+  plan(goals: ReadonlyMap<string, number>, planner: string): Promise<Plan>;
+  /** sends that trajectory. What went wrong, '' = the arm goes */
+  execute(plan: Plan): Promise<SrfViz.Said>;
+  /** how long this plan is on its way, s. undefined = it ended */
+  going(plan: Plan): number | undefined;
+  halt(): Promise<void>;
   /** where this joint is on its way to, undefined = it stands */
   goal(joint: string): number | undefined;
 }
 
 const SILENT_MS = 1000, DRAW_MS = 100;
 const SEND_MS = 200, STEP_S = 0.5;  // a step is longer than the time to the next one, so the arm does not stop between them
+const ALIVE_MS = 150;    // while a trajectory goes: without this word for 0.5 s the viewer stops the arm (viz/web/arm_teleop.hpp)
 const speedOf = (linear?: boolean) => (linear ? 0.05 : 0.5);  // m/s, rad/s: half of what the bridge allows (configs/ros2.yaml)
 const nearOf = (linear?: boolean) => (linear ? 0.0005 : 0.005);
 
@@ -63,6 +75,9 @@ export default (w: Window) => {
     private goals = new Map<string, number>();  // joint → where the slider wants it, for every joint of a controller that is on its way
     private sending = new Set<string>();  // controllers whose last step is not answered yet
     private sender = 0;
+    private runs = new Map<string, { plan: Plan; since: number }>();  // controller → the trajectory it is on
+    private word = 0;
+    private asking = false;
 
     @onConnectedBody
     render() {
@@ -95,6 +110,7 @@ export default (w: Window) => {
     start() {
       this.timer = w.setInterval(() => this.draw(), DRAW_MS);
       this.sender = w.setInterval(() => this.send(), SEND_MS);
+      this.word = w.setInterval(() => void this.alive(), ALIVE_MS);
       this.draw();
     }
 
@@ -102,6 +118,7 @@ export default (w: Window) => {
     stop() {
       w.clearInterval(this.timer);
       w.clearInterval(this.sender);
+      w.clearInterval(this.word);
       if (this.token) void this.halt();
     }
 
@@ -134,29 +151,82 @@ export default (w: Window) => {
     private driving(token: number) {
       this.token = token;
       this.goals.clear();
+      this.runs.clear();
       this.classList.toggle('driving', !!token);
       this.querySelector('.move')!.setAttribute('aria-pressed', String(!!token));
     }
 
     private tell(text: SrfViz.Said) { say(this.querySelector<HTMLElement>('.note')!, text); }
 
-    /** a whole controller goes: its other joints to where they were going, or stay */
-    go(goals: ReadonlyMap<string, number>) {
-      if (!this.token) return false;
-      for (const joints of Object.values(this.controllers)) {
-        if (!joints.some((name) => goals.has(name))) continue;
-        for (const name of joints) this.goals.set(name, goals.get(name) ?? this.goals.get(name) ?? this.positions[this.names.indexOf(name)]);
+    /** a slider. A whole controller goes: its other joints to where they were going, or stay */
+    private slide(moved: string, to: number) {
+      if (!this.token) return;
+      for (const [controller, joints] of Object.entries(this.controllers)) {
+        if (!joints.includes(moved)) continue;
+        this.runs.delete(controller);  // the first step takes the place of the trajectory
+        for (const name of joints) this.goals.set(name, name === moved ? to : this.goals.get(name) ?? this.positions[this.names.indexOf(name)]);
       }
-      return [...goals.keys()].every((name) => this.goals.has(name));
     }
 
-    goal(joint: string) { return this.goals.get(joint); }
+    goal(joint: string) {
+      for (const { plan } of this.runs.values()) if (plan.joints.includes(joint)) return plan.points.at(-1)![plan.joints.indexOf(joint)];
+      return this.goals.get(joint);
+    }
+
+    async plan(goals: ReadonlyMap<string, number>, planner: string) {
+      const start = Object.fromEntries([...goals.keys()].map((name) => [name, this.positions[this.names.indexOf(name)]]));
+      const plan = await this.drive.plan({ start, goal: Object.fromEntries(goals), planner });
+      if (plan.error) throw new Error(plan.error);
+      return plan;
+    }
+
+    async execute(plan: Plan): Promise<SrfViz.Said> {
+      const token = this.token;
+      if (!token) return t('openarm.move_is_off');
+      try {
+        const { taken, error } = await this.drive.execute({ token, controller: plan.controller, plan: plan.plan });
+        if (token !== this.token) return t('openarm.taken');
+        if (taken) return this.driving(0), t('openarm.taken');
+        if (error) return t('openarm.refused', error);
+      } catch (error) {
+        return t('openarm.refused', String(error));
+      }
+      for (const name of plan.joints) this.goals.delete(name);
+      this.runs.set(plan.controller, { plan, since: performance.now() });
+      this.tell('');
+      return '';
+    }
+
+    going(plan: Plan) {
+      const run = this.runs.get(plan.controller);
+      return run?.plan === plan ? (performance.now() - run.since) / 1000 : undefined;
+    }
+
+    private async alive() {
+      if (!this.token || !this.runs.size || this.asking) return;
+      const token = this.token, asked = new Map(this.runs);
+      this.asking = true;
+      try {
+        const { taken, running, errors } = await this.drive.alive({ token });
+        if (token !== this.token) return;
+        if (taken) return this.driving(0), this.tell(t('openarm.taken'));
+        for (const [controller, run] of asked) {
+          if (running?.[controller] || this.runs.get(controller) !== run) continue;
+          this.runs.delete(controller);
+          if (errors?.[controller]) this.tell(t('openarm.refused', errors[controller]));
+        }
+      } catch (error) {
+        if (token === this.token) this.driving(0), this.tell(t('openarm.refused', String(error)));
+      } finally {
+        this.asking = false;
+      }
+    }
 
     /** one step toward the goals for each controller that is not there yet. Its joints arrive together */
     private send() {
       if (!this.token) return;
       if (Date.now() - this.at > SILENT_MS) {  // ROS 2 went away: when it is back the arm must not go on by itself
-        if (this.goals.size) void this.halt(), this.tell(t('openarm.lost'));
+        if (this.goals.size || this.runs.size) void this.halt(), this.tell(t('openarm.lost'));
         return;
       }
       const rows = new Map(this.rows.map((row) => [row.name, row]));
@@ -204,8 +274,8 @@ export default (w: Window) => {
         this.make(arms);
       }
       for (const { name, index, limits, meter, value, slider, goal } of this.rows) {
-        const at = this.positions[index], to = this.goals.get(name);
-        if (to === undefined) slider.value = String(at);
+        const at = this.positions[index], to = this.goal(name);
+        if (!this.goals.has(name)) slider.value = String(at);
         goal.textContent = to === undefined || Math.abs(to - at) < nearOf(limits?.linear) ? '' : `→ ${inUnit(to, limits?.linear)}`;
         meter.value = at;
         value.textContent = inUnit(at, limits?.linear);
@@ -244,7 +314,7 @@ export default (w: Window) => {
         row.append(label, meter, slider, value, goal);
         sides.get(side)!.append(row);
         const made: Row = { name, index, limits, meter, value, slider, goal };
-        slider.addEventListener('input', () => this.go(new Map([[name, Number(slider.value)]])));
+        slider.addEventListener('input', () => this.slide(name, Number(slider.value)));
         this.rows.push(made);
       }
       arms.append(...sides.values());

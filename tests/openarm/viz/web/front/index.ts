@@ -8,6 +8,9 @@ type ArmsHost = {
   rpc(method: 'openarm/start'): ReturnType<Drive['start']>;
   rpc(method: 'openarm/move', params: Parameters<Drive['move']>[0]): ReturnType<Drive['move']>;
   rpc(method: 'openarm/stop'): ReturnType<Drive['stop']>;
+  rpc(method: 'openarm/plan', params: Parameters<Drive['plan']>[0], timeoutMs: number): ReturnType<Drive['plan']>;
+  rpc(method: 'openarm/execute', params: Parameters<Drive['execute']>[0]): ReturnType<Drive['execute']>;
+  rpc(method: 'openarm/alive', params: Parameters<Drive['alive']>[0], timeoutMs: number): ReturnType<Drive['alive']>;
 } & ArmViewHost;
 
 export const plugins = {
@@ -18,6 +21,9 @@ export const plugins = {
       start: () => host.rpc('openarm/start'),
       move: (goal) => host.rpc('openarm/move', goal),
       stop: () => host.rpc('openarm/stop'),
+      plan: (ask) => host.rpc('openarm/plan', ask, 15000),
+      execute: (ask) => host.rpc('openarm/execute', ask),
+      alive: (ask) => host.rpc('openarm/alive', ask, 2000),
     };
     host.addPanel(t('openarm.panel')).append(arms);
     host.onTopic('joint_states', ({ names, positions }) => arms.show(names, positions, host.latest('robot_description')?.data ?? ''));

@@ -1,7 +1,8 @@
-// The OpenArm tab: both arms, and at the TCP of each a handle to drag, like the interactive marker of RViz. The see-through arm is where the joints would go; letting go sends them there
+// The OpenArm tab: both arms, and at the TCP of each a handle to drag, like the interactive marker of RViz. The see-through arm is where the joints would go; letting go plans the way there, and the bar below plays it and sends the arm (PlanBar.ts)
 import { t, tr } from 'srf-viz/i18n';
 import { drawParts } from 'srf-viz/mesh3d';
-import type { Arms } from './Arms.ts';
+import type { Arms, Plan } from './Arms.ts';
+import definePlanBar, { PLANNERS, type PlanBar, type Way } from './PlanBar.ts';
 import { solve, type Forward, type Limit, type Matrix } from './ik.ts';
 
 type Point = readonly number[];
@@ -10,6 +11,9 @@ type Part = { kind: 'free' } | { kind: 'along' | 'around'; axis: number };
 interface Joint { name: string; child: string; axis: number[]; limit: Limit }
 /** one arm. target: where its handle is being dragged, null = nobody holds it · goal: the joints that bring it there */
 interface Side { side: string; tip: string; joints: Joint[]; target: Matrix | null; goal: { q: number[]; reached: boolean } | null }
+
+/** what the bar shows. path: the way of the TCP */
+interface Planned { side: Side; phase: 'planning' | 'ready' | 'going' | 'failed'; text: SrfViz.Said; plan: Plan | null; path: Point[]; time: number; playing: boolean }
 
 const COLORS = ['#ff6b6b', '#54d18c', '#6aa9ff'];
 const ARROW_M = 0.14, RING_M = 0.09;
@@ -53,7 +57,11 @@ export function armView(host: ArmViewHost, arms: Arms) {
   const view = host.addView({ id: 'openarm', title: 'OpenArm' });
   const canvas = document.createElement('canvas');
   Object.assign(canvas.style, { width: '100%', height: '100%', display: 'block', touchAction: 'none' });
-  view.panel.append(canvas);
+  const bar = document.createElement(definePlanBar(window)) as PlanBar;
+  view.panel.append(canvas, bar);
+  const WAY = 'openarm.way', kept = host.router.getSearchParams().get(WAY);
+  let way: Way = kept === 'joint' ? kept : 'straight', planned: Planned | null = null, drawnAt = 0;
+  bar.way = way;
   const context = canvas.getContext('2d')!;
   const camera = { yaw: 1.15, pitch: 1.1, distance: 1.2, tx: 0.1, ty: 0, tz: 0.42 };  // from the front, a little above
   let sides: Side[] = [], urdf = '', note = '', noteUntil = 0;
@@ -157,11 +165,71 @@ export function armView(host: ArmViewHost, arms: Arms) {
   }
 
   const say = (text: string) => { note = text; noteUntil = performance.now() + 4000; };
+  const letGo = () => { for (const side of sides) side.target = side.goal = null; planned = null; };
   function drop(side: Side) {
     if (!side.target || !side.goal) return;
-    if (!side.goal.reached) say(tr('openarm.out_of_reach'));
-    else if (!arms.go(new Map(side.joints.map(({ name }, i) => [name, side.goal!.q[i]])))) say(tr('openarm.move_is_off'));
-    side.target = side.goal = null;
+    if (side.goal.reached && !aimOf(side)) return void ask(side);
+    say(tr(side.goal.reached ? 'openarm.still_moving' : 'openarm.out_of_reach'));
+    letGo();
+  }
+
+  /** a trajectory to where the handle was let go, played once when it comes */
+  async function ask(side: Side) {
+    const mine: Planned = planned = { side, phase: 'planning', text: t('openarm.planning'), plan: null, path: [], time: 0, playing: true };
+    try {
+      const plan = await arms.plan(new Map(side.joints.map(({ name }, i) => [name, side.goal!.q[i]])), PLANNERS[way]);
+      if (planned !== mine) return;
+      const every = Math.ceil(plan.points.length / 40);  // enough for a smooth line
+      const shown = plan.points.filter((_, i) => i % every === 0 || i === plan.points.length - 1);
+      mine.path = shown.map((q) => place(host.urdfTransforms(new Map(plan.joints.map((name, i) => [name, q[i]])))!.get(side.tip)!));
+      Object.assign(mine, { plan, phase: 'ready', text: plan.straight ? t('openarm.planned_straight') : way === 'straight' ? t('openarm.planned_instead') : t('openarm.planned_joint') });
+    } catch (error) {
+      if (planned === mine) Object.assign(mine, { phase: 'failed', text: t('openarm.no_plan', (error as Error).message) });
+    }
+  }
+  bar.onWay = (chosen) => {
+    way = chosen;
+    host.router.replaceUpsertSearchParam({ [WAY]: way === 'straight' ? [] : [way] });
+    if (planned && planned.phase !== 'going') void ask(planned.side);
+  };
+  bar.onPlay = () => {
+    if (!planned?.plan) return;
+    if (!planned.playing && planned.time >= planned.plan.seconds) planned.time = 0;
+    planned.playing = !planned.playing;
+  };
+  bar.onSeek = (time) => { if (planned?.phase === 'ready') planned.time = time, planned.playing = false; };
+  bar.onCancel = () => { if (planned?.phase === 'going') void arms.halt(); letGo(); };
+  bar.onExecute = async () => {
+    const mine = planned;
+    if (!mine?.plan || mine.phase !== 'ready') return;
+    mine.playing = false;
+    const problem = await arms.execute(mine.plan);
+    if (planned !== mine) return void (problem || arms.halt());  // canceled while the answer was on its way
+    if (problem) mine.text = problem;
+    else mine.phase = 'going', mine.text = t('openarm.going'), mine.side.target = mine.side.goal = null;
+  };
+
+  /** the joints of a plan at a time, straight between its points as the controller goes */
+  function poseAt({ times, points, seconds }: Plan, time: number) {
+    if (time >= seconds) return points.at(-1)!;
+    const i = Math.max(1, times.findIndex((at) => at > time)), k = (time - times[i - 1]) / (times[i] - times[i - 1]);
+    return points[i].map((value, j) => points[i - 1][j] + (value - points[i - 1][j]) * k);
+  }
+
+  function step(now: number) {
+    const passed = (now - drawnAt) / 1000;
+    drawnAt = now;
+    if (!planned) return bar.show(null);
+    const { plan, side } = planned, seconds = plan?.seconds ?? 0;
+    if (plan && planned.phase === 'going') {
+      const gone = arms.going(plan);
+      if (gone === undefined) return planned = null, bar.show(null);
+      planned.time = Math.min(seconds, gone);
+    } else if (plan && planned.playing) {
+      planned.time = Math.min(seconds, planned.time + passed);
+      planned.playing = planned.time < seconds;
+    }
+    bar.show({ side: side.side, phase: planned.phase, text: planned.text, time: planned.time, seconds, playing: planned.playing });
   }
 
   const inside = (event: PointerEvent) => {
@@ -172,6 +240,10 @@ export function armView(host: ArmViewHost, arms: Arms) {
   canvas.addEventListener('pointerdown', (event) => {
     if (drag) return;
     const [x, y] = inside(event), hit = event.button === 0 ? pick(x, y) : null;
+    if (hit) {  // a new pose: what was planned is over
+      for (const side of sides) if (side !== hit.side) side.target = side.goal = null;
+      planned = null;
+    }
     drag = { pointer: event.pointerId, side: hit?.side ?? null, part: hit?.part ?? null, pan: event.button === 2 || event.shiftKey, x, y };
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -202,7 +274,7 @@ export function armView(host: ArmViewHost, arms: Arms) {
   });
   canvas.addEventListener('pointercancel', (event) => {
     if (drag?.pointer !== event.pointerId) return;
-    if (drag.side) drag.side.target = drag.side.goal = null;
+    if (drag.side) letGo();
     drag = null;
   });
   canvas.addEventListener('wheel', (event) => {
@@ -245,23 +317,31 @@ export function armView(host: ArmViewHost, arms: Arms) {
 
   function draw() {
     requestAnimationFrame(draw);
+    step(performance.now());
     const width = canvas.clientWidth, height = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
     if (!width || !height) return;
     if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) [canvas.width, canvas.height] = [Math.floor(width * ratio), Math.floor(height * ratio)];
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
     const text = host.latest('robot_description')?.data ?? '';
-    if (text !== urdf) urdf = text, sides = text ? sidesOf(text) : [], drag = over = null;
+    if (text !== urdf) urdf = text, sides = text ? sidesOf(text) : [], drag = over = planned = null;
     for (let i = -4; i <= 4; ++i) for (const [a, b] of [[[i / 4, -1, 0], [i / 4, 1, 0]], [[-1, i / 4, 0], [1, i / 4, 0]]]) line([project(a), project(b)], '#1a2431', 1);
 
     const info = { camera, width, height };
     drawParts(context, host.urdfVisuals(), info);
     const links = host.urdfTransforms();
     for (const side of sides) {
-      const aim = aimOf(side), goal = side.goal ?? (aim && { q: aim, reached: true });
+      const aim = aimOf(side), shown = planned?.side === side && planned.phase === 'ready' && planned.plan;
+      const goal = shown ? { q: side.joints.map(({ name }) => poseAt(shown, planned!.time)[shown.joints.indexOf(name)]), reached: true } : side.goal ?? (aim && { q: aim, reached: true });
       if (!goal || !links) continue;
       const ghost = [...host.urdfTransforms(posed(side, goal.q))!].filter(([name, pose]) => pose.some((row, r) => row.some((value, c) => Math.abs(value - links.get(name)![r][c]) > 0.002)));
       drawParts(context, host.urdfVisuals(new Map(ghost)), info, { color: goal.reached ? [106, 169, 255] : [255, 107, 107], alpha: 0.4 });
+    }
+    if (planned?.path.length) {
+      const path = planned.path.map(project);
+      line(path, '#ffdc5a', 3);
+      context.fillStyle = '#ffdc5a';
+      for (const at of path) if (at) context.beginPath(), context.arc(at.x, at.y, 2.5, 0, 2 * Math.PI), context.fill();
     }
     for (const side of sides) drawHandle(side);
 
@@ -271,5 +351,5 @@ export function armView(host: ArmViewHost, arms: Arms) {
     if (performance.now() < noteUntil) context.fillStyle = '#ffb36b', context.font = '600 14px system-ui', context.fillText(note, 12, 24);
   }
   requestAnimationFrame(draw);
-  window.addEventListener('app-reference', () => { for (const side of sides) side.target = side.goal = null; drag = null; });
+  window.addEventListener('app-reference', () => { letGo(); drag = null; });
 }
