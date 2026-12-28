@@ -8,6 +8,8 @@ mkdir -p "$here/artifacts"
 config="$here/artifacts/viz_web.yaml"  # app.yaml + 메시가 있는 자리
 {
   echo "extends: ../configs/app.yaml"
+  echo "configs:"
+  echo "  ros2: ../configs/ros2.yaml"  # 경로는 이 파일 기준으로 읽힌다
   echo "packages:"
   for package in openarm_description realsense2_description; do
     if share=$(ros2 pkg prefix --share "$package" 2>/dev/null); then

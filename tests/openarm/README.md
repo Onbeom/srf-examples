@@ -8,6 +8,8 @@ Shows an OpenArm (two arms of seven joints, each with a gripper) that runs on RO
 flowchart LR
   R["ROS 2: OpenArm<br/>robot_state_publisher ·<br/>joint_state_broadcaster"] -- "joint_states · tf · tf_static<br/>robot_description" --> B["bridge<br/>(srf App)"]
   B --> V["viz-web"]
+  M["move"] -- "goals (commands: true)" --> B
+  B -- "follow_joint_trajectory" --> R
 ```
 
 ## Run
@@ -24,11 +26,48 @@ The settings file decides the domain, not `ROS_DOMAIN_ID` of the shell: a value 
 
 ## Good to know
 
-- The OpenArm panel shows the joints of both arms between their limits, and says when ROS 2 stops sending them. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
-- It only receives. Its ROS node has no publishers, services or actions.
+- The OpenArm panel shows the joints of both arms between their limits, says when ROS 2 stops sending them, and moves them when commands are on. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
+- It does not publish topics into ROS. Topics only come in.
 - This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
 - The meshes are not in this repository. The viewer reads them from `openarm_description` and `realsense2_description` as installed in ROS 2. It cannot read the visual meshes (`.dae`) and draws the collision meshes (STL).
-- When the OpenArm is stopped and started again, nothing has to be connected again.
+- When the OpenArm is stopped and started again, nothing has to be connected again. While no `joint_states` come, the viewer shows `ros2` as an error in Diagnostics; the arms on the screen stay in their last pose.
+
+## Move the arms
+
+Only fake arms move: unless every `ros2_control` of `robot_description` is `mock_components/GenericSystem`, the bridge refuses all goals, and once it has seen another one it refuses until it is started again.
+
+```bash
+./run-bridge.sh --ros2 ros2_fake   # commands on, for the OpenArm that is running (domain 99)
+./run-viz-web.sh
+```
+
+In the OpenArm panel of http://localhost:8080/ turn on **Move the arms** and drag a slider. The arm goes there at 0.5 rad/s (fingers 0.05 m/s). **Stop the arms** cancels every goal that went through this bridge. One page moves the arms at a time, the last one that turned it on. When the page is closed or dies, the arm stops within 0.5 s.
+
+Plain `./run-bridge.sh` only receives (`commands: false` in `configs/ros2.yaml`). With `commands: true` it opens one action for each controller, `<controller>/follow_joint_trajectory`, and passes goals, cancels and results on. From the command line:
+
+```bash
+./run-move.sh --controller left_joint_trajectory_controller --time 3 openarm_left_joint4=1.0
+```
+
+With commands on, the bridge does not start when it is joined to the network (`--bind` other than 127.0.0.1, or `network.servers`) and `network.security` is off: anyone could move the arms.
+
+The other joints of the arm stay where they are. Ctrl-C stops the arm.
+
+Before a goal goes to ROS the bridge looks at it (`engine/arm_guard`) and refuses it with the reason when
+
+- the joints are not the ones of that controller, or a value is not a number,
+- a joint goes outside its limits (URDF), or faster than `limits` (1 rad/s, gripper 0.1 m/s),
+- it does not start from the pose the arm is in, or the arm has not reported its pose for a second.
+
+It does **not** look for collisions: with the body, the table or the other arm.
+
+| What happens | The arm |
+|---|---|
+| `run-move.sh` is stopped with Ctrl-C, killed, or its connection is cut | stops |
+| The bridge is closed (Ctrl-C, `./stop-bridge.sh`) | stops, only what was sent from here; a goal of another program goes on |
+| The bridge is killed (`kill -9`) or the computer hangs | **goes on to the end of its trajectory** |
+
+A cut network without a closed connection is noticed only when the connection times out. This is not an emergency stop.
 
 ## Fake arms for tests
 
@@ -36,5 +75,7 @@ The settings file decides the domain, not `ROS_DOMAIN_ID` of the shell: a value 
 
 ```bash
 ros2 launch tests/rig.launch.py
-./run-bridge.sh --ros2 ros2_rig
+./run-bridge.sh --ros2 ros2_rig   # commands are on here
 ```
+
+`./run-tests.sh` runs the tests of the guard. It needs no arms.

@@ -8,6 +8,8 @@ ROS 2 로 도는 OpenArm (두 팔, 관절 일곱씩과 그리퍼) 을 srf 에서
 flowchart LR
   R["ROS 2: OpenArm<br/>robot_state_publisher ·<br/>joint_state_broadcaster"] -- "joint_states · tf · tf_static<br/>robot_description" --> B["bridge<br/>(srf App)"]
   B --> V["viz-web"]
+  M["move"] -- "목표 (commands: true)" --> B
+  B -- "follow_joint_trajectory" --> R
 ```
 
 ## 돌리기
@@ -24,11 +26,48 @@ OpenArm 의 launch 가 떠 있어야 한다. 두 명령 모두 그것과 같은 
 
 ## 알아 둘 것
 
-- OpenArm 패널은 두 팔의 관절이 한계 사이 어디에 있는지 보여 주고, ROS 2 가 끊기면 알린다. 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
-- 받기만 한다. 그 ROS 노드에는 발행 · 서비스 · 액션이 하나도 없다.
+- OpenArm 패널은 두 팔의 관절이 한계 사이 어디에 있는지 보여 주고, ROS 2 가 끊기면 알리고, 명령이 켜져 있으면 관절을 움직인다. 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
+- 토픽은 받기만 한다. ROS 로 내는 토픽은 없다.
 - 이 로봇에는 `base_link` 가 없고 뿌리가 `world` 다. 화면의 고정 좌표 `map` 을 그 자리에 둔다.
 - 메시는 이 저장소에 없다. 화면이 ROS 2 에 깔린 `openarm_description` · `realsense2_description` 에서 읽는다. 겉모습 메시 (`.dae`) 는 못 읽어 충돌 메시 (STL) 로 그린다.
-- OpenArm 이 꺼졌다 켜져도 다시 붙일 것은 없다.
+- OpenArm 이 꺼졌다 켜져도 다시 붙일 것은 없다. `joint_states` 가 안 오는 동안 화면의 Diagnostics 에 `ros2` 가 오류로 뜬다. 그림의 팔은 마지막 자세 그대로 있다.
+
+## 팔 움직이기
+
+가짜 팔만 움직인다: `robot_description` 의 `ros2_control` 이 모두 `mock_components/GenericSystem` 이 아니면 다리가 모든 목표를 거절하고, 그런 것을 한 번 본 뒤에는 다시 켤 때까지 거절한다.
+
+```bash
+./run-bridge.sh --ros2 ros2_fake   # 떠 있는 OpenArm (도메인 99) 에 명령을 켠다
+./run-viz-web.sh
+```
+
+http://localhost:8080/ 의 OpenArm 패널에서 **팔 움직이기**를 켜고 슬라이더를 끈다. 팔은 0.5 rad/s (손가락 0.05 m/s) 로 슬라이더까지 간다. **팔 멈추기**는 이 다리로 간 목표를 모두 취소한다. 움직이는 화면은 하나이고, 새로 켠 화면이 가져간다. 화면이 닫히거나 죽으면 팔은 0.5 초 안에 선다.
+
+`./run-bridge.sh` 만 부르면 받기만 한다 (`configs/ros2.yaml` 의 `commands: false`). `commands: true` 면 제어기마다 액션 `<제어기>/follow_joint_trajectory` 를 하나씩 열고 목표 · 취소 · 결과를 잇는다. 명령줄에서는:
+
+```bash
+./run-move.sh --controller left_joint_trajectory_controller --time 3 openarm_left_joint4=1.0
+```
+
+명령이 켜져 있는데 네트워크에 이어져 있고 (`--bind` 가 127.0.0.1 이 아니거나 `network.servers` 가 있다) `network.security` 가 꺼져 있으면 다리는 켜지지 않는다: 누구나 팔을 움직일 수 있기 때문이다.
+
+그 팔의 나머지 관절은 있던 자리에 둔다. Ctrl-C 는 팔을 세운다.
+
+목표를 ROS 로 보내기 전에 다리가 보고 (`engine/arm_guard`), 다음이면 까닭과 함께 보내지 않는다.
+
+- 그 제어기의 관절이 아니거나 숫자가 아닌 값이 있다
+- 관절이 한계 (URDF) 를 벗어나거나 `limits` 보다 빠르다 (1 rad/s, 그리퍼 0.1 m/s)
+- 지금 자세에서 시작하지 않거나, 팔이 1 초 동안 자세를 알리지 않았다
+
+부딪힘은 **안 본다**: 몸통, 책상, 다른 팔.
+
+| 무슨 일 | 팔은 |
+|---|---|
+| `run-move.sh` 를 Ctrl-C 로 끄거나, 죽거나, 연결이 끊긴다 | 선다 |
+| 다리를 끈다 (Ctrl-C, `./stop-bridge.sh`) | 여기서 보낸 것만 선다. 다른 프로그램이 보낸 목표는 그대로 간다 |
+| 다리가 `kill -9` 로 죽거나 컴퓨터가 멎는다 | **보낸 궤적의 끝까지 간다** |
+
+연결이 닫히지 않은 채 망만 끊기면 연결의 시간 제한이 지나야 안다. 비상 정지가 아니다.
 
 ## 시험용 가짜 팔
 
@@ -36,5 +75,7 @@ OpenArm 의 launch 가 떠 있어야 한다. 두 명령 모두 그것과 같은 
 
 ```bash
 ros2 launch tests/rig.launch.py
-./run-bridge.sh --ros2 ros2_rig
+./run-bridge.sh --ros2 ros2_rig   # 여기서는 명령이 켜져 있다
 ```
+
+`./run-tests.sh` 는 문지기의 시험을 돌린다. 팔은 없어도 된다.

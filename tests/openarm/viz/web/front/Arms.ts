@@ -1,19 +1,31 @@
-// <openarm-arms>: the joints of each arm, where they are between their limits, and whether ROS 2 still sends them. It only shows
-import { elementDefine, onConnectedAfter, onConnectedBody, onDisconnected } from '@dooboostore/simple-web-component';
+// <openarm-arms>: the joints of each arm, where they are between their limits, and whether ROS 2 still sends them.
+// With "Move the arms" on, a slider under each joint moves it. The arm goes to the slider in short steps, sent again and again: when this page dies, it stops within a step
+import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, onDisconnected } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { element } from 'srf-viz/util';
 
 /** what robot_description says of a joint: rad, a finger m */
 interface Limits { linear: boolean; lower: number; upper: number }
-interface Row { index: number; limits?: Limits; meter: HTMLMeterElement; value: HTMLElement }
+interface Row { name: string; index: number; limits?: Limits; meter: HTMLMeterElement; value: HTMLElement; slider: HTMLInputElement; goal: HTMLElement }
+
+/** the way to the arms (viz/web/arm_teleop.hpp). controllers: name → its joints, none = the bridge takes no commands */
+export interface Drive {
+  start(): Promise<{ token: number; controllers: Record<string, string[]> }>;
+  move(goal: { token: number; controller: string; positions: number[]; seconds: number }): Promise<{ taken?: boolean; error?: string }>;
+  stop(): Promise<{ error?: string }>;
+}
 
 export interface Arms extends HTMLElement {
+  drive: Drive;
   /** joint_states as it came, and the URDF */
   show(names: readonly string[], positions: readonly number[], urdf: string): void;
   clear(): void;
 }
 
 const SILENT_MS = 1000, DRAW_MS = 100;
+const SEND_MS = 200, STEP_S = 0.5;  // a step is longer than the time to the next one, so the arm does not stop between them
+const speedOf = (linear?: boolean) => (linear ? 0.05 : 0.5);  // m/s, rad/s: half of what the bridge allows (configs/ros2.yaml)
+const nearOf = (linear?: boolean) => (linear ? 0.0005 : 0.005);
 
 /** the joints that move by themselves: the second finger follows the first (mimic) */
 function limitsOf(urdf: string) {
@@ -41,6 +53,12 @@ export default (w: Window) => {
     private urdf = '';
     private at = 0;  // when the last joint_states came, 0 = never
     private timer = 0;
+    drive!: Drive;
+    private token = 0;  // 0 = this page does not move the arms
+    private controllers: Record<string, string[]> = {};
+    private goals = new Map<string, number>();  // joint → where the slider wants it, for every joint of a controller that is on its way
+    private sending = new Set<string>();  // controllers whose last step is not answered yet
+    private sender = 0;
 
     @onConnectedBody
     render() {
@@ -50,10 +68,21 @@ export default (w: Window) => {
           openarm-arms h4 { margin: 12px 0 4px; }
           openarm-arms .joint { display: grid; grid-template-columns: 7.5em 1fr 5.5em; gap: 8px; align-items: center; padding: 3px 0; }
           openarm-arms .joint > .value { text-align: right; font-variant-numeric: tabular-nums; }
-          openarm-arms meter { width: 100%; }
+          openarm-arms meter, openarm-arms input { width: 100%; margin: 0; }
+          openarm-arms.driving .joint { grid-template-columns: 4em 1fr 4.5em 5em; }
+          openarm-arms .goal { text-align: right; opacity: .7; font-variant-numeric: tabular-nums; }
+          openarm-arms.driving meter, openarm-arms:not(.driving) .joint > :is(input, .goal) { display: none; }
+          openarm-arms.driving .move { background: #1f6f4a; border-color: #54d18c; }
+          openarm-arms .note:empty { display: none; }
+          openarm-arms .note { color: #ff6b6b; margin: 6px 0; overflow-wrap: anywhere; }
           openarm-arms .old { opacity: .45; }
         </style>
         <div class="state"></div>
+        <div class="btn-row">
+          <button type="button" class="move" aria-pressed="false">${t('openarm.move')}</button>
+          <button type="button" class="halt danger">${t('openarm.stop')}</button>
+        </div>
+        <div class="note" role="status"></div>
         <div class="arms"></div>
       `;
     }
@@ -61,17 +90,93 @@ export default (w: Window) => {
     @onConnectedAfter
     start() {
       this.timer = w.setInterval(() => this.draw(), DRAW_MS);
+      this.sender = w.setInterval(() => this.send(), SEND_MS);
       this.draw();
     }
 
     @onDisconnected
-    stop() { w.clearInterval(this.timer); }
+    stop() {
+      w.clearInterval(this.timer);
+      w.clearInterval(this.sender);
+      if (this.token) void this.halt();
+    }
+
+    @eventClickDelegateLight('.move')
+    async onMove() {
+      if (this.token) return this.halt();
+      this.tell('');
+      try {
+        const { token, controllers } = await this.drive.start();
+        if (!Object.keys(controllers).length) return this.tell(t('openarm.read_only'));
+        this.controllers = controllers;
+        this.driving(token);
+      } catch (error) {
+        this.tell(String(error));
+      }
+    }
+
+    @eventClickDelegateLight('.halt')
+    async halt() {
+      this.driving(0);
+      this.tell('');
+      try {
+        const { error } = await this.drive.stop();
+        if (error) this.tell(t('openarm.not_stopped', error));
+      } catch (error) {
+        this.tell(t('openarm.not_stopped', String(error)));
+      }
+    }
+
+    private driving(token: number) {
+      this.token = token;
+      this.goals.clear();
+      this.classList.toggle('driving', !!token);
+      this.querySelector('.move')!.setAttribute('aria-pressed', String(!!token));
+    }
+
+    private tell(text: SrfViz.Said) { say(this.querySelector<HTMLElement>('.note')!, text); }
+
+    /** a slider was moved: its whole controller goes, the other joints to where they are now */
+    private aim(row: Row) {
+      const joints = Object.values(this.controllers).find((names) => names.includes(row.name));
+      if (!this.token || !joints) return;
+      for (const name of joints) if (!this.goals.has(name)) this.goals.set(name, this.positions[this.names.indexOf(name)]);
+      this.goals.set(row.name, Number(row.slider.value));
+    }
+
+    /** one step toward the sliders for each controller that is not there yet */
+    private send() {
+      if (!this.token || Date.now() - this.at > SILENT_MS) return;
+      const rows = new Map(this.rows.map((row) => [row.name, row]));
+      for (const [controller, joints] of Object.entries(this.controllers)) {
+        if (!this.goals.has(joints[0]) || this.sending.has(controller)) continue;
+        const steps = joints.map((name) => {
+          const row = rows.get(name)!, linear = row.limits?.linear, now = this.positions[row.index], left = this.goals.get(name)! - now, most = speedOf(linear) * STEP_S;
+          return { to: now + Math.max(-most, Math.min(most, left)), seconds: Math.abs(left) / speedOf(linear), there: Math.abs(left) < nearOf(linear) };
+        });
+        if (steps.every((step) => step.there)) {
+          for (const name of joints) this.goals.delete(name);  // the sliders follow the arm again
+          this.tell('');
+          continue;
+        }
+        const token = this.token, seconds = Math.max(0.1, Math.min(STEP_S, Math.max(...steps.map((step) => step.seconds))));
+        this.sending.add(controller);
+        this.drive.move({ token, controller, positions: steps.map((step) => step.to), seconds })
+          .then(({ taken, error }) => {
+            if (token !== this.token) return;
+            if (taken) this.driving(0), this.tell(t('openarm.taken'));
+            else this.tell(error ? t('openarm.refused', error) : '');
+          }, (error) => { if (token === this.token) this.driving(0), this.tell(t('openarm.refused', String(error))); })
+          .finally(() => this.sending.delete(controller));
+      }
+    }
 
     show(names: readonly string[], positions: readonly number[], urdf: string) {
       [this.names, this.positions, this.urdf, this.at] = [names, positions, urdf, Date.now()];
     }
 
     clear() {
+      if (this.token) void this.halt();
       [this.names, this.positions, this.urdf, this.at] = [[], [], '', 0];
     }
 
@@ -86,8 +191,10 @@ export default (w: Window) => {
         this.drawn = made;
         this.make(arms);
       }
-      for (const { index, limits, meter, value } of this.rows) {
-        const at = this.positions[index];
+      for (const { name, index, limits, meter, value, slider, goal } of this.rows) {
+        const at = this.positions[index], to = this.goals.get(name);
+        if (to === undefined) slider.value = String(at);
+        goal.textContent = to === undefined || Math.abs(to - at) < nearOf(limits?.linear) ? '' : `→ ${inUnit(to, limits?.linear)}`;
         meter.value = at;
         value.textContent = inUnit(at, limits?.linear);
       }
@@ -117,9 +224,16 @@ export default (w: Window) => {
         } else {
           meter.hidden = true;
         }
-        row.append(label, meter, value);
+        const slider = document.createElement('input'), goal = element('span', 'goal');
+        slider.type = 'range';
+        slider.setAttribute('aria-label', name);
+        if (limits) [slider.min, slider.max, slider.step] = [String(limits.lower), String(limits.upper), limits.linear ? '0.0005' : '0.005'];
+        slider.disabled = !limits;
+        row.append(label, meter, slider, value, goal);
         sides.get(side)!.append(row);
-        this.rows.push({ index, limits, meter, value });
+        const made: Row = { name, index, limits, meter, value, slider, goal };
+        slider.addEventListener('input', () => this.aim(made));
+        this.rows.push(made);
       }
       arms.append(...sides.values());
     }

@@ -35,9 +35,13 @@ int run(const srf_engine::Args& args) {
     return 2;
   }
   const auto options = openarm::engine_options(*settings);
+  if (!options.controllers.empty() && (app.network.host != "127.0.0.1" || !app.network.servers.empty()) && !app.network.security_on()) {
+    std::fprintf(stderr, "[bridge] not started: '%s' lets this App move the arms, and --bind or network.servers without network.security lets others on the network do it. Turn network.security on in the app.yaml, or leave them out\n", ros2.c_str());
+    return 2;
+  }
   srf_engine::Context context(std::move(app));
   openarm::Engine engine(context, options);
-  std::printf("[bridge] %s:%d · ROS domain %zu, %s\n", args.get("--bind", "127.0.0.1").c_str(), args.get("--port", 9000), *options.bridge.domain_id, options.bridge.discovery_range.c_str());
+  std::printf("[bridge] %s:%d · ROS domain %zu, %s · %s\n", args.get("--bind", "127.0.0.1").c_str(), args.get("--port", 9000), *options.bridge.domain_id, options.bridge.discovery_range.c_str(), options.controllers.empty() ? "read only" : "commands ON: this App can move the arms");
   std::fflush(stdout);
   while (!g_stop) std::this_thread::sleep_for(std::chrono::milliseconds(50));
   return 0;
