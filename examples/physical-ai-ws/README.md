@@ -66,7 +66,7 @@ $set --server 127.0.0.1:9001 leader_follower/enable_base true         # follower
 | Refused | When the leader's torque is on or unknown, or this robot's torque is off (the answer says why) | The same |
 | The leader's values stop for 0.2 s, or the OpenCR drops out | Holds where it is; when they come back it starts again from aligning | Goes to 0 at once and switches off. Must be switched on again |
 | Off | Holds its place (torque stays as it is) | 0 at once |
-| This robot's E-STOP is on | Holds its place and switches off. Refused until the reset, then switched on again by a person | 0 at once, the same |
+| This robot's E-STOP or E-PAUSE is on | Switches off; the arm falls (E-STOP) or holds its place (E-PAUSE). Refused until the reset, then switched on again by a person | 0 at once, the same |
 
 State and reason appear on the follower's `leader_follower/state`. Wheel commands go through twist_mux (teleop from the viz wins), and collision_monitor stops the robot when something is within 6 cm in front.
 

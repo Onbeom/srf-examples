@@ -31,7 +31,7 @@ flowchart LR
 
 - Driving: when the policy is off or missing, or `scan` · `imu` · `joint_states` are older than `sensor_timeout` (0.35 s), the original controller (RPP) drives.
 - Picking: `rl_pick` takes the place of `move_action` and does only one goal itself, the descend. There is no policy yet, so even when on it is a straight descend. Everything else is passed on to `move_action_base` (move_group).
-- Stop by a person: **E-STOP** in the window of the viewer that chooses the apps stops the whole robot, wheels and arm, ends every goal and takes no command until the reset ([opencr-srf](../../libs/opencr-srf/README.md#e-stop)). "팔 멈추기" (stop arm) in the Manipulator panel cancels the MoveIt trajectory, ends the mission and stops the wheels it was driving, and locks nothing; without an answer it shows in red "멈췄는지 확인 못 했다" (could not confirm the stop). After both, a person must start the mission again.
+- Stop by a person: **E-STOP** in the window of the viewer that chooses the apps stops the whole robot, takes all torque away (the arm falls), ends every goal and takes no command until the reset; **E-PAUSE** does the same with the torque on ([opencr-srf](../../libs/opencr-srf/README.md#e-stop)). "팔 멈추기" (stop arm) in the Manipulator panel cancels the MoveIt trajectory, ends the mission and stops the wheels it was driving, and locks nothing; without an answer it shows in red "멈췄는지 확인 못 했다" (could not confirm the stop). After both, a person must start the mission again.
 
 | Parameter ([configs/rl_recycling.yaml](configs/rl_recycling.yaml)) | Default |
 |---|---|

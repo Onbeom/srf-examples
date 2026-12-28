@@ -84,14 +84,14 @@ flowchart LR
   C[새 명령 run_skill] -->|generation_ +1| G
   D[home 명령] -->|generation_ +1 · 자원이 풀리기를 10 s 기다림| G
   E[액션 취소] -->|is_cancel_requested| G
-  F["E-STOP · 팔 멈추기"] -->|generation_ +1 · 계속 도는 스킬에 멈춤 신호| G
+  F["E-STOP · E-PAUSE · 팔 멈추기"] -->|generation_ +1 · 계속 도는 스킬에 멈춤 신호| G
   G[alive = false] --> H[nav goal 취소 · MoveIt goal 취소 · vla_pick 취소 · 바퀴 0]
 ```
 
 - **generation**: `run_skill()` 이 시작할 때 `generation_` 을 올리고 그 값을 들고 간다. 기다리는 고리마다 `alive(handle, generation)` (= 숫자가 그대로이고 액션 취소가 없었다) 을 보고, 거짓이면 자기 아래 goal 을 취소하고 나간다 (`mission_manager_node.hpp`).
 - **팔 · 바퀴 스킬은 한 번에 하나씩** 돌아서 generation 하나면 된다. 자원을 잡지 않고 계속 도는 스킬 (`drive_track` · `grip_check`) 은 저마다 자기 멈춤 깃발을 쓴다.
 - 도는 것이 없으면 `recycle/stop` 은 `false, "하던 미션이 없다"` 를 준다.
-- **E-STOP** 과 팔 멈추기 (`arm/stop`) 는 MoveIt 궤적만이 아니라 미션도 끝낸다 ([06](06-safety-and-testing_KO.md#사람이-세우기-e-stop)).
+- **E-STOP**, **E-PAUSE** 와 팔 멈추기 (`arm/stop`) 는 MoveIt 궤적만이 아니라 미션도 끝낸다 ([06](06-safety-and-testing_KO.md#사람이-세우기-e-stop-e-pause)).
 - 멈추면 로봇은 **그 자리에 있는다** (팔은 마지막 자세). 처음으로 돌아가려면 `중지하고 처음위치로` 를 쓴다.
 - 자기 goal 이 취소되면 `vla_pilot` 은 바퀴를 세우고 `reason: cancel` 로 끝난다 (`vla_pilot_node.cpp`).
 

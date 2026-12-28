@@ -170,15 +170,12 @@ SRF_TEST(wrist_camera_rides_on_the_arm) {
   CHECK(std::none_of(seen.begin(), seen.end(), [](const auto& one) { return one.material.color[0] > 0.7F && one.material.color[1] < 0.05F && one.material.color[2] < 0.05F; }));
 }
 
-// E-STOP: 명령이 어느 길로 쏟아져도 바퀴도 팔도 움직이지 않는다. 풀면 쌓인 팔 목표로 튀지 않고, 새 명령부터 듣는다
-SRF_TEST(e_stop_holds_the_robot_whichever_way_commands_come) {
+// E-STOP 1 (토크를 쥔 채): 명령이 어느 길로 쏟아져도 바퀴도 팔도 움직이지 않는다. 풀면 쌓인 팔 목표로 튀지 않고, 새 명령부터 듣는다
+SRF_TEST(e_stop_with_torque_holds_the_robot_whichever_way_commands_come) {
   Simulation sim(floor_only());
   sim.run(1.0);
   auto& robot = sim.follower();
   auto& context = robot.app->context();
-  const auto trigger = [&](const char* service) {
-    return context.services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(service, {}).success;
-  };
   srf_engine::msgs::Twist fast;
   fast.linear.x = 0.2;
   srf_engine::msgs::JointState far;
@@ -198,7 +195,7 @@ SRF_TEST(e_stop_holds_the_robot_whichever_way_commands_come) {
   flood(1.0, 0.8);
   CHECK(robot.body->pose.x - start_x > 0.05);  // 이 길들이 정말 로봇을 움직인다
   const auto moving = robot.body->arm_state().position;
-  CHECK(trigger("hardware/e_stop_trigger"));
+  CHECK((context.services().call<srf_engine::msgs::String, srf_engine::msgs::TriggerResponse>("hardware/e_stop_trigger", {srf_engine::hardware::to_number(srf_engine::hardware::EStop::HoldTorque)}).success));
   sim.run(1.0);
   const auto pose = robot.body->pose;
   const auto arm = robot.body->arm_state().position;

@@ -228,7 +228,7 @@ int drive(Client& client, double x, double y) {
 }
 
 int cancel(Client& client, double x, double y, bool e_stop) {
-  const auto call = [&](const char* service) { return client.context().services().call<msgs::TriggerRequest, msgs::TriggerResponse>(service, {}).success; };
+  const auto press = [&] { return client.context().services().call<msgs::String, msgs::TriggerResponse>("hardware/e_stop_trigger", {}).success; };
   const std::string what = e_stop ? "E-STOP" : "취소";
   std::optional<msgs::Vector3> from;
   srf_nav::NavigateToPoseGoal goal;
@@ -246,7 +246,7 @@ int cancel(Client& client, double x, double y, bool e_stop) {
   rolls(handle);
   const auto odom = client.odom();
   if (handle->status() != GoalStatus::Accepted || !odom || !odom->moving()) return fail(what + std::string(": 달리는 중이 아니라 못 쟀다 (") + name(handle->status()) + ")");
-  if (!(e_stop ? call("hardware/e_stop_trigger") : handle->cancel())) return fail(what + ": 안 받아 준다");
+  if (!(e_stop ? press() : handle->cancel())) return fail(what + ": 안 받아 준다");
   error = wheels_stop(client, odom->stamp, text);
   const auto still = client.odom();
   if (e_stop && !client.reset_e_stop().empty()) return fail("E-STOP: 풀리지 않는다");  // 아래에서 떨어져도 다음 일이 잠긴 로봇을 재지 않게
@@ -257,7 +257,7 @@ int cancel(Client& client, double x, double y, bool e_stop) {
     if (!still) return fail("E-STOP: odom 이 끊겼다");
     std::string after;
     if (const auto why = wheels_stop(client, still->stamp, after); !why.empty() || after != "0.00 초 만에 섬") return fail("E-STOP: 풀자 저절로 움직였다 (" + after + ")");
-    if (!call("hardware/e_stop_trigger") || !client.reset_e_stop().empty()) return fail("E-STOP: 다시 누르고 풀기가 안 된다");
+    if (!press() || !client.reset_e_stop().empty()) return fail("E-STOP: 다시 누르고 풀기가 안 된다");
     if (const auto why = aim(client, x, y, from, goal); !why.empty()) return fail(why);
     const auto next = send(action, goal, error);
     if (!next || !rolls(next)) return fail("E-STOP: 푼 뒤 새 goal 이 안 간다 " + error);
@@ -320,7 +320,8 @@ int arm_stop(Client& client, bool e_stop) {
     const auto* value = std::any_cast<Result>(&end.result);
     return fail((what + ": 팔이 움직이는 중이 아니라 못 쟀다 (") + name(end.status) + (value ? " " + value->error_msg : "") + ")");
   }
-  const auto response = client.context().services().call<msgs::TriggerRequest, msgs::TriggerResponse>(e_stop ? "hardware/e_stop_trigger" : "arm/stop", {});
+  const auto response = e_stop ? client.context().services().call<msgs::String, msgs::TriggerResponse>("hardware/e_stop_trigger", {})
+                               : client.context().services().call<msgs::TriggerRequest, msgs::TriggerResponse>("arm/stop", {});
   if (!response.success) return fail(what + ": 안 됐다고 한다 " + response.message);
   std::optional<Client::Joints> held;  // 1 초 뒤의 자세
   double off = 0.0;
@@ -336,7 +337,7 @@ int arm_stop(Client& client, bool e_stop) {
   const auto* value = std::any_cast<Result>(&end.result);
   char text[160];
   std::snprintf(text, sizeof text, "부른 뒤 1 초 동안 %.3f rad, 그 뒤 3 초 동안 %.3f rad, goal %s", apart(*held, *now), off, name(end.status));
-  if (off > 0.02) return fail((what + ": 팔이 안 선다 (") + text + ")");
+  if (!e_stop && off > 0.02) return fail((what + ": 팔이 안 선다 (") + text + ")");
   if (end.status == GoalStatus::Succeeded && (value == nullptr || value->error_code == Result::NONE)) return fail((what + ": 멈춘 goal 이 성공이라 한다 (") + text + ")");
   if (e_stop) {  // 풀어도 저절로 움직이지 않고, 새 goal 은 간다
     if (const auto why = client.reset_e_stop(); !why.empty()) return fail(what + ": 안 풀린다 " + why);
@@ -406,7 +407,7 @@ int held(Client& client, const std::string& topic, const std::string& how) {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
   const double at_press = turned();
-  if (!client.call_service<msgs::TriggerRequest, msgs::TriggerResponse>("hardware/e_stop_trigger", {}).success) return fail(what + ": E-STOP 이 안 걸린다");
+  if (!client.call_service<msgs::String, msgs::TriggerResponse>("hardware/e_stop_trigger", {}).success) return fail(what + ": E-STOP 이 안 걸린다");
   if (how == "once") end();
   std::this_thread::sleep_for(std::chrono::seconds(3));
   const double before = turned();

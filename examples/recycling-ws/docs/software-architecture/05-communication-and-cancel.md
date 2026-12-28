@@ -84,14 +84,14 @@ flowchart LR
   C[new command run_skill] -->|generation_ +1| G
   D[home command] -->|generation_ +1 · wait 10 s for resources to free| G
   E[action cancel] -->|is_cancel_requested| G
-  F["E-STOP · 팔 멈추기"] -->|generation_ +1 · stop signal to continuous skills| G
+  F["E-STOP · E-PAUSE · 팔 멈추기"] -->|generation_ +1 · stop signal to continuous skills| G
   G[alive = false] --> H[cancel nav goal · cancel MoveIt goal · cancel vla_pick · wheels 0]
 ```
 
 - **generation**: `run_skill()` increments `generation_` when it starts and carries that value along. Every wait loop checks `alive(handle, generation)` (= the number is unchanged and no action cancel was requested); if false, it cancels its child goals and exits (`mission_manager_node.hpp`).
 - **Arm and wheel skills run one at a time**, so a single generation is enough. Continuous skills that hold no resources (`drive_track` · `grip_check`) each use their own stop flag.
 - If nothing is running, `recycle/stop` returns `false, "하던 미션이 없다"` ("no mission running").
-- **E-STOP** and 팔 멈추기 (stop arm, `arm/stop`) end the mission too, not only the MoveIt trajectory ([06](06-safety-and-testing.md#stop-by-a-person-e-stop)).
+- **E-STOP**, **E-PAUSE** and 팔 멈추기 (stop arm, `arm/stop`) end the mission too, not only the MoveIt trajectory ([06](06-safety-and-testing.md#stop-by-a-person-e-stop-e-pause)).
 - When stopped, the robot **stays where it is** (arm in its last pose). To go back to the start, use `중지하고 처음위치로` (Stop and go home).
 - When its own goal is cancelled, `vla_pilot` stops the wheels and ends with `reason: cancel` (`vla_pilot_node.cpp`).
 

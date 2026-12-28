@@ -53,7 +53,7 @@ class StartPoseNode final : public srf_engine::Node {  // 고정 TF map → odom
 }  // namespace
 
 std::vector<std::string> recorded_topics() {
-  return {"leader/joint_states", "leader_follower/state", "joint_states", "arm_joint_command", "arm/torque_state", "hardware/e_stop", "cmd_vel", "odom", "scan",
+  return {"leader/joint_states", "leader_follower/state", "joint_states", "arm_joint_command", "arm/torque_state", "hardware/e_stop", "hardware/e_stop_level", "cmd_vel", "odom", "scan",
           "camera/color/image_raw", "camera/color/camera_info", "camera/depth/image_rect_raw", "camera/depth/camera_info", "desk_camera/color/image_raw", "desk_camera/color/camera_info", "tf", "tf_static", "robot_description"};
 }
 
