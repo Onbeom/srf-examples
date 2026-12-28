@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
   srf_engine::Context::Options app_options;
   app_options.network.name = "viz_web";
   app_options.network.trust_known_apps = true;  // 보기만 하는 App
-  if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_key);
+  if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
   app_options.packages = config.packages();  // URDF 메시 (/package/…)
   config.add_tool_network(app_options.network, false, options.security);
