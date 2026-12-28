@@ -7,4 +7,4 @@ configs:
 packages:  # URDF 의 package://<패키지>/<경로> 를 푸는 표
   rgbd_slam_description: ../engine/description/rgbd_slam_description
 network:
-  security: false  # 개발 중: 누구나 붙는다. 켜려면 true 와 key_file · clients (srf-engine 의 docs/peer-network.md §5)
+  security: false  # 개발 중: 누구나 붙는다. 켜려면 true 와 secret_key_file · clients (srf-engine 의 docs/peer-network.md §5)

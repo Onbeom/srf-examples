@@ -10,7 +10,7 @@ SERVER=127.0.0.1:9750 WEB_PORT=8095 ./run-viz-web.sh
 ./stop-viz-web.sh
 ```
 
-It opens on this PC only. To see it from another device, give `--bind 0.0.0.0` (enter the PIN shown in the terminal). If the robot accepts only the Apps in its list, give `--key-file FILE --server-key KEY`.
+It opens on this PC only. To see it from another device, give `--bind 0.0.0.0` (enter the PIN shown in the terminal). If the robot accepts only the Apps in its list, give `--secret-key-file FILE --server-public-key KEY`.
 
 Start the app with `--relay`. The object-detector is also a program that connects to the app, so unless the app passes its messages on, the detection server panel says "소식 없음" (no news).
 

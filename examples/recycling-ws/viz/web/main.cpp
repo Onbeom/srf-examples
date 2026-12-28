@@ -305,7 +305,7 @@ int main(int argc, char** argv) {
   srf_engine::net::PeerNetworkOptions network;
   network.name = "viz";  // App 이름 (viz 도 App — Apps 패널에 viz 로 보인다)
   if (!options.robot_host.empty()) {
-    network.add_server(options.robot_host, options.robot_port, options.server_key);
+    network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   }
   network.secret_key = options.secret_key;
   if (options.peer_port != 0) {  // 다른 srf 앱이 이 게이트웨이를 거쳐 로봇에 붙는다 (누가 붙어도 되나: app.yaml 의 network.clients)

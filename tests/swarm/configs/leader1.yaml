@@ -1,7 +1,7 @@
 # 조장 1. 열쇠 자리 (@…@) 는 make-keys.sh 가 채워 secrets/leader1.yaml 로 쓴다: 고치는 것은 이 파일이고, 켜는 것은 그 파일이다
 network:
   security: true
-  key_file: ./leader1.key
+  secret_key_file: ./leader1.key
   clients:                                   # 이 조장에게 붙을 수 있는 App
     - {name: "/drone.*/", public_key: "@drone@"}
     - {name: "/leader.*/", public_key: ["@leader1@", "@leader2@"]}

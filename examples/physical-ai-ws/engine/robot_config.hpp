@@ -35,7 +35,7 @@ struct RobotConfig {
     out.app = srf_engine::AppConfig::load(path);
     if (const auto file = out.app.config("leader_follower")) {
       const auto& leader = (*file)["leader"];
-      if (!leader["token_file"].is_null()) throw std::runtime_error("leader_follower.yaml 의 leader.token_file 은 없앴다 — 리더의 공개키를 leader.public_key 에, 내 비밀키는 app.yaml 의 network.key_file 에");
+      if (!leader["token_file"].is_null()) throw std::runtime_error("leader_follower.yaml 의 leader.token_file 은 없앴다 — 리더의 공개키를 leader.public_key 에, 내 비밀키는 app.yaml 의 network.secret_key_file 에");
       out.leader = srf_engine::net::PeerServer(leader["host"].as_string("127.0.0.1") + ":" + std::to_string(leader["port"].as_int(9000)), leader["public_key"].as_string());
       out.leader_follower = srf_engine::to_parameters((*file)["parameters"]);
     }

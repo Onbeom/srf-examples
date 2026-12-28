@@ -4,4 +4,4 @@ configs:
 packages:  # where package://<name>/... of the URDF and the world files is found
   my_app_description: ../engine/description/my_app_description
 network:
-  security: false  # during development: anyone may attach. true needs key_file and clients (srf-engine docs/peer-network.md, section 5)
+  security: false  # during development: anyone may attach. true needs secret_key_file and clients (srf-engine docs/peer-network.md, section 5)

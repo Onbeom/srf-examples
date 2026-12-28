@@ -5,15 +5,15 @@ packages:
   srf_recycling_ws_description: ../../../engine/description/srf_recycling_ws_description  # 실기 로봇 (pak · pa23 · sikpi — recycling-ws 엔진)
 
 # 보안. 끄면 누구나 붙는다 (로봇 쪽도 꺼야 서로 붙는다). 켜려면 true 와 아래 주석을 푼다: clients 에 적은 App 만 붙고, 비면 아무도 못 붙는다
-#   App 마다 열쇠 한 쌍: 비밀키는 그 기계의 파일에만 있고, 상대에는 공개키 (srf-key:…) 만 적는다. 공개키는 비밀이 아니다
+#   App 마다 열쇠 한 쌍: 비밀키는 그 기계의 파일에만 있고, 상대에는 공개키 (mC4v…8Xs=) 만 적는다. 공개키는 비밀이 아니다
 #   만드는 법: 그 기계에서 mkdir -p secrets && srf key new secrets/viz.key — 공개키가 나온다 (다시 보기: srf key show). secrets/ 는 git 에 올리지 않는다
 #   clients 는 위에서부터 이름이 처음 맞는 줄 하나만 보고, 그 줄의 공개키여야 한다
 network:
   security: false  # 개발 중
-  # key_file: ../../../secrets/viz.key          # 이 viz 의 비밀키
+  # secret_key_file: ../../../secrets/viz.key   # 이 viz 의 비밀키
   # clients:                                    # 이 viz 에 붙어도 되는 App
-  #   - {name: pak, public_key: "srf-key:…"}
-  #   - {name: pa23, public_key: "srf-key:…"}
+  #   - {name: pak, public_key: "mC4v…8Xs="}
+  #   - {name: pa23, public_key: "mC4v…8Xs="}
   # apps:                                       # 로봇이 붙어 오면 viz 가 로봇에 명령할 때 확인하는 그 로봇의 공개키
-  #   pak: "srf-key:…"
-  #   pa23: "srf-key:…"
+  #   pak: "mC4v…8Xs="
+  #   pa23: "mC4v…8Xs="

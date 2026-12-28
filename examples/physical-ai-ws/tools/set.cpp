@@ -17,10 +17,10 @@ int main(int argc, char** argv) {
   const srf_engine::Args args(argc, argv);
   const std::string robot = args.get("--server", "127.0.0.1:9000");
   try {
-    const std::string secret = srf_engine::net::key_argument(args), server_key = args.get("--server-key", "");
+    const std::string secret = srf_engine::net::secret_key_argument(args), server_public_key = args.get("--server-public-key", "");
     const auto words = args.positional();
     if (args.help() || words.size() != 2 || (words[1] != "true" && words[1] != "false") || !args.unknown().empty()) {
-      std::fprintf(stderr, "usage: physical_ai_set [--server HOST:PORT] [--key-file FILE --server-key KEY] SERVICE true|false\n"
+      std::fprintf(stderr, "usage: physical_ai_set [--server HOST:PORT] [--secret-key-file FILE --server-public-key KEY] SERVICE true|false\n"
                            "  --server  붙을 App (예: --server pak.local:9000). 안 주면 127.0.0.1:9000\n"
                            "  리더 (:9000)     arm/set_torque · wheel/set_torque\n"
                            "  팔로워 (:9001)   leader_follower/enable_arm · leader_follower/enable_base · arm/set_torque · wheel/set_torque\n");
@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
     srf_engine::Context::Options options;
     options.name = options.network.name = "physical_ai_set";
     options.network.secret_key = secret;
-    options.network.servers.emplace_back(robot, server_key);
+    options.network.servers.emplace_back(robot, server_public_key);
     srf_engine::AppConfig().add_tool_network(options.network, false);  // 열쇠를 줬으면 보안 켬, 안 줬으면 끔
     srf_engine::Context context(options);
     const auto has = [&] {

@@ -117,7 +117,7 @@ void usage() {
                "          ROS /cmd_vel은 cmd_vel_teleop으로 들어가 twist_mux·collision_monitor를 거친다\n"
                "  --ros2-namespace: ROS 2 쪽 토픽 접두어 (예: /pak → /pak/scan)\n"
                "  --record PATH: 로봇 프로세스 안에서 모든 토픽을 MCAP 파일에 녹화 (srf bag info/play로 본다)\n"
-               "  --config APP_YAML: network 절의 열쇠 (key_file) 와 붙을 수 있는 App 의 목록 (clients). network.security: true 를 적어야 쓴다: 기본은 누구나 붙는다\n"
+               "  --config APP_YAML: network 절의 열쇠 (secret_key_file) 와 붙을 수 있는 App 의 목록 (clients). network.security: true 를 적어야 쓴다: 기본은 누구나 붙는다\n"
                "  --no-announce: UDP 9099로 위치를 알리지 않는다 (srf app list / --robot auto에 안 보임)\n"
                "  --camera-rate: color Image 발행 주기 (기본 5Hz)\n"
                "  --camera-depth-rate: depth Image 발행 주기 (기본 2Hz)\n"

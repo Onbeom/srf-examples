@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
   srf_engine::net::PeerNetworkOptions network;
   network.trust_known_apps = true;  // 이 viz 에 받는 App 의 목록이 있어도, 키로 확인한 로봇의 지도 · 스캔을 받는다
   network.name = "viz";  // App 이름 (viz 도 App — Apps 패널에 viz 로 보인다)
-  if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port, options.server_key);
+  if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   network.secret_key = options.secret_key;
   network.relay.enabled = options.peer_port != 0;  // 다른 앱이 이 viz 를 거쳐 붙을 때만 중계
   if (options.peer_port != 0) {  // object-detector 등이 이 게이트웨이를 거쳐 로봇에 붙는다 (--peer-port, 누가 붙어도 되나: app.yaml 의 network.clients)

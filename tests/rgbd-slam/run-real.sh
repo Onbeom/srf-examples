@@ -15,7 +15,7 @@ if [ -z "${BUILD:-}" ]; then
   pin="${PIN:-$(cd "$here/artifacts/pinned" 2> /dev/null && ls -d */ 2> /dev/null | tr -d / | grep -v '\.part$' | LC_ALL=C sort | tail -1)}" || true  # 이름순 (LC_ALL=C: 1223 < 1223-tf, 말 설정과 상관없이)
   run="$here/artifacts/pinned/$pin/run.sh"
   [ -n "$pin" ] && [ -x "$run" ] || { echo "[run-real] 고정판이 없다 ($run). BUILD=<빌드 폴더> 를 준다" >&2; exit 1; }
-  # 모르는 인자는 앱이 그냥 넘긴다: A · B 를 모르는 고정판 (1222) 이 말없이 A 로 돌지 않게
+  # 고정판의 앱은 모르는 인자를 그냥 넘긴다: A · B 를 모르는 고정판 (1222) 이 말없이 A 로 돌지 않게
   if [[ " $* " == *" --variant "* ]] && ! grep -q -- "--variant)" "$run"; then echo "[run-real] 고정판 $pin 에는 --variant 가 없다" >&2; exit 2; fi
   exec "$run" "$@"
 fi

@@ -3,4 +3,4 @@
 packages:
   default_ws_description: ../engine/description/default_ws_description  # 이 로봇의 URDF · 메시
 network:
-  security: false  # 개발 중: 누구나 붙는다. 켜려면 true 와 key_file · clients (srf-engine 의 docs/peer-network.md §5)
+  security: false  # 개발 중: 누구나 붙는다. 켜려면 true 와 secret_key_file · clients (srf-engine 의 docs/peer-network.md §5)

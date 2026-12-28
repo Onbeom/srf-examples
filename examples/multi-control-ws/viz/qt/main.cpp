@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
   auto network = srf_viz::qt::peer_network_options(options);
   network.name = "viz_qt";
   network.relay.enabled = false;  // 로봇끼리 토픽을 넘기지 않는다 (viz-web 과 같다 — 한 로봇의 cmd_vel 이 다른 로봇을 몰았다)
-  for (const auto& robot : robots) network.servers.emplace_back(robot.find(':') == std::string::npos ? robot + ":9000" : robot, robots.size() == 1 ? options.server_key : std::string());
+  for (const auto& robot : robots) network.servers.emplace_back(robot.find(':') == std::string::npos ? robot + ":9000" : robot, robots.size() == 1 ? options.server_public_key : std::string());
   srf_engine::Context::Options app_options;
   app_options.network = std::move(network);
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);

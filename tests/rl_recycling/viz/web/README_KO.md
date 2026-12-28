@@ -10,7 +10,7 @@ SERVER=127.0.0.1:9750 WEB_PORT=8095 ./run-viz-web.sh
 ./stop-viz-web.sh
 ```
 
-이 PC 에서만 열린다. 다른 기기에서도 보려면 `--bind 0.0.0.0` 을 준다 (터미널에 나온 PIN 을 넣는다). 로봇이 목록의 App 만 받으면 `--key-file FILE --server-key KEY` 를 준다.
+이 PC 에서만 열린다. 다른 기기에서도 보려면 `--bind 0.0.0.0` 을 준다 (터미널에 나온 PIN 을 넣는다). 로봇이 목록의 App 만 받으면 `--secret-key-file FILE --server-public-key KEY` 를 준다.
 
 앱은 `--relay` 로 띄운다. object-detector 도 앱에 붙는 프로그램이라, 앱이 넘겨주지 않으면 검출 서버 패널이 "소식 없음" 이다.
 

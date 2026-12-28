@@ -92,20 +92,27 @@ int from_bag(const std::string& path, const std::string& config, double seconds)
 }
 }  // namespace
 
+constexpr const char* kUsage =
+    "usage: rgbd_slam_phone_align --bag F.mcap --config configs/real.yaml [--seconds S]\n"
+    "       rgbd_slam_phone_align --server HOST:PORT [--seconds 60] [--secret-key-file FILE] [--server-public-key KEY]\n"
+    "  카메라에 묶은 폰의 각도 (URDF 의 rpy) 와 시각 차이. 폰을 단단히 묶고 좌우 · 위아래 · 옆으로 서너 번씩 돌린다\n";
+
 int main(int argc, char** argv) {
   const Args args(argc, argv);
   const std::string bag = args.get("--bag", std::string()), robot = args.get("--server", std::string());
   if (args.help() || bag.empty() == robot.empty()) {
-    std::printf("usage: rgbd_slam_phone_align --bag F.mcap --config configs/real.yaml [--seconds S]\n"
-                "       rgbd_slam_phone_align --server HOST:PORT [--seconds 60] [--key-file FILE] [--server-key KEY]\n"
-                "  카메라에 묶은 폰의 각도 (URDF 의 rpy) 와 시각 차이. 폰을 단단히 묶고 좌우 · 위아래 · 옆으로 서너 번씩 돌린다\n");
+    std::printf("%s", kUsage);
     return args.help() ? 0 : 1;
+  }
+  if (const auto unknown = args.not_in(kUsage); !unknown.empty()) {
+    std::fprintf(stderr, "unknown option: %s (--help)\n", unknown.front().c_str());
+    return 2;
   }
   if (!bag.empty()) return from_bag(bag, args.get("--config", std::string()), args.get("--seconds", 0.0));
   net::PeerNetworkOptions network;
   network.name = "rgbd_slam_phone_align";
-  network.secret_key = net::key_argument(args);
-  network.servers.emplace_back(robot, args.get("--server-key", std::string()));
+  network.secret_key = net::secret_key_argument(args);
+  network.servers.emplace_back(robot, args.get("--server-public-key", std::string()));
   AppConfig().add_tool_network(network, false);  // 열쇠를 줬으면 보안 켬, 안 줬으면 끔
   App app(nullptr, network);
   rgbd_slam::PhoneAlignCollector collector(app.context());

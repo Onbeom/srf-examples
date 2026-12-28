@@ -7,6 +7,6 @@ mkdir -p "$here/secrets"; chmod 700 "$here/secrets"
 fill=()
 for who in leader1 leader2 drone viz; do
   [ -f "$here/secrets/$who.key" ] || "$srf" key new "$here/secrets/$who.key" > /dev/null
-  fill+=(-e "s|@$who@|$("$srf" key show "$here/secrets/$who.key" | grep -oE 'srf-key:[^ "]+' | head -1)|g")
+  fill+=(-e "s|@$who@|$("$srf" key show "$here/secrets/$who.key")|g")
 done
 for file in leader1 leader2 squad1 squad2 viz; do sed "${fill[@]}" "$here/configs/$file.yaml" > "$here/secrets/$file.yaml"; done

@@ -168,8 +168,8 @@ SRF_TEST(simulated_robot_opens_outside_only_when_told_and_security_decides_who_a
   const std::string root = (std::filesystem::temp_directory_path() / ("twin_bind_" + std::to_string(getpid()))).string();
   std::filesystem::create_directories(root);
   const auto config = [&](const std::string& name) {  // 자기 열쇠를 가진 App 의 app.yaml
-    std::ofstream(root + "/" + name + ".yaml") << "network:\n  security: true\n  key_file: " << name << ".key\n";
-    return srf_engine::net::create_key_file(root + "/" + name + ".key");
+    std::ofstream(root + "/" + name + ".yaml") << "network:\n  security: true\n  secret_key_file: " << name << ".key\n";
+    return srf_engine::net::create_secret_key_file(root + "/" + name + ".key");
   };
   const std::string guest = config("guest"), robot = config("app");
   (void)config("other");
@@ -198,7 +198,7 @@ SRF_TEST(simulated_robot_opens_outside_only_when_told_and_security_decides_who_a
     CHECK(!connected(robot, srf_engine::AppConfig::load(root + "/guest.yaml")));  // 한쪽만 켬
   }
   {  // 열쇠는 남기고 껐다 (security: false): 시뮬 안의 리더 링크도 끈 채로 붙는다
-    std::ofstream(root + "/off.yaml") << "network:\n  security: false\n  key_file: guest.key\n";
+    std::ofstream(root + "/off.yaml") << "network:\n  security: false\n  secret_key_file: guest.key\n";
     options.leader = options.follower = RobotConfig::load(root + "/off.yaml");
     options.with_leader = true;
     sim::Simulation off(options);

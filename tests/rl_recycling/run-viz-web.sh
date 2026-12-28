@@ -3,7 +3,7 @@
 #   SERVER=호스트:포트 WEB_PORT=8080 JOBS=N ./run-viz-web.sh
 #   BUILD=<tests 빌드 폴더>  그 폴더의 바이너리를 빌드하지 않고 쓴다
 #   ./run-viz-web.sh --bind 0.0.0.0        다른 기기에서도 (터미널에 나온 주소와 PIN 6 자리). 안 주면 이 PC 에서만
-#   ./run-viz-web.sh --key-file FILE --server-key KEY     로봇이 목록의 App 만 받을 때 (비밀키는 파일로만 준다)
+#   ./run-viz-web.sh --secret-key-file FILE --server-public-key KEY     로봇이 목록의 App 만 받을 때 (비밀키는 파일로만 준다)
 # 검출 서버 패널은 object-detector 앱이 낸 것을 본다: 앱을 --relay 로 띄워야 여기까지 온다
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
   srf_engine::Context::Options app_options;
   app_options.network.name = "iphone_slam_viz_web";
   app_options.network.trust_known_apps = true;
-  if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_key);
+  if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   srf_engine::App app(nullptr, app_options);
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   if (!web.initialize(error)) {

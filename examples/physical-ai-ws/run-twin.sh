@@ -3,7 +3,7 @@
 #   ./run-twin.sh                          왼쪽 창에서 W A S D · 팔 슬라이더로 몬다. 처음 한 번은 맞추기를 한다 (8 분쯤, 녹화 → 물리값)
 #   ./run-twin.sh --seed 102               다른 진짜 (숨긴 값이 다르다)
 #   ./run-twin.sh --demo approach          5 초 뒤 저절로 다가가서 집는다 (curve 는 굽은 길)
-#   ./run-twin.sh --server HOST:PORT --found FILE.yaml    진짜 로봇의 App 에 복제 창만 붙인다 (목록의 App 만 받는 로봇이면 --server-key KEY, 내 비밀키는 복제의 app.yaml)
+#   ./run-twin.sh --server HOST:PORT --found FILE.yaml    진짜 로봇의 App 에 복제 창만 붙인다 (목록의 App 만 받는 로봇이면 --server-public-key KEY, 내 비밀키는 복제의 app.yaml)
 # 끝내기: 두 창 가운데 하나를 닫거나 Ctrl-C
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -15,7 +15,7 @@ while [ $# -gt 0 ]; do
     --demo) demo="$2" ;;
     --server) robot="$2" ;;
     --found) found="$2" ;;
-    --server-key) key=(--server-key "$2") ;;
+    --server-public-key) key=(--server-public-key "$2") ;;
     *) echo "[run-twin] 모르는 인자: $1" >&2; exit 2 ;;
   esac
   shift 2

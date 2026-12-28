@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
   srf_engine::net::PeerNetworkOptions network;
   network.trust_known_apps = true;  // 보기만 하는 App: 이 viz 에 받는 App 의 목록이 있어도, 키로 확인한 로봇의 지도 · 스캔을 받는다
   network.name = "points_map_surface_viz_web";
-  if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port, options.server_key);
+  if (!options.robot_host.empty()) network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   srf_engine::Context::Options app_options;
   app_options.network = std::move(network);
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);

@@ -125,35 +125,42 @@ Phone make_phone(srf_engine::Node& ui, Options options, const srf_simulator::sen
 constexpr double kVoxel = 0.1;       // 3D 지도 칸 (m) — 30 × 18 m 사무실이라 크게 (map_surface 메시지가 4 MiB 를 넘지 않게)
 }  // namespace
 
+constexpr const char* kUsage =
+    "usage: rgbd_slam_simulator [--body handheld|turtlebot|turtlebot2|handheld2|handheld4|handheld_lidar] [--no-motion-compensation] [--walk loop|once|off] [--speed-walk 0.6] [--tilt-deg 10] [--walk-delay 5] [--port 9000] [--secret-key-file FILE] [--security on|off] [--maps DIR]\n"
+    "         [--no-visual] [--seed 42] [--speed 1] [--no-noise] [--headless] [--screenshot PATH]\n"
+    "         [--phone none|iphone|android] [--phone-rpy 0,0,0] [--wave 0]\n"
+    "  --walk: 사람이 office 를 한 바퀴 걷는다 (loop = 계속 돈다, once = 한 바퀴 뒤 멈춘다, off = 키보드 · Viz 텔레옵으로만). 기본 loop\n"
+    "  --phone: 몸에 묶은 가짜 폰의 IMU 를 진짜 드라이버 노드로 받아 imu/data 로 낸다 (--record 에도 담는다). --phone-rpy: 묶은 각도 (도, URDF 의 rpy 차례)\n"
+    "  --wave N: 손 몸이 걷기 전에 좌우 · 위아래 · 옆으로 N 번씩 흔든다 (폰이 묶인 각도 찾기 — rgbd_slam_phone_align)\n"
+    "  --odometry icp|rgb|rgb-imu: 손 몸의 odom 을 무엇으로 재나. icp = 깊이 (기본), rgb = 색 영상만 (크기 모름 — configs/visual_odometry.yaml 의 camera_height 를 주면 미터), rgb-imu = 색 영상 + 폰 (--phone 과 같이).\n"
+    "    rgb · rgb-imu 는 깊이를 쓰지 않아 2D · 3D 지도가 없다: odom 과 특징점 지도 (map_surface) 만\n"
+    "  --no-visual: 시각 오도메트리를 끄고 depth 매칭만 (비교용)\n"
+    "  --body turtlebot2: 터틀봇 + 앞 · 뒤 RealSense 둘 (서로 동기 아님 → point_cloud_merge 가 바퀴 odom 으로 움직임 보정)\n"
+    "  --body handheld2: 손에 든 RealSense 둘 (앞 + 왼쪽 60°, 같은 순간에 찍는다)\n"
+    "  --body handheld4: 손에 든 RealSense 넷 (0 · 90 · 180 · 270° = 360° depth 고리, 같은 순간에 찍는다 — 넷이면 6 Hz)\n"
+    "  --body handheld_lidar: 손에 든 3D 라이다 (Livox Mid-360 꼴 360° × -7 ~ 52°, 10 Hz · 2 만 광선, livox/lidar) — 카메라 없음, ICP odom + cartographer 가 그 구름만\n"
+    "    --lidar-pattern nonrepetitive|rings (기본 nonrepetitive) · --lidar-rays 20000 (한 장 광선) · --lidar-rings 32 (rings 만)\n"
+    "  --no-motion-compensation: 카메라 둘을 합칠 때 움직임 보정을 끈다 (비교용 — 돌 때 두 카메라가 어긋나는 것을 본다)\n"
+    "  --config configs/app.yaml: App 설정 — configs.cartographer 의 값이 cartographer_node 파라미터를 덮는다\n"
+    "  --allow-no-texture-points: 색 화각 (70°) 밖의 깊이 점 (90° 까지) 도 rgb 0 으로 구름에 넣는다 (realsense2_camera 의 pointcloud.allow_no_texture_points)\n"
+    "  --record FILE.mcap: SLAM 없이 (드라이버만) 재생에 필요한 토픽 (카메라 구름 · tf · tf_static · robot_description · sim/truth · 엔진 설정) 을 담는다 → rgbd_slam_replay\n"
+    "  --duration S: 시뮬레이션 S 초 뒤 끝낸다 (기록 파일을 닫고)\n"
+    "  --world office|coworking|maze|classroom|FILE.yaml: 월드 파일 (configs/worlds — 물건, 몸의 출발 자리와 높이) 과 그 월드의 걷는 길 (routes.hpp — 루프가 닫히고 제자리 360° · 뒤돌아보기가 든다). 기본 office\n"
+    "    다른 이름의 파일에는 길이 없다: 걷지 않는다 (--walk off)\n"
+    "    classroom: 실물 녹화 (2026-12-22) 를 흉내낸 어수선한 방 — 0.8 m/s 로 한 바퀴 (60 초쯤), 카메라 수평, 맨벽 앞을 지난다\n"
+    "  --tilt-deg D: 손 몸의 카메라가 아래로 기운 각. 기본은 월드가 정한다 (classroom 0, 나머지 10)\n"
+    "  --seed N: 월드 (물건마다의 모양 · 색. 자리는 그대로) 와 센서 잡음이 같이 쓴다. 기본 42\n";
+
 int main(int argc, char** argv) {
   using namespace srf_engine;
   const Args args(argc, argv);
   if (args.help()) {
-    std::printf("usage: rgbd_slam_simulator [--body handheld|turtlebot|turtlebot2|handheld2|handheld4|handheld_lidar] [--no-motion-compensation] [--walk loop|once|off] [--speed-walk 0.6] [--tilt-deg 10] [--walk-delay 5] [--port 9000] [--maps DIR]\n"
-                "         [--no-visual] [--seed 42] [--speed 1] [--no-noise] [--headless] [--screenshot PATH]\n"
-                "         [--phone none|iphone|android] [--phone-rpy 0,0,0] [--wave 0]\n"
-                "  --walk: 사람이 office 를 한 바퀴 걷는다 (loop = 계속 돈다, once = 한 바퀴 뒤 멈춘다, off = 키보드 · Viz 텔레옵으로만). 기본 loop\n"
-                "  --phone: 몸에 묶은 가짜 폰의 IMU 를 진짜 드라이버 노드로 받아 imu/data 로 낸다 (--record 에도 담는다). --phone-rpy: 묶은 각도 (도, URDF 의 rpy 차례)\n"
-                "  --wave N: 손 몸이 걷기 전에 좌우 · 위아래 · 옆으로 N 번씩 흔든다 (폰이 묶인 각도 찾기 — rgbd_slam_phone_align)\n"
-                "  --odometry icp|rgb|rgb-imu: 손 몸의 odom 을 무엇으로 재나. icp = 깊이 (기본), rgb = 색 영상만 (크기 모름 — configs/visual_odometry.yaml 의 camera_height 를 주면 미터), rgb-imu = 색 영상 + 폰 (--phone 과 같이).\n"
-                "    rgb · rgb-imu 는 깊이를 쓰지 않아 2D · 3D 지도가 없다: odom 과 특징점 지도 (map_surface) 만\n"
-                "  --no-visual: 시각 오도메트리를 끄고 depth 매칭만 (비교용)\n"
-                "  --body turtlebot2: 터틀봇 + 앞 · 뒤 RealSense 둘 (서로 동기 아님 → point_cloud_merge 가 바퀴 odom 으로 움직임 보정)\n"
-                "  --body handheld2: 손에 든 RealSense 둘 (앞 + 왼쪽 60°, 같은 순간에 찍는다)\n"
-                "  --body handheld4: 손에 든 RealSense 넷 (0 · 90 · 180 · 270° = 360° depth 고리, 같은 순간에 찍는다 — 넷이면 6 Hz)\n"
-                "  --body handheld_lidar: 손에 든 3D 라이다 (Livox Mid-360 꼴 360° × -7 ~ 52°, 10 Hz · 2 만 광선, livox/lidar) — 카메라 없음, ICP odom + cartographer 가 그 구름만\n"
-                "    --lidar-pattern nonrepetitive|rings (기본 nonrepetitive) · --lidar-rays 20000 (한 장 광선) · --lidar-rings 32 (rings 만)\n"
-                "  --no-motion-compensation: 카메라 둘을 합칠 때 움직임 보정을 끈다 (비교용 — 돌 때 두 카메라가 어긋나는 것을 본다)\n"
-                "  --config configs/app.yaml: App 설정 — configs.cartographer 의 값이 cartographer_node 파라미터를 덮는다\n"
-                "  --allow-no-texture-points: 색 화각 (70°) 밖의 깊이 점 (90° 까지) 도 rgb 0 으로 구름에 넣는다 (realsense2_camera 의 pointcloud.allow_no_texture_points)\n"
-                "  --record FILE.mcap: SLAM 없이 (드라이버만) 재생에 필요한 토픽 (카메라 구름 · tf · tf_static · robot_description · sim/truth · 엔진 설정) 을 담는다 → rgbd_slam_replay\n"
-                "  --duration S: 시뮬레이션 S 초 뒤 끝낸다 (기록 파일을 닫고)\n"
-                "  --world office|coworking|maze|classroom|FILE.yaml: 월드 파일 (configs/worlds — 물건, 몸의 출발 자리와 높이) 과 그 월드의 걷는 길 (routes.hpp — 루프가 닫히고 제자리 360° · 뒤돌아보기가 든다). 기본 office\n"
-                "    다른 이름의 파일에는 길이 없다: 걷지 않는다 (--walk off)\n"
-                "    classroom: 실물 녹화 (2026-12-22) 를 흉내낸 어수선한 방 — 0.8 m/s 로 한 바퀴 (60 초쯤), 카메라 수평, 맨벽 앞을 지난다\n"
-                "  --tilt-deg D: 손 몸의 카메라가 아래로 기운 각. 기본은 월드가 정한다 (classroom 0, 나머지 10)\n"
-                "  --seed N: 월드 (물건마다의 모양 · 색. 자리는 그대로) 와 센서 잡음이 같이 쓴다. 기본 42\n");
+    std::printf("%s", kUsage);
     return 0;
+  }
+  if (const auto unknown = args.not_in(kUsage); !unknown.empty()) {
+    std::fprintf(stderr, "unknown option: %s (--help)\n", unknown.front().c_str());
+    return 2;
   }
   const int port = args.get("--port", 9000);
   const std::string body_name = args.get("--body", std::string("handheld"));
@@ -233,7 +240,7 @@ int main(int argc, char** argv) {
   options.network.name = options.name;
   options.network.host = "0.0.0.0";
   options.network.port = static_cast<std::uint16_t>(port);
-  options.network.secret_key = net::key_argument(args);
+  options.network.secret_key = net::secret_key_argument(args);
   options.network.receive_remap["cmd_vel"] = "cmd_vel_teleop";  // 밖에서 온 cmd_vel 은 twist_mux 를 거친다 (recycling-ws 와 같다)
   (config_path.empty() ? AppConfig() : AppConfig::load(config_path)).add_network(options.network, net::security_argument(args));  // network 절: 보안 · 열쇠 · 받는 App 의 목록 (녹화할 때도)
   if (odometry == "rgb-imu") options.parameters["visual_odometry"] = {{"imu_time_offset", 0.010}};  // 가짜 폰의 값: 시각이 둘 다 10 ms 늦다
