@@ -18,6 +18,17 @@
    "\"wheel/set_torque\"": "motor on or off"
   }
  },
+ "libs/srf/src/bag/bag_node.cpp": {
+  "shown": {
+   "name": "the helper serve; each service is a line below",
+   "\"bag/list\"": "names of recordings, times and topics",
+   "\"bag/inspect\"": "names of recordings, times and topics",
+   "\"bag/open\"": "names of recordings, times and topics",
+   "\"bag/close\"": "names of recordings, times and topics",
+   "\"bag/record\"": "names of recordings, times and topics",
+   "\"bag/stop_record\"": "names of recordings, times and topics"
+  }
+ },
  "libs/srf/src/bag/player.cpp": {
   "shown": {
    "std::string(\"rosbag2_player/\") + name": "the helper serve; each service is a line below",
@@ -28,6 +39,7 @@
    "\"get_rate\"": "pause, rate and time of a replay",
    "\"set_rate\"": "pause, rate and time of a replay",
    "\"play_next\"": "pause, rate and time of a replay",
+   "\"play_previous\"": "pause, rate and time of a replay",
    "\"seek\"": "pause, rate and time of a replay"
   }
  },
