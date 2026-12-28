@@ -1,6 +1,6 @@
 import { say, t } from '../i18n.js';
 import { element, button, buttonRow } from './util.js';
-import { drawSlamConfig, watchSlamConfig } from './slam_config.js';  // srf-nav
+import { drawSlamConfig, watchSlamConfig } from '/srf_map.js';  // srf-map
 
 // 테스트 패널 (rgbd_slam_real): 시작 → 5 초 뒤 그 자리에서 SLAM · 기록을 새로 시작, 끝 → 기록을 닫는다. 상태 = 토픽 handheld/session (JSON {state, text, seconds})
 //   카메라를 들고 노트북에서 떨어져 있으므로 소리로도 알린다: 셀 때마다 짧게, 시작할 때 길게

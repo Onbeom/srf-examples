@@ -48,7 +48,7 @@ srf_engine::msgs::MapMarker map_marker(const Mark& m) {
   marker.pose.position = srf_engine::msgs::Point{m.at.x, m.at.y, m.at.z};
   marker.pose.orientation = srf_engine::math::from_yaw(m.yaw);
   marker.scale = m.scale;
-  // 지도 색 (viz markers.js properties.color): 캔 빨강 · 페트 하늘 · 종이 주황 · 박스 갈색 · 기억 보라 — 사람이 그은 셀·게이트와 구별
+  // 지도 색 (viz markers.ts properties.color): 캔 빨강 · 페트 하늘 · 종이 주황 · 박스 갈색 · 기억 보라 — 사람이 그은 셀·게이트와 구별
   const char* color = !m.name.empty() ? "#b48cff" : m.category == "can" ? "#ff5a5a" : m.category == "pet" ? "#50dce6" : m.category == "paper" ? "#e6a05a" : "#aa825f";
   marker.properties = {{"color", color}, {"category", m.category}, {"label", m.label}, {"seen", std::to_string(m.seen)}, {"misses", std::to_string(m.misses)},
                        {"track", std::to_string(m.id)}, {"state", m.state}, {"confidence", std::to_string(std::round(m.confidence * 100.0) / 100.0).substr(0, 4)},

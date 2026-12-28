@@ -1,5 +1,5 @@
 // rgbd-slam ws 의 웹 Viz: 지도 · TF · SLAM 패널 · 지도 패널 (저장 · 불러오기) · 텔레옵 + 3D 지도 (map_surface) · 카메라 (컬러 영상 · 포인트 클라우드).
-//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.js)
+//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.ts)
 #include <cstdio>
 #include <exception>
 #include <memory>

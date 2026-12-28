@@ -1,5 +1,5 @@
 // multi-control ws 의 웹 Viz: 지도 · TF · 로봇 · odom · SLAM · 지도 (저장 · 불러오기) 패널 · Navigation (목표 찍기 · 경로 · costmap) · 텔레옵 + 3D 지도 (map_surface).
-//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.js)
+//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.ts)
 #include <cstdio>
 #include <filesystem>
 #include <memory>

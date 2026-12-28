@@ -1,5 +1,5 @@
 // 1) 'iPhone 카메라' 탭: 색 영상과 점 구름을 나란히 (전면 카메라가 옆으로 누워 있어 둘 다 세워 그린다)
-// 2) 3D 탭: 폰이 지금 보는 점 구름 (pointcloud). 받은 장마다 한 번 풀고, 폰의 프레임을 map 으로 옮겨 그린다 (realsense-srf realsense.js 의 drawLivePoints 와 같은 방식)
+// 2) 3D 탭: 폰이 지금 보는 점 구름 (pointcloud). 받은 장마다 한 번 풀고, 폰의 프레임을 map 으로 옮겨 그린다 (realsense-srf viz/web/index.ts 의 drawLivePoints 와 같은 방식)
 import { say, t } from '../i18n.js';
 
 const TOPIC = 'pointcloud';
