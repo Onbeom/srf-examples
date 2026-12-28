@@ -109,7 +109,7 @@ struct Expert {
                                                         const std::array<double, 4>& seed) const {
     for (const double p : {pitch_deg, pitch_deg + 10.0, pitch_deg - 10.0, pitch_deg + 20.0, pitch_deg - 20.0, pitch_deg + 30.0,
                            pitch_deg - 30.0}) {
-      std::array<double, 4> q{};
+      srf_manipulation::Joints q;
       std::string error;
       if (chain.ik({x, y, z}, p * kPi / 180.0, seed, q, error) && free_of_collision(q)) return q;
     }
@@ -369,7 +369,7 @@ int main(int argc, char** argv) {
   const auto plan_move = [&](double x, double y, double z, double prefer, double speed, const std::array<double, 4>& start) -> std::optional<Move> {
     const double yaw = std::atan2(y, x + srf_recycling_ws::kArmYawX);
     for (const double pitch : srf_recycling_ws::wrist_order({x, y, z}, prefer, -kBaseLinkZ)) {
-      std::array<double, 4> q{};
+      srf_manipulation::Joints q;
       std::string error;
       if (!chain->ik({x, y, z}, pitch * kPi / 180.0, start, q, error)) continue;
       if (std::abs(wrap(chain->tool_yaw(q) - yaw)) > 0.12) {

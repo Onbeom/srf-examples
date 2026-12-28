@@ -163,7 +163,7 @@ RlPickNode::Result RlPickNode::descend(Handle& handle) {
   const double distance = std::hypot(pose.position.x - from.x, pose.position.y - from.y, pose.position.z - from.z);
   const int steps = std::max(1, static_cast<int>(std::ceil(distance / descend_speed_.value() * rate_.value())));
   std::vector<Joints> path;
-  Joints seed = *start;
+  srf_manipulation::Joints seed = *start;
   for (int i = 1; i <= steps; ++i) {
     const double s = static_cast<double>(i) / steps;
     const srf_engine::msgs::Vector3 tip{from.x + s * (pose.position.x - from.x), from.y + s * (pose.position.y - from.y), from.z + s * (pose.position.z - from.z)};

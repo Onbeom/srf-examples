@@ -98,9 +98,9 @@ std::vector<KeyFrame> pick_script(const Pose2D& target, const Pose2D& base) {
   chain->lower = {-2.8274, -1.7907, -0.9425, -1.7907}, chain->upper = {2.8274, 1.5708, 1.3823, 2.0420};  // ROBOTIS 순정 한계 (이 로봇의 URDF 는 더 넓다)
   constexpr double kShoulder = -0.080;  // joint1 축 (base_footprint 에서 x)
   const double reach = std::hypot(target.x - kShoulder, target.y), yaw = std::atan2(target.y, target.x - kShoulder);
-  std::array<double, 4> seed{Operator::kHome[0], Operator::kHome[1], Operator::kHome[2], Operator::kHome[3]};
+  srf_manipulation::Joints seed{Operator::kHome[0], Operator::kHome[1], Operator::kHome[2], Operator::kHome[3]};
   const auto at = [&](double back, double z, double gripper) {
-    std::array<double, 4> q{};
+    srf_manipulation::Joints q;
     const double r = reach - back;
     if (!chain->ik({kShoulder + r * std::cos(yaw), r * std::sin(yaw), z}, 0.0, seed, q, error)) throw std::runtime_error("팔이 닿지 않는다: " + error);
     seed = q;

@@ -424,7 +424,7 @@ void Trial::explain(const Setup& s, unsigned seed, int goal_number, const Joints
     for (int degrees = 0; degrees <= 90 && !found; degrees += 5)
       for (const double sign : {1.0, -1.0})
         for (const Joints& near : {goal, Joints{goal[0], 1.2, -0.9, 0.0}, Joints{goal[0], -1.5, 1.3, 0.0}}) {
-          Joints q{};
+          manip::Joints q;
           std::string error;
           const double wanted = pitch + sign * degrees * M_PI / 180;
           if (found || std::abs(wanted) > 1.5 || !chain_.ik(tip, wanted, near, q, error) || !view.why_invalid(q).empty()) continue;
@@ -604,7 +604,7 @@ void Trial::run_self(unsigned seed, int goals) {
 
 void Trial::print_way(const Setup& s, unsigned seed, int goal_number, const std::string& method, const manip::Trajectory& way) const {
   constexpr double kStep = 0.05;
-  const auto at = [&](double time) {
+  const auto at = [&](double time) -> Joints {
     std::size_t i = 1;
     while (i + 1 < way.points.size() && way.points[i].time < time) ++i;
     if (way.points.size() < 2) return way.points.front().position;
@@ -812,7 +812,7 @@ void Trial::run(unsigned seed, int goals, const std::string& shots) {
       if ((target.round ? target.half[0] : std::hypot(target.half[0], target.half[1])) <= 0.045) {  // 물건 가운데로, 숙인 각마다: 참으로는 2 cm 넘게 비는 자세만
         const auto tip = from_world.apply({at.pose.x, at.pose.y, at.z + target.half[2]});
         for (double down = 0.0; down <= 80.0; down += 10.0) {
-          Joints q;
+          manip::Joints q;
           std::string error;
           if (!chain_.ik({tip.x, tip.y, tip.z}, down * M_PI / 180.0, start, q, error)) continue;
           const auto d = gaps({q});
@@ -835,7 +835,7 @@ void Trial::run(unsigned seed, int goals, const std::string& shots) {
         std::vector<std::pair<double, Joints>> out;
         const auto p = from_world.apply({at.pose.x, at.pose.y, height});
         for (double pitch = -60.0; pitch <= 90.0; pitch += 5.0) {
-          Joints q;
+          manip::Joints q;
           std::string error;
           if (chain_.ik({p.x, p.y, p.z}, pitch * M_PI / 180.0, start, q, error)) out.emplace_back(pitch, q);
         }
@@ -941,7 +941,7 @@ void Trial::run(unsigned seed, int goals, const std::string& shots) {
         const auto view = scene(*s, at_start ? start_box : drove ? drive_box : box(*s, map, !method.starts_with("real")), at_start ? start_swept : drove ? drive_swept : swept, manip::PlanningScene::Unseen::kSweptFree);
         const auto check = [&](const Joints& q) { return view.why_invalid(q); };
         if (method.ends_with("_15") && !check(goal).empty()) {
-          const auto near = manip::nearby_goal([&](double change, const Joints& seed, Joints& q) {
+          const auto near = manip::nearby_goal([&](double change, const manip::Joints& seed, manip::Joints& q) {
             std::string error;
             return std::abs(chain_.pitch_down(goal) + change) <= 1.5 && chain_.ik(chain_.tcp(goal), chain_.pitch_down(goal) + change, seed, q, error);
           }, start, 15.0 * M_PI / 180.0, check);
