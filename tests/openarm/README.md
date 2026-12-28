@@ -43,6 +43,8 @@ Only fake arms move: unless every `ros2_control` of `robot_description` is `mock
 
 In the OpenArm panel of http://localhost:8080/ turn on **Move the arms** and drag a slider. The arm goes there at 0.5 rad/s (fingers 0.05 m/s). **Stop the arms** cancels every goal that went through this bridge. One page moves the arms at a time, the last one that turned it on. When the page is closed or dies, the arm stops within 0.5 s.
 
+The **OpenArm** tab does the same by the hand: each arm has a handle at its TCP. Drag the ball to move it, an arrow to move it along one axis, a ring to turn it. The see-through arm shows where the joints would go, red = out of reach. Let go and the arm goes there. The joints are found in the page (`viz/web/front/ik.ts`, inside the limits of the URDF) and run straight from here to there: **no trajectory planner yet, and nothing checks collisions**, not with the other arm either.
+
 Plain `./run-bridge.sh` only receives (`commands: false` in `configs/ros2.yaml`). With `commands: true` it opens one action for each controller, `<controller>/follow_joint_trajectory`, and passes goals, cancels and results on. From the command line:
 
 ```bash

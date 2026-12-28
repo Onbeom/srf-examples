@@ -20,6 +20,10 @@ export interface Arms extends HTMLElement {
   /** joint_states as it came, and the URDF */
   show(names: readonly string[], positions: readonly number[], urdf: string): void;
   clear(): void;
+  /** moves these joints there, false = "Move the arms" is off */
+  go(goals: ReadonlyMap<string, number>): boolean;
+  /** where this joint is on its way to, undefined = it stands */
+  goal(joint: string): number | undefined;
 }
 
 const SILENT_MS = 1000, DRAW_MS = 100;
@@ -136,32 +140,40 @@ export default (w: Window) => {
 
     private tell(text: SrfViz.Said) { say(this.querySelector<HTMLElement>('.note')!, text); }
 
-    /** a slider was moved: its whole controller goes, the other joints to where they are now */
-    private aim(row: Row) {
-      const joints = Object.values(this.controllers).find((names) => names.includes(row.name));
-      if (!this.token || !joints) return;
-      for (const name of joints) if (!this.goals.has(name)) this.goals.set(name, this.positions[this.names.indexOf(name)]);
-      this.goals.set(row.name, Number(row.slider.value));
+    /** a whole controller goes: its other joints to where they were going, or stay */
+    go(goals: ReadonlyMap<string, number>) {
+      if (!this.token) return false;
+      for (const joints of Object.values(this.controllers)) {
+        if (!joints.some((name) => goals.has(name))) continue;
+        for (const name of joints) this.goals.set(name, goals.get(name) ?? this.goals.get(name) ?? this.positions[this.names.indexOf(name)]);
+      }
+      return [...goals.keys()].every((name) => this.goals.has(name));
     }
 
-    /** one step toward the sliders for each controller that is not there yet */
+    goal(joint: string) { return this.goals.get(joint); }
+
+    /** one step toward the goals for each controller that is not there yet. Its joints arrive together */
     private send() {
-      if (!this.token || Date.now() - this.at > SILENT_MS) return;
+      if (!this.token) return;
+      if (Date.now() - this.at > SILENT_MS) {  // ROS 2 went away: when it is back the arm must not go on by itself
+        if (this.goals.size) void this.halt(), this.tell(t('openarm.lost'));
+        return;
+      }
       const rows = new Map(this.rows.map((row) => [row.name, row]));
       for (const [controller, joints] of Object.entries(this.controllers)) {
         if (!this.goals.has(joints[0]) || this.sending.has(controller)) continue;
         const steps = joints.map((name) => {
-          const row = rows.get(name)!, linear = row.limits?.linear, now = this.positions[row.index], left = this.goals.get(name)! - now, most = speedOf(linear) * STEP_S;
-          return { to: now + Math.max(-most, Math.min(most, left)), seconds: Math.abs(left) / speedOf(linear), there: Math.abs(left) < nearOf(linear) };
+          const row = rows.get(name)!, linear = row.limits?.linear, now = this.positions[row.index], left = this.goals.get(name)! - now;
+          return { now, left, seconds: Math.abs(left) / speedOf(linear), there: Math.abs(left) < nearOf(linear) };
         });
         if (steps.every((step) => step.there)) {
           for (const name of joints) this.goals.delete(name);  // the sliders follow the arm again
           this.tell('');
           continue;
         }
-        const token = this.token, seconds = Math.max(0.1, Math.min(STEP_S, Math.max(...steps.map((step) => step.seconds))));
+        const token = this.token, whole = Math.max(...steps.map((step) => step.seconds)), part = Math.min(1, STEP_S / whole), seconds = Math.max(0.1, whole * part);
         this.sending.add(controller);
-        this.drive.move({ token, controller, positions: steps.map((step) => step.to), seconds })
+        this.drive.move({ token, controller, positions: steps.map((step) => step.now + step.left * part), seconds })
           .then(({ taken, error }) => {
             if (token !== this.token) return;
             if (taken) this.driving(0), this.tell(t('openarm.taken'));
@@ -232,7 +244,7 @@ export default (w: Window) => {
         row.append(label, meter, slider, value, goal);
         sides.get(side)!.append(row);
         const made: Row = { name, index, limits, meter, value, slider, goal };
-        slider.addEventListener('input', () => this.aim(made));
+        slider.addEventListener('input', () => this.go(new Map([[name, Number(slider.value)]])));
         this.rows.push(made);
       }
       arms.append(...sides.values());
