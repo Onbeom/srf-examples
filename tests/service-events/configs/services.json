@@ -51,6 +51,12 @@
    "resolved": "passes on what the node said; each node is a line of its own"
   }
  },
+ "libs/srf-engine/include/srf_engine/plugin.hpp": {
+  "shown": {
+   "node_.name() + \"/list_plugins\"": "names of plugins",
+   "node_.name() + \"/set_plugin\"": "name of a plugin"
+  }
+ },
  "libs/srf-engine/src/net/net_peer.cpp": {
   "withheld": {
    "std::string(kGraphServicePrefix) + hex_id(origin_id)": "addresses of the apps on the network"
@@ -135,15 +141,11 @@
  },
  "libs/srf-nav/src/nodes/controller_server_node.cpp": {
   "shown": {
-   "this->name() + \"/list_plugins\"": "names of plugins",
-   "this->name() + \"/set_plugin\"": "name of a plugin",
    "action srf_nav::FOLLOW_PATH_ACTION": "a path on the map"
   }
  },
  "libs/srf-nav/src/nodes/planner_server_node.cpp": {
   "shown": {
-   "this->name() + \"/list_plugins\"": "names of plugins",
-   "this->name() + \"/set_plugin\"": "name of a plugin",
    "srf_nav::IS_PATH_VALID_SERVICE": "a path on the map",
    "action srf_nav::COMPUTE_PATH_TO_POSE_ACTION": "places on the map",
    "action srf_nav::COMPUTE_PATH_THROUGH_POSES_ACTION": "places on the map"
