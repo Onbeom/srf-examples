@@ -18,8 +18,9 @@ def main():
     parser.add_argument("--config", type=Path, required=True, help="artifacts/app.yaml of ../make-config.sh: where the robot is")
     parser.add_argument("--out", type=Path, help="instead of out in the config")
     parser.add_argument("--count", type=int, help="only this many per split")
+    parser.add_argument("--jobs", type=int, help="generators at the same time, instead of jobs in the config (0.5 GB of GPU memory each)")
     args = parser.parse_args()
-    BeltPictures(args.settings, args.config, args.out, args.count).make()
+    BeltPictures(args.settings, args.config, args.out, args.count, args.jobs).make()
 
 
 if __name__ == "__main__":

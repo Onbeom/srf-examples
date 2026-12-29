@@ -46,6 +46,6 @@ The sets have different seeds, and `make.py` stops if they overlap or if an item
 - **The same seed gives the same pictures** (on the same computer with the same program). It did not for v1 and v2: the physics solved contacts in the order of memory addresses, so a tumbling item could come to rest elsewhere.
 - **Same camera as the belt line**: `../build/same_view` draws one moment of the simulator with the camera of the simulator and with the camera of this folder and counts the pixels that differ. Before anything is randomised there are none.
 
-Speed on a laptop (RTX 5060 Laptop, 24 threads): 14 pictures a second with 12 generators beside a training that uses the same GPU. Each generator takes about 0.5 GB of GPU memory.
+Speed on a laptop (RTX 5060 Laptop, 24 threads): 25 pictures a second with 8 generators beside a training that uses the same GPU, measured before the pictures moved to the belt line; in one and the same test the program is now about 3 % slower than it was then. Each generator takes about 0.5 GB of GPU memory: fewer beside a training (`--jobs 2`).
 
 Not there: people's hands, liquid in bottles, wet or dirty belts, glass, items larger than about 25 cm.

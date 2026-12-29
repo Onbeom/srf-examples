@@ -15,8 +15,8 @@ from sheet import draw_sheet  # noqa: E402
 class BeltPictures(PictureSet):
     """벨트의 그림 묶음. app: 로봇의 몸이 있는 자리 (../make-config.sh 가 만든 artifacts/app.yaml)"""
 
-    def __init__(self, config_path, app, out=None, count=None):
-        super().__init__(config_path, out, count)
+    def __init__(self, config_path, app, out=None, count=None, jobs=None):
+        super().__init__(config_path, out, count, jobs)
         self.items_path = config_path.parent / self.config["items"]
         self.items = items = yaml.safe_load(self.items_path.read_text(encoding="utf-8"))
         for name in ("items", "line", "world"):  # 이 파일들이 바뀌어도 앞서 만든 것과 섞지 않는다
