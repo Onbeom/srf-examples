@@ -8,15 +8,15 @@
 
 #include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
 #include "iphone_srf/nodes/sensor_stream/sensor_stream_node.hpp"
-#include "lds03_srf/lds_device.hpp"
+#include "lds03_srf/lds_base_hardware.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
 #include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "picam_srf/nodes/picam_node.hpp"
 #include "realsense_srf/nodes/realsense_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
@@ -69,8 +69,8 @@ class PhoneMountNode final : public srf_engine::Node {
 };
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, lds03_srf::LdsDevice* lidar, const EngineOptions& o,
-               realsense_srf::RealSenseCamera* camera, picam_srf::PicamCamera* picam)
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware* opencr, lds03_srf::LdsBaseHardware* lidar, const EngineOptions& o,
+               realsense_srf::RealSenseBaseHardware* camera, picam_srf::PicamBaseHardware* picam)
     : context_(context), controls_(context), opencr_(opencr), lidar_(lidar), camera_(camera) {
   srf_map::register_codecs();  // 지도 서비스를 다른 프로세스 (Viz) 가 부른다
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };

@@ -11,7 +11,7 @@
 #include <sstream>
 #include <string>
 
-#include "realsense_srf/sim/depth_model.hpp"
+#include "realsense_srf/simulator/depth_model.hpp"
 #include "srf_simulator/render/gpu_renderer.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_map/map_io.hpp"
@@ -119,12 +119,12 @@ int main(int argc, char** argv) {
   srf_simulator::render::Camera camera;
   camera.width = width;
   camera.height = height;
-  realsense_srf::sim::set_intrinsics(camera, realsense_srf::sim::DepthModel::d435().color);  // 실기 D435 공장 보정값
+  realsense_srf::simulator::set_intrinsics(camera, realsense_srf::simulator::DepthModel::d435().color);  // 실기 D435 공장 보정값
   camera.world_from_optical = robot_mesh.link_pose("camera_color_optical_frame", robot, joints);
   srf_simulator::render::Frame frame;
   srf_simulator::render::RenderOptions options;
   options.threads = 8;
-  options.saturation = 0.6F;  // 시뮬레이터 RealSense 와 같게 (realsense-srf/sim)
+  options.saturation = 0.6F;  // 시뮬레이터 RealSense 와 같게 (realsense-srf/simulator)
   options.blur = 0.7F;
   options.noise = 0.008F;
   // 시뮬레이터 카메라와 같은 백엔드 (cuda → gpu → mps → cpu, SRF_SIM_CAMERA_RENDER=cpu 로 CPU 비교)
@@ -132,9 +132,9 @@ int main(int argc, char** argv) {
   save_rgb(frame, out_dir + "/color.png");
   // 깊이: 실기처럼 왼쪽 IR 자리 · 화각 · 640x360 · Min-Z · 스테레오 그림자 (잡음 없이)
   srf_simulator::render::Frame depth;
-  const srf_simulator::render::Camera depth_cam = realsense_srf::sim::depth_camera(realsense_srf::sim::DepthModel::d435(), robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
+  const srf_simulator::render::Camera depth_cam = realsense_srf::simulator::depth_camera(realsense_srf::simulator::DepthModel::d435(), robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
   depth.width = depth_cam.width, depth.height = depth_cam.height;
-  depth.depth_mm = realsense_srf::sim::render_depth(realsense_srf::sim::DepthModel::d435(), depth_cam, instances, lighting, options, nullptr);
+  depth.depth_mm = realsense_srf::simulator::render_depth(realsense_srf::simulator::DepthModel::d435(), depth_cam, instances, lighting, options, nullptr);
   save_depth(depth, out_dir + "/depth.png");
 
   // 2) 미로 전경, 3) 사람 눈높이에서 본 수거함 쪽 (디버그·보고용)

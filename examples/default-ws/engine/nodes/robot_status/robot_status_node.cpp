@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "lds03_srf/lds_device.hpp"
+#include "lds03_srf/lds_base_hardware.hpp"
 #include "opencr_srf/buzzer.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "srf_engine/util/strings.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/qos.hpp"
@@ -18,7 +18,7 @@
 
 namespace srf_default_ws {
 
-RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar)
+RobotStatusNode::RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar)
     : Node(context, "robot_status"), opencr_(opencr), lidar_(lidar),
       arm_torque_on_start_(declare_parameter<bool>("arm_torque_on_start", true, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true})) {  // 켤 때 한 번
   last_arm_status_ = now();

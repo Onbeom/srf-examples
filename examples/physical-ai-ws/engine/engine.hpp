@@ -13,13 +13,13 @@
 #include "srf_engine/parameter.hpp"
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 }
 namespace lds03_srf {
-class LdsDevice;
+class LdsBaseHardware;
 }
 namespace realsense_srf {
-class RealSenseCamera;
+class RealSenseBaseHardware;
 }
 
 namespace physical_ai {
@@ -39,7 +39,7 @@ std::vector<std::string> recorded_topics();
 class Engine {
  public:
   // lidar · camera (손목 D435) · desk_camera (책상 옆에 세운 것) · leader 는 없으면 nullptr. leader = 리더 App 만 보는 Context (leader_link.hpp) — Engine 보다 오래 산다
-  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar, realsense_srf::RealSenseCamera* camera, realsense_srf::RealSenseCamera* desk_camera,
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar, realsense_srf::RealSenseBaseHardware* camera, realsense_srf::RealSenseBaseHardware* desk_camera,
          srf_engine::Context* leader, const EngineOptions& options);
   ~Engine();
 

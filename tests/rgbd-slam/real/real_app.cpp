@@ -34,7 +34,7 @@
 #include "floor_pose.hpp"
 #include "phone_align_collector.hpp"
 #include "iphone_srf/nodes/sensor_stream/sensor_stream_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf/bag/mcap.hpp"
 #include "srf/bag/recorder.hpp"
 #include "srf_engine/app.hpp"
@@ -105,7 +105,7 @@ void add_configs(const std::filesystem::path& path, srf_engine::Json& out) {
 }
 
 // --replay 의 카메라: 렌즈 값만 준다. 영상은 기록의 것을 영상 토픽으로 낸다 (RealSenseNode 는 그 토픽으로 구름을 만든다)
-class RecordedCamera final : public realsense_srf::RealSenseCamera {
+class RecordedCamera final : public realsense_srf::RealSenseBaseHardware {
  public:
   explicit RecordedCamera(realsense_srf::CameraCalibration calibration) : calibration_(std::move(calibration)) {}
   void start() override {}
@@ -335,7 +335,7 @@ class SessionNode final : public srf_engine::Node {
 
 }  // namespace
 
-int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCamera& camera, int fps, const std::string& usbmuxd_socket) {
+int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseBaseHardware& camera, int fps, const std::string& usbmuxd_socket) {
   using namespace srf_engine;
   const std::string config_path = args.get("--config", std::string());
   if (config_path.empty()) {
@@ -533,7 +533,7 @@ int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCa
     }
     if (with_phone && slam) stage->align = std::make_unique<rgbd_slam::PhoneAlignCollector>(context);
     if (with_phone) stage->phone = std::make_unique<iphone_srf::SensorStreamNode>(context), stage->session.expect_phone(gyro);
-    stage->engine = std::make_unique<rgbd_slam::Engine>(context, engine_options, std::vector<realsense_srf::RealSenseCamera*>{&camera});
+    stage->engine = std::make_unique<rgbd_slam::Engine>(context, engine_options, std::vector<realsense_srf::RealSenseBaseHardware*>{&camera});
     (void)stage->engine->start();
     if (!slam) stage->planned = std::make_unique<PlannedSlam>(context, options, engine_options);
     apply_chosen();
@@ -631,7 +631,7 @@ int rgbd_slam::run_real(const srf_engine::Args& args, realsense_srf::RealSenseCa
           if (old_decimation) lenses->depth.cx += 0.5, lenses->depth.cy += 0.5;  // 2×2 (옛 녹화는 모두) 의 왼쪽 위 화소는 칸의 가운데보다 반 화소 왼쪽 위다: scaled() 뒤에 cx/2 가 된다
           recorded.emplace(*lenses), stage->session.keep_cloud();
         }
-        stage->engine = std::make_unique<rgbd_slam::Engine>(stage->app.context(), engine_options, recorded ? std::vector<realsense_srf::RealSenseCamera*>{&*recorded} : std::vector<realsense_srf::RealSenseCamera*>{});
+        stage->engine = std::make_unique<rgbd_slam::Engine>(stage->app.context(), engine_options, recorded ? std::vector<realsense_srf::RealSenseBaseHardware*>{&*recorded} : std::vector<realsense_srf::RealSenseBaseHardware*>{});
         if (with_imu) stage->align = std::make_unique<rgbd_slam::PhoneAlignCollector>(stage->app.context()), stage->session.expect_phone(gyro);
         (void)stage->engine->start();
         stage->session.watch_chain(engine_options.camera_points_topic);

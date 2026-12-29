@@ -1,16 +1,16 @@
 #pragma once
-// 시뮬 드론의 비행 컨트롤러 (srf_drone_swarm/flight_device.hpp). 참값을 주지 않는다: 자리는 GPS 의 오차가 섞인 것이고, 시킨 속도에 바람이 섞인다
+// 시뮬 드론의 비행 컨트롤러 (srf_drone_swarm/flight_base_hardware.hpp). 참값을 주지 않는다: 자리는 GPS 의 오차가 섞인 것이고, 시킨 속도에 바람이 섞인다
 #include <atomic>
 #include <cmath>
 #include <mutex>
 
-#include "srf_drone_swarm/flight_device.hpp"
-#include "simulator/hardwares/simulated_battery.hpp"
+#include "srf_drone_swarm/flight_base_hardware.hpp"
+#include "simulator/hardwares/simulated_battery_hardware.hpp"
 #include "srf_engine/util/random.hpp"
 #include "srf_simulator/robots/flying_robot.hpp"
 
 namespace swarm {
-using srf_drone_swarm::FlightDevice;
+using srf_drone_swarm::FlightBaseHardware;
 using srf_drone_swarm::Vec3;
 
 struct Outdoors {                                 // configs/simulator_devices.yaml
@@ -19,9 +19,9 @@ struct Outdoors {                                 // configs/simulator_devices.y
   double gust = 0.0, gust_time = 2.0;             // m/s (σ), s: 비행 컨트롤러가 바람을 버티고도 밀리는 빠르기. 드론마다 따로 분다 (같이 밀리는 것보다 나쁜 경우)
 };
 
-class SimulatedFlight final : public FlightDevice {
+class SimulatedFlightHardware final : public FlightBaseHardware {
  public:
-  SimulatedFlight(srf_simulator::robots::FlyingRobot& body, SimulatedBattery& battery, const Outdoors& outdoors, unsigned seed) : body_(body), battery_(battery), outdoors_(outdoors), random_(seed), ground_(body.robot().fly->altitude) {
+  SimulatedFlightHardware(srf_simulator::robots::FlyingRobot& body, SimulatedBatteryHardware& battery, const Outdoors& outdoors, unsigned seed) : body_(body), battery_(battery), outdoors_(outdoors), random_(seed), ground_(body.robot().fly->altitude) {
     for (double& d : drift_) d = random_.normal(0.0, outdoors_.gps_drift);
     body.set_odom_callback([this](const srf_engine::msgs::Odometry& odom) { step(odom.header.stamp); });  // 시뮬레이션 스레드, 0.02 초마다
   }
@@ -74,7 +74,7 @@ class SimulatedFlight final : public FlightDevice {
   }
 
   srf_simulator::robots::FlyingRobot& body_;
-  SimulatedBattery& battery_;
+  SimulatedBatteryHardware& battery_;
   const Outdoors outdoors_;
   srf_engine::Random random_;
   const double ground_;  // m: 다리로 섰을 때의 높이

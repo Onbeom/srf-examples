@@ -29,12 +29,12 @@ add_subdirectory(../libs/opencr-srf opencr_srf_build)
 add_subdirectory(../libs/lds03-srf lds03_srf_build)
 add_subdirectory(../libs/iphone-srf iphone_srf_build)
 add_subdirectory(../libs/android-srf android_srf_build)
-add_subdirectory(../libs/picam-srf picam_srf_build)  # libcamera 가 있으면 picam_srf::device 도
-add_subdirectory(../libs/realsense-srf realsense_srf_build)  # librealsense2 가 있으면 realsense_srf::device 도
+add_subdirectory(../libs/picam-srf picam_srf_build)  # libcamera 가 있으면 picam_srf::hardware 도
+add_subdirectory(../libs/realsense-srf realsense_srf_build)  # librealsense2 가 있으면 realsense_srf::hardware 도
 add_subdirectory(../libs/srf-simulator srf_simulator_build)  # 첫 빌드는 MuJoCo 를 받아 빌드한다 (몇 분)
-add_subdirectory(../libs/iphone-srf/sim iphone_srf_sim_build)  # 가짜 폰 (srf-simulator 뒤에 더해야 그 타깃을 본다)
-add_subdirectory(../libs/android-srf/sim android_srf_sim_build)
-add_subdirectory(../libs/picam-srf/sim picam_srf_sim_build)
+add_subdirectory(../libs/iphone-srf/simulator iphone_srf_simulator_build)  # 가짜 폰 (srf-simulator 뒤에 더해야 그 타깃을 본다)
+add_subdirectory(../libs/android-srf/simulator android_srf_simulator_build)
+add_subdirectory(../libs/picam-srf/simulator picam_srf_simulator_build)
 set(SRF_BUILD_TOOLS OFF)  # srf::bag (MCAP 기록 · 재생) 만 — rgbd-slam 의 --record · rgbd_slam_replay
 add_subdirectory(../libs/srf srf_bag_build)
 

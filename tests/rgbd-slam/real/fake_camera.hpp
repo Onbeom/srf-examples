@@ -17,12 +17,12 @@
 
 #include "realsense_srf/depth_processing.hpp"
 #include "realsense_srf/frame_encode.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_engine/math.hpp"
 
 namespace rgbd_slam {
 
-class FakeCamera final : public realsense_srf::RealSenseCamera {
+class FakeCamera final : public realsense_srf::RealSenseBaseHardware {
  public:
   static constexpr int kFps = 30;
 
@@ -50,7 +50,7 @@ class FakeCamera final : public realsense_srf::RealSenseCamera {
     return {turn.x * scale, turn.y * scale, turn.z * scale};
   }
 
-  void plug(bool in) { plugged_ = in; }  // USB: 빠져 있으면 장이 안 오고, 다시 켜도 안 켜진다 (RealSenseDevice 와 같다)
+  void plug(bool in) { plugged_ = in; }  // USB: 빠져 있으면 장이 안 오고, 다시 켜도 안 켜진다 (RealSenseHardware 와 같다)
 
   void start() override {
     if (running_ || !plugged_) return;

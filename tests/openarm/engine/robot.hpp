@@ -1,12 +1,13 @@
 #pragma once
 // ROS 없이 도는 OpenArm: 장치 (openarm-srf) 위의 노드 전부. 진짜 팔과 시뮬레이터가 같은 것을 돌리고 장치만 다르다.
-//   토픽 · 액션의 이름은 bridge 가 ROS 에서 받아 주는 것과 같다: 화면은 어느 쪽에 붙어도 같다
+//   팔로 가는 길은 하나다: 궤적 제어기의 목표. 받기 전에 한계 · 빠르기 · 충돌을 보고 (까닭과 함께 거절), 움직이는 내내 충돌을 다시 본다 (닿기 전에 장치가 스스로 선다: E-STOP 1)
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "openarm_srf/openarm_device.hpp"
+#include "engine/arm_check.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_control/control_manager.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"
@@ -17,13 +18,13 @@ namespace openarm {
 struct RobotOptions {
   std::string robot_description;                                 // URDF 본문
   std::string root_frame;                                        // 화면의 map 을 여기에 둔다
-  std::map<std::string, std::vector<std::string>> controllers;  // 이름 → 관절
+  std::map<std::string, std::vector<std::string>> controllers;  // 이름 → 관절. 비우면 관절을 읽기만 한다
 };
 [[nodiscard]] RobotOptions robot_options(const srf_engine::Json& arms, std::string robot_description);  // configs/arms.yaml
 
 class Robot {
  public:
-  Robot(srf_engine::Context& context, openarm_srf::OpenArmDevice& device, const RobotOptions& options);
+  Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmCheck& check, const RobotOptions& options);  // device · check 가 이것보다 오래 산다
   ~Robot();
   void start();  // 제어 루프. 못 하면 std::runtime_error
 

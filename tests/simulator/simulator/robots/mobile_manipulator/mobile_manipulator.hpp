@@ -68,7 +68,7 @@ class MobileManipulator : public srf_simulator::SimulatorRobot {
   [[nodiscard]] double upright() const;      // 바닥이 선 정도: 1 = 평평, 0 = 옆으로 누움
 
   // 카메라가 붙는 자리 (srf_simulator::mounts::CameraMount): 카메라마다 하나 — 실기처럼 장치 셋 (큰 팔 D435 급 · 작은 팔 둘 D405 급).
-  //   하드웨어 시뮬 (realsense-srf/sim 의 시뮬 RealSense) 이 붙어 30 Hz 마다 장면을 찍는다. 관절값 = joint_states 의 이름 (URDF 와 같다)
+  //   하드웨어 시뮬 (realsense-srf/simulator 의 시뮬 RealSense) 이 붙어 30 Hz 마다 장면을 찍는다. 관절값 = joint_states 의 이름 (URDF 와 같다)
   [[nodiscard]] srf_simulator::mounts::CameraMount& camera_mount(Camera camera) { return *mounts_[static_cast<std::size_t>(camera)]; }
   static constexpr double kCameraPeriod = 1.0 / 30.0;
 

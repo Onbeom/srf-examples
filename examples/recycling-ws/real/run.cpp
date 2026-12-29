@@ -54,10 +54,10 @@
 
 #include "engine.hpp"
 #include "run.hpp"
-#include "lds03_srf/lds03_device.hpp"
-#include "opencr_srf/opencr_serial.hpp"
+#include "lds03_srf/lds03_hardware.hpp"
+#include "opencr_srf/opencr_hardware.hpp"
 #ifdef SRF_RECYCLING_WS_HAS_REALSENSE
-#include "realsense_srf/realsense_device.hpp"
+#include "realsense_srf/realsense_hardware.hpp"
 #endif
 
 #ifndef SRF_RECYCLING_WS_URDF_PATH
@@ -384,17 +384,17 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     std::fflush(stdout);
   }
 
-  opencr_srf::OpenCrSerial opencr(kWheelRadius, kWheelSeparation, std::move(opencr_port), 115200,
+  opencr_srf::OpenCrHardware opencr(kWheelRadius, kWheelSeparation, std::move(opencr_port), 115200,
                                 0.02, 0.5, -1.0, -1.0, kMaxWheel);
-  std::unique_ptr<lds03_srf::Lds03Device> lidar;
+  std::unique_ptr<lds03_srf::Lds03Hardware> lidar;
   if (enable_lidar) {
-    lidar = std::make_unique<lds03_srf::Lds03Device>(std::move(lidar_port), true);  // 몸통 필터는 Lds03Node 파라미터 (engine.cpp)
+    lidar = std::make_unique<lds03_srf::Lds03Hardware>(std::move(lidar_port), true);  // 몸통 필터는 Lds03Node 파라미터 (engine.cpp)
   }
-  realsense_srf::RealSenseCamera* camera = nullptr;
+  realsense_srf::RealSenseBaseHardware* camera = nullptr;
 #ifdef SRF_RECYCLING_WS_HAS_REALSENSE
-  std::unique_ptr<realsense_srf::RealSenseDevice> camera_owner;
+  std::unique_ptr<realsense_srf::RealSenseHardware> camera_owner;
   if (enable_camera) {
-    realsense_srf::RealSenseDevice::Options camera_options;
+    realsense_srf::RealSenseHardware::Options camera_options;
     camera_options.serial = camera_serial;
     camera_options.width = camera_width;
     camera_options.height = camera_height;
@@ -404,7 +404,7 @@ int run_engine(int argc, char** argv, const std::string& default_profile) {
     camera_options.jpeg_quality = camera_quality;
     camera_options.color_decimation = camera_color_decimation;
     camera_options.depth_decimation = camera_depth_decimation;
-    camera_owner = std::make_unique<realsense_srf::RealSenseDevice>(std::move(camera_options));
+    camera_owner = std::make_unique<realsense_srf::RealSenseHardware>(std::move(camera_options));
     camera = camera_owner.get();
   }
 #else

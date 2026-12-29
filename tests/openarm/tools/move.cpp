@@ -1,4 +1,4 @@
-// 관절 몇 개를 옮긴다: bridge 의 follow_joint_trajectory 액션으로. 이름을 안 적은 관절은 지금 자리에 둔다 (./run-move.sh)
+// 관절 몇 개를 옮긴다: 팔 (robot · simulator) 의 follow_joint_trajectory 액션으로. 이름을 안 적은 관절은 지금 자리에 둔다 (./run-move.sh)
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -43,9 +43,9 @@ int run(const srf_engine::Args& args) {
     if (mark + 1 + used != word.size()) throw std::invalid_argument("not a number: " + word);
   }
   if (!args.unknown().empty()) throw std::invalid_argument("unknown argument: " + args.unknown().front());
-  const auto settings = config.config("ros2").value();
+  const auto settings = config.config("arms").value();
   const auto& joints = settings["controllers"][controller].as_array();
-  if (joints.empty()) throw std::invalid_argument("--controller is not in configs/ros2.yaml: " + controller);
+  if (joints.empty()) throw std::invalid_argument("--controller is not in configs/arms.yaml: " + controller);
 
   srf_engine::Context::Options options;
   options.name = options.network.name = "move";
@@ -86,9 +86,9 @@ int run(const srf_engine::Args& args) {
 
   const std::string action = controller + "/follow_joint_trajectory";
   srf_engine::ActionClient<FollowJointTrajectoryGoal, FollowJointTrajectoryFeedback, FollowJointTrajectoryResult> client(context, action);
-  if (!wait_for(5.0, [&] { return !context.services().owners(action + "/send_goal").empty(); })) throw std::runtime_error("the bridge does not take commands (commands: false in configs/ros2.yaml?)");
+  if (!wait_for(5.0, [&] { return !context.services().owners(action + "/send_goal").empty(); })) throw std::runtime_error("no arm that takes commands at " + server + " (robot --read-only takes none)");
   const auto handle = client.send_goal(goal);
-  if (!handle->accepted()) throw std::runtime_error("the bridge did not take the goal");
+  if (!handle->accepted()) throw std::runtime_error("the arm did not take the goal");
   std::printf("[move] %s, %.1f s. Ctrl-C stops the arm\n", controller.c_str(), seconds), std::fflush(stdout);
   srf_engine::ActionResult outcome{srf_engine::GoalStatus::Accepted, {}};
   for (bool canceled = false; outcome.status == srf_engine::GoalStatus::Accepted; outcome = handle->result(0.05)) {

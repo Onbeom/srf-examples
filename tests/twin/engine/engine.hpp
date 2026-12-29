@@ -9,13 +9,13 @@
 #include "srf_engine/node.hpp"
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 }
 namespace lds03_srf {
-class LdsDevice;
+class LdsBaseHardware;
 }
 namespace realsense_srf {
-class RealSenseCamera;
+class RealSenseBaseHardware;
 }
 
 namespace twin_test {
@@ -30,7 +30,7 @@ struct EngineOptions {
 class Engine {
  public:
   // camera 는 없으면 nullptr (그러면 twin-meter 가 세상을 못 만든다: 점 구름이 없다)
-  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice& lidar, realsense_srf::RealSenseCamera* camera, const EngineOptions& options);
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware& lidar, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& options);
   ~Engine();
   void start();  // 센서 · 제어 루프를 돌린다. 못 하면 std::runtime_error
   void stop();

@@ -8,8 +8,8 @@
 #include <string>
 
 #include "engine/engine.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "simulator/world/bench_world.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_simulator/config/physics_config.hpp"
@@ -47,7 +47,7 @@ class Simulation {
   [[nodiscard]] BenchWorld& world() { return *world_; }
   [[nodiscard]] srf_simulator::Simulator& simulator() { return *simulator_; }
   [[nodiscard]] srf_simulator::robots::ArmRobot& arm() { return *arm_; }
-  [[nodiscard]] realsense_srf::sim::SimulatedRealSense* camera() { return camera_.get(); }
+  [[nodiscard]] realsense_srf::simulator::SimulatedRealSenseHardware* camera() { return camera_.get(); }
   // 참값: 지난번 부른 뒤로 팔이 닿은 물건 ("link5>box_front"). 엔진은 모른다
   [[nodiscard]] std::set<std::string> take_touched();
 
@@ -58,8 +58,8 @@ class Simulation {
   std::unique_ptr<BenchWorld> world_;
   srf_simulator::robots::ArmRobot* arm_ = nullptr;  // 월드가 가진다
   std::unique_ptr<srf_engine::App> app_;
-  std::unique_ptr<opencr_srf::sim::SimulatedOpenCr> opencr_;
-  std::unique_ptr<realsense_srf::sim::SimulatedRealSense> camera_;
+  std::unique_ptr<opencr_srf::simulator::SimulatedOpenCrHardware> opencr_;
+  std::unique_ptr<realsense_srf::simulator::SimulatedRealSenseHardware> camera_;
   std::unique_ptr<srf_simulator::Simulator> simulator_;
   std::unique_ptr<Engine> engine_;
   std::mutex mutex_;

@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
   const render::RobotMesh robot(urdf.str(), mesh_dir);
   const Body body(robot);
   const srf_simulator::robots::ArmCollision self(urdf_file, srdf_file);
-  const auto model = realsense_srf::sim::DepthModel::d435();
+  const auto model = realsense_srf::simulator::DepthModel::d435();
   const Grid grid;
   const std::size_t n = static_cast<std::size_t>(grid.count());
   const auto mark = [&](Mask& mask, const Joints& a, const Joints& b, double x) {  // a → b 로 가며 몸이 지나는 칸
@@ -333,7 +333,7 @@ int main(int argc, char** argv) {
       Mask passed;
       Joints last;
       std::mt19937 noise;
-      realsense_srf::sim::HeldNoise held;
+      realsense_srf::simulator::HeldNoise held;
       double stamp = 0.0;
       bool touched = false;  // 움직이다 진실로 닿았다
     };
@@ -487,7 +487,7 @@ int main(int argc, char** argv) {
       while (visited.size() < 41) {
         std::vector<std::pair<int, std::size_t>> gain;
         for (std::size_t v = 0; v < views.size(); ++v) {
-          const auto camera = realsense_srf::sim::depth_camera(model, robot.link_pose("camera_depth_optical_frame", {}, names(views[v])));
+          const auto camera = realsense_srf::simulator::depth_camera(model, robot.link_pose("camera_depth_optical_frame", {}, names(views[v])));
           const auto inverse = camera.world_from_optical.inverse();
           int count = 0;
           for (std::size_t i = 0; i < n; i += 5) {

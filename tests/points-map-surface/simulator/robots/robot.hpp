@@ -12,8 +12,8 @@
 
 #include "engine/engine.hpp"
 #include "srf_simulator/config/robot_config.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs.hpp"
@@ -24,9 +24,9 @@
 struct SimRobot {
   srf_simulator::SimulatorRobot* robot = nullptr;            // 월드가 가진다
   // 하드웨어 시뮬 (각 하드웨어 레포의 sim/ — srf-simulator 플러그인): 로봇의 장착 자리에 붙고, engine 에 넣으면 실기와 같은 드라이버 노드
-  //   (OpenCrNode · Lds03Node) 가 탄다. 없는 로봇은 비운다. 카메라 (realsense-srf/sim) 는 main 이 로봇마다 만든다 (engine.camera_*_frame · mesh_dir)
-  std::unique_ptr<opencr_srf::sim::SimulatedOpenCr> opencr;  // 바퀴 · IMU · 팔
-  std::unique_ptr<lds03_srf::sim::SimulatedLds> lidar;       // 2D 라이다
+  //   (OpenCrNode · Lds03Node) 가 탄다. 없는 로봇은 비운다. 카메라 (realsense-srf/simulator) 는 main 이 로봇마다 만든다 (engine.camera_*_frame · mesh_dir)
+  std::unique_ptr<opencr_srf::simulator::SimulatedOpenCrHardware> opencr;  // 바퀴 · IMU · 팔
+  std::unique_ptr<lds03_srf::simulator::SimulatedLdsHardware> lidar;       // 2D 라이다
   std::vector<std::unique_ptr<srf_engine::Node>> drivers;    // 드라이버 라이브러리가 없는 장치의 자리 (드론의 비행 컨트롤러: cmd_vel 을 받고 odom · TF 를 낸다)
   points_map_surface::EngineOptions engine;                  // 이 로봇의 engine 설정 (모델 · 바퀴 · cartographer 입력). 지도 폴더는 main 이 채운다
   // 관절값 (URDF 의 관절 이름 → 값): 장면에 로봇을 그릴 때 (render::RobotMesh) 쓴다

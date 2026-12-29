@@ -16,7 +16,7 @@
 #include <string>
 
 #include "operator.hpp"
-#include "realsense_sim_panel.hpp"
+#include "realsense_simulator_panel.hpp"
 #include "simulation.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/scene/scene_view.hpp"
@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
     }
   } else {
     srf_engine::Node keyboard(simulation.follower().app->context(), "sim_ui");
-    std::optional<realsense_srf::sim::RealSenseSimUiPlugin> panel;  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+    std::optional<realsense_srf::simulator::RealSenseSimulatorUiPlugin> panel;  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
     srf_simulator::SceneWindow window(scene, simulation.simulator().snapshots(), keyboard, "cmd_vel_teleop", nullptr,
                                       [&simulation](double next) { simulation.simulator().runner().set_speed(next); }, speed);
     window.setWindowTitle("physical-ai simulator — leader · follower");

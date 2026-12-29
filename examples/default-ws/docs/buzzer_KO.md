@@ -12,9 +12,9 @@
 | [robot_status_node.cpp](../engine/nodes/robot_status/robot_status_node.cpp) | `buzzer`, `buzzer/melody` 서비스, 멜로디 표, 멜로디 타이머 |
 | [command_rules.cpp](../engine/nodes/llm_input/command_rules.cpp) | 자연어 키워드 → `buzzer` intent 와 melody |
 | [buzzer.hpp](../../../libs/opencr-srf/include/opencr_srf/buzzer.hpp) | `buzzer` 서비스의 요청 · 응답 타입 (`opencr_srf/srv/Buzzer`) |
-| [opencr_serial.cpp](../../../libs/opencr-srf/src/opencr_serial.cpp) | `B,<Hz>,<ms>` 전송 |
+| [opencr_hardware.cpp](../../../libs/opencr-srf/src/opencr_hardware.cpp) | `B,<Hz>,<ms>` 전송 |
 | [turtlebot_opencr.ino](../firmware/pak/turtlebot_opencr/turtlebot_opencr.ino) | `tone(BDPIN_BUZZER, hz, ms)` |
-| [simulated_buzzer.cpp](../../../libs/opencr-srf/sim/src/simulated_buzzer.cpp) | 시뮬레이터 소리 (Qt `QAudioSink`) |
+| [simulated_buzzer.cpp](../../../libs/opencr-srf/simulator/src/simulated_buzzer.cpp) | 시뮬레이터 소리 (Qt `QAudioSink`) |
 | [ai.js](../viz/web/www/plugins/ai.js) | AI 패널의 Mario, 성공음 버튼 |
 
 ## 2. 서비스
@@ -24,7 +24,7 @@ buzzer         : opencr_srf/srv/Buzzer {frequency, duration} → success
 buzzer/melody  : String {mario_death|success|party|alarm|beep} → TriggerResponse
 ```
 
-- `buzzer` 는 단일 톤이다. 보내기 전에 `B,<Hz>,<ms>` 범위를 자른다: 100 ~ 8000 Hz, 10 ~ 2000 ms (`opencr_serial.cpp`).
+- `buzzer` 는 단일 톤이다. 보내기 전에 `B,<Hz>,<ms>` 범위를 자른다: 100 ~ 8000 Hz, 10 ~ 2000 ms (`opencr_hardware.cpp`).
 - `buzzer/melody` 는 `RobotStatusNode` 가 20 ms 타이머로 음을 순서대로 보낸다.
 - 단일 `buzzer` 가 오면 진행 중인 멜로디를 취소한다.
 - 모르는 이름이면 `melody: mario_death|success|party|alarm|beep` 라는 메시지로 실패한다.
@@ -76,7 +76,7 @@ else if (name == "beep")      { notes = {{2000, 150}}; }
       → RobotStatusNode::play_melody("success")
         → opencr_.buzzer(523, 100) ...
           → 실기: serial "B,523,100" → tone()
-          → 시뮬: SimulatedOpenCr → SimulatedBuzzer::play()
+          → 시뮬: SimulatedOpenCrHardware → SimulatedBuzzer::play()
 ```
 
 ## 6. 시뮬레이터 소리
@@ -86,7 +86,7 @@ else if (name == "beep")      { notes = {{2000, 150}}; }
 - `QAudioSink` 와 `ToneStream` (`QIODevice`) 을 쓴다. 44.1 kHz, mono, Int16 이다.
 - 사각파 (진폭 0.55) 로 만든다. 피에조 소리에 가깝게 하려는 것이다.
 - 엔진 스레드에서 부르면 Qt 메인 스레드로 넘겨 재생한다 (`QueuedConnection`).
-- Qt Multimedia 가 없으면 `OPENCR_SRF_SIM_AUDIO` 가 정의되지 않아 무음 스텁이 된다 ([sim CMakeLists](../../../libs/opencr-srf/sim/CMakeLists.txt)).
+- Qt Multimedia 가 없으면 `OPENCR_SRF_SIMULATOR_AUDIO` 가 정의되지 않아 무음 스텁이 된다 ([sim CMakeLists](../../../libs/opencr-srf/simulator/CMakeLists.txt)).
 - macOS 에서 `-framework AGL` 링크 오류가 나면 `CMakeLists.txt` 의 `WrapOpenGL` 에서 AGL 항목을 뺀다 (`CMakeLists.txt` 의 `_srf_default_ws_wrap_libs`).
 
 ## 7. 디버깅
@@ -96,7 +96,7 @@ else if (name == "beep")      { notes = {{2000, 150}}; }
 | 소리가 안 남 | 시스템 볼륨, 오디오 출력 장치, Qt Multimedia 링크 |
 | 멜로디가 끊김 | `buzzer` 단일 톤이 멜로디를 취소했는지 |
 | 음이 이상함 | OpenCR `B,Hz,ms` 범위 (100 ~ 8000 Hz, 10 ~ 2000 ms) |
-| 시뮬만 무음 | `OPENCR_SRF_SIM_AUDIO` 정의 여부 (Qt Multimedia 필요) |
+| 시뮬만 무음 | `OPENCR_SRF_SIMULATOR_AUDIO` 정의 여부 (Qt Multimedia 필요) |
 | 명령이 버저로 안 감 | `command_rules.cpp` 의 키워드 순서 (`축하해` 와 `축하음`) |
 
 ## 8. 한계

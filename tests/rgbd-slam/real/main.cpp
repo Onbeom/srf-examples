@@ -2,7 +2,7 @@
 #include <cstdio>
 
 #include "real_app.hpp"
-#include "realsense_srf/realsense_device.hpp"
+#include "realsense_srf/realsense_hardware.hpp"
 
 constexpr const char* kUsage =
     "usage: rgbd_slam_real --config configs/real.yaml [--replay FILE.mcap] [--port 9000] [--secret-key-file FILE] [--maps DIR] [--records DIR] [--serial S] [--width 848 --height-px 480] [--color-width W --color-height-px H] [--color-encoding rgb8|jpeg] [--jpeg-quality 90] [--decimation 2] [--fps 30] [--phone] [--splats FILE.yaml]\n"
@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "unknown option: %s (--help)\n", unknown.front().c_str());
     return 2;
   }
-  realsense_srf::RealSenseDevice::Options camera_options;
+  realsense_srf::RealSenseHardware::Options camera_options;
   camera_options.width = args.get("--width", 848);  // 848×480: D435 깊이의 기본 해상도 (장마다 흔들림이 640×360 보다 17 % 적었다)
   camera_options.height = args.get("--height-px", 480);
   camera_options.color_width = args.get("--color-width", camera_options.width);  // USB 2 (긴 연장선) 로 초당 30 장: --width 640 --height-px 360 --color-width 424 --color-height-px 240
@@ -37,6 +37,6 @@ int main(int argc, char** argv) {
     return 1;
   }
   camera_options.serial = args.get("--serial", std::string());
-  realsense_srf::RealSenseDevice camera(camera_options);
+  realsense_srf::RealSenseHardware camera(camera_options);
   return rgbd_slam::run_real(args, camera, camera_options.fps);
 }

@@ -46,8 +46,8 @@ endif()
 add_executable(real real/main.cpp)
 target_link_libraries(real PRIVATE manipulator_engine)
 target_compile_options(real PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET realsense_srf::device)  # librealsense2 가 있을 때만
-  target_link_libraries(real PRIVATE realsense_srf::device)
+if(TARGET realsense_srf::hardware)  # librealsense2 가 있을 때만
+  target_link_libraries(real PRIVATE realsense_srf::hardware)
   target_compile_definitions(real PRIVATE MANIPULATOR_HAS_REALSENSE=1)
 endif()
 
@@ -70,16 +70,16 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
 endif()
 
 foreach(lib realsense-srf opencr-srf)  # 시뮬 장치 (srf-simulator · Qt 뒤에)
-  add_subdirectory(${_libs}/${lib}/sim ${CMAKE_CURRENT_BINARY_DIR}/${lib}_sim)
+  add_subdirectory(${_libs}/${lib}/simulator ${CMAKE_CURRENT_BINARY_DIR}/${lib}_simulator)
 endforeach()
 
 # 월드 하나 + 팔 하나 + 엔진: 시뮬레이터 · 시험 · 견주기 · twin 이 같이 쓴다
 add_library(manipulator_simulation STATIC simulator/simulation.cpp)
-target_link_libraries(manipulator_simulation PUBLIC manipulator_engine srf_simulator::robots srf_simulator::assets opencr_srf::sim realsense_srf::sim srf::bag)
+target_link_libraries(manipulator_simulation PUBLIC manipulator_engine srf_simulator::robots srf_simulator::assets opencr_srf::simulator realsense_srf::simulator srf::bag)
 target_compile_options(manipulator_simulation PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(simulator simulator/main.cpp simulator/panels/arm_panel.cpp)
-target_link_libraries(simulator PRIVATE manipulator_simulation srf_simulator::scene realsense_srf::sim_qt Qt6::Widgets Qt6::Xml)
+target_link_libraries(simulator PRIVATE manipulator_simulation srf_simulator::scene realsense_srf::simulator_qt Qt6::Widgets Qt6::Xml)
 target_compile_options(simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 foreach(tool compare swap)  # ./run-compare.sh · ./run-swap.sh

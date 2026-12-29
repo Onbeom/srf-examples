@@ -6,14 +6,14 @@
 #include <thread>
 
 #include "real/mavlink/mavlink.hpp"
-#include "simulator/hardwares/simulated_flight.hpp"
+#include "simulator/hardwares/simulated_flight_hardware.hpp"
 
 namespace swarm {
 using srf_drone_swarm::Vec3;
 
 class MavlinkAutopilot {
  public:
-  MavlinkAutopilot(SimulatedFlight& flight, SimulatedBattery& battery, const mavlink::Origin& origin, std::uint16_t port, std::uint8_t system)
+  MavlinkAutopilot(SimulatedFlightHardware& flight, SimulatedBatteryHardware& battery, const mavlink::Origin& origin, std::uint16_t port, std::uint8_t system)
       : flight_(flight), battery_(battery), origin_(origin), link_("127.0.0.1", 0, system, 1), thread_([this, port] { run(port); }) {}
   ~MavlinkAutopilot() { running_ = false, thread_.join(); }
 
@@ -57,8 +57,8 @@ class MavlinkAutopilot {
     }
   }
 
-  SimulatedFlight& flight_;
-  SimulatedBattery& battery_;
+  SimulatedFlightHardware& flight_;
+  SimulatedBatteryHardware& battery_;
   const mavlink::Origin origin_;
   mavlink::Link link_;
   std::atomic<bool> running_{true};

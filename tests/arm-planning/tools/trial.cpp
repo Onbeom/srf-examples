@@ -247,7 +247,7 @@ class Trial {
   manip::ArmChain chain_;
   std::map<std::string, std::unique_ptr<manip::MoveItPlannerPlugin>> planners_;
   std::mt19937 noise_;
-  realsense_srf::sim::HeldNoise held_;
+  realsense_srf::simulator::HeldNoise held_;
   double stamp_ = 0.0;
   std::vector<long>* counted_ = nullptr;  // --pieces: 물건마다 맺힌 깊이 점
 };
@@ -339,7 +339,7 @@ Motion Trial::execute(Setup& s, const manip::Trajectory& t, const std::function<
 }
 
 void Trial::shoot(Setup& s, recon::TsdfMap& map, manip::SweptCells& swept, const msgs::Pose2D& base, const Joints& q) {
-  static const auto model = realsense_srf::sim::DepthModel::d435();
+  static const auto model = realsense_srf::simulator::DepthModel::d435();
   Scene view;
   render::add_basic_world_instances(s.world, view.instances);
   auto shot = look(mesh_, model, view, base, q, noise_, held_);
@@ -1062,7 +1062,7 @@ void Trial::run(unsigned seed, int goals, const std::string& shots) {
     s->shapes.push_back(spare);
     Scene now;
     render::add_basic_world_instances(s->world, now.instances);
-    const auto shot = look(mesh_, realsense_srf::sim::DepthModel::d435(), now, s->robot->pose, start, noise_, held_);
+    const auto shot = look(mesh_, realsense_srf::simulator::DepthModel::d435(), now, s->robot->pose, start, noise_, held_);
     const auto on_can = std::count_if(shot.points.begin(), shot.points.end(), [&](const std::array<float, 3>& p) {
       const auto q = srf_engine::math::apply(shot.map_from_camera, msgs::Vector3{p[0], p[1], p[2]});
       return spare.distance({q.x, q.y, q.z}) < 0.015;
@@ -1193,7 +1193,7 @@ bool Trial::run_nodes(unsigned seed, int goals, const std::string& config) {
     }
   });
   std::thread camera([&] {
-    const auto model = realsense_srf::sim::DepthModel::d435();
+    const auto model = realsense_srf::simulator::DepthModel::d435();
     while (!stop.load()) {
       const auto began = Clock::now();
       Scene view;

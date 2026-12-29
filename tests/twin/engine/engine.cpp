@@ -4,14 +4,14 @@
 #include <stdexcept>
 #include <utility>
 
-#include "lds03_srf/lds_device.hpp"
+#include "lds03_srf/lds_base_hardware.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
 #include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "realsense_srf/nodes/realsense_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
@@ -47,7 +47,7 @@ std::vector<bool> ekf_config(std::initializer_list<std::size_t> enabled) {
 }  // namespace
 
 // 이름 · 값은 multi-control-ws 의 엔진과 같다. 다른 것 하나: 속도를 깎고 막는 것 (velocity_smoother · collision_monitor) 은 스스로 가는 속도에만 건다. 사람과 twin 이 모는 속도 (teleop) 까지 깎으면 twin 이 로봇의 한계와 늦음을 못 잰다
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice& lidar, realsense_srf::RealSenseCamera* camera, const EngineOptions& o)
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware& lidar, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& o)
     : context_(context), controls_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
   auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, controls_, opencr, "opencr", Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}, {"imu_topic", std::string("imu")}, {"imu_frame", std::string("imu_link")}});

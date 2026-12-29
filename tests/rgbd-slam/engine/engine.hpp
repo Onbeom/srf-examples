@@ -16,7 +16,7 @@
 #include "srf_engine/node.hpp"
 
 namespace realsense_srf {
-class RealSenseCamera;
+class RealSenseBaseHardware;
 }
 
 namespace rgbd_slam {
@@ -58,7 +58,7 @@ struct EngineOptions {
 class Engine {
  public:
   // cameras: 장치 (options.cameras 가 있으면 그 차례 · 그 수, 없으면 하나)
-  Engine(srf_engine::Context& context, const EngineOptions& options, std::vector<realsense_srf::RealSenseCamera*> cameras);
+  Engine(srf_engine::Context& context, const EngineOptions& options, std::vector<realsense_srf::RealSenseBaseHardware*> cameras);
   ~Engine();
 
   bool start();  // 센서를 돌린다 (드라이버 노드가 장치를 읽기 시작한다)
@@ -72,7 +72,7 @@ class Engine {
 
  private:
   srf_engine::Context& context_;
-  std::vector<realsense_srf::RealSenseCamera*> cameras_;
+  std::vector<realsense_srf::RealSenseBaseHardware*> cameras_;
   std::vector<std::unique_ptr<srf_engine::Node>> nodes_;
   bool started_ = false;
 };

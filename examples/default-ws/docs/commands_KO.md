@@ -218,7 +218,7 @@ publish("cmd_vel_nav", zero);
 llm_input::play_melody(name)
   → service buzzer/melody {name}
     → RobotStatus: 20ms 타이머로 음을 순서대로
-      → OpenCR serial "B,<Hz>,<ms>"  (libs/opencr-srf/src/opencr_serial.cpp)
+      → OpenCR serial "B,<Hz>,<ms>"  (libs/opencr-srf/src/opencr_hardware.cpp)
         → 실제: tone(BDPIN_BUZZER, Hz, ms)  (firmware turtlebot_opencr.ino)
         → 시뮬: Qt QAudioSink 사각파
 ```

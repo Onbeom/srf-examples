@@ -4,7 +4,7 @@
 #include <string>
 #include <thread>
 
-#include "real/mavlink/mavlink_flight.hpp"
+#include "real/mavlink/mavlink_flight_hardware.hpp"
 #include "test_framework.hpp"
 
 using namespace swarm;
@@ -54,7 +54,7 @@ SRF_TEST(a_message_comes_back_the_same_and_a_broken_one_does_not) {
 
 SRF_TEST(the_driver_arms_only_when_it_may_and_does_not_take_back_from_a_person) {
   for (const bool allowed : {false, true}) {
-    MavlinkFlight flight({.port = 14999, .allow_flight = allowed});
+    MavlinkFlightHardware flight({.port = 14999, .allow_flight = allowed});
     flight.start();
     Link autopilot("127.0.0.1", 0, 3, 1);
     autopilot.aim("127.0.0.1", 14999);

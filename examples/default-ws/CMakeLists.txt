@@ -28,7 +28,7 @@ set(SRF_DEFAULT_WS_LDS03_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../libs/lds03-s
 set(SRF_DEFAULT_WS_REALSENSE_SRF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../libs/realsense-srf" CACHE PATH "realsense-srf checkout")
 add_subdirectory(${SRF_DEFAULT_WS_OPENCR_SRF_DIR} opencr_srf_build)
 add_subdirectory(${SRF_DEFAULT_WS_LDS03_SRF_DIR} lds03_srf_build)
-add_subdirectory(${SRF_DEFAULT_WS_REALSENSE_SRF_DIR} realsense_srf_build)  # librealsense2 가 있으면 realsense_srf::device 도
+add_subdirectory(${SRF_DEFAULT_WS_REALSENSE_SRF_DIR} realsense_srf_build)  # librealsense2 가 있으면 realsense_srf::hardware 도
 
 # 실기 D435 물체 검출. OpenCV가 없으면 GraspDetectorNode는 no-op으로 빌드된다.
 find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
@@ -88,8 +88,8 @@ target_include_directories(srf_default_ws_real PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(srf_default_ws_real PRIVATE srf_engine::srf_engine srf_mux::srf_mux srf_control::srf_control srf_nav::srf_nav srf_cartographer::srf_cartographer srf_localization::srf_localization srf_manipulation::srf_manipulation opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf)
 # RealSense 장치는 librealsense2 가 있을 때만 (없으면 카메라 없이 빌드 — --no-camera 와 같다)
-if(TARGET realsense_srf::device)
-  target_link_libraries(srf_default_ws_real PRIVATE realsense_srf::device)
+if(TARGET realsense_srf::hardware)
+  target_link_libraries(srf_default_ws_real PRIVATE realsense_srf::hardware)
   target_compile_definitions(srf_default_ws_real PRIVATE SRF_DEFAULT_WS_HAS_REALSENSE=1)
 endif()
 
@@ -149,8 +149,8 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   # 시뮬레이터 코어는 따로 레포 (srf-simulator, 하위 모듈)
   set(SRF_DEFAULT_WS_SIMULATOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../libs/srf-simulator" CACHE PATH "srf-simulator checkout")
   add_subdirectory(${SRF_DEFAULT_WS_SIMULATOR_DIR} simulator_build)
-  # 시뮬레이터 버저 소리: Qt Multimedia가 있으면 실제 스피커로 낸다 (opencr_srf::sim_audio).
-  find_package(Qt6 QUIET COMPONENTS Core OPTIONAL_COMPONENTS Multimedia)  # Core: opencr_srf/sim 이 이 폴더에서 Qt6::Core 를 본다
+  # 시뮬레이터 버저 소리: Qt Multimedia가 있으면 실제 스피커로 낸다 (opencr_srf::simulator_audio).
+  find_package(Qt6 QUIET COMPONENTS Core OPTIONAL_COMPONENTS Multimedia)  # Core: opencr_srf/simulator 가 이 폴더에서 Qt6::Core 를 본다
   # macOS SDK에는 AGL.framework가 없다. Qt가 WrapOpenGL에 다시 넣는 경우가 있어
   # Multimedia find 이후 한 번 더 걷어낸다 (srf-simulator 쪽 필터와 같은 처리).
   if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
@@ -163,9 +163,9 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
   endif()
 
   # 하드웨어 레포의 시뮬 플러그인 (srf-simulator · Qt Multimedia 뒤에 더해야 그 타깃을 본다): RealSense (+ 화면 탭) · LDS-03 · OpenCR (+ 부저)
-  add_subdirectory(${SRF_DEFAULT_WS_REALSENSE_SRF_DIR}/sim realsense_srf_sim_build)
-  add_subdirectory(${SRF_DEFAULT_WS_LDS03_SRF_DIR}/sim lds03_srf_sim_build)
-  add_subdirectory(${SRF_DEFAULT_WS_OPENCR_SRF_DIR}/sim opencr_srf_sim_build)
+  add_subdirectory(${SRF_DEFAULT_WS_REALSENSE_SRF_DIR}/simulator realsense_srf_simulator_build)
+  add_subdirectory(${SRF_DEFAULT_WS_LDS03_SRF_DIR}/simulator lds03_srf_simulator_build)
+  add_subdirectory(${SRF_DEFAULT_WS_OPENCR_SRF_DIR}/simulator opencr_srf_simulator_build)
 
   add_executable(srf_default_ws_simulator
     simulator/main.cpp
@@ -183,9 +183,9 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     engine/nodes/grasp_detector/grasp_detector_node.cpp
     engine/nodes/ai_context/ai_context_node.cpp
   )
-  # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (각 하드웨어 레포의 sim/) 를 끼운다
+  # 실기와 같은 드라이버의 센서·제어 노드에 시뮬 대역 장치 (각 하드웨어 레포의 simulator/) 를 끼운다
   target_link_libraries(srf_default_ws_simulator PRIVATE opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
-    opencr_srf::sim opencr_srf::sim_audio lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt srf_simulator::scene)
+    opencr_srf::simulator opencr_srf::simulator_audio lds03_srf::simulator realsense_srf::simulator realsense_srf::simulator_qt srf_simulator::scene)
   target_include_directories(srf_default_ws_simulator PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/engine
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -200,7 +200,7 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^
     target_link_libraries(srf_default_ws_simulator PRIVATE ${OpenCV_LIBS})
     target_compile_definitions(srf_default_ws_simulator PRIVATE SRF_DEFAULT_WS_HAS_OPENCV=1)
   endif()
-  if(TARGET Qt6::Multimedia)  # 부저 소리는 opencr_srf::sim_audio 가 Qt Multimedia 로 낸다
+  if(TARGET Qt6::Multimedia)  # 부저 소리는 opencr_srf::simulator_audio 가 Qt Multimedia 로 낸다
     message(STATUS "srf_default_ws: 시뮬레이터 버저 소리 활성 (Qt6Multimedia)")
   else()
     message(STATUS "srf_default_ws: Qt6Multimedia 없음 — 시뮬레이터 버저 소리 비활성")
@@ -285,7 +285,7 @@ if(SRF_DEFAULT_WS_BUILD_TESTS)
       tests/test_sim_robot.cpp
       tests/test_sim_realsense.cpp)
     target_include_directories(srf_default_ws_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/simulator)
-    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets srf_simulator::robots realsense_srf::sim)
+    target_link_libraries(srf_default_ws_tests PRIVATE srf_simulator::assets srf_simulator::robots realsense_srf::simulator)
   endif()
   target_compile_definitions(srf_default_ws_tests PRIVATE
     SRF_DEFAULT_WS_CONFIGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/configs"

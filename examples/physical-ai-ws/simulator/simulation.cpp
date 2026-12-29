@@ -68,14 +68,14 @@ Simulation::Simulation(SimulationOptions options)
       }),
        simulator_(std::make_unique<srf_simulator::Simulator>(world_)) {
   if (options_.desk_camera) {
-    realsense_srf::sim::SimulatedRealSenseOptions camera;
+    realsense_srf::simulator::SimulatedRealSenseOptions camera;
     camera.serial = "sim";
     camera.urdf_text = Stand::urdf();
     camera.color_link = camera.depth_link = "camera_color_optical_frame";
     camera.noisy = options_.noisy;
     camera.seed = options_.seed;
     stand_ = std::make_unique<Stand>();
-    desk_camera_ = std::make_unique<realsense_srf::sim::SimulatedRealSense>(camera);
+    desk_camera_ = std::make_unique<realsense_srf::simulator::SimulatedRealSenseHardware>(camera);
     desk_camera_->attach(*stand_, &world_, &world_);
     simulator_->runner().add_listener([this](srf_simulator::World& world) { stand_->step(world.time(), simulator_->runner().dt()); });
   }
@@ -137,21 +137,21 @@ void Simulation::add_robot(Robot& robot, const std::string& name, const RobotCon
   mesh->hide_link("end_effector_link");  // URDF 표시용 빨간 상자 (실물에는 없다). 카메라는 월드가 그린 로봇도 본다
   world_.add_robot_mesh(*robot.body, std::move(mesh));
   auto& slot = simulator_->add_robot(*robot.body, *robot.app);
-  robot.opencr = std::make_unique<opencr_srf::sim::SimulatedOpenCr>(opencr_srf::sim::SimulatedOpenCrOptions{options_.noisy, seed, {}});
+  robot.opencr = std::make_unique<opencr_srf::simulator::SimulatedOpenCrHardware>(opencr_srf::simulator::SimulatedOpenCrOptions{options_.noisy, seed, {}});
   simulator_->add_plugin(*robot.opencr, slot);
   if (options_.lidar) {
-    lds03_srf::sim::SimulatedLdsOptions lds;
+    lds03_srf::simulator::SimulatedLdsOptions lds;
     lds.noisy = options_.noisy, lds.seed = seed;
     lds.blocked_sectors = {{135.0, 204.0}};  // 이 로봇은 뒤 왼쪽이 몸에 가려 늘 비었다 (recycling-ws 의 실기에서 잰 값)
-    robot.lidar = std::make_unique<lds03_srf::sim::SimulatedLds>(lds);
+    robot.lidar = std::make_unique<lds03_srf::simulator::SimulatedLdsHardware>(lds);
     simulator_->add_plugin(*robot.lidar, slot);
   }
   if (options_.wrist_camera) {
-    realsense_srf::sim::SimulatedRealSenseOptions wrist;
+    realsense_srf::simulator::SimulatedRealSenseOptions wrist;
     wrist.urdf_path = PHYSICAL_AI_URDF;
     wrist.hidden_links = {"end_effector_link"};  // URDF 표시용 상자 (실물에는 없다)
     wrist.noisy = options_.noisy, wrist.seed = seed;
-    robot.camera = std::make_unique<realsense_srf::sim::SimulatedRealSense>(wrist);
+    robot.camera = std::make_unique<realsense_srf::simulator::SimulatedRealSenseHardware>(wrist);
     simulator_->add_plugin(*robot.camera, slot);
   }
 

@@ -10,11 +10,11 @@
 
 #include "engine/engine.hpp"
 #include "engine/app.hpp"
-#include "lds03_srf/lds03_device.hpp"
-#include "opencr_srf/opencr_serial.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "lds03_srf/lds03_hardware.hpp"
+#include "opencr_srf/opencr_hardware.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #ifdef TWIN_TEST_HAS_REALSENSE
-#include "realsense_srf/realsense_device.hpp"
+#include "realsense_srf/realsense_hardware.hpp"
 #endif
 #include "srf_engine/util/args.hpp"
 
@@ -33,14 +33,14 @@ int run(const srf_engine::Args& args) {
   options.robot_description = twin_test::read_robot_urdf(config);
   options.maps_directory = context.artifacts_directory() + "/maps";
 
-  opencr_srf::OpenCrSerial opencr(options.wheel_radius, options.wheel_separation, opencr_port, 115200, 0.02, 0.5, -1.0, -1.0, 7.8);  // 바퀴 부호는 recycling-ws 와 같다
-  lds03_srf::Lds03Device lidar(lidar_port);
-  std::unique_ptr<realsense_srf::RealSenseCamera> camera;
+  opencr_srf::OpenCrHardware opencr(options.wheel_radius, options.wheel_separation, opencr_port, 115200, 0.02, 0.5, -1.0, -1.0, 7.8);  // 바퀴 부호는 recycling-ws 와 같다
+  lds03_srf::Lds03Hardware lidar(lidar_port);
+  std::unique_ptr<realsense_srf::RealSenseBaseHardware> camera;
 #ifdef TWIN_TEST_HAS_REALSENSE
-  realsense_srf::RealSenseDevice::Options stream;
+  realsense_srf::RealSenseHardware::Options stream;
   stream.width = stream.color_width = 424, stream.height = stream.color_height = 240, stream.fps = 30, stream.depth_decimation = 1;  // multi-control-ws 의 configs/realsense.yaml 과 같다
   stream.serial = args.get("--serial", "");
-  camera = std::make_unique<realsense_srf::RealSenseDevice>(stream);
+  camera = std::make_unique<realsense_srf::RealSenseHardware>(stream);
 #else
   std::fprintf(stderr, "[real] RealSense 없이 빌드됨 (librealsense2): twin-meter 가 세상을 못 만든다\n");
 #endif

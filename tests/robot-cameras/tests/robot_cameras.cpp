@@ -3,8 +3,8 @@
 #include <string>
 #include <thread>
 
-#include "picam_srf/sim/simulated_picam.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "picam_srf/simulator/simulated_picam_hardware.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/robots/arm_robot.hpp"
 #include "test_framework.hpp"
@@ -23,12 +23,12 @@ SRF_TEST(a_robot_with_a_realsense_and_a_picam_gets_the_frames_of_both) {
   srf_simulator::World world(srf_simulator::WorldConfig::load(ROBOT_CAMERAS_WORLD, srf_simulator::with_simulator_package({})),
                              [](const srf_simulator::RobotConfig& config) { return std::make_unique<srf_simulator::robots::ArmRobot>(config); });
   auto& robot = dynamic_cast<srf_simulator::robots::ArmRobot&>(*world.find("turtlebot"));
-  realsense_srf::sim::SimulatedRealSenseOptions wrist;
+  realsense_srf::simulator::SimulatedRealSenseOptions wrist;
   wrist.urdf_text = kUrdf, wrist.color_link = wrist.depth_link = "wrist", wrist.width = 160, wrist.height = 90;
-  realsense_srf::sim::SimulatedRealSense realsense(wrist);
-  picam_srf::sim::SimulatedPicamOptions front;
+  realsense_srf::simulator::SimulatedRealSenseHardware realsense(wrist);
+  picam_srf::simulator::SimulatedPicamOptions front;
   front.urdf_text = kUrdf, front.link = "front", front.width = 160, front.height = 120;
-  picam_srf::sim::SimulatedPicam picam(front);
+  picam_srf::simulator::SimulatedPicamHardware picam(front);
   realsense.attach(robot, nullptr, &world);
   picam.attach(robot, nullptr, &world);
   realsense.connect();

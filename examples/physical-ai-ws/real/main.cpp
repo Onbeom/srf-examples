@@ -11,11 +11,11 @@
 #include <thread>
 
 #include "engine.hpp"
-#include "lds03_srf/lds03_device.hpp"
-#include "opencr_srf/opencr_serial.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "lds03_srf/lds03_hardware.hpp"
+#include "opencr_srf/opencr_hardware.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #ifdef PHYSICAL_AI_HAS_REALSENSE
-#include "realsense_srf/realsense_device.hpp"
+#include "realsense_srf/realsense_hardware.hpp"
 #endif
 #include "robot_config.hpp"
 #include "srf/bag/recorder.hpp"
@@ -70,21 +70,21 @@ int run(const srf_engine::Args& args) {
   engine_options.gripper_mask = std::string(PHYSICAL_AI_GRIPPER_MASKS) + "/real_realsense_gripper_ignore_mask.json";
   engine_options.leader_follower = config.leader_follower;
 
-  opencr_srf::OpenCrSerial opencr(engine_options.wheel_radius, engine_options.wheel_separation, opencr_port, 115200, 0.02, 0.5, -1.0, -1.0, 7.8);  // 바퀴 부호는 recycling-ws 와 같다
-  std::unique_ptr<lds03_srf::Lds03Device> lidar;
-  if (with_lidar) lidar = std::make_unique<lds03_srf::Lds03Device>(lidar_port);
-  std::unique_ptr<realsense_srf::RealSenseCamera> camera, desk_camera;  // 설정 파일이 있는 것만
+  opencr_srf::OpenCrHardware opencr(engine_options.wheel_radius, engine_options.wheel_separation, opencr_port, 115200, 0.02, 0.5, -1.0, -1.0, 7.8);  // 바퀴 부호는 recycling-ws 와 같다
+  std::unique_ptr<lds03_srf::Lds03Hardware> lidar;
+  if (with_lidar) lidar = std::make_unique<lds03_srf::Lds03Hardware>(lidar_port);
+  std::unique_ptr<realsense_srf::RealSenseBaseHardware> camera, desk_camera;  // 설정 파일이 있는 것만
 #ifdef PHYSICAL_AI_HAS_REALSENSE
-  const auto open = [&config](const char* name, bool depth) -> std::unique_ptr<realsense_srf::RealSenseCamera> {
+  const auto open = [&config](const char* name, bool depth) -> std::unique_ptr<realsense_srf::RealSenseBaseHardware> {
     const auto file = config.app.config(name);
     if (!file) return nullptr;
-    realsense_srf::RealSenseDevice::Options options;
+    realsense_srf::RealSenseHardware::Options options;
     options.serial = (*file)["serial"].as_string();
     options.color_width = static_cast<int>((*file)["color_width"].as_int(640));
     options.color_height = static_cast<int>((*file)["color_height"].as_int(360));
     options.fps = static_cast<int>((*file)["fps"].as_int(30));
     options.enable_depth = depth;
-    return std::make_unique<realsense_srf::RealSenseDevice>(options);
+    return std::make_unique<realsense_srf::RealSenseHardware>(options);
   };
   camera = open("realsense", true), desk_camera = open("desk_realsense", false);
 #else

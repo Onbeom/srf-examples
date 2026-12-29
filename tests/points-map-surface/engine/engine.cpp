@@ -5,14 +5,14 @@
 #include <cstdio>
 #include <map>
 
-#include "lds03_srf/lds_device.hpp"
+#include "lds03_srf/lds_base_hardware.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
 #include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "realsense_srf/nodes/realsense_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
@@ -47,8 +47,8 @@ std::vector<bool> ekf_config(std::initializer_list<int> enabled) {
 }
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, lds03_srf::LdsDevice* lidar, const EngineOptions& o,
-               realsense_srf::RealSenseCamera* camera)
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware* opencr, lds03_srf::LdsBaseHardware* lidar, const EngineOptions& o,
+               realsense_srf::RealSenseBaseHardware* camera)
     : context_(context), controls_(context), opencr_(opencr), lidar_(lidar), camera_(camera) {
   srf_map::register_codecs();  // 지도 서비스를 다른 프로세스 (Viz) 가 부른다
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };

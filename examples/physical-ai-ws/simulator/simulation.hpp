@@ -8,9 +8,9 @@
 
 #include "engine/engine.hpp"
 #include "engine/robot_config.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "robots/hand_guided_turtlebot.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_simulator/runner.hpp"
@@ -47,9 +47,9 @@ class Simulation {
   struct Robot {
     std::unique_ptr<srf_engine::App> app;
     HandGuidedTurtleBot* body = nullptr;  // 월드가 가진다
-    std::unique_ptr<opencr_srf::sim::SimulatedOpenCr> opencr;
-    std::unique_ptr<lds03_srf::sim::SimulatedLds> lidar;
-    std::unique_ptr<realsense_srf::sim::SimulatedRealSense> camera;  // 손목
+    std::unique_ptr<opencr_srf::simulator::SimulatedOpenCrHardware> opencr;
+    std::unique_ptr<lds03_srf::simulator::SimulatedLdsHardware> lidar;
+    std::unique_ptr<realsense_srf::simulator::SimulatedRealSenseHardware> camera;  // 손목
     std::unique_ptr<Engine> engine;
   };
 
@@ -67,7 +67,7 @@ class Simulation {
   [[nodiscard]] srf_simulator::Simulator& simulator() { return *simulator_; }
   [[nodiscard]] Robot& leader() { return leader_; }
   [[nodiscard]] Robot& follower() { return follower_; }
-  [[nodiscard]] realsense_srf::sim::SimulatedRealSense* desk_camera() { return desk_camera_.get(); }
+  [[nodiscard]] realsense_srf::simulator::SimulatedRealSenseHardware* desk_camera() { return desk_camera_.get(); }
 
   // 그 로봇 App 의 SetBool 서비스
   static srf_engine::msgs::SetBoolResponse set(Robot& robot, const std::string& service, bool on);
@@ -83,7 +83,7 @@ class Simulation {
   Robot leader_, follower_;
   std::unique_ptr<srf_engine::Context> link_;
   std::unique_ptr<Stand> stand_;
-  std::unique_ptr<realsense_srf::sim::SimulatedRealSense> desk_camera_;
+  std::unique_ptr<realsense_srf::simulator::SimulatedRealSenseHardware> desk_camera_;
   std::unique_ptr<srf_simulator::Simulator> simulator_;
 };
 

@@ -5,15 +5,15 @@
 #include <string_view>
 #include <utility>
 
-#include "lds03_srf/lds_device.hpp"
+#include "lds03_srf/lds_base_hardware.hpp"
 #include "lds03_srf/nodes/lds03_node.hpp"
 #include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/nodes/torque_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "realsense_srf/nodes/realsense_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
@@ -57,7 +57,7 @@ std::vector<std::string> recorded_topics() {
           "camera/color/image_raw", "camera/color/camera_info", "camera/depth/image_rect_raw", "camera/depth/camera_info", "desk_camera/color/image_raw", "desk_camera/color/camera_info", "tf", "tf_static", "robot_description"};
 }
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar, realsense_srf::RealSenseCamera* camera, realsense_srf::RealSenseCamera* desk_camera,
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar, realsense_srf::RealSenseBaseHardware* camera, realsense_srf::RealSenseBaseHardware* desk_camera,
                srf_engine::Context* leader, const EngineOptions& o)
     : context_(context), controls_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };

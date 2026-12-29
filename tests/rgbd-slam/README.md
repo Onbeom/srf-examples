@@ -150,7 +150,7 @@ In the live simulator the error varies a lot with load and timing, even with the
 ## Layout
 - engine/: RealSenseNode · reconstruction · cartographer (points only, delta cost weight 0, `visual_topic`) · map nodes. The odom of hand-held bodies is point cloud ICP (`icp_odometry` of srf-localization): odom → base_footprint (x · y · yaw on the floor) → base_link (height · tilt). Wheeled bodies use wheel odom.
   The search window of cartographer depends on the body: hand-held camera 0.1 m · 6°, turtlebot 0.2 m · 20°, 3D lidar 0.5 m · 29°. The real device does not match every frame to the map and corrects only at loops (`configs/cartographer_real.yaml`).
-- simulator/: worlds · rendering · truth view (srf-simulator) and the simulated RealSense (realsense-srf/sim) belong to the libraries. Here are robots/ (bodies) · walker.hpp (a person following waypoints) · routes.hpp (the path of each world) · main.cpp (puts it together).
+- simulator/: worlds · rendering · truth view (srf-simulator) and the simulated RealSense (realsense-srf/simulator) belong to the libraries. Here are robots/ (bodies) · walker.hpp (a person following waypoints) · routes.hpp (the path of each world) · main.cpp (puts it together).
 - real/: the app for the real device (real_app.cpp) · measuring the floor (floor_pose.hpp) · a fake camera (for tests).
 - tests/walk_check.cpp: compares the truth (sim/truth) with map → base_footprint. tests/merge_check.cpp: whether the merged clouds of two cameras fit each other.
 - tests/rgbd_slam.cpp · tests/phone_align_test.cpp: ctest `rgbd_slam` — the walker, hand tremor, that doors and furniture do not block the path, measuring the floor, finding the phone's angle.

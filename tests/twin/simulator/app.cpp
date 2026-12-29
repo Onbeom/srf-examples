@@ -21,10 +21,10 @@
 
 #include "engine/engine.hpp"
 #include "engine/app.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
-#include "realsense_sim_panel.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
+#include "realsense_simulator_panel.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "simulator/hands.hpp"
 #include "simulator/world/measured.hpp"
 #include "simulator/world/twin_world.hpp"
@@ -69,7 +69,7 @@ std::optional<std::string> run_simulator(int argc, char** argv, const srf_engine
   if (world_config.robots.size() != 1 || !world_config.robots.front().drive) throw std::runtime_error(world_file + ": robots 에 바퀴 로봇이 하나 있어야 한다");
   auto& robot_config = world_config.robots.front();
   std::string urdf = twin_test::read_robot_urdf(config);
-  auto camera_model = realsense_srf::sim::DepthModel::d435();
+  auto camera_model = realsense_srf::simulator::DepthModel::d435();
   if (body_known) {
     const auto file = fs::absolute(fs::path(args.get("--artifacts", "artifacts")) / "measured_robot.urdf");
     fs::create_directories(file.parent_path());
@@ -94,18 +94,18 @@ std::optional<std::string> run_simulator(int argc, char** argv, const srf_engine
   options.wheel_radius = robot_config.drive->wheel_radius, options.wheel_separation = robot_config.drive->wheel_separation;
 
   // 바퀴 · IMU · 라이다의 잡음은 몸 (WheeledRobot) 이 낸다: 장치에서 두 번 넣지 않는다
-  opencr_srf::sim::SimulatedOpenCr opencr(opencr_srf::sim::SimulatedOpenCrOptions{false, 42U, {}});
-  lds03_srf::sim::SimulatedLdsOptions lds;
+  opencr_srf::simulator::SimulatedOpenCrHardware opencr(opencr_srf::simulator::SimulatedOpenCrOptions{false, 42U, {}});
+  lds03_srf::simulator::SimulatedLdsOptions lds;
   lds.noisy = false;
-  lds03_srf::sim::SimulatedLds lidar(lds);
-  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
+  lds03_srf::simulator::SimulatedLdsHardware lidar(lds);
+  realsense_srf::simulator::SimulatedRealSenseOptions camera_options;
   camera_options.model = camera_model;
   camera_options.serial = robot_config.name;
   camera_options.urdf_text = options.robot_description;
   camera_options.urdf_dir = *srf_engine::resolve_package_uri(paths.packages, "package://twin_description/urdf");
   camera_options.color_link = camera_options.depth_link = kLens;
   camera_options.noisy = noisy;
-  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  realsense_srf::simulator::SimulatedRealSenseHardware camera(camera_options);
   world.draw(body, std::make_shared<render::RobotMesh>(options.robot_description, camera_options.urdf_dir));
 
   srf_simulator::Simulator simulator(world);
@@ -143,7 +143,7 @@ std::optional<std::string> run_simulator(int argc, char** argv, const srf_engine
     int signal = 0;
     sigwait(&stop, &signal);
   } else {
-    realsense_srf::sim::RealSenseSimUiPlugin panel(&camera);  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+    realsense_srf::simulator::RealSenseSimulatorUiPlugin panel(&camera);  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
     srf_simulator::SceneWindow window(scene, simulator.snapshots(), ui, "cmd_vel_teleop", nullptr, [&](double next) { simulator.runner().set_speed(next); }, speed);
     window.setWindowTitle(measured.empty() ? QStringLiteral("simulator — 진짜 노릇을 하는 로봇") : QStringLiteral("simulator — twin 이 잰 세상 %1").arg(QString::fromStdString(measured)));
     window.setAttribute(Qt::WA_ShowWithoutActivating);

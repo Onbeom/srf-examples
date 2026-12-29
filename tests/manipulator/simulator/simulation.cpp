@@ -49,15 +49,15 @@ Simulation::Simulation(SimulationOptions o) {
 
   simulator_ = std::make_unique<srf_simulator::Simulator>(*world_);
   auto& slot = simulator_->add_robot(*arm_, *app_);
-  opencr_ = std::make_unique<opencr_srf::sim::SimulatedOpenCr>(opencr_srf::sim::SimulatedOpenCrOptions{o.noisy, o.seed, {}});
+  opencr_ = std::make_unique<opencr_srf::simulator::SimulatedOpenCrHardware>(opencr_srf::simulator::SimulatedOpenCrOptions{o.noisy, o.seed, {}});
   simulator_->add_plugin(*opencr_, slot);
   if (o.camera) {
-    realsense_srf::sim::SimulatedRealSenseOptions wrist;
+    realsense_srf::simulator::SimulatedRealSenseOptions wrist;
     wrist.serial = robot.name;
     wrist.urdf_text = engine.robot_description, wrist.urdf_dir = urdf_dir;
     wrist.hidden_links = {"end_effector_link"};
     wrist.noisy = o.noisy, wrist.seed = o.seed;
-    camera_ = std::make_unique<realsense_srf::sim::SimulatedRealSense>(wrist);
+    camera_ = std::make_unique<realsense_srf::simulator::SimulatedRealSenseHardware>(wrist);
     simulator_->add_plugin(*camera_, slot);
   }
   simulator_->runner().add_listener([this](srf_simulator::World&) { watch_contacts(); });

@@ -1,5 +1,0 @@
-# ROS 2 의 어디에 붙어 무엇을 주고받나
-extends: ./arms.yaml
-domain_id: 99
-discovery_range: LOCALHOST   # 이 컴퓨터 안의 노드만
-commands: false              # true 면 제어기의 follow_joint_trajectory 를 srf 에 연다 (팔이 움직인다)

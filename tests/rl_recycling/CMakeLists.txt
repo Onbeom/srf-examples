@@ -11,12 +11,12 @@ foreach(_lib system-agent manipulation)
   endif()
 endforeach()
 # 드라이버의 시뮬 장치 (srf-simulator 뒤에 더해야 그 타깃을 본다). realsense 는 두 번 더해도 된다
-add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)
-if(NOT TARGET lds03_srf::sim)
-  add_subdirectory(${_libs}/lds03-srf/sim lds03_srf_sim_build)
+add_subdirectory(${_libs}/realsense-srf/simulator realsense_srf_simulator_build)
+if(NOT TARGET lds03_srf::simulator)
+  add_subdirectory(${_libs}/lds03-srf/simulator lds03_srf_simulator_build)
 endif()
-if(NOT TARGET opencr_srf::sim)
-  add_subdirectory(${_libs}/opencr-srf/sim opencr_srf_sim_build)
+if(NOT TARGET opencr_srf::simulator)
+  add_subdirectory(${_libs}/opencr-srf/simulator opencr_srf_simulator_build)
 endif()
 
 # ONNX Runtime: default-ws 와 같은 것 (없으면 정책 없이 — PolicyFolder 가 켜지 않는다)
@@ -85,7 +85,7 @@ target_compile_definitions(rl_recycling_engine PUBLIC
 target_compile_options(rl_recycling_engine PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(rl_recycling simulator/main.cpp)
-target_link_libraries(rl_recycling PRIVATE rl_recycling_nodes rl_recycling_world rl_recycling_engine opencr_srf::sim lds03_srf::sim realsense_srf::sim)
+target_link_libraries(rl_recycling PRIVATE rl_recycling_nodes rl_recycling_world rl_recycling_engine opencr_srf::simulator lds03_srf::simulator realsense_srf::simulator)
 target_compile_definitions(rl_recycling PRIVATE
   RL_RECYCLING_PARAMS="${CMAKE_CURRENT_SOURCE_DIR}/configs/rl_recycling.yaml"
   RL_RECYCLING_APP_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/configs/app.yaml")

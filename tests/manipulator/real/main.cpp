@@ -10,10 +10,10 @@
 
 #include "engine/engine.hpp"
 #include "engine/app.hpp"
-#include "opencr_srf/opencr_serial.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "opencr_srf/opencr_hardware.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #ifdef MANIPULATOR_HAS_REALSENSE
-#include "realsense_srf/realsense_device.hpp"
+#include "realsense_srf/realsense_hardware.hpp"
 #endif
 #include "srf_engine/util/args.hpp"
 
@@ -32,13 +32,13 @@ int run(const srf_engine::Args& args) {
   auto options = manipulator::engine_options(config, config_file, "manipulation_real");
   options.gripper_mask = options.configs_directory + "/real_realsense_gripper_ignore_mask.json";
 
-  opencr_srf::OpenCrSerial opencr(0.033, 0.287, opencr_port, 115200, 0.02, 0.5, -1.0, -1.0, 7.8);  // 바퀴 값은 안 쓰인다 (펌웨어가 요구한다)
-  std::unique_ptr<realsense_srf::RealSenseCamera> camera;
+  opencr_srf::OpenCrHardware opencr(0.033, 0.287, opencr_port, 115200, 0.02, 0.5, -1.0, -1.0, 7.8);  // 바퀴 값은 안 쓰인다 (펌웨어가 요구한다)
+  std::unique_ptr<realsense_srf::RealSenseBaseHardware> camera;
 #ifdef MANIPULATOR_HAS_REALSENSE
-  realsense_srf::RealSenseDevice::Options stream;
+  realsense_srf::RealSenseHardware::Options stream;
   stream.width = stream.color_width = 424, stream.height = stream.color_height = 240, stream.fps = 30, stream.depth_decimation = 1;
   stream.serial = args.get("--serial", "");
-  camera = std::make_unique<realsense_srf::RealSenseDevice>(stream);
+  camera = std::make_unique<realsense_srf::RealSenseHardware>(stream);
 #else
   std::fprintf(stderr, "[real] RealSense 없이 빌드됨 (librealsense2): 계획기가 물체를 모른다\n");
 #endif

@@ -20,10 +20,10 @@
 
 #include "controllers/rl_nav_controller.hpp"
 #include "engine.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
 #include "nodes/rl_pick/rl_pick_node.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "robots/waffle_pi_arm.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
@@ -142,19 +142,19 @@ int main(int argc, char** argv) try {
   robot->set_manual_arm(false);
   srf_simulator::Simulator simulator(context, *world, *robot);
 
-  opencr_srf::sim::SimulatedOpenCrOptions opencr_options;
+  opencr_srf::simulator::SimulatedOpenCrOptions opencr_options;
   opencr_options.noisy = true;
   opencr_options.seed = seed;
-  opencr_srf::sim::SimulatedOpenCr opencr(opencr_options);
+  opencr_srf::simulator::SimulatedOpenCrHardware opencr(opencr_options);
   simulator.add_plugin(opencr);
-  lds03_srf::sim::SimulatedLdsOptions lds_options;
+  lds03_srf::simulator::SimulatedLdsOptions lds_options;
   lds_options.noisy = true;
   lds_options.seed = seed;
   lds_options.blocked_sectors = {{135.0, 204.0}};
-  lds03_srf::sim::SimulatedLds lds(lds_options);
+  lds03_srf::simulator::SimulatedLdsHardware lds(lds_options);
   simulator.add_plugin(lds);
-  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
-  camera_options.model = realsense_srf::sim::DepthModel::d435();
+  realsense_srf::simulator::SimulatedRealSenseOptions camera_options;
+  camera_options.model = realsense_srf::simulator::DepthModel::d435();
   camera_options.urdf_path = RL_RECYCLING_URDF_PATH;
   camera_options.hidden_links = {"end_effector_link"};
   camera_options.noisy = true;
@@ -162,7 +162,7 @@ int main(int argc, char** argv) try {
   camera_options.width = 640;
   camera_options.height = 360;
   camera_options.rate_hz = 1.0 / rl_recycling::sim::WafflePiArm::kCameraPeriod;
-  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  realsense_srf::simulator::SimulatedRealSenseHardware camera(camera_options);
   simulator.add_plugin(camera);
 
   rl_recycling::EngineOptions options;

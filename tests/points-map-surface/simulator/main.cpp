@@ -37,8 +37,8 @@
 
 #include "engine/robot_name.hpp"
 #include "hardwares/lidar3d/simulator_lidar3d.hpp"
-#include "realsense_sim_panel.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "realsense_simulator_panel.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "robots/robot.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
@@ -160,7 +160,7 @@ struct Bot {
   std::string name, kind;
   std::unique_ptr<App> app;
   SimRobot sim;
-  std::unique_ptr<realsense_srf::sim::SimulatedRealSense> camera;
+  std::unique_ptr<realsense_srf::simulator::SimulatedRealSenseHardware> camera;
   std::unique_ptr<Node> ui;                  // 진실값 · 3D 라이다를 낸다 (이 로봇 App 에서)
   std::unique_ptr<Lidar3dWorker> lidar3d;
   std::unique_ptr<points_map_surface::Engine> engine;
@@ -304,8 +304,8 @@ int main(int argc, char** argv) {
     if (bot->sim.opencr) simulator.add_plugin(*bot->sim.opencr, slot);
     if (bot->sim.lidar) simulator.add_plugin(*bot->sim.lidar, slot);
     const std::string mesh_dir = std::string(POINTS_MAP_SURFACE_DESCRIPTION_DIR) + "/points_map_surface_description/urdf";  // package:// 메시를 찾는 기준 (이 앱의 패키지)
-    realsense_srf::sim::SimulatedRealSenseOptions camera_options;
-    camera_options.model = realsense_srf::sim::DepthModel::d435();
+    realsense_srf::simulator::SimulatedRealSenseOptions camera_options;
+    camera_options.model = realsense_srf::simulator::DepthModel::d435();
     camera_options.serial = bot->name;  // 탭 이름 · stats 에 로봇 이름이 나온다
     camera_options.urdf_text = bot->sim.engine.robot_description;
     camera_options.urdf_dir = mesh_dir;
@@ -313,7 +313,7 @@ int main(int argc, char** argv) {
     camera_options.hidden_links = {"end_effector_link"};  // URDF 표시용 빨간 상자 (실물에는 없다)
     camera_options.noisy = noisy;
     camera_options.seed = seed + static_cast<std::uint32_t>(i);
-    bot->camera = std::make_unique<realsense_srf::sim::SimulatedRealSense>(camera_options);
+    bot->camera = std::make_unique<realsense_srf::simulator::SimulatedRealSenseHardware>(camera_options);
     simulator.add_plugin(*bot->camera, slot);  // 장면 = 월드 (SceneSource: 모양 + 열기구 + 로봇들)
     auto mesh = std::make_shared<render::RobotMesh>(bot->sim.engine.robot_description, mesh_dir);
     for (const auto& link : camera_options.hidden_links) mesh->hide_link(link);  // 카메라는 월드가 그린 로봇도 본다
@@ -328,7 +328,7 @@ int main(int argc, char** argv) {
     engine.points_min_height = args.get("--points-min-height", engine.points_min_height);
     engine.points_max_height = args.get("--points-max-height", engine.points_max_height);
     // lidar: false (turtlebot-camera): 라이다 장치를 engine 에 안 넣는다 (장치는 몸에 붙어 있다 — URDF 의 라이다 모양도 그대로)
-    lds03_srf::LdsDevice* lidar = scans ? bot->sim.lidar.get() : nullptr;
+    lds03_srf::LdsBaseHardware* lidar = scans ? bot->sim.lidar.get() : nullptr;
     bot->engine = std::make_unique<points_map_surface::Engine>(context, bot->sim.opencr.get(), lidar, engine, bot->camera.get());
     bot->ui = std::make_unique<Node>(context, "sim_ui");
     if (bot->sim.lidar3d) bot->lidar3d = std::make_unique<Lidar3dWorker>(*bot->ui, noisy, seed + static_cast<std::uint32_t>(i));
@@ -411,7 +411,7 @@ int main(int argc, char** argv) {
     sigdelset(&stop_signals, SIGTERM);
     pthread_sigmask(SIG_UNBLOCK, &stop_signals, nullptr);  // 두 번째 Ctrl+C 는 끝나기를 기다리지 않는다
   } else {  // 진실 화면 + 오른쪽 탭 (로봇마다 카메라 · 팔) — 위쪽 메뉴에서 로봇 고르기
-    realsense_srf::sim::RealSenseSimUiPlugin cameras;  // 붙은 시뮬 RealSense 전부 (탭 이름 = D435 <로봇 이름>). 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+    realsense_srf::simulator::RealSenseSimulatorUiPlugin cameras;  // 붙은 시뮬 RealSense 전부 (탭 이름 = D435 <로봇 이름>). 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
     srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), *bots.front()->ui, "cmd_vel_teleop", nullptr,
                                       [&simulator](double next) { simulator.runner().set_speed(next); }, speed);
     window.setWindowTitle(QString::fromStdString("points-map-surface simulator — " + std::to_string(bots.size()) + " robot(s), " + profile.name));

@@ -1,5 +1,7 @@
-// 웹 화면: 두 팔의 모양과 좌표, 관절 값과 관절 움직이기 (front/). bridge 에 붙는다
+// 웹 화면: 두 팔의 모양과 좌표, 관절 값과 관절 움직이기 (front/). robot (진짜 팔) 이나 simulator 에 붙는다
 #include <cstdio>
+#include <exception>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -29,15 +31,22 @@ int main(int argc, char** argv) {
 
   srf_engine::Context::Options app_options;
   app_options.network.name = "viz_web";
-  app_options.network.trust_known_apps = true;  // 붙은 bridge 에 팔 명령을 보낸다
+  app_options.network.trust_known_apps = true;  // 붙은 App 에 팔 명령을 보낸다
+  app_options.executor_threads = 2;             // ArmTeleop 의 콜백은 팔의 답을 기다린다: 답을 읽는 스레드에서 돌면 안 된다
   if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
   app_options.packages = config.packages();  // URDF 메시 (/package/…)
   config.add_tool_network(app_options.network, false, options.security);
-  const auto ros2 = config.config("ros2").value_or(srf_engine::Json::object());
-  app_options.remappings = openarm::ArmTeleop::remappings(ros2);
+  const auto arms = config.config("arms").value_or(srf_engine::Json::object());
+  app_options.remappings = openarm::ArmTeleop::remappings(arms);
   srf_engine::App app(nullptr, app_options);
-  openarm::ArmTeleop teleop(app.context(), ros2);
+  std::unique_ptr<const openarm::ArmCheck> check;
+  try {
+    check = std::make_unique<const openarm::ArmCheck>(arms, config.packages());
+  } catch (const std::exception& problem) {
+    std::fprintf(stderr, "[viz-web] plans are not checked for collisions here, only by the arm when they are executed: %s\n", problem.what());
+  }
+  openarm::ArmTeleop teleop(app.context(), arms, check.get());
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   teleop.add_rpc(web.rpc());
   if (!web.initialize(error)) {

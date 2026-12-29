@@ -7,10 +7,10 @@ SimRobot make_turtlebot(const RobotArgs& a) {
   SimRobot r;
   auto* turtlebot = &dynamic_cast<srf_simulator::robots::WheeledRobot&>(a.body);
   r.robot = turtlebot;
-  r.opencr = std::make_unique<opencr_srf::sim::SimulatedOpenCr>(opencr_srf::sim::SimulatedOpenCrOptions{false, 42U, {}});
-  lds03_srf::sim::SimulatedLdsOptions lds;
+  r.opencr = std::make_unique<opencr_srf::simulator::SimulatedOpenCrHardware>(opencr_srf::simulator::SimulatedOpenCrOptions{false, 42U, {}});
+  lds03_srf::simulator::SimulatedLdsOptions lds;
   lds.noisy = false;
-  r.lidar = std::make_unique<lds03_srf::sim::SimulatedLds>(lds);
+  r.lidar = std::make_unique<lds03_srf::simulator::SimulatedLdsHardware>(lds);
   r.engine.robot_description = read_app_urdf("urdf/turtlebot3_waffle_pi.urdf");
   r.engine.wheel_radius = a.config.drive->wheel_radius;
   r.engine.wheel_separation = a.config.drive->wheel_separation;

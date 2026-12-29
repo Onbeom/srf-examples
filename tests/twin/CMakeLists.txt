@@ -29,8 +29,8 @@ target_compile_options(twin_engine PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(real real/main.cpp)
 target_link_libraries(real PRIVATE twin_engine)
 target_compile_options(real PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET realsense_srf::device)  # librealsense2 가 있을 때만
-  target_link_libraries(real PRIVATE realsense_srf::device)
+if(TARGET realsense_srf::hardware)  # librealsense2 가 있을 때만
+  target_link_libraries(real PRIVATE realsense_srf::hardware)
   target_compile_definitions(real PRIVATE TWIN_TEST_HAS_REALSENSE=1)
 endif()
 
@@ -53,11 +53,11 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
 endif()
 
 foreach(lib realsense-srf lds03-srf opencr-srf)  # 시뮬 장치 (srf-simulator · Qt 뒤에)
-  add_subdirectory(${_libs}/${lib}/sim ${CMAKE_CURRENT_BINARY_DIR}/${lib}_sim)
+  add_subdirectory(${_libs}/${lib}/simulator ${CMAKE_CURRENT_BINARY_DIR}/${lib}_simulator)
 endforeach()
 
 add_executable(simulator simulator/main.cpp simulator/app.cpp)
-target_link_libraries(simulator PRIVATE twin_engine srf_simulator::robots srf_simulator::assets srf_simulator::scene opencr_srf::sim lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt Qt6::Widgets Qt6::Xml)
+target_link_libraries(simulator PRIVATE twin_engine srf_simulator::robots srf_simulator::assets srf_simulator::scene opencr_srf::simulator lds03_srf::simulator realsense_srf::simulator realsense_srf::simulator_qt Qt6::Widgets Qt6::Xml)
 target_compile_options(simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(twin_meter twin-meter/main.cpp)

@@ -49,7 +49,7 @@ Everything below was tried only against the simulator. What is untested on a rob
 
 **Look at these first on a real robot**
 
-- **Direction of the wheels.** At step 6 it must go forward. If it goes back or turns, press `Space`: the signs are the two `-1.0` of `OpenCrSerial` in `real/main.cpp`.
+- **Direction of the wheels.** At step 6 it must go forward. If it goes back or turns, press `Space`: the signs are the two `-1.0` of `OpenCrHardware` in `real/main.cpp`.
 - **Load of the robot's computer.** The robot stacks the depth camera into a 3D map for its costmap (`PointCloudReconstructionNode` in `engine/engine.cpp`). This ran on the GPU of a Mac and was never measured on a Raspberry Pi. If the robot stutters, start with a larger `voxel_size` there.
 - **Wheel separation.** twin-meter finds the distance the robot turns by, not the one a tape shows: a wide or slipping tire makes it larger. The simulator had the same fault (298.5 mm for 288 mm, its flat wheels rubbed while turning) until its wheels were made to roll on the middle of the tire; now it comes out as 290 ± 3 mm. A few millimetres more than the tape is normal, 2 cm is not.
 - **Lidar height.** In the simulator it came out about 3 mm too low (128 – 129 instead of 132 mm), which is inside its own ± 6 mm.

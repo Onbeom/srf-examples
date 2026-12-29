@@ -11,9 +11,9 @@
 #include "srf_tf/nodes/robot_state_publisher_node.hpp"
 
 namespace swarm {
-using srf_drone_swarm::FlightDevice;
-using srf_drone_swarm::LightDevice;
-using srf_drone_swarm::BatteryDevice;
+using srf_drone_swarm::FlightBaseHardware;
+using srf_drone_swarm::LightBaseHardware;
+using srf_drone_swarm::BatteryBaseHardware;
 using srf_drone_swarm::SwarmMemberNode;
 
 inline std::string read_urdf(const std::string& path) {
@@ -25,7 +25,7 @@ inline std::string read_urdf(const std::string& path) {
 
 class Engine {
  public:
-  Engine(srf_engine::Context& context, FlightDevice& flight, LightDevice* light, BatteryDevice* battery, double top_speed, const std::string& urdf)
+  Engine(srf_engine::Context& context, FlightBaseHardware& flight, LightBaseHardware* light, BatteryBaseHardware* battery, double top_speed, const std::string& urdf)
       : devices_{&flight, light, battery}, member_((start(), context), flight, light, battery, top_speed), description_(context, "robot_state_publisher", {{"robot_description", urdf}}) {}
   ~Engine() {
     for (auto* device : devices_) if (device != nullptr) device->stop();

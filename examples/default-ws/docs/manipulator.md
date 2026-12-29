@@ -114,7 +114,7 @@ Chosen:     the first free spot (starting at x = 0.05, y = 0)
 
 ## 7. Showing the arm in the simulated D435
 
-The simulated D435 draws the robot URDF mesh (`../../../libs/realsense-srf/sim/src/simulated_realsense.cpp:94-116`). The arm and gripper appear in color and depth. The VLA/VLM need this to see the arm state through the camera.
+The simulated D435 draws the robot URDF mesh (`../../../libs/realsense-srf/simulator/src/simulated_realsense_hardware.cpp:94-116`). The arm and gripper appear in color and depth. The VLA/VLM need this to see the arm state through the camera.
 
 ## 8. Real-robot object detection (grasp detector)
 

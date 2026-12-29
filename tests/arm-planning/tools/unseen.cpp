@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
   urdf << std::ifstream(urdf_file).rdbuf();
   const render::RobotMesh robot(urdf.str(), mesh_dir);
   const Body body(robot);
-  const auto model = realsense_srf::sim::DepthModel::d435();
+  const auto model = realsense_srf::simulator::DepthModel::d435();
 
   // 팔이 닿는 상자의 칸
   recon::EsdfBox box;
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
       Scene scene = make_scene(kind, static_cast<unsigned>(seed));
       if (ceiling) scene.instances.push_back({render::make_box(5.0, 5.0, 0.1), render::Pose::translation(0.0, 0.0, 2.45), render::solid({0.9F, 0.9F, 0.9F}), -1, nullptr});
       std::mt19937 noise(static_cast<unsigned>(seed) + 100U);
-      realsense_srf::sim::HeldNoise held;
+      realsense_srf::simulator::HeldNoise held;
       recon::TsdfOptions tsdf;
       tsdf.voxel_size = kVoxel, tsdf.clear_range = clear_range, tsdf.min_weight = args.get("--min-weight", tsdf.min_weight), tsdf.device = "cpu";
       recon::TsdfMap map(tsdf);

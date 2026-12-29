@@ -25,9 +25,9 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
   endif()
 endif()
 # 하드웨어 레포의 시뮬 플러그인 (srf-simulator · Qt 뒤에 더해야 그 타깃을 본다): RealSense (+ 화면 탭) · LDS-03 · OpenCR
-add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)
-add_subdirectory(${_libs}/lds03-srf/sim lds03_srf_sim_build)
-add_subdirectory(${_libs}/opencr-srf/sim opencr_srf_sim_build)
+add_subdirectory(${_libs}/realsense-srf/simulator realsense_srf_simulator_build)
+add_subdirectory(${_libs}/lds03-srf/simulator lds03_srf_simulator_build)
+add_subdirectory(${_libs}/opencr-srf/simulator opencr_srf_simulator_build)
 
 # 시뮬레이터: 월드 하나에 로봇 여러 대 (로봇마다 App). 렌더 · 진실 화면 = srf-simulator (render · scene), 장치 = 하드웨어 레포의 sim/
 add_executable(points_map_surface_simulator simulator/main.cpp
@@ -36,7 +36,7 @@ add_executable(points_map_surface_simulator simulator/main.cpp
 target_include_directories(points_map_surface_simulator PRIVATE simulator)
 target_link_libraries(points_map_surface_simulator PRIVATE points_map_surface_engine srf_simulator::assets srf_simulator::robots srf_simulator::scene srf_tf::srf_tf Qt6::Widgets
   opencr_srf::opencr_srf lds03_srf::lds03_srf realsense_srf::realsense_srf
-  opencr_srf::sim lds03_srf::sim realsense_srf::sim realsense_srf::sim_qt)
+  opencr_srf::simulator lds03_srf::simulator realsense_srf::simulator realsense_srf::simulator_qt)
 target_compile_definitions(points_map_surface_simulator PRIVATE POINTS_MAP_SURFACE_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description"
   POINTS_MAP_SURFACE_CONFIGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/configs"
   POINTS_MAP_SURFACE_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts"

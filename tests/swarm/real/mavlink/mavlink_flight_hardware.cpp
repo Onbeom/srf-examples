@@ -1,4 +1,4 @@
-#include "real/mavlink/mavlink_flight.hpp"
+#include "real/mavlink/mavlink_flight_hardware.hpp"
 
 #include <chrono>
 #include <utility>
@@ -13,39 +13,39 @@ double steady() { return std::chrono::duration<double>(std::chrono::steady_clock
 constexpr double kClimb = 0.5;  // m/s: 이보다 빨리 오르라고 하면 뜨려는 것이다 (땅 위에서 GPS 가 흔들리는 것과 구별)
 }  // namespace
 
-MavlinkFlight::MavlinkFlight(Options options) : options_(std::move(options)) {}
+MavlinkFlightHardware::MavlinkFlightHardware(Options options) : options_(std::move(options)) {}
 
-void MavlinkFlight::start() {
+void MavlinkFlightHardware::start() {
   if (running_.exchange(true)) return;
   thread_ = std::thread([this] { run(); });
 }
 
-void MavlinkFlight::stop() {
+void MavlinkFlightHardware::stop() {
   running_ = false;
   if (thread_.joinable()) thread_.join();
 }
 
-bool MavlinkFlight::is_connected() const {
+bool MavlinkFlightHardware::is_connected() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return running_ && steady() - beat_ < 1.5;
 }
 
-std::optional<Vec3> MavlinkFlight::position() const {
+std::optional<Vec3> MavlinkFlightHardware::position() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return running_ && steady() - placed_ < 0.5 && fix_ >= kRtkFloat ? std::optional(at_) : std::nullopt;
 }
 
-std::optional<Battery> MavlinkFlight::battery() const {
+std::optional<Battery> MavlinkFlightHardware::battery() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return running_ && steady() - powered_ < 5.0 ? std::optional(battery_) : std::nullopt;
 }
 
-void MavlinkFlight::set_velocity(const Vec3& velocity) {
+void MavlinkFlightHardware::set_velocity(const Vec3& velocity) {
   std::lock_guard<std::mutex> lock(mutex_);
   asked_ = velocity, asked_when_ = steady();
 }
 
-void MavlinkFlight::hear(const Message& message, double now) {
+void MavlinkFlightHardware::hear(const Message& message, double now) {
   if (message.component != 1) return;  // 비행 컨트롤러만 (짐벌 · 지상국의 말도 같은 줄로 온다)
   if (message.id == HEARTBEAT.id && system_ == 0) system_ = message.system, options_.say("autopilot " + std::to_string(system_));
   if (message.system != system_) return;
@@ -75,11 +75,11 @@ void MavlinkFlight::hear(const Message& message, double now) {
   }
 }
 
-void MavlinkFlight::command(Link& link, std::uint16_t what, float p1, float p2) {
+void MavlinkFlightHardware::command(Link& link, std::uint16_t what, float p1, float p2) {
   link.send(COMMAND_LONG, Message{}.set(0, p1).set(4, p2).set(28, what).set<std::uint8_t>(30, system_).set<std::uint8_t>(31, 1));
 }
 
-void MavlinkFlight::run() {
+void MavlinkFlightHardware::run() {
   try {
     Link link(options_.host, options_.port, 255, 191);  // 191 = 실린 컴퓨터
     double beat = 0.0, sent = 0.0;

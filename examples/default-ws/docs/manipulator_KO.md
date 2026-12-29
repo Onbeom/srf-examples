@@ -114,7 +114,7 @@ D435 는 상판보다 낮고 앞에 있어서 상판을 볼 수 없다. 그래�
 
 ## 7. 시뮬 D435 에 팔 보이기
 
-시뮬 D435 는 로봇 URDF 메시를 그린다 (`../../../libs/realsense-srf/sim/src/simulated_realsense.cpp:94-116`). 팔과 그리퍼가 color/depth 에 보인다. VLA/VLM 이 팔 상태를 카메라로 볼 수 있는 전제다.
+시뮬 D435 는 로봇 URDF 메시를 그린다 (`../../../libs/realsense-srf/simulator/src/simulated_realsense_hardware.cpp:94-116`). 팔과 그리퍼가 color/depth 에 보인다. VLA/VLM 이 팔 상태를 카메라로 볼 수 있는 전제다.
 
 ## 8. 실기 물체 검출 (grasp detector)
 

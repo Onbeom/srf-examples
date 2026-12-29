@@ -43,10 +43,10 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)  # the macOS SDK has no AGL.framewor
   endif()
 endif()
 foreach(lib lds03-srf opencr-srf)  # simulated devices (after srf-simulator and Qt)
-  add_subdirectory(${_libs}/${lib}/sim ${CMAKE_CURRENT_BINARY_DIR}/${lib}_sim)
+  add_subdirectory(${_libs}/${lib}/simulator ${CMAKE_CURRENT_BINARY_DIR}/${lib}_simulator)
 endforeach()
 add_executable(my_app_simulator simulator/main.cpp)
-target_link_libraries(my_app_simulator PRIVATE my_app_engine srf_simulator::robots srf_simulator::assets srf_simulator::scene opencr_srf::sim lds03_srf::sim Qt6::Widgets)
+target_link_libraries(my_app_simulator PRIVATE my_app_engine srf_simulator::robots srf_simulator::assets srf_simulator::scene opencr_srf::simulator lds03_srf::simulator Qt6::Widgets)
 target_compile_options(my_app_simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 # the web viewer: panels come from the viz/ folder of each library

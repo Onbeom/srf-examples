@@ -21,7 +21,7 @@ target_include_directories(swarm_engine INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(swarm_engine INTERFACE srf_drone_swarm::srf_drone_swarm srf_tf::srf_tf)
 target_compile_definitions(swarm_engine INTERFACE SWARM_URDF="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/swarm_description/urdf/drone.urdf")
 
-add_library(swarm_mavlink STATIC real/mavlink/link.cpp real/mavlink/mavlink_flight.cpp)  # PX4 비행 컨트롤러의 드라이버
+add_library(swarm_mavlink STATIC real/mavlink/link.cpp real/mavlink/mavlink_flight_hardware.cpp)  # PX4 비행 컨트롤러의 드라이버
 target_link_libraries(swarm_mavlink PUBLIC swarm_engine)
 target_compile_options(swarm_mavlink PRIVATE -Wall -Wextra -Wpedantic)
 

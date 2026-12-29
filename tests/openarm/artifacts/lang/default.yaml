@@ -21,7 +21,7 @@ translation:
   "openarm.planned_straight": "Planned · straight"
   "openarm.planning": "Planning…"
   "openarm.preview": "▶ Preview"
-  "openarm.read_only": "The bridge takes no commands. Start it with: ./run-bridge.sh --ros2 ros2_fake"
+  "openarm.read_only": "The arms take no commands: not connected, or started to read only (--read-only)"
   "openarm.refused": "Not moved: %s"
   "openarm.right": "Right arm"
   "openarm.silent": "No joint values for %s s: the arms are not connected"

@@ -11,9 +11,9 @@
 #include "opencr_srf/nodes/opencr_node.hpp"
 #include "opencr_srf/nodes/torque_node.hpp"
 #include "opencr_srf/opencr_control.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "realsense_srf/nodes/realsense_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
@@ -46,7 +46,7 @@ class FixedBaseNode final : public srf_engine::Node {  // map = odom = 팔의 �
 };
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, realsense_srf::RealSenseCamera* camera, const EngineOptions& o) : context_(context), controls_(context) {
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& o) : context_(context), controls_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
   const auto section = [&o](const char* name, Params more = {}) {
     auto out = srf_engine::to_parameters(o.manipulation[name]);

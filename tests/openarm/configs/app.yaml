@@ -1,8 +1,5 @@
-# 이 앱의 설정: bridge · viz 가 이 파일 하나를 읽는다 (--config). ./ · ../ 는 이 파일 기준
+# 이 앱의 설정: robot · simulator · viz 가 이 파일 하나를 읽는다 (--config). ./ · ../ 는 이 파일 기준
 configs:
-  arms: ./arms.yaml            # 제어기 · 한계 · 손끝
-  ros2: ./ros2.yaml            # 떠 있는 OpenArm (bridge 의 기본)
-  ros2_fake: ./ros2_fake.yaml  # 그 팔을 움직인다, 가짜 하드웨어일 때만: bridge --ros2 ros2_fake
-  ros2_rig: ./ros2_rig.yaml    # 우리가 따로 띄운 가짜 팔 (tests/rig.launch.py): bridge --ros2 ros2_rig
+  arms: ./arms.yaml            # 로봇의 몸 · CAN · 제어기 · 한계 · 손끝
 network:
-  security: false  # 개발 중: 누구나 붙는다. 그래서 문은 기본으로 이 컴퓨터 안에만 연다 (--bind)
+  security: false  # 개발 중: 누구나 붙는다. 그래서 문은 기본으로 이 컴퓨터 안에만 연다 (--bind). robot 은 이대로 밖에 열면 켜지지 않는다
