@@ -12,19 +12,20 @@
 namespace openarm_recycling {
 
 struct PickCount {
-  int tried = 0;    // 내려간 수. 아래 넷의 합 (멈출 때 하던 것은 빼고)
+  int tried = 0;    // 내려간 수. 아래 넷의 합 (멈추거나 끊길 때 하던 것은 빼고)
   int brought = 0;  // 통 위까지 쥐고 갔다
   int empty = 0;    // 닫았는데 손이 비었다
   int lost = 0;     // 옮기다 놓쳤다
   int stuck = 0;    // 쥐었는데 통으로 가는 길이 없었다
   int gone = 0;     // 위에 와 보니 물건이 거기 없다 (내려가지 않았다)
   int refused = 0;  // 제어기가 거절한 길
+  int stopped = 0;  // 가던 길이 끊겼다 (E-STOP · 스스로 선 것): 이 팔은 거기서 그만둔다. 풀어 주는 것은 사람이다
 };
 
 class ArmPicker {
  public:
   // 셋이 이것보다 오래 산다
-  ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, const ItemSource& source);
+  ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, ItemSource& source);
   ~ArmPicker() { stop(); }
   void start();
   void stop();
@@ -35,13 +36,13 @@ class ArmPicker {
   void run(const std::stop_token& stop);
   [[nodiscard]] std::optional<Pick> choose() const;
   void carry_out(const Pick& pick, const std::stop_token& stop);
-  bool wait_until(double time, const std::stop_token& stop) const;
-  bool move(const Motion& motion);  // 거절되면 센다
+  bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
+  bool move(const Motion& motion, const std::stop_token& stop);  // 거절되면 세고 1 초 쉰다
 
   const std::string name_;
   ArmClient& arm_;
   const PickPlanner& planner_;
-  const ItemSource& source_;
+  ItemSource& source_;
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리
   std::string last_;             // 마지막에 집으려던 것: 놓쳤으면 두 번 쫓지 않는다
   PickCount count_;

@@ -1,6 +1,6 @@
 // 진짜 OpenArm 을 CAN 으로 움직이는 app (openarm-srf 의 OpenArmHardware). 노드는 시뮬레이터와 같다 (engine/robot). 화면은 run-viz-web.sh
-//   켜면 두 팔이 지금 자세 그대로 힘을 준다. --read-only 는 관절만 읽는다: 모터를 켜지 않고 목표도 안 보낸다 (E-STOP 0 만은 그때도 모터에 꺼지라고 보낸다). 새 팔 · 새 배선이면 이것부터
-//   끄면 (Ctrl-C) 힘이 풀려 팔이 떨어진다
+//   켜면 관절만 읽는다. 힘은 사람이 준다: ./run-lifecycle.sh set openarm activate — 두 팔이 그때 자세로 선다. deactivate 나 Ctrl-C 면 힘이 풀려 떨어진다
+//   --read-only 는 activate 도 거절한다 (E-STOP 0 만은 그때도 모터에 꺼지라고 보낸다). 새 팔 · 새 배선이면 이것부터
 #include <pthread.h>
 
 #include <csignal>
@@ -15,6 +15,7 @@
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/util/args.hpp"
+#include "engine/teleop/phone_teleop.hpp"
 
 namespace {
 
@@ -34,21 +35,24 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
 
   const auto arms = config.config("arms");
   if (!arms) throw std::runtime_error("'arms' is not in configs of the app.yaml");
+  if ((*arms)["simulator_only"].as_bool()) throw std::runtime_error("not started: this 'arms' is for the simulator (its speed limits are too high for real arms). Use configs/arms.yaml");
   const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
   const openarm::ArmCheck check(*arms, config.packages());
   const auto& can = (*arms)["can"];
   openarm_srf::CanOptions motors;
   motors.right = can["right"].as_string(), motors.left = can["left"].as_string(), motors.fd = can["fd"].as_bool(), motors.torque = !read_only;
   auto robot_options = openarm::robot_options(*arms, urdf);
+  robot_options.activate = false;
   if (read_only) robot_options.controllers.clear();
 
   openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()), motors);
   {
     srf_engine::Context context(options);
     openarm::Robot robot(context, device, check, robot_options);
+    const openarm::PhoneTeleop phones(context, config, urdf, check);
     robot.start();
     std::printf("[robot] %s:%d · right arm %s, left arm %s · %s\n", options.network.host.c_str(), args.get("--port", 9000), motors.right.c_str(), motors.left.c_str(),
-                read_only ? "read only: no motor is switched on" : "THE ARMS GET TORQUE as soon as their motors answer. When this program ends (Ctrl-C) THEY FALL: hold them");
+                read_only ? "read only: no motor is switched on" : "no torque yet. ./run-lifecycle.sh set openarm activate gives it, at the pose the arms have. After that THEY FALL when this program ends (Ctrl-C): hold them");
     std::fflush(stdout);
     std::string told;
     constexpr timespec kEvery{1, 0};

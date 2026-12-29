@@ -17,6 +17,14 @@ robots:   # 처음 자세: 팔꿈치를 굽혀 손을 물건 (0.3 m 까지) 과 
   openarm_1: {extends: ../../../openarm/configs/robots/openarm_v1.yaml, pose: {x: -0.95, y: -0.39, yaw: 1.5708}, objects: {openarm_right_link4: {joint: {position: 2.4}}, openarm_left_link4: {joint: {position: 2.4}}}}
   openarm_2: {extends: ../../../openarm/configs/robots/openarm_v1.yaml, pose: {x: 0.95, y: 0.39, yaw: -1.5708}, objects: {openarm_right_link4: {joint: {position: 2.4}}, openarm_left_link4: {joint: {position: 2.4}}}}
 one_of:   # 다른 배치 (--layout 이름)
+  guides:   # 물건을 가운데로 모으는 가이드: 떨어지는 자리 바로 뒤에서 양쪽 5° 로 0.40 → 0.33 m. 가장 긴 물건이 0.32 m 라 더 좁히면 가로로 낀다
+    objects:
+      guide_left: {extends: package://srf_simulator/objects/box.yaml, size: [0.4, 0.02, 0.08], color: [0.75, 0.77, 0.8], pose: {x: -1.439, y: 0.1925, z: 0.864, yaw: -0.0873}}
+      guide_right: {extends: package://srf_simulator/objects/box.yaml, size: [0.4, 0.02, 0.08], color: [0.75, 0.77, 0.8], pose: {x: -1.439, y: -0.1925, z: 0.864, yaw: 0.0873}}
+  closer:   # 로봇이 벨트에 6 cm 더 가까이 (0.33 m): 손이 건너편까지 닿는다. 기둥과 벨트 틀 사이 3 cm. 발판의 앞이 벨트의 대각선 버팀대와 겹친다: 진짜로는 버팀대나 발판을 고쳐야 한다
+    robots:
+      openarm_1: {pose: {y: -0.33}}
+      openarm_2: {pose: {y: 0.33}}
   one_side:   # 둘째 로봇도 첫 로봇과 같은 쪽에
     objects:
       stand_2: {pose: {x: 0.95, y: -0.44}}

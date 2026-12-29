@@ -20,7 +20,10 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
       simulator_(world_),
       feeder_(line_, paths_, options.seed),
       counter_(line_),
-      known_(line_["belt"]["top"].as_double()) {
+      watch_(settings_.belt_speed()),
+      known_(line_["belt"]["top"].as_double()),
+      detector_(options.detector),
+      least_score_(options.least_score) {
   const std::string urdf = openarm::text_of(arms_, "urdf", config.packages());
   check_ = std::make_unique<const openarm::ArmCheck>(arms_, config.packages());
   for (const auto& robot : settings().robots) {
@@ -38,6 +41,10 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
     feeder_.update(world);
     counter_.update(world, feeder_.items());
     known_.update(world, feeder_.items());
+    gap_.update(world);
+    const auto items = known_.items();
+    watch_.update(world.time(), items, BeltWatch::touching(world, items));
+    hands_.update(world.time(), items, HandWatch::touched(world, items));
   });
 }
 
@@ -45,12 +52,13 @@ BeltLine::~BeltLine() { stop(); }  // 노드들보다 먼저
 
 void BeltLine::stop() {
   for (auto& picker : pickers_) picker->stop();
+  for (auto& detected : detected_) detected->stop();  // 시뮬레이션에 묻는다: 그것보다 먼저
   simulator_.stop();
 }
 
 void BeltLine::set_speed(double speed) { simulator_.runner().set_speed(speed); }
 
-Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double()}; }
+Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double(), line_["belt"]["half"].as_double()}; }
 
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
@@ -64,9 +72,28 @@ void BeltLine::pick() {
   }
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot.get()], known_));
+    const auto& config = *std::find_if(settings().robots.begin(), settings().robots.end(), [&](const auto& one) { return one.object.name == robot->body().name; });
+    ItemSource* seen = &known_;
+    if (!detector_.empty()) {
+      if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
+      DetectedItems::Settings look{detector_, least_score_, {}};
+      if (const auto& light = settings().lighting; light.key) look.light.key = static_cast<float>(*light.key);
+      if (const auto& light = settings().lighting; light.fill) look.light.fill = static_cast<float>(*light.fill);
+      detected_.push_back(std::make_unique<DetectedItems>(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"]["chest"]), known_, look, detected_.empty() ? nullptr : detected_.back().get()));  // 로봇은 벨트가 가는 차례로 적혀 있다
+      detected_.back()->start();
+      seen = detected_.back().get();
+    }
+    std::map<std::string, double> gains;
+    for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot.get()], *seen, gains));
     pickers_.back()->start();
   }
+}
+
+std::string BeltLine::report() {
+  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + hands_.report();
+  for (const auto& detected : detected_) out += detected->report();
+  return out;
 }
 
 void BeltLine::run(double seconds) {

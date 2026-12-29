@@ -1,0 +1,5 @@
+# 시뮬레이터의 두 팔: arms.yaml 과 같고 빠르기의 한계만 크다. 진짜 팔은 arms.yaml 을 읽는다
+extends: ./arms.yaml
+simulator_only: true   # robot 은 이것으로 켜지지 않는다
+limits:
+  rad_per_s: 5.4   # OpenArm v1.0 의 규격에서 가장 느린 관절 (3 · 4). 1 · 2 는 16.8, 5 · 6 · 7 은 20.9

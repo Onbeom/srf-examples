@@ -6,6 +6,11 @@
    "action route.name": "NavigateToPose only: a pose"
   }
  },
+ "libs/openarm-srf/src/nodes/openarm_node.cpp": {
+  "shown": {
+   "joint + \"/set_torque\"": "motor on or off"
+  }
+ },
  "libs/opencr-srf/src/nodes/e_stop_node.cpp": {
   "shown": {
    "E_STOP_TRIGGER_SERVICE_NAME": "0 or 1",
@@ -101,6 +106,15 @@
    "name_ + \"/get_parameters\"": "values: a parameter may hold a token",
    "name_ + \"/set_parameters\"": "values: a parameter may hold a token",
    "name_ + \"/set_parameters_atomically\"": "values: a parameter may hold a token"
+  }
+ },
+ "libs/srf-engine/src/lifecycle/lifecycle_node.cpp": {
+  "shown": {
+   "name() + \"/change_state\"": "name of a transition",
+   "name() + \"/get_state\"": "names of states",
+   "name() + \"/get_available_states\"": "names of states",
+   "name() + \"/get_available_transitions\"": "names of transitions",
+   "name() + \"/get_transition_graph\"": "names of transitions"
   }
  },
  "libs/srf-engine/src/nodes/app_node.cpp": {

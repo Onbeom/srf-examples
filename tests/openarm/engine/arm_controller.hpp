@@ -16,6 +16,7 @@ class ArmController final : public srf_control::JointTrajectoryController {
 
  protected:
   [[nodiscard]] std::string refusal(const srf_engine::msgs::control::FollowJointTrajectoryGoal& goal) const override;
+  [[nodiscard]] std::string stopped() const override;
   [[nodiscard]] std::vector<double> held(const std::vector<double>& measured) const override;
   [[nodiscard]] bool newest_only() const override { return true; }
   [[nodiscard]] bool needs_sender() const override { return true; }

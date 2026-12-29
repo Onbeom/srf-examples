@@ -25,6 +25,7 @@ ArmModel::ArmModel(const srf_engine::Json& arms, const std::string& side, const 
   auto chain = srf_manipulation::ArmChain::from_urdf(robot, arms["root_frame"].as_string(), arms["tips"][controller].as_string(), joints, error);
   if (!chain) throw std::runtime_error("no chain for the " + side + " arm: " + error);
   chain_ = std::move(*chain);
+  gravity_.emplace(robot, chain_);
   for (std::size_t k = 0; k < joints.size(); ++k) chain_.lower[k] += kMargin, chain_.upper[k] -= kMargin;
   std::mt19937 dice(1);  // 늘 같은 자세들
   for (int i = 0; i < 10; ++i) {
@@ -56,11 +57,12 @@ bool ArmModel::follow(const srf_engine::msgs::Transform& world_tip, const Joints
   return chain_.ik(math::compose(math::inverse(world_from_robot_), world_tip), seed, q, error, true);
 }
 
-srf_engine::msgs::Quaternion ArmModel::downward(double closing, double tilt) const {
+srf_engine::msgs::Quaternion ArmModel::downward(double closing, double tilt, bool outward) const {
   // hand_tcp 는 +z 로 다가가고 ±y 로 닫힌다: 뒤집으면 (x 둘레 π) 아래를 보고, −y 가 closing 쪽이다
   const double facing = math::yaw_of(world_from_robot_.rotation);
   const auto down = math::multiply(math::from_yaw(closing - facing - math::kPi / 2), math::from_axis_angle({1.0, 0.0, 0.0}, math::kPi));
-  return math::multiply(math::from_yaw(facing), math::multiply(math::from_axis_angle({0.0, 1.0, 0.0}, -tilt), down));
+  const auto toward = outward ? math::from_axis_angle({1.0, 0.0, 0.0}, side_ == "left" ? tilt : -tilt) : math::from_axis_angle({0.0, 1.0, 0.0}, -tilt);
+  return math::multiply(math::from_yaw(facing), math::multiply(toward, down));
 }
 
 PlanningScene ArmModel::scene(const PlanningScene::Map& map, Pose now, const std::vector<PlanningScene::Box>& allowed) const {

@@ -1,0 +1,4 @@
+# 와이파이로 붙는 아이폰: 토픽 앞에 붙는 이름 → 그 폰만의 값. 포트는 폰마다 달라야 한다: 폰은 제 이름을 말하지 않는다
+#   앱 (SensorStream) 의 Settings › Network › Wi-Fi 에 이 컴퓨터의 주소와 그 폰의 포트를 넣는다
+iphone_left: {wifi_port: 5678}
+iphone_right: {wifi_port: 5679}

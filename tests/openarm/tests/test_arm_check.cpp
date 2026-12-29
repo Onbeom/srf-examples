@@ -48,6 +48,19 @@ SRF_TEST(arm_check_lets_the_usual_ways_pass) {
   CHECK_EQ(std::string(), go(hanging({{"openarm_left_joint2", -0.6}, {"openarm_left_joint4", 1.0}}), {{"openarm_left_joint3", -0.6}}));
 }
 
+SRF_TEST(arm_check_goes_around_the_body_to_hang) {
+  // 폰으로 움직인 뒤 기본자세로가 거절된 자세 (2026-12-29, 시뮬레이터)
+  const auto now = hanging({{"openarm_left_joint1", 0.5145}, {"openarm_left_joint2", 0.031}, {"openarm_left_joint3", -0.1096}, {"openarm_left_joint4", 0.2426}, {"openarm_left_joint5", -0.4346}, {"openarm_left_joint6", 0.013}, {"openarm_left_joint7", 0.1762}, {"openarm_left_finger_joint1", 0.044}});
+  std::vector<std::string> names;
+  for (int i = 1; i <= 7; ++i) names.push_back("openarm_left_joint" + std::to_string(i));
+  const std::vector<double> zero(7, 0.0);
+  CHECK(!robot().check.path(names, {zero}, now).empty());
+  const auto way = robot().check.around(names, zero, now);
+  std::printf("  %zu points\n", way.size());
+  CHECK(way.size() > 1 && way.back() == zero);
+  CHECK_EQ(std::string(), robot().check.path(names, way, now));
+}
+
 SRF_TEST(arm_check_refuses_the_other_arm_and_the_body) {
   const auto bent = hanging({{"openarm_left_joint4", 1.57}, {"openarm_right_joint4", 1.57}});
   // 위팔을 제 축으로 돌리면 굽은 아래팔이 안쪽으로 눕는다: 한쪽은 다른 팔 쪽이다
@@ -106,4 +119,24 @@ SRF_TEST(arm_check_guard_stops_two_arms_that_go_together) {
   std::printf("  [%s] [%s]\n", why[0].c_str(), why[1].c_str());
   const auto& hit = why[0].empty() ? why[1] : why[0];
   CHECK(hit.find("left") != std::string::npos && hit.find("right") != std::string::npos);
+}
+
+// 몸 가까이에서 멈춘 팔은 풀리고, 떨어지는 쪽으로 나올 수 있고, 더 다가가면 다시 선다. 시킨 자리는 잰 자리보다 몸에 가깝다 (처짐)
+SRF_TEST(arm_check_guard_lets_an_arm_out_that_stopped_near_the_body) {
+  const auto guard = robot().check.guard(robot().joints);
+  const auto at = [](double turn) {
+    std::vector<double> out;
+    for (const auto& joint : robot().joints) out.push_back(joint.name.ends_with("joint4") ? 1.5 : joint.name == "openarm_left_joint3" ? turn : joint.name == "openarm_right_joint3" ? -turn : 0.0);
+    return out;
+  };
+  double stop = 0.0;
+  for (bool first = true; stop < 1.0 && guard(at(stop), at(stop), first).empty(); first = false) stop += 0.0005;
+  CHECK(stop < 0.5);
+  const double told = stop + 0.03, is = stop - 0.03;
+  CHECK_EQ(std::string(), guard(at(told), at(is), true));  // 풀었다
+  for (int i = 0; i < 20; ++i) CHECK_EQ(std::string(), guard(at(told), at(is), false));
+  for (double out = 0.0; out < 0.1; out += 0.001) CHECK_EQ(std::string(), guard(at(told - out), at(is - out), false));
+  std::string why;
+  for (double in = 0.0; in < 0.3 && why.empty(); in += 0.001) why = guard(at(told - 0.1 + in), at(is - 0.1 + in), false);
+  CHECK(!why.empty());
 }

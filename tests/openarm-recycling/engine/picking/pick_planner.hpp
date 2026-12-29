@@ -17,6 +17,7 @@ struct Belt {
   double speed = 0.0;  // m/s, +x 로
   double top = 0.0;    // m
   double rail = 0.0;   // m: 난간의 윗면
+  double half = 0.0;   // m: 가운데에서 난간까지
 };
 
 struct Bin {
@@ -30,7 +31,8 @@ struct Meeting {
   srf_engine::msgs::Vector3 at;        // 손끝 (월드)
   srf_engine::msgs::Quaternion turn;   // 손의 방향
   srf_engine::msgs::Vector3 velocity;  // 물건과 함께 가는 빠르기
-  double over = 0.0, lift = 0.0;       // m: 내려가기 전의 높이, 들어 올린 높이
+  double back = 0.0, lift = 0.0;       // m: 다가가기 전에 손의 축을 따라 물러난 거리, 들어 올린 높이
+  std::array<double, 2> across{};      // m: 들면서 옆 (y) 으로 가도 되는 거리. 물건이 난간에 안 닿는 만큼
 };
 
 struct Pick {
@@ -51,6 +53,7 @@ class PickPlanner {
   [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
   [[nodiscard]] const Bin& bin() const { return bin_; }
   // from 에 선 팔이 earliest 부터 움직여 item 을 집는 길. others: 손가락이 건드리면 안 되는 것들
+  [[nodiscard]] bool near(const BeltItem& item) const;  // 곧 손이 닿는 데로 온다: 이보다 멀면 pick 을 부르지 않는다
   [[nodiscard]] std::optional<Pick> pick(const BeltItem& item, const std::vector<BeltItem>& others, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now, double earliest) const;
   // 물건 위에서 다시 본 자리로 내려가는 길을 고친다. 너무 옮겨 갔거나 넘어졌으면 없다
   [[nodiscard]] std::optional<Pick> again(const Pick& pick, const BeltItem& item, const srf_manipulation::Pose& now) const;
@@ -61,13 +64,14 @@ class PickPlanner {
  private:
   struct Grasp {
     double closing = 0.0, width = 0.0;
-    std::size_t tilt = 0;  // GraspSeeds::kTilts 의 번호
+    std::size_t lean = 0;  // GraspSeeds::kLeans 의 번호
   };
   using Held = std::vector<srf_engine::msgs::Vector3>;  // 쥔 물건 위의 점들 (손끝 기준)
   [[nodiscard]] std::vector<Grasp> grasps(const BeltItem& item) const;
   [[nodiscard]] bool fingers_clear(const BeltItem& item, const Grasp& grasp, double z, const std::vector<BeltItem>& others) const;
   [[nodiscard]] std::optional<Motion> descend(const Meeting& meeting, const srf_engine::msgs::Vector3& shift, const srf_manipulation::Joints& over, const srf_manipulation::Pose& now) const;
   [[nodiscard]] bool clear(const Motion& motion) const;
+  [[nodiscard]] bool passes(const Motion& motion, double start, const std::vector<BeltItem>& items) const;  // start 에 떠난 손이 흘러가는 물건들을 안 건드린다
   [[nodiscard]] bool clear(const Motion& motion, const Held& held) const;
   [[nodiscard]] std::vector<srf_manipulation::Joints> find_drops(const srf_manipulation::Pose& now) const;
 

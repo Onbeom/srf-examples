@@ -14,9 +14,13 @@ Now: the simulator of the belt with both robots, items that come at random, a co
 | `data-make/` | training pictures of the belt |
 | `ml/` | training of the detector |
 
-Items come in at one end of the 4 m belt. Robot 1 stands on one side, robot 2 is 1.9 m further on the other side, each between its yellow and its blue bin; seen from above, the bins of robot 2 are mirrored. They stand opposite because a hand cannot take what lies right at the rail of its own side: what robot 1 cannot reach there is on the far side of robot 2. `--layout one_side` puts both on one side.
+Items come in at one end of the 4 m belt. Robot 1 stands on one side, robot 2 is 1.9 m further on the other side, each between its yellow and its blue bin; seen from above, the bins of robot 2 are mirrored. They stand opposite because a hand cannot take what lies right at the rail of its own side: what robot 1 cannot reach there is on the far side of robot 2. `--layout one_side` puts both on one side, `--layout closer` moves both 6 cm nearer to the belt, `--layout guides` adds two rails at the start of the belt that lead the items towards its middle.
 
-`--pick` lets the robots work: the arm on the side of the yellow bin takes cans, the other one PET bottles. The simulator tells them where the items are (no camera yet). An arm looks for a place where it meets the item, follows it with the belt, closes, lifts, and lets go over its bin; every motion is a goal for the same controllers as in tests/openarm. `--film VIEW` writes pictures of one view while it runs. This part is not finished: most items still pass.
+`--pick` lets the robots work: the arm on the side of the yellow bin takes cans, the other one PET bottles. The simulator tells them where the items are and what they are; with `--detector URL` the class comes from the detector instead (below). An arm looks for a place where it meets the item, follows it with the belt, closes, lifts, and lets go over its bin; every motion is a goal for the same controllers as in tests/openarm. `--film VIEW` writes pictures of one view while it runs. On its way in the hand keeps clear of the item and its neighbours, and goes over them where the straight way would touch. The motors hold the arm like springs, so its weight pulls the hand down: every path is commanded that much higher (weight on the joint ÷ gain of the motor), and what is left is measured and added. When a path is cut off on its way (the E-STOP, or the arms stopped by themselves), that arm ends its work and says why. This part is not finished: most items still pass.
+
+At the end it prints where every kind of item ended, items that stood still or lay against another one, the smallest distance between the two arms of a robot and whether they touched, items an open hand touched before it closed and those that fell over because of it, and what each arm did.
+
+With `--detector http://127.0.0.1:8771/detect/belt_v3` the chest camera of each robot is drawn 5 times a second and sent to a running [object-detector-server](../rl_recycling/object-detector-server). An arm then knows only the items its camera has seen, and takes the class the server says (`--least-score`, 0.55). Robot 2 is also told what robot 1 saw and left alone: that item moves on with the speed it had, until it comes to where the own camera of robot 2 looks. **Place, size and pose still come from the simulator**: this measures what the camera view and the class cost, not errors in position.
 
 Each robot is its own App and runs the nodes of [tests/openarm](../openarm) (controllers, limits, collision check, E-STOP), compiled from there.
 
@@ -37,9 +41,9 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 # where the hands reach on the belt, in numbers and drawn on it. --layout one_side: both robots on one side
 ./build/reach --config artifacts/app.yaml --world configs/worlds/line.yaml --pictures out
 
-ctest --test-dir build -R item_counter
+ctest --test-dir build
 ```
 
-Each robot has a chest camera and one on each wrist (`cameras` in `configs/line.yaml`: link, lens, tilt). The chest camera looks 21° less far down than in the URDF: that way the whole width of the belt with both rails is in the picture.
+Each robot has a chest camera and one on each wrist (`cameras` in `configs/line.yaml`: link, lens, tilt). All three look exactly where the URDF points them.
 
 The items are the ones the detector learns from (`configs/items.yaml`). `ItemShop` picks the class and who makes the item: `FileItems` (an object file, stretched and repainted) or a shape made up from numbers in `simulator/items/shapes` (can, bottle, pack, cup). `Crusher` steps on it, squeezes it, folds it, and `PrintMaker` draws a new print for every item. The same seed gives the same items. Finished items stay counted, but only the newest 8 stay in the world (`feed.keep`): a pile in a bin makes the physics slower with each item.

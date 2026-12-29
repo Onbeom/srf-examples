@@ -36,7 +36,7 @@ The sets have different seeds, and `make.py` stops if they overlap or if an item
 | `src/output` | Writes the picture and its line in `labels.jsonl` |
 | `belt_pictures.py` · `label_check.py` · `sheet.py` | Calls the generator for each piece · checks every label · draws the sample sheet. Splitting the work and the camera look are in `srf_gym.synthetic` |
 
-- **Cameras**: 60 % chest (D455), 20 % each wrist (D405). One of the two robots on either side of the belt looks. The stand height is drawn between 0.42 and 0.62 m for every scene, and the chest camera tilts with it: at 0.42 m, the height of the belt line, it has the tilt of `line.yaml`, at 0.62 m it looks 21° further down. The height is in the label (`scene.raised`, m above 0.42).
+- **Cameras**: 60 % chest (D455), 20 % each wrist (D405). One of the two robots on either side of the belt looks. The stand height is drawn between 0.42 and 0.62 m for every scene; the chest camera keeps the angle of the URDF at every height. (The pictures of v1 to v3 were made before that: 21° less far down at 0.42 m, the angle of the URDF only at 0.62 m.) The height is in the label (`scene.raised`, m above 0.42).
 - **Shapes and prints are made up** for 70 % of the cans and bottles and half of the rest. The first network learned from 9 can and bottle files and 13 prints and found 99 % of the cans it knew but only 64 % of new ones in full view; most of the others it called PET. New shapes cost more than new prints.
 - **All classes get their prints from the same place**, so a print says nothing about the class. No brands.
 - **42 % of the cans and bottles are crushed, and most lie.** Crushed is not a class, only a field of the label.

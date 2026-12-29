@@ -30,6 +30,8 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   options.seed = args.get("--seed", options.seed);
   options.host = args.get("--bind", options.host);
   options.port = args.get("--port", options.port);
+  options.detector = args.get("--detector");
+  options.least_score = args.get("--least-score", options.least_score);
   const double seconds = args.get("--seconds", 0.0);
   const std::string pictures = args.get("--pictures");
   const std::string film = args.get("--film");
@@ -76,7 +78,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
     for (std::size_t i = 0; i < robot->arms(); ++i) {
       const auto& arm = robot->arm(i);
       const auto& n = arm.count();
-      std::printf("[simulator] %s: tried %d, brought %d, empty hand %d, lost %d, stuck %d, gone %d, refused %d\n", arm.name().c_str(), n.tried, n.brought, n.empty, n.lost, n.stuck, n.gone, n.refused);
+      std::printf("[simulator] %s: tried %d, brought %d, empty hand %d, lost %d, stuck %d, gone %d, refused %d, stopped %d\n", arm.name().c_str(), n.tried, n.brought, n.empty, n.lost, n.stuck, n.gone, n.refused, n.stopped);
     }
   }
   if (pictures.empty()) return 0;
@@ -91,7 +93,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
 int main(int argc, char** argv) {
   const srf_engine::Args args(argc, argv);
   if (args.help() || !args.value("--config") || !args.value("--world")) {
-    std::fprintf(stderr, "usage: simulator --config artifacts/app.yaml --world configs/worlds/line.yaml [--layout NAME] [--seed 1] [--pick [--speed 1]] [--seconds 60 [--pictures DIR [--film VIEW] [--film-from 0] [--film-every 0.5]]] [--port 9000] [--bind 127.0.0.1]\n");
+    std::fprintf(stderr, "usage: simulator --config artifacts/app.yaml --world configs/worlds/line.yaml [--layout NAME] [--seed 1] [--pick [--speed 1]] [--seconds 60 [--pictures DIR [--film VIEW] [--film-from 0] [--film-every 0.5]]] [--detector http://127.0.0.1:8771/detect/belt_v3 [--least-score 0.55]] [--port 9000] [--bind 127.0.0.1]\n");
     return args.help() ? 0 : 2;
   }
   sigset_t stop;
