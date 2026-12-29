@@ -64,7 +64,7 @@ ArmClient::Sag sag_of(const ArmModel& model, const std::map<std::string, double>
 }  // namespace
 
 RobotPicker::Side::Side(srf_engine::Context& context, const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const Bin& bin, const ItemSource& source, const std::map<std::string, double>& gains)
+                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const Bin& bin, ItemSource& source, const std::map<std::string, double>& gains)
     : model(arms, side, packages, world_from_robot),
       scene(model.scene(map, open_hands(now))),
       planner(model, check, scene, map, belt, bin, world_from_robot.translation.x, wait_pose(model, check, scene, now, belt, bin, world_from_robot.translation.x), now),
@@ -72,7 +72,7 @@ RobotPicker::Side::Side(srf_engine::Context& context, const srf_engine::Json& ar
       picker(context.name() + " " + side, client, planner, source) {}
 
 RobotPicker::RobotPicker(srf_engine::Context& context, const srf_engine::Json& arms, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot, const PlanningScene::Map& map, const Pose& now, const Belt& belt,
-                         const std::vector<Bin>& bins, const ItemSource& source, const std::map<std::string, double>& gains) {
+                         const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains) {
   for (const auto& bin : bins) {
     const auto at = math::compose(math::inverse(world_from_robot), {{bin.x, bin.y, 0.0}, {}}).translation;
     const bool left = at.y > 0.0;

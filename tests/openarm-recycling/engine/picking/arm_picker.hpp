@@ -25,7 +25,7 @@ struct PickCount {
 class ArmPicker {
  public:
   // 셋이 이것보다 오래 산다
-  ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, const ItemSource& source);
+  ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, ItemSource& source);
   ~ArmPicker() { stop(); }
   void start();
   void stop();
@@ -42,7 +42,7 @@ class ArmPicker {
   const std::string name_;
   ArmClient& arm_;
   const PickPlanner& planner_;
-  const ItemSource& source_;
+  ItemSource& source_;
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리
   std::string last_;             // 마지막에 집으려던 것: 놓쳤으면 두 번 쫓지 않는다
   PickCount count_;

@@ -17,7 +17,7 @@ constexpr double kPatience = 4.0;    // s: 통으로 가는 길이 막혔을 때
 constexpr double kLetGo = 0.35;      // s: 손을 벌리고 물건이 떨어질 때까지
 }  // namespace
 
-ArmPicker::ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, const ItemSource& source) : name_(std::move(name)), arm_(arm), planner_(planner), source_(source) {}
+ArmPicker::ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, ItemSource& source) : name_(std::move(name)), arm_(arm), planner_(planner), source_(source) {}
 
 void ArmPicker::start() {
   thread_ = std::jthread([this](const std::stop_token& stop) { run(stop); });
@@ -92,6 +92,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   }
   if (!wait_until(pick->grasp_at - kLead, stop)) return;
   last_ = pick->item.name;
+  source_.tried(last_);
   ++count_.tried;
   arm_.measure_sag();
   if (!move(pick->grasp, stop) || !wait_until(pick->close_at, stop)) return;
