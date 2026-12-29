@@ -23,9 +23,10 @@ class ItemFeeder {
   void clear(srf_simulator::World& world);
 
   srf_engine::Json feed_;
+  double top_;             // m: 벨트의 윗면
   QTemporaryDir prints_;  // 그린 겉그림
-  data_make::ItemShop shop_;
-  data_make::Dice dice_;
+  ItemShop shop_;
+  Dice dice_;
   std::size_t keep_;
   double next_ = 0.0;  // s
   std::vector<LineItem> items_;

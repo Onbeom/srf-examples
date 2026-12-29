@@ -22,10 +22,10 @@ add_library(openarm_engine STATIC ${_openarm}/engine/arm_check.cpp ${_openarm}/e
 target_include_directories(openarm_engine PUBLIC ${_openarm})
 target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 
-add_subdirectory(data-make)  # 물건 만들기: 검출기가 배우는 것과 같은 물건이 벨트에 나온다
+add_subdirectory(simulator belt_world)  # belt_world (폴더 이름은 실행 파일 build/simulator 와 겹치지 않게): 물건 · 월드 · 그리기 (data-make 도 쓴다)
 add_library(belt_line STATIC engine/planning/arm_model.cpp engine/planning/reach_map.cpp engine/picking/motion.cpp engine/picking/arm_client.cpp engine/picking/grasp_seeds.cpp engine/picking/pick_planner.cpp engine/picking/arm_picker.cpp engine/picking/robot_picker.cpp simulator/obstacle_map.cpp simulator/items/known_items.cpp simulator/items/item_feeder.cpp simulator/items/item_counter.cpp simulator/robot_station.cpp simulator/belt_line.cpp simulator/view/line_camera.cpp)
-target_include_directories(belt_line PUBLIC . simulator)
-target_link_libraries(belt_line PUBLIC openarm_engine openarm_srf::simulator srf_simulator::robots data_make_items)
+target_include_directories(belt_line PUBLIC .)
+target_link_libraries(belt_line PUBLIC openarm_engine openarm_srf::simulator srf_simulator::robots belt_world)
 target_compile_options(belt_line PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(reach tools/reach.cpp)
 target_link_libraries(reach PRIVATE belt_line)

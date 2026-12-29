@@ -7,65 +7,8 @@ jobs: 12            # 나란히 도는 생성기 (24 스레드에서 1 초에 30
 keep_free_gb: 20    # 디스크가 이보다 줄면 멈춘다
 views: 4            # 장면 하나를 찍는 횟수 (찍을 때마다 카메라 · 팔 자세 · 빛이 다르다)
 world: ./world.yaml
-
-items:
-  kinds:            # 검출기의 종류. share = 나오는 몫
-    can:
-      share: 0.35
-      crushed: 0.42         # 찌그러진 것 (파일 이름의 crushed) 의 몫
-      made: {can: 0.7}      # 지어낸 모양의 몫. 나머지는 files
-      files: [package://srf_simulator/objects/plain_can.yaml, package://srf_simulator/objects/coca_cola_can.yaml, package://srf_simulator/objects/plain_can_crushed.yaml, package://srf_simulator/objects/coca_cola_can_crushed.yaml]
-      across: [0.95, 1.25]  # 굵기 배율 (물건 파일은 250 ml: 지름 53 mm → 50 – 66 mm)
-      along: [0.85, 1.3]    # 길이 배율
-      flat: [0.6, 1.0]      # 찌그러진 것만: 한쪽을 더 납작하게
-      look: {skin: [body], print: 0.70, tint: 0.4, bare: 0.08}   # print 다른 그림 · tint 색 · bare 그림 없는 알루미늄
-    pet:
-      share: 0.35
-      crushed: 0.42
-      made: {bottle: 0.7}
-      files: [package://srf_simulator/objects/plain_bottle.yaml, package://srf_simulator/objects/pokemon_soda_bottle.yaml, package://srf_simulator/objects/pokemon_soda_bottle_bare.yaml, package://srf_simulator/objects/plain_bottle_crushed.yaml, package://srf_simulator/objects/pokemon_soda_bottle_crushed.yaml]
-      across: [0.95, 1.2]
-      along: [0.95, 1.4]
-      flat: [0.55, 1.0]
-      look: {shell: [mesh_1, mesh_3], label: [mesh_2], cap: [mesh_4, mesh_5, mesh_6, mesh_7], print: 0.70, tint: 0.4, bare: 0.25, clear: [0.15, 0.5]}  # clear 몸통의 불투명도
-    other:          # 집지 않는 것
-      share: 0.30
-      crushed: 0.33
-      made: {pack: 0.35, cup: 0.15}
-      files: [package://srf_simulator/objects/plain_carton.yaml, package://srf_simulator/objects/plain_carton_crushed.yaml, package://srf_simulator/objects/emong_carton_choco.yaml, package://srf_simulator/objects/emong_carton_matcha_crushed.yaml, package://srf_simulator/objects/cardboard_box.yaml, package://srf_simulator/objects/cardboard_box_crushed.yaml, ./objects/paper_ball.yaml, ./objects/wrapper.yaml, ./objects/paper_cup.yaml, ./objects/paper_strip.yaml]
-      across: [0.7, 1.1]
-      along: [0.7, 1.1]
-      flat: [0.7, 1.0]
-      look: {skin: [skin], print: 0.6, tint: 0.6}
-  prints:           # 물건마다 새로 그린다 (src/prints/print_maker): 캔 · 라벨 · 종이팩이 같은 그림을 쓰니 그림으로는 종류를 알 수 없다. 숫자 하나 = 확률
-    plain: 0.12     # 한 색
-    blobs: 0.25
-    logo: 0.5
-    words: 0.8
-    korean: 0.3
-    small_print: 0.5
-    metallic: 0.3   # 은빛이 비치는 인쇄
-    gloss: [0.3, 1.2]
-    roughness: [0.15, 0.7]
-    fonts: [DejaVu Sans, DejaVu Serif, DejaVu Sans Mono, Liberation Sans, Liberation Serif, Liberation Sans Narrow, Nimbus Sans, Nimbus Roman, C059, Noto Sans]
-  shapes:           # 지어낸 모양 (src/items/shapes). 숫자 하나 = 확률. avoid = test_new · val 의 [굵기, 높이]: 둘 다 apart 안이면 다시 뽑는다
-    can: {diameter: [0.05, 0.067], height: [0.088, 0.17], neck: [[0.76, 0.86], [0.86, 0.97]], neck_height: [0.004, 0.02], foot_height: [0.003, 0.012], ribs: 0.12, bare: 0.12, dented: 0.35, colored_lid: 0.15, painted_neck: 0.4, painted_foot: 0.4, tab: 0.85, open: 0.5, avoid: [[0.066, 0.168], [0.066, 0.122], [0.058, 0.157], [0.053, 0.146], [0.053, 0.095]], apart: 0.003}
-    bottle: {diameter: [0.046, 0.095], height: [0.12, 0.3], neck: [[0.3, 0.5], [0.5, 0.8]], shoulder: [0.5, 0.8], waisted: 0.3, ribs: 0.4, square: 0.2, fluted: 0.2, dented: 0.35, clear: [0.12, 0.6], tinted: 0.3, bare: 0.25, label: [0.12, 0.5], capped: 0.8, avoid: [[0.062, 0.2], [0.074, 0.165], [0.05, 0.115], [0.067, 0.245], [0.08, 0.18]], apart: 0.003}
-    pack: {width: [0.04, 0.09], depth: [0.45, 1.0], tall: [0.6, 2.6], avoid: [[0.06, 0.12], [0.07, 0.085]], apart: 0.003}
-    cup: {diameter: [0.045, 0.065], taper: [1.2, 1.5], tall: [0.9, 1.6], printed: 0.6}
-    crush: {dents: [1, 4], dent_depth: [0.05, 0.3], flat: [0.3, 0.75], shorten: [0.1, 0.6], fold: [0.3, 1.2]}
-  val:              # 에폭을 고르는 묶음: 학습에도 test_new 에도 없는 물건
-    files:
-      can: [./objects/new/can_335ml.yaml, ./objects/new/can_250ml.yaml, ./objects/new/can_335ml_crushed.yaml, ./objects/new/can_250ml_crushed.yaml]
-      pet: [./objects/new/bottle_tall.yaml, ./objects/new/bottle_box.yaml, ./objects/new/bottle_tall_crushed.yaml, ./objects/new/bottle_box_crushed.yaml]
-      other: [./objects/new/brick_cube.yaml, ./objects/new/tub.yaml, ./objects/new/brick_cube_crushed.yaml, ./objects/new/tub_crushed.yaml]
-    prints: [./objects/new/prints/rings.png, ./objects/new/prints/tiles.png, ./objects/new/prints/mountain.png]
-  test_new:         # test_new 만 이 물건 · 이 그림으로 (학습에 없는 모양: objects/new/make.py). 나머지 값은 위와 같다. 학습의 것이 섞이면 make.py 가 멈춘다
-    files:
-      can: [./objects/new/can_500ml.yaml, ./objects/new/can_355ml.yaml, ./objects/new/can_slim.yaml, ./objects/new/can_500ml_crushed.yaml, ./objects/new/can_355ml_crushed.yaml, ./objects/new/can_slim_crushed.yaml]
-      pet: [./objects/new/bottle_square.yaml, ./objects/new/bottle_wide.yaml, ./objects/new/bottle_small.yaml, ./objects/new/bottle_square_crushed.yaml, ./objects/new/bottle_wide_crushed.yaml, ./objects/new/bottle_small_crushed.yaml]
-      other: [./objects/new/brick_box.yaml, ./objects/new/tray.yaml, ./objects/new/paper_tube.yaml, ./objects/new/brick_box_crushed.yaml, ./objects/new/tray_crushed.yaml, ./objects/new/paper_tube_crushed.yaml]
-    prints: [./objects/new/prints/waves.png, ./objects/new/prints/dots.png, ./objects/new/prints/letters.png, ./objects/new/prints/leaf.png, ./objects/new/prints/checks.png, ./objects/new/prints/sun.png]
+line: ../../configs/line.yaml     # 벨트의 높이 · 카메라의 렌즈: 시뮬레이터와 같은 값
+items: ../../configs/items.yaml   # 물건: 시뮬레이터와 같은 것
 
 drop:               # 벨트 위에 떨어뜨려 물리로 자리 잡게 한다
   count: [2, 12]
@@ -73,7 +16,6 @@ drop:               # 벨트 위에 떨어뜨려 물리로 자리 잡게 한다
   heap: 0.35        # 한곳에 몰린 장면
   x: [-0.65, 0.65]  # 장면을 보는 로봇의 가운데에서
   y: [-0.13, 0.13]
-  top: 0.86         # 벨트 윗면
   lying: 0.7        # 눕혀 놓기 (캔 · 병은 굴러서 멈춘다)
   tilted: 0.15      # 아무 기울기로 떨어뜨리기. 나머지는 세워서
   settle: 1.5       # s
@@ -100,14 +42,14 @@ robot:
   attempts: 20000   # 자세를 고르는 횟수 (못 찾으면 다시 뽑는다)
   hands_apart: 0.2  # 두 손 사이
   touch: 0.03       # 손과 물건의 사이
-  belt: {top: 0.86, edge: -0.27, gap: 0.09}   # 벨트 쪽 (y > edge) 에서 팔이 지켜야 할 높이
+  belt: {edge: -0.27, gap: 0.09}   # 벨트 쪽 (y > edge) 에서 팔이 지켜야 할 높이
   work: {x: [-0.45, 0.45], y: [-0.18, 0.18], z: [0.9, 1.15]}   # 손끝의 자리 (로봇 가운데에서)
   look: {down: 0.6, distance: [0.12, 0.45], x: [-0.5, 0.5], y: [-0.17, 0.17], near: 0.08}   # 손목 카메라: 아래로 · 벨트까지 · 보는 자리
 
-cameras:            # 렌즈 값은 640x360 (px). color_y = 링크에서 색 센서까지 (왼쪽 +). tilt_deg = URDF 의 숙임에 더하는 각 (- 는 덜 숙인다), 받침대가 가장 낮을 때와 가장 높을 때. cover = 로봇이 이보다 많이 가린 그림은 버린다
-  chest: {share: 0.6, link: openarm_chest_camera_link, color_y: -0.059, tilt_deg: [-21, 0], width: 640, height: 360, fx: 323.2, fy: 322.6, cx: 317.1, cy: 184.9, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.03, deg: 3}}
-  left_wrist: {share: 0.2, link: openarm_left_camera_link, color_y: 0.0, tilt_deg: [0, 0], width: 640, height: 360, fx: 325, fy: 325, cx: 320, cy: 180, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
-  right_wrist: {share: 0.2, link: openarm_right_camera_link, color_y: 0.0, tilt_deg: [0, 0], width: 640, height: 360, fx: 325, fy: 325, cx: 320, cy: 180, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
+cameras:            # 렌즈 값과 링크는 line 의 cameras. tilt_deg = 거기 적힌 숙임에 더하는 각, 받침대가 가장 낮을 때와 가장 높을 때. cover = 로봇이 이보다 많이 가린 그림은 버린다
+  chest: {share: 0.6, tilt_deg: [0, 21], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.03, deg: 3}}
+  left_wrist: {share: 0.2, tilt_deg: [0, 0], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
+  right_wrist: {share: 0.2, tilt_deg: [0, 0], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
 light:              # key 큰 빛 · ambient 둘레 빛의 배율 · dim 전체 밝기 (자연로그) · warm 색온도
   key: [0.3, 0.9]
   ambient: [0.6, 1.4]

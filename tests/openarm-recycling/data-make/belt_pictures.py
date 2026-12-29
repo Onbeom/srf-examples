@@ -17,7 +17,13 @@ class BeltPictures(PictureSet):
 
     def __init__(self, config_path, robot, out=None, count=None):
         super().__init__(config_path, out, count)
-        items = self.config["items"]
+        self.items_path = config_path.parent / self.config["items"]
+        self.items = items = yaml.safe_load(self.items_path.read_text(encoding="utf-8"))
+        for name in ("items", "line", "world"):  # 이 파일들이 바뀌어도 앞서 만든 것과 섞지 않는다
+            text, used = (config_path.parent / self.config[name]).read_text(encoding="utf-8"), self.out / f"{name}.yaml"
+            if used.exists() and used.read_text(encoding="utf-8") != text:
+                sys.exit(f"{self.out} was made with another {self.config[name]}: use a new folder (--out, or out in the config)")
+            used.write_text(text, encoding="utf-8")
         for split in self.apart():
             theirs = {one for files in items[split]["files"].values() for one in files}
             seen = {one for kind in items["kinds"].values() for one in kind["files"]} & theirs
@@ -30,20 +36,20 @@ class BeltPictures(PictureSet):
 
     def not_avoided(self, files):
         """지어낸 모양이 똑같이 나올 수 있는 물건 파일: 멀쩡한 캔 · 병 · 네모 팩인데 그 크기가 shapes 의 avoid 에 없다"""
-        shapes, out = self.config["items"].get("shapes", {}), set()
+        shapes, out = self.items.get("shapes", {}), set()
         for one in files:
             shape = next((s for s, start in (("can", "can_"), ("bottle", "bottle_"), ("pack", "brick_")) if Path(one).name.startswith(start)), None)
             if shape not in shapes or "crushed" in one:
                 continue
-            solid = yaml.safe_load((self.path.parent / one).read_text(encoding="utf-8"))["parts"]["solid"]
+            solid = yaml.safe_load((self.items_path.parent / one).read_text(encoding="utf-8"))["parts"]["solid"]
             size = [2 * solid["radius"], solid["height"]] if solid["shape"] == "cylinder" else [solid["size"][0], solid["size"][2]]
             if not any(max(abs(a - b) for a, b in zip(size, known)) < 1e-6 for known in shapes[shape]["avoid"]):
                 out.add(one)
         return out
 
     def apart(self):
-        """제 물건을 따로 가진 묶음들 (설정의 items 에 그 이름의 칸이 있다)"""
-        return [split for split in self.count if split in self.config["items"]]
+        """제 물건을 따로 가진 묶음들 (items.yaml 에 그 이름의 칸이 있다)"""
+        return [split for split in self.count if split in self.items]
 
     def draw(self, split, raw, count, seed):
         items = ["--items", split] if split in self.apart() else []

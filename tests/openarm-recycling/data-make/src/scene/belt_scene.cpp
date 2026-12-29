@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "items/item_placement.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 
 namespace openarm_recycling::data_make {
@@ -31,12 +32,11 @@ srf_simulator::SolidPart& part_at(std::vector<ObjectConfig>& objects, const std:
 
 }  // namespace
 
-BeltScene::BeltScene(const Json& config, const WorldConfig& base, const ItemShop& shop, const srf_simulator::Paths& paths, double center, double raise, Dice& dice) {
-  WorldConfig world = base;
-  for (auto& object : world.objects) if (object.name.starts_with("stand_")) for (auto& [name, part] : object.parts) part.height += raise;
+BeltScene::BeltScene(const Json& config, LineWorld line, const ItemShop& shop, const srf_simulator::Paths& paths, double top, double center, Dice& dice) {
+  WorldConfig& world = line.config();
   repaint(world, config["surfaces"], paths.packages.at("srf_simulator") + "/textures/", dice);
   furnish(world, config["backdrop"], paths, dice);
-  const auto items = drop(world, config["drop"], shop, center, dice);
+  const auto items = drop(world, config["drop"], shop, top, center, dice);
   speed_ = dice.chance(config["belt"]["still"]) ? 0.0 : dice.range(config["belt"]["speed"]);
 
   world_ = std::make_unique<srf_simulator::World>(world);
@@ -92,28 +92,26 @@ void BeltScene::furnish(WorldConfig& world, const Json& backdrop, const srf_simu
 }
 
 // 벨트 위 공중에 겹치지 않게 띄운다: 겹친 채 시작하면 물리가 튕겨 낸다
-std::vector<Item> BeltScene::drop(WorldConfig& world, const Json& config, const ItemShop& shop, double center, Dice& dice) {
+std::vector<Item> BeltScene::drop(WorldConfig& world, const Json& config, const ItemShop& shop, double top, double center, Dice& dice) {
   std::vector<Item> items;
   std::vector<std::pair<Vec3, double>> balls;
   const int count = dice.chance(config["empty"]) ? 0 : dice.count(config["count"]);
   const bool heap = dice.chance(config["heap"]);  // 한곳에 몰린 장면
-  const double heap_x = center + dice.range(config["x"]), top = config["top"].as_double();
+  const double heap_x = center + dice.range(config["x"]);
   for (int i = 0; i < count; ++i) {
     Item item = shop.make(dice);
     double x = center + dice.range(config["x"]);
     if (heap) x = heap_x + (x - heap_x) * 0.25;
     const double y = dice.range(config["y"]), ball = std::hypot(item.height / 2, item.radius), drawn = dice.range(0.0, 1.0), lying = config["lying"].as_double(), tilted = config["tilted"].as_double();
-    const double tip = drawn < lying ? 1.5708 : drawn < lying + tilted ? dice.range(0.0, 3.1416) : 0.0;
-    const double roll = dice.angle(), yaw = dice.angle();
-    double z = top + 0.01 + (tip == 0.0 ? item.height / 2 : tip == 1.5708 ? item.radius : ball);
+    ItemPlacement placement;
+    placement.tip = drawn < lying ? ItemPlacement::kLying : drawn < lying + tilted ? dice.range(0.0, 3.1416) : ItemPlacement::kStanding;
+    placement.roll = dice.angle(), placement.yaw = dice.angle();
+    double z = top + 0.01 + placement.middle_height(item);
     const auto hit = [&](const auto& other) { return std::hypot(other.first.x - x, other.first.y - y, other.first.z - z) < other.second + ball; };
     while (std::any_of(balls.begin(), balls.end(), hit)) z += 0.03;
     balls.push_back({{x, y, z}, ball});
-    // 물건의 축 둘레로 roll 만큼 돌린 다음 tip 만큼 눕히고 yaw 로 돌린다
-    const Pose turn = Pose::yaw(yaw) * Pose::axis_angle({0, 1, 0}, tip) * Pose::yaw(roll);
-    const Vec3 down = turn.rotate({0, 0, -item.height / 2});
     item.config.name = "item_" + std::to_string(i);
-    item.config.pose = {x + down.x, y + down.y, z + down.z, std::atan2(turn.r[2][1], turn.r[2][2]), std::asin(std::clamp(-turn.r[2][0], -1.0, 1.0)), std::atan2(turn.r[1][0], turn.r[0][0])};
+    item.config.pose = placement.pose(item, {x, y, z});
     world.objects.push_back(item.config);
     items.push_back(std::move(item));
   }

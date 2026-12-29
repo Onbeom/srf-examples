@@ -4,13 +4,13 @@
 
 A belt for sorting waste with two OpenArms that stand on opposite sides of it. At each robot one arm is for cans (yellow bin) and the other for PET bottles (blue bin). What the first robot misses is left for the second, and the rest falls into the grey bin at the end of the belt.
 
-Now: the simulator of the belt with both robots, items that come at random, and a count of what ends where. **The arms only hold their pose, nothing is picked yet.** Simulation only.
+Now: the simulator of the belt with both robots, items that come at random, a count of what ends where, and a first version of the picking. Simulation only.
 
 | Folder | What |
 |---|---|
-| `simulator/` | the belt line: world, two robots, items, counting, pictures |
+| `simulator/` | the belt line: world, two robots, items, counting, pictures. The part without robots' controllers (`belt_world`) is also what `data-make` draws with |
 | `engine/planning/` | one arm in the world: IK, collision with belt and bins, where it reaches |
-| `configs/` | `line.yaml` (items, bins, views), `worlds/line.yaml` (belt, stands, bins, robots), `objects/` (open bins) |
+| `configs/` | `line.yaml` (belt, bins, views, cameras), `items.yaml` (the items), `worlds/line.yaml` (belt, stands, bins, robots), `objects/` (open bins, items) |
 | `data-make/` | training pictures of the belt |
 | `ml/` | training of the detector |
 
@@ -40,4 +40,4 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ctest --test-dir build -R item_counter
 ```
 
-The items are the ones the detector learns from (`data-make/config/data.yaml`). The same seed gives the same items. Finished items stay counted, but only the newest 8 stay in the world (`feed.keep`): a pile in a bin makes the physics slower with each item.
+The items are the ones the detector learns from (`configs/items.yaml`). `ItemShop` picks the class and who makes the item: `FileItems` (an object file, stretched and repainted) or a shape made up from numbers in `simulator/items/shapes` (can, bottle, pack, cup). `Crusher` steps on it, squeezes it, folds it, and `PrintMaker` draws a new print for every item. The same seed gives the same items. Finished items stay counted, but only the newest 8 stay in the world (`feed.keep`): a pile in a bin makes the physics slower with each item.

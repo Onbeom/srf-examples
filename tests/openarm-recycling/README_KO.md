@@ -4,13 +4,13 @@
 
 벨트를 사이에 두고 마주 선 OpenArm 두 대로 하는 분리수거. 로봇마다 한 팔은 캔 (노란 통), 다른 팔은 PET 병 (파란 통) 을 맡는다. 첫 로봇이 놓친 것은 둘째 로봇이 집고, 남은 것은 벨트 끝의 회색 통으로 떨어진다.
 
-지금 있는 것: 로봇 두 대가 선 벨트의 시뮬레이터, 무작위로 나오는 물건, 어디서 끝났는지 세기. **팔은 자세만 잡고 있고 아직 아무것도 집지 않는다.** 시뮬레이션만 한다.
+지금 있는 것: 로봇 두 대가 선 벨트의 시뮬레이터, 무작위로 나오는 물건, 어디서 끝났는지 세기, 그리고 집기의 첫 모습. 시뮬레이션만 한다.
 
 | 폴더 | 무엇 |
 |---|---|
-| `simulator/` | 벨트 줄: 월드, 로봇 두 대, 물건, 세기, 그림 |
+| `simulator/` | 벨트 줄: 월드, 로봇 두 대, 물건, 세기, 그림. 제어기가 없는 부분 (`belt_world`) 은 `data-make` 도 쓴다 |
 | `engine/planning/` | 월드에 선 팔 하나: IK, 벨트 · 통과의 충돌, 닿는 곳 |
-| `configs/` | `line.yaml` (물건 · 통 · 보는 자리), `worlds/line.yaml` (벨트 · 받침대 · 통 · 로봇), `objects/` (위가 뚫린 통) |
+| `configs/` | `line.yaml` (벨트 · 통 · 보는 자리 · 카메라), `items.yaml` (물건), `worlds/line.yaml` (벨트 · 받침대 · 통 · 로봇), `objects/` (위가 뚫린 통 · 물건) |
 | `data-make/` | 벨트의 학습 그림 |
 | `ml/` | 검출기 학습 |
 
@@ -40,4 +40,4 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ctest --test-dir build -R item_counter
 ```
 
-물건은 검출기가 배우는 것과 같다 (`data-make/config/data.yaml`). 씨가 같으면 나오는 물건도 같다. 끝난 물건은 계속 세지만 월드에는 새것 8 개만 남긴다 (`feed.keep`): 통에 쌓이면 하나마다 물리가 느려진다.
+물건은 검출기가 배우는 것과 같다 (`configs/items.yaml`). `ItemShop` 이 종류와 만드는 이를 고른다: `FileItems` (물건 파일을 늘이고 다시 칠한다) 또는 `simulator/items/shapes` 의 숫자로 지어낸 모양 (캔 · 병 · 종이팩 · 컵). `Crusher` 가 밟고 쥐고 꺾고, `PrintMaker` 가 물건마다 겉그림을 새로 그린다. 씨가 같으면 나오는 물건도 같다. 끝난 물건은 계속 세지만 월드에는 새것 8 개만 남긴다 (`feed.keep`): 통에 쌓이면 하나마다 물리가 느려진다.

@@ -20,17 +20,17 @@ What comes out: `out/v3/<set>/{images/*.jpg, masks/*.png, labels.jsonl}` and `sa
 | `train` | 40 000 | to learn from |
 | `val` | 1 000 | to pick the best epoch: items that are in no other set |
 | `test` | 2 000 | new scenes, items drawn by the same rules |
-| `test_new` | 1 000 | an item never seen, of a kind of shape that was seen ([config/objects/new](config/objects/new)) |
+| `test_new` | 1 000 | an item never seen, of a kind of shape that was seen ([../configs/objects/new](../configs/objects/new)) |
 
-The sets have different seeds, and `make.py` stops if they overlap or if an item file of `val` or `test_new` is also used in `train`. `train` draws cans, bottles and cartons of any size within a range, so `test_new` does not ask about an unknown kind of shape: its cans are cans of another size, print, lid and dents. Sizes within 3 mm of an item of `val` or `test_new` are drawn again (`avoid` in the config; `make.py` stops if one is missing there). The only check that owes nothing to this generator is real photos.
+The sets have different seeds, and `make.py` stops if they overlap or if an item file of `val` or `test_new` is also used in `train`. `train` draws cans, bottles and cartons of any size within a range, so `test_new` does not ask about an unknown kind of shape: its cans are cans of another size, print, lid and dents. Sizes within 3 mm of an item of `val` or `test_new` are drawn again (`avoid` in items.yaml; `make.py` stops if one is missing there). The only check that owes nothing to this generator is real photos.
 
 `val` has its own items because a `val` made like `train` does not notice when the network only learns `train` by heart: in the first training it still rose while the score on real photos fell. The pictures of v2 were made before this `val` was, so a few cans and bottles of `train` there can be within 3 mm of its sizes.
 
 | File | What it does |
 |---|---|
-| `config/data.yaml` | All numbers: how many, items, belt, light, cameras, robot, lens, JPEG |
-| `src/items` | `ItemShop` picks the class and who makes the item: `FileItems` (an object file, stretched and repainted) or a shape made up from numbers in `src/items/shapes` (can, bottle, pack, cup). `Crusher` steps on it, squeezes it, folds it |
-| `src/prints` | `PrintMaker` draws a new print for every item |
+| `config/data.yaml` | The numbers of this folder: how many, dropping, surfaces, light, arm poses, how far the cameras are off, sensor, JPEG |
+| [`../configs`](../configs) `items.yaml` · `line.yaml` | Items, height of the belt, lenses and links of the cameras: the same files as the simulator |
+| [`../simulator`](../simulator) | Items, prints, loading the world, how an item is put down, the robot as drawn, a camera on a link. The same classes (`belt_world`) the simulator of the belt line uses |
 | `src/scene` | Drops the items on the belt with physics |
 | `src/robot` · `src/camera` | Poses the two arms · aims one of the three cameras and draws |
 | `src/output` | Writes the picture and its line in `labels.jsonl` |

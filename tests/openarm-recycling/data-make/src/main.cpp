@@ -11,11 +11,12 @@
 
 #include "camera/camera_rig.hpp"
 #include "output/picture_writer.hpp"
-#include "robot/openarm.hpp"
+#include "robot/arm_poses.hpp"
 #include "scene/belt_scene.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_engine/util/yaml.hpp"
 
+using namespace openarm_recycling;
 using namespace openarm_recycling::data_make;
 using srf_engine::Json;
 using srf_simulator::render::Pose;
@@ -28,6 +29,14 @@ std::string camera_for(const Json& cameras, Dice& dice) {
   const double drawn = dice.range(0.0, total);
   for (const auto& [name, c] : cameras.as_object()) if (drawn < (at += c["share"].as_double())) return name;
   return cameras.as_object().back().first;
+}
+
+// 몸의 색은 하나로: 진짜의 색을 외우지 않게
+void add_robot(const RobotFigure& robot, const Pose& base, const RobotFigure::Joints& joints, double shade, std::vector<srf_simulator::render::Instance>& out) {
+  const std::size_t from = out.size();
+  const auto grey = static_cast<float>(shade);
+  robot.add_instances(base, joints, out);
+  for (std::size_t i = from; i < out.size(); ++i) out[i].material.color = {grey, grey, grey}, out[i].id = kRobot;
 }
 
 int run(const srf_engine::Args& args) {
@@ -44,16 +53,20 @@ int run(const srf_engine::Args& args) {
   const std::string file = std::filesystem::absolute(files[0]).string();  // ./ 로 적은 그림도 온전한 경로로: 상대 경로면 렌더러가 제 그림 폴더에서 찾는다
   const Json config = srf_engine::yaml::load(file);
   const auto paths = srf_simulator::with_simulator_package({{}, std::filesystem::path(file).parent_path().string()});
-  const auto world = srf_simulator::WorldConfig::load(srf_engine::yaml::resolve_path(config["world"].as_string(), file, paths), paths);
-  Json items = config["items"];
+  const auto beside = [&](const char* name) { return srf_engine::yaml::resolve_path(config[name].as_string(), file, paths); };  // 이 파일 옆의 파일
+  const LineWorld world(beside("world"), "", paths);
+  const Json line = srf_engine::yaml::load(beside("line"));
+  const double top = line["belt"]["top"].as_double();
+  Json items = srf_engine::yaml::load(beside("items"));
   if (!other_items.empty()) {
-    const Json& other = config["items"][other_items];
+    const Json& other = items[other_items];
     for (const auto& [name, list] : other["files"].as_object()) items["kinds"][name]["files"] = list, items["kinds"][name]["made"] = Json::object();
     items["prints"] = other["prints"];
   }
-  const ItemShop shop(items, file, paths, std::filesystem::path(out) / "prints");
-  const OpenArm robot(urdf, packages, config["robot"]);
-  const CameraRig rig(config["cameras"], config["light"]);
+  const ItemShop shop(items, beside("items"), paths, std::filesystem::path(out) / "prints");
+  const RobotFigure robot(urdf, packages);
+  const ArmPoses arms(robot, config["robot"], top);
+  const CameraRig rig(config["cameras"], line["cameras"], config["light"]);
   const auto& stands = config["robot"]["stands"].as_array();
 
   PictureWriter writer(out);
@@ -64,7 +77,9 @@ int run(const srf_engine::Args& args) {
     const std::size_t mine = dice.index(stands.size());  // 이 장면을 보는 로봇
     const auto& raise = config["robot"]["raise"].as_array();
     const double raised = dice.range(0.0, 1.0), up = raise.at(0).as_double() + raised * (raise.at(1).as_double() - raise.at(0).as_double());
-    const BeltScene scene(config, world, shop, paths, stands[mine].as_array().at(0).as_double(), up, dice);
+    LineWorld raised_world = world;
+    raised_world.raise_robots(up);
+    const BeltScene scene(config, std::move(raised_world), shop, paths, top, stands[mine].as_array().at(0).as_double(), dice);
     for (int view = 0; view < views && writer.written() < count; ++view) {
       const std::string camera = camera_for(config["cameras"], dice);
       const std::string looking = camera == "chest" ? "" : camera.substr(0, camera.find('_'));
@@ -76,9 +91,9 @@ int run(const srf_engine::Args& args) {
         for (std::size_t i = 0; i < stands.size(); ++i) {
           const auto& at = stands[i].as_array();
           const Pose base = Pose::rpy({at.at(0).as_double(), at.at(1).as_double(), up}, {0.0, 0.0, at.at(2).as_double()});
-          const auto joints = robot.pose(base, scene.things(), i == mine ? looking : "", dice);
+          const auto joints = arms.pose(base, scene.things(), i == mine ? looking : "", dice);
           if (!joints) break;
-          robot.add_instances(base, *joints, robots, dice);
+          add_robot(robot, base, *joints, dice.range(config["robot"]["shade"]), robots);
           if (i == mine) shot = rig.aim(camera, robot, base, *joints, raised, dice);
         }
         if (shot) picture = rig.take(*shot, scene, robots);

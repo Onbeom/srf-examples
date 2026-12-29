@@ -20,19 +20,28 @@ class MakeTest(unittest.TestCase):
         config = yaml.safe_load((HERE / "config/data.yaml").read_text(encoding="utf-8"))
         seeds(config)  # 겹치면 던진다
         self.assertEqual(config["chunk"] % config["views"], 0)  # 한 장면이 두 조각에 걸치지 않는다
-        self.assertEqual(tuple(config["items"]["kinds"]), CLASSES)
+        items = yaml.safe_load((HERE / "config" / config["items"]).read_text(encoding="utf-8"))
+        self.assertEqual(tuple(items["kinds"]), CLASSES)
 
     def test_new_items_are_not_taught(self):
-        text = (HERE / "config/data.yaml").read_text(encoding="utf-8")
+        configs = HERE.parent / "configs"
+        text, items = (HERE / "config/data.yaml").read_text(encoding="utf-8"), (configs / "items.yaml").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as folder:
-            BeltPictures(HERE / "config/data.yaml", [], Path(folder) / "good")
-            shutil.copytree(HERE / "config/objects/new", Path(folder) / "objects/new")
-            wrong = Path(folder) / "data.yaml"
+            folder = Path(folder)
+            BeltPictures(HERE / "config/data.yaml", [], folder / "good")
+            shutil.copytree(configs / "objects/new", folder / "objects/new")
+            for one in ("line", "world"):
+                text = text.replace(f"{one}: ./", f"{one}: {HERE}/config/").replace(f"{one}: ../", f"{one}: {HERE}/config/../")
+            wrong = folder / "data.yaml"
+            wrong.write_text(text.replace("items: ../../configs/items.yaml", "items: ./items.yaml"), encoding="utf-8")
             for i, (old, new) in enumerate((("./objects/new/tray.yaml", "./objects/paper_cup.yaml"), ("[0.066, 0.122], ", ""))):  # 학습의 물건 · 피하지 않는 크기
-                self.assertIn(old, text)
-                wrong.write_text(text.replace(old, new), encoding="utf-8")
-                with self.assertRaises(SystemExit):
-                    BeltPictures(wrong, [], Path(folder) / f"wrong{i}")
+                self.assertIn(old, items)
+                (folder / "items.yaml").write_text(items.replace(old, new), encoding="utf-8")
+                with self.assertRaises(SystemExit) as stopped:
+                    BeltPictures(wrong, [], folder / f"wrong{i}")
+                self.assertIn("also used in train", str(stopped.exception))
+            with self.assertRaises(SystemExit):
+                BeltPictures(wrong, [], folder / "good")  # 다른 물건으로 만든 폴더에는 이어 만들지 않는다
 
     def test_broken_labels_are_found(self):
         with tempfile.TemporaryDirectory() as folder:

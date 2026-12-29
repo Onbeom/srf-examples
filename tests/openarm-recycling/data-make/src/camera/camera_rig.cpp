@@ -18,20 +18,21 @@ namespace {
 constexpr double kDegree = 3.14159265358979 / 180.0;
 }
 
-Shot CameraRig::aim(const std::string& camera, const OpenArm& robot, const Pose& base, const OpenArm::Joints& joints, double raised, Dice& dice) const {
+CameraRig::CameraRig(const Json& cameras, const Json& mounted, const Json& light) : cameras_(cameras), light_(light) {
+  for (const auto& [name, values] : cameras.as_object()) mounted_.emplace(name, LinkCamera(mounted[name]));
+}
+
+Shot CameraRig::aim(const std::string& camera, const RobotFigure& robot, const Pose& base, const RobotFigure::Joints& joints, double raised, Dice& dice) const {
   const Json& c = cameras_[camera];
-  Shot shot;
-  shot.camera = camera;
-  shot.lens.width = static_cast<int>(c["width"].as_int()), shot.lens.height = static_cast<int>(c["height"].as_int());
-  shot.lens.fx = c["fx"].as_double(), shot.lens.fy = c["fy"].as_double(), shot.lens.cx = c["cx"].as_double(), shot.lens.cy = c["cy"].as_double();
-  shot.lens.near = 0.02;
+  const LinkCamera& mounted = mounted_.at(camera);
   const double off = c["pose_error"]["m"].as_double(), turn = c["pose_error"]["deg"].as_double() * kDegree;
   const auto& tilts = c["tilt_deg"].as_array();
   const double tilt = tilts.at(0).as_double() + raised * (tilts.at(1).as_double() - tilts.at(0).as_double());
-  const auto wobble = [&](double most) { return dice.range(-most, most); };
-  const Pose error = Pose::rpy({wobble(off), wobble(off), wobble(off)}, {wobble(turn), tilt * kDegree + wobble(turn), wobble(turn)});
-  // 링크 (x 앞 · y 왼쪽 · z 위) → 색 센서의 자리 → 광학 좌표 (z 앞 · x 오른쪽 · y 아래)
-  shot.lens.world_from_optical = robot.link(base, joints, c["link"].as_string()) * error * Pose::rpy({0.0, c["color_y"].as_double(), 0.0}, {-90 * kDegree, 0.0, -90 * kDegree});
+  const auto wobble = [&](double most) { return Vec3{dice.range(-most, most), dice.range(-most, most), dice.range(-most, most)}; };
+  const Vec3 turned = wobble(turn), moved = wobble(off);
+  Shot shot;
+  shot.camera = camera;
+  shot.lens = mounted.at(robot.links(base, joints).at(mounted.link()), tilt, moved, turned);
   shot.light = lighting(dice);
   shot.exposure = dice.range(c["exposure"]);
   return shot;

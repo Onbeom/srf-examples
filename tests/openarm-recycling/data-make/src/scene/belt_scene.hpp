@@ -6,15 +6,15 @@
 
 #include "items/item_shop.hpp"
 #include "scene/thing.hpp"
-#include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/world.hpp"
+#include "world/line_world.hpp"
 
 namespace openarm_recycling::data_make {
 
 class BeltScene {
  public:
-  BeltScene(const srf_engine::Json& config, const srf_simulator::WorldConfig& base, const ItemShop& shop, const srf_simulator::Paths& paths, double center, double raise, Dice& dice);  // center: 물건을 떨어뜨릴 자리의 가운데 (벨트를 따라) · raise: 받침대를 이만큼 높인다
+  BeltScene(const srf_engine::Json& config, LineWorld line, const ItemShop& shop, const srf_simulator::Paths& paths, double top, double center, Dice& dice);  // top: 벨트의 윗면 · center: 물건을 떨어뜨릴 자리의 가운데 (벨트를 따라)
 
   [[nodiscard]] const std::vector<Thing>& things() const { return things_; }
   [[nodiscard]] const std::vector<srf_simulator::render::Instance>& instances() const { return instances_; }
@@ -24,7 +24,7 @@ class BeltScene {
  private:
   void repaint(srf_simulator::WorldConfig& world, const srf_engine::Json& surfaces, const std::string& textures, Dice& dice) const;
   void furnish(srf_simulator::WorldConfig& world, const srf_engine::Json& backdrop, const srf_simulator::Paths& paths, Dice& dice) const;
-  static std::vector<Item> drop(srf_simulator::WorldConfig& world, const srf_engine::Json& config, const ItemShop& shop, double center, Dice& dice);
+  static std::vector<Item> drop(srf_simulator::WorldConfig& world, const srf_engine::Json& config, const ItemShop& shop, double top, double center, Dice& dice);
 
   std::unique_ptr<srf_simulator::World> world_;
   std::vector<Thing> things_;

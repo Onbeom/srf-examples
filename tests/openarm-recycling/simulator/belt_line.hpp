@@ -12,8 +12,8 @@
 #include "items/known_items.hpp"
 #include "robot_station.hpp"
 #include "srf_engine/app_config.hpp"
-#include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/simulator.hpp"
+#include "world/line_world.hpp"
 
 namespace openarm_recycling {
 
@@ -40,18 +40,16 @@ class BeltLine {
   [[nodiscard]] const std::vector<std::unique_ptr<RobotPicker>>& pickers() const { return pickers_; }
 
   [[nodiscard]] srf_simulator::World& world() { return world_; }
-  [[nodiscard]] const srf_simulator::WorldConfig& settings() const { return settings_; }
+  [[nodiscard]] const srf_simulator::WorldConfig& settings() const { return settings_.config(); }
   [[nodiscard]] const std::vector<std::unique_ptr<RobotStation>>& robots() const { return robots_; }
   [[nodiscard]] const openarm::ArmCheck& check() const { return *check_; }
   [[nodiscard]] std::string report() { return counter_.report(feeder_.items()); }
 
  private:
-  static srf_simulator::WorldConfig load(const std::string& file, const std::string& layout, const srf_simulator::Paths& paths);
-
   const srf_engine::AppConfig config_;
   const srf_engine::Json line_, arms_;
   srf_simulator::Paths paths_;
-  srf_simulator::WorldConfig settings_;
+  const LineWorld settings_;
   srf_simulator::World world_;
   srf_simulator::Simulator simulator_;
   std::unique_ptr<const openarm::ArmCheck> check_;

@@ -16,9 +16,7 @@ namespace {
 render::Vec3 point(const srf_engine::Json& three) { return {three.as_array().at(0).as_double(), three.as_array().at(1).as_double(), three.as_array().at(2).as_double()}; }
 }  // namespace
 
-LineCamera::LineCamera(BeltLine& line, const srf_engine::Json& views) : line_(line), views_(views) {
-  const auto& body = line.settings().robots.front().object;
-  mesh_ = std::make_unique<render::RobotMesh>(body.urdf, body.packages);
+LineCamera::LineCamera(BeltLine& line, const srf_engine::Json& views) : line_(line), views_(views), figure_(line.settings().robots.front().object.urdf, line.settings().robots.front().object.packages) {
   if (const auto& light = line.settings().lighting; light.key) light_.key = static_cast<float>(*light.key);
   if (const auto& light = line.settings().lighting; light.fill) light_.fill = static_cast<float>(*light.fill);
 }
@@ -37,7 +35,7 @@ void LineCamera::take(const std::string& view, const std::string& file, std::vec
   camera.world_from_optical = render::Pose::scale_free_look(point(v["from"]), point(v["to"]));
   auto instances = std::move(more);
   render::add_basic_world_instances(line_.world(), instances);
-  for (const auto& robot : line_.robots()) mesh_->add_instances(robot->body(), robot->body().joint_positions(), instances);
+  for (const auto& robot : line_.robots()) figure_.add_instances(robot->base(), robot->body().joint_positions(), instances);
   render::Frame frame;
   render::render_camera(camera, instances, light_, frame);
   const QImage image(frame.rgb.data(), frame.width, frame.height, frame.width * 3, QImage::Format_RGB888);

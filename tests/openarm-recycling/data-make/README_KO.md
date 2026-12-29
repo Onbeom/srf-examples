@@ -20,17 +20,17 @@ ctest --test-dir build && python -m unittest discover -s tests
 | `train` | 40 000 | 배우기 |
 | `val` | 1 000 | 가장 좋은 에폭 고르기: 다른 묶음에 없는 물건 |
 | `test` | 2 000 | 새 장면, 물건은 같은 규칙으로 |
-| `test_new` | 1 000 | 본 적 없는 물건, 다만 본 적 있는 종류의 모양 ([config/objects/new](config/objects/new)) |
+| `test_new` | 1 000 | 본 적 없는 물건, 다만 본 적 있는 종류의 모양 ([../configs/objects/new](../configs/objects/new)) |
 
-묶음마다 씨가 다르다. 씨가 겹치거나 `val` · `test_new` 의 물건 파일이 `train` 에도 있으면 `make.py` 가 멈춘다. `train` 은 캔 · 병 · 종이팩의 크기를 범위 안에서 아무렇게나 고르므로, `test_new` 는 모르는 종류의 모양을 묻는 것이 아니다: 그 캔은 크기 · 그림 · 뚜껑 · 찌그러짐이 다른 캔이다. `val` · `test_new` 의 물건과 3 mm 안으로 같은 크기는 다시 뽑는다 (설정의 `avoid`, 빠진 것이 있으면 `make.py` 가 멈춘다). 이 생성기와 아무 상관 없는 시험은 진짜 사진뿐이다.
+묶음마다 씨가 다르다. 씨가 겹치거나 `val` · `test_new` 의 물건 파일이 `train` 에도 있으면 `make.py` 가 멈춘다. `train` 은 캔 · 병 · 종이팩의 크기를 범위 안에서 아무렇게나 고르므로, `test_new` 는 모르는 종류의 모양을 묻는 것이 아니다: 그 캔은 크기 · 그림 · 뚜껑 · 찌그러짐이 다른 캔이다. `val` · `test_new` 의 물건과 3 mm 안으로 같은 크기는 다시 뽑는다 (items.yaml 의 `avoid`, 빠진 것이 있으면 `make.py` 가 멈춘다). 이 생성기와 아무 상관 없는 시험은 진짜 사진뿐이다.
 
 `val` 이 제 물건을 가진 까닭: `train` 처럼 만든 `val` 은 망이 `train` 을 외우기만 할 때 알아채지 못한다. 첫 학습에서 진짜 사진의 점수가 떨어지는 동안에도 그것은 올랐다. v2 의 그림은 이 `val` 보다 먼저 만들어서, 그 `train` 에는 `val` 의 크기와 3 mm 안인 캔 · 병이 조금 있을 수 있다.
 
 | 파일 | 하는 일 |
 |---|---|
-| `config/data.yaml` | 숫자 모두: 장수 · 물건 · 벨트 · 빛 · 카메라 · 로봇 · 렌즈 · JPEG |
-| `src/items` | `ItemShop` 이 종류와 만드는 이를 고른다: `FileItems` (물건 파일을 늘이고 다시 칠한다) 또는 `src/items/shapes` 의 숫자로 지어낸 모양 (캔 · 병 · 종이팩 · 컵). `Crusher` 가 밟고 쥐고 꺾는다 |
-| `src/prints` | `PrintMaker` 가 물건마다 겉그림을 새로 그린다 |
+| `config/data.yaml` | 이 폴더의 숫자: 장수 · 떨어뜨리기 · 재질 · 빛 · 로봇의 자세 · 카메라를 흔드는 폭 · 센서 · JPEG |
+| [`../configs`](../configs) `items.yaml` · `line.yaml` | 물건 · 벨트의 높이 · 카메라의 렌즈와 링크: 시뮬레이터와 같은 파일 |
+| [`../simulator`](../simulator) | 물건 · 겉그림 · 월드를 읽기 · 물건을 놓는 자세 · 로봇의 그림 · 링크에 단 카메라. 벨트 줄 시뮬레이터가 쓰는 바로 그 클래스 (`belt_world`) 를 링크한다 |
 | `src/scene` | 물리로 벨트에 떨어뜨린다 |
 | `src/robot` · `src/camera` | 두 팔의 자세를 고른다 · 카메라 셋 가운데 하나를 겨눠 그린다 |
 | `src/output` | 그림과 `labels.jsonl` 의 한 줄을 쓴다 |

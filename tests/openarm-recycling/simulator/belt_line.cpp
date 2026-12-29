@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
 
 #include "obstacle_map.hpp"
 #include "srf_engine/math.hpp"
@@ -11,28 +10,20 @@
 
 namespace openarm_recycling {
 
-srf_simulator::WorldConfig BeltLine::load(const std::string& file, const std::string& layout, const srf_simulator::Paths& paths) {
-  auto whole = srf_simulator::WorldConfig::load(file, paths);
-  if (layout.empty()) return whole;
-  const auto found = std::find_if(whole.one_of.begin(), whole.one_of.end(), [&](const auto& one) { return one.name == layout; });
-  if (found == whole.one_of.end()) throw std::runtime_error(file + " has no layout named " + layout);
-  return *found;
-}
-
 BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& options)
     : config_(config),
       line_(config.config("line").value()),
       arms_(config.config("arms").value()),
       paths_(srf_simulator::with_simulator_package(config.paths())),
-      settings_(load(options.world_file, options.layout, paths_)),
-      world_(settings_, srf_simulator::robots::make_robot),
+      settings_(options.world_file, options.layout, paths_),
+      world_(settings_.config(), srf_simulator::robots::make_robot),
       simulator_(world_),
       feeder_(line_, paths_, options.seed),
       counter_(line_),
-      known_(line_["feed"]["top"].as_double()) {
+      known_(line_["belt"]["top"].as_double()) {
   const std::string urdf = openarm::text_of(arms_, "urdf", config.packages());
   check_ = std::make_unique<const openarm::ArmCheck>(arms_, config.packages());
-  for (const auto& robot : settings_.robots) {
+  for (const auto& robot : settings().robots) {
     srf_engine::Context::Options app;
     app.name = app.network.name = robot.object.name;
     app.packages = config.packages();
@@ -61,8 +52,7 @@ void BeltLine::set_speed(double speed) { simulator_.runner().set_speed(speed); }
 
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
-  Belt belt{0.0, line_["feed"]["top"].as_double(), line_["rail"].as_double()};
-  for (const auto& object : settings_.objects) for (const auto& part : object.objects) if (part.belt) belt.speed = part.belt->speed;
+  const Belt belt{settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double()};
   std::map<const RobotStation*, std::vector<Bin>> bins;  // 통은 가까운 로봇의 것
   for (const auto& [name, kind] : line_["bins"].as_object()) {
     if (kind.as_string() == "other") continue;
