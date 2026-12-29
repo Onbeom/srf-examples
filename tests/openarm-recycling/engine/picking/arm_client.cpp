@@ -9,12 +9,13 @@ namespace openarm_recycling {
 
 using srf_manipulation::Joints;
 
-ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std::vector<std::string> joints)
+ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std::vector<std::string> joints, Sag sag)
     : context_(context),
       joints_(std::move(joints)),
       finger_("openarm_" + side + "_finger_joint1"),
       arm_(context, side + "_joint_trajectory_controller/follow_joint_trajectory"),
       gripper_(context, side + "_gripper_controller/follow_joint_trajectory"),
+      weight_(sag ? std::move(sag) : [n = joints_.size()](const Joints&) { return Joints(n, 0.0); }),
       sag_(joints_.size(), 0.0),
       sent_sag_(joints_.size(), 0.0) {
   joint_states_ = context.topics().subscribe<srf_engine::msgs::JointState>("joint_states", [this](const srf_engine::msgs::JointState& state) {
@@ -37,9 +38,12 @@ std::map<std::string, double> ArmClient::pose() const {
   return pose_;
 }
 
-Joints ArmClient::commanded() const {
+Joints ArmClient::begin() {
   const std::lock_guard lock(mutex_);
-  return {state_.desired.positions.begin(), state_.desired.positions.end()};
+  Joints out{state_.desired.positions.begin(), state_.desired.positions.end()};
+  sent_sag_ = weight_(out);
+  for (auto& sag : sent_sag_) sag = -sag;  // 아직 아무것도 더하지 않았다
+  return out;
 }
 
 double ArmClient::finger() const {
@@ -50,6 +54,8 @@ double ArmClient::finger() const {
 void ArmClient::measure_sag() {
   const std::lock_guard lock(mutex_);
   sag_.assign(state_.error.positions.begin(), state_.error.positions.end());
+  const auto known = weight_({state_.actual.positions.begin(), state_.actual.positions.end()});
+  for (std::size_t j = 0; j < sag_.size(); ++j) sag_[j] -= known[j];
 }
 
 std::string ArmClient::move(const Motion& motion) {
@@ -63,9 +69,10 @@ std::string ArmClient::move(const Motion& motion) {
     const double t = motion.times[k];
     srf_engine::msgs::control::JointTrajectoryPoint point;
     point.positions = motion.points[k];
+    const auto known = weight_(motion.points[k]);
     double soonest = kFirst;
     for (std::size_t j = 0; j < joints_.size(); ++j) {
-      point.positions[j] += sent_sag_[j] + (sag_[j] - sent_sag_[j]) * std::min(1.0, t / kBlend);
+      point.positions[j] += known[j] + sent_sag_[j] + (sag_[j] - sent_sag_[j]) * std::min(1.0, t / kBlend);
       soonest = std::max(soonest, std::abs(point.positions[j] - measured.at(joints_[j])) / kSpeed);
     }
     if (goal.trajectory.points.empty() && t < soonest && k + 1 < motion.points.size()) continue;

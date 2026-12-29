@@ -64,7 +64,10 @@ void BeltLine::pick() {
   }
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot.get()], known_));
+    const auto& config = *std::find_if(settings().robots.begin(), settings().robots.end(), [&](const auto& one) { return one.object.name == robot->body().name; });
+    std::map<std::string, double> gains;
+    for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot.get()], known_, gains));
     pickers_.back()->start();
   }
 }

@@ -37,7 +37,7 @@ class ArmPicker {
   [[nodiscard]] std::optional<Pick> choose() const;
   void carry_out(const Pick& pick, const std::stop_token& stop);
   bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
-  bool move(const Motion& motion);  // 거절되면 센다
+  bool move(const Motion& motion, const std::stop_token& stop);  // 거절되면 세고 1 초 쉰다
 
   const std::string name_;
   ArmClient& arm_;

@@ -62,7 +62,7 @@ class PickPlanner {
  private:
   struct Grasp {
     double closing = 0.0, width = 0.0;
-    std::size_t tilt = 0;  // GraspSeeds::kTilts 의 번호
+    std::size_t lean = 0;  // GraspSeeds::kLeans 의 번호
   };
   using Held = std::vector<srf_engine::msgs::Vector3>;  // 쥔 물건 위의 점들 (손끝 기준)
   [[nodiscard]] std::vector<Grasp> grasps(const BeltItem& item) const;
