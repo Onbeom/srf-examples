@@ -1,4 +1,4 @@
-// 늘인 물건의 크기, 화면에서의 긴 축, 지어낸 모양 · 겉그림
+// 화면 끝에 잘린 물건의 화소, 늘인 물건의 크기, 화면에서의 긴 축, 지어낸 모양 · 겉그림
 #include <QGuiApplication>
 
 #include <algorithm>
@@ -7,8 +7,10 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "camera/camera_rig.hpp"
 #include "items/item_shop.hpp"
 #include "output/picture_writer.hpp"
+#include "srf_simulator/render/scene_source.hpp"
 
 using namespace openarm_recycling::data_make;
 
@@ -38,6 +40,23 @@ void axis_on_the_picture() {
   check(PictureWriter::axis_deg(lens, thing).is_null(), "an axis that points at the camera has no angle");
 }
 
+void cut_by_the_edge() {
+  const auto paths = srf_simulator::with_simulator_package({});
+  srf_simulator::WorldConfig config;
+  config.objects.push_back(srf_simulator::ObjectConfig::load(srf_engine::yaml::resolve_path("package://srf_simulator/objects/plain_can.yaml", "", paths), paths));
+  const srf_simulator::World world(config);
+  std::vector<srf_simulator::render::Instance> can;
+  srf_simulator::render::add_basic_world_instances(world, can);
+  Shot shot;
+  shot.lens.width = 640, shot.lens.height = 360, shot.lens.fx = shot.lens.fy = 320.0, shot.lens.cx = 0.0, shot.lens.cy = 180.0;  // 캔이 왼쪽 끝에 걸린다
+  shot.lens.world_from_optical = srf_simulator::render::Pose::rpy({0.0, 0.0, 0.6}, {3.14159265358979, 0.0, 0.0});
+  const CameraRig rig(srf_engine::Json::object(), srf_engine::Json::object());
+  const int cut = rig.whole(shot, can, 1);
+  shot.lens.cx = 320.0;  // 같은 눈, 화면만 옮겨 다 보인다
+  const int all = rig.whole(shot, can, 1);
+  check(all > 500 && std::abs(cut - all) <= all / 100, "what the edge of the picture cuts off is counted");
+}
+
 void made_items() {
   const std::string shapes = "shapes: {can: {diameter: [0.05, 0.067], height: [0.12, 0.13], neck: [[0.8, 0.9]], neck_height: [0.01, 0.02], foot_height: [0.004, 0.01], ribs: 0.5, bare: 0, dented: 0.5, colored_lid: 0.5, painted_neck: 0.5, painted_foot: 0.5, tab: 1, open: 1, avoid: [[0.06, 0.125]], apart: 0.004}, crush: {dents: [1, 4], dent_depth: [0.05, 0.3], flat: [0.3, 0.75], shorten: [0.1, 0.6], fold: [0.3, 1.2]}}";
   const std::string prints = "prints: {plain: 0, blobs: 1, logo: 1, words: 1, korean: 0.5, small_print: 1, metallic: 0.5, gloss: [0.3, 1], roughness: [0.2, 0.7], fonts: [DejaVu Sans]}";
@@ -64,6 +83,7 @@ void made_items() {
 int main(int argc, char** argv) {
   qputenv("QT_QPA_PLATFORM", "offscreen");
   const QGuiApplication application(argc, argv);
+  cut_by_the_edge();
   made_items();
   stretched_item();
   axis_on_the_picture();

@@ -26,8 +26,9 @@ class BeltTest(unittest.TestCase):
             return load(folder, CLASSES)
 
     def test_hidden_things_are_not_taught(self):
-        row = self.rows(thing("can", [10, 10, 50, 50], axis_deg=30.0), thing("pet", [60, 10, 90, 50], visible_ratio=0.2), thing("other", [100, 10, 150, 60]))[0]
+        row = self.rows(thing("can", [10, 10, 50, 50], axis_deg=30.0), thing("pet", [60, 10, 90, 50], visible_ratio=0.2), thing("other", [100, 10, 150, 60]), thing("can", [5, 5, 9, 9], visible=False))[0]
         self.assertEqual(row["cls"].tolist(), [0, 2])
+        self.assertEqual(row["hidden"][:, 0].tolist(), [60, 5])  # 몇 화소뿐인 것도
         self.assertAlmostEqual(float(row["angle"][0]), math.radians(30), places=5)
         self.assertTrue(math.isnan(row["angle"][1]))
 

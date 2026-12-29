@@ -110,6 +110,7 @@ def read_request(content_type, body):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"  # 연결을 이어 쓴다: 장마다 새로 맺으면 WiFi 에서 0.5 s 씩 든다. 그래서 답마다 Content-Length 가 있다
     timeout = 60
+    disable_nagle_algorithm = True  # 머리와 몸통을 따로 보낸다: 켜 두면 몸통이 상대의 ACK 을 40 ms 기다린다
     models = None
 
     def reply(self, status, body):

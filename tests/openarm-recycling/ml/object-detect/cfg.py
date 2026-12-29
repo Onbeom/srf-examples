@@ -5,6 +5,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path += [str(HERE.parents[3] / "libs/srf-gym"), str(HERE.parents[2] / "rl_recycling/object-detector-server")]  # 뒤의 것: 서버와 같은 풀기 (detector.py)
+from labels import MIN_RATIO  # noqa: E402
 from srf_gym.detect.cfg import DetectorCfg  # noqa: E402
 
 
@@ -14,3 +15,12 @@ class BeltDetectorCfg(DetectorCfg):
     data: str = str(HERE.parents[1] / "data-make/out/v1")
     classes: list = field(default_factory=lambda: ["can", "pet", "other"])  # other = 집지 않는 것. 찌그러짐은 종류가 아니다 (정답의 칸으로만 남는다)
     val: int = 2000
+    # 첫 망은 진짜 사진에서 배울수록 나빠졌다: 시뮬레이터의 모습을 외웠다. 사진 64 장은 그림보다 밝고 (평균 0.45, 그림 0.34) 색이 옅고 (절반 밑) 잡음이 많다. 범위는 거기까지 닿게 잡은 어림이고 아직 배워 보지 않았다
+    zoom: list = field(default_factory=lambda: [0.6, 1.6])
+    patches: int = 4
+    gamma: list = field(default_factory=lambda: [0.45, 1.25])
+    hue: float = 0.1
+    saturation: list = field(default_factory=lambda: [0.2, 1.2])
+    blur: float = 1.5
+    noise: float = 0.04
+    min_visible: float = MIN_RATIO

@@ -1,5 +1,5 @@
 """test (배운 것과 같은 물건의 새 장면) 와 test_new (배운 적 없는 물건) 로 채점한다. 모델은 ONNX 로, 서버와 같은 코드 (rl_recycling/object-detector-server/detector.py) 로 돌린다.
-  evaluate.py <모델 폴더> [name=value …] [--threshold 0.4]    → 표를 찍고 <모델 폴더>/{scores.json, misses_<묶음>.jpg}
+  evaluate.py <모델 폴더> [name=value …] [--threshold 0.4] [--sets test test_new]    → 표를 찍고 <모델 폴더>/{scores.json, misses_<묶음>.jpg}
 집는 것 (can · pet) 의 정밀도 · 재현율은 IoU 0.5 에 종류까지 같아야 맞다."""
 import argparse
 import json
@@ -53,10 +53,11 @@ def main():
     parser.add_argument("model", type=Path)
     parser.add_argument("changes", nargs="*", metavar="name=value")
     parser.add_argument("--threshold", type=float, default=0.4)
+    parser.add_argument("--sets", nargs="+", default=["test", "test_new"], help="folders in data")
     args = parser.parse_args()
     cfg = BeltDetectorCfg.load(args.changes)
     detector = Detector(args.model, "auto")
-    scores = {split: score(cfg, split, detector, args.threshold, args.model / f"misses_{split}.jpg") for split in ("test", "test_new")}
+    scores = {split: score(cfg, split, detector, args.threshold, args.model / f"misses_{split}.jpg") for split in args.sets}
     (args.model / "scores.json").write_text(json.dumps(scores, indent=1), encoding="utf-8")
 
 

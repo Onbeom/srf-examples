@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.015
+parts:
+  skin: {shape: mesh, mesh: ./meshes/brick_cube_crushed_skin.obj, color: [1, 1, 1], texture: ./prints/tiles.png, gloss: 1, roughness: 0.35}
+  solid: {shape: box, size: [0.0739, 0.0847, 0.0777], visible: false}

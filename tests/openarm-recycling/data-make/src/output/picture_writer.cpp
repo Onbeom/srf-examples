@@ -46,16 +46,22 @@ Json label_of(const std::string& image, const Shot& shot, const Picture& picture
 }  // namespace
 
 PictureWriter::PictureWriter(const std::string& folder) : folder_(folder) {
-  std::filesystem::create_directories(folder_ / "images");
+  for (const char* kind : {"images", "masks"}) std::filesystem::create_directories(folder_ / kind);
   labels_.open(folder_ / "labels.jsonl");
 }
 
 void PictureWriter::write(const Shot& shot, const Picture& picture, const Json& scene) {
-  char name[32];
-  std::snprintf(name, sizeof(name), "images/%06d.png", ++written_);
-  const QImage image(picture.rgb.data(), picture.width, picture.height, picture.width * 3, QImage::Format_RGB888);
-  if (!image.save(QString::fromStdString((folder_ / name).string()))) throw std::runtime_error(std::string("cannot write ") + name);
-  labels_ << label_of(name, shot, picture, scene).dump() << "\n";
+  char file[16];
+  std::snprintf(file, sizeof(file), "%06d.png", ++written_);
+  const std::string name = std::string("images/") + file, mask = std::string("masks/") + file;
+  const auto save = [this](const QImage& image, const std::string& to) {
+    if (!image.save(QString::fromStdString((folder_ / to).string()))) throw std::runtime_error("cannot write " + to);
+  };
+  save(QImage(picture.rgb.data(), picture.width, picture.height, picture.width * 3, QImage::Format_RGB888), name);
+  save(QImage(picture.mask.data(), picture.width, picture.height, picture.width, QImage::Format_Grayscale8), mask);
+  Json label = label_of(name, shot, picture, scene);
+  label["mask"] = mask;  // objects 의 i 번째 물건 = 화소의 값 i + 1
+  labels_ << label.dump() << "\n";
   if (!labels_.flush()) throw std::runtime_error("cannot write labels.jsonl");
 }
 
