@@ -39,7 +39,7 @@
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
 #include "srf_simulator/snapshot.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 
 #include "panels/arm_panel.hpp"
 #include "realsense_simulator_panel.hpp"

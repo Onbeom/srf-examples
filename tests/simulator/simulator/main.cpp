@@ -23,7 +23,7 @@
 #include "scenarios.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"

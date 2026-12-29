@@ -24,7 +24,7 @@
 #include <thread>
 
 #include "nodes/mission/mission_manager_node.hpp"
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_client.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/cloud_io.hpp"
 #include "srf_engine/math.hpp"

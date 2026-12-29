@@ -22,7 +22,7 @@
 #include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "world/physical_ai_world.hpp"
 #include "srf_engine/app.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/physics.hpp"
 #include "srf_simulator/render/gpu_renderer.hpp"

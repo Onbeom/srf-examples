@@ -81,7 +81,7 @@ def services():
                     continue  # the declaration itself
                 yield str(relative), name, "ServiceIntrospection::Metadata" in text[call.start():end]
             for call in re.finditer(r"\b(\w+)\b", text):
-                if call[1] not in actions or relative.name == "action.hpp":
+                if call[1] not in actions or relative.name in ("action_server.hpp", "action_client.hpp"):
                     continue
                 found = arguments(text, call.end(1))
                 if found and len(found[0]) >= 3 and not re.search(r"\b(Context|Node)\s*&", found[0][0]):  # node, name, what it does

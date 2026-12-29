@@ -7,7 +7,8 @@
 #include <cstdio>
 #include <limits>
 
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_client.hpp"
+#include "srf_engine/action/action_server.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/util/json.hpp"

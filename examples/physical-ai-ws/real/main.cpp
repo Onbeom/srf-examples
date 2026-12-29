@@ -19,7 +19,7 @@
 #endif
 #include "robot_config.hpp"
 #include "srf/bag/recorder.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/system_time_source.hpp"
 #include "srf_engine/util/args.hpp"
 
 namespace {
