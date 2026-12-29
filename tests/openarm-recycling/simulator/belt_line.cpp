@@ -4,7 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_simulator/runner.hpp"
 
 namespace openarm_recycling {
