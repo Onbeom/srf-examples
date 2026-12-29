@@ -9,9 +9,10 @@
 #include <string>
 #include <vector>
 
-#include "engine/arm_walk.hpp"
-#include "engine/arm_goals.hpp"
-#include "engine/arms_config.hpp"
+#include "engine/teleop/phone_turn.hpp"
+#include "openarm_srf/arms/arm_goals.hpp"
+#include "openarm_srf/arms/arm_walk.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
@@ -19,7 +20,6 @@
 #include "srf_engine/util/json.hpp"
 #include "srf_manipulation/arm_chain.hpp"
 #include "srf_manipulation/nodes/arm_servo_node.hpp"
-#include "engine/teleop/phone_turn.hpp"
 
 namespace openarm {
 
@@ -39,7 +39,7 @@ class PhoneArm {
   using Positions = std::map<std::string, double>;  // 관절 → rad
 
   // own: configs/teleop.yaml 의 arms 하나. limits: 팔의 관절 전부. 설정이 틀렸으면 std::runtime_error
-  PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const ArmsConfig& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits);
+  PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const openarm_srf::ArmsConfig& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits);
 
   void take(const srf_engine::msgs::Imu& imu, double now) { turn_.take(imu, now); }
   [[nodiscard]] const PhoneTurn& turn() const { return turn_; }
@@ -58,7 +58,7 @@ class PhoneArm {
   // 팔이 지금 있는 자리에서 시작한다. 폰은 아직 없어도 된다. delay: s, 앞을 배우기 전에 폰을 쥘 시간. 아무것도 보내지 않는다. 빈 글, 또는 못 하는 까닭
   [[nodiscard]] std::string start(const Positions& measured, double now, double delay);
   // 한 걸음. way: 두 팔이 같이 쓰는, 켠 때부터의 길. 빈 글, 또는 그만둘 까닭
-  [[nodiscard]] std::string step(const Positions& measured, double now, double timeout, const Following& how, ArmWalk& way);
+  [[nodiscard]] std::string step(const Positions& measured, double now, double timeout, const Following& how, openarm_srf::ArmWalk& way);
   void stop() { goals_.cancel(); }
 
  private:
@@ -67,7 +67,7 @@ class PhoneArm {
 
   const std::string phone_;
   PhoneTurn turn_;
-  ArmGoals goals_;
+  openarm_srf::ArmGoals goals_;
   srf_manipulation::ArmChain chain_;        // 한계는 켤 때 정한다
   std::vector<openarm_srf::Joint> limits_;  // goals_.joints() 차례
   std::vector<srf_manipulation::ServoAxis> sent_;  // 폰이 가리키는 자세로 부드럽게 가는 중: 마지막에 보낸 자리와 빠르기

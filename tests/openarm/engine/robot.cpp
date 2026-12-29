@@ -14,7 +14,7 @@
 
 namespace openarm {
 
-Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmsConfig& arms, const ArmCheck& check, Start start) : context_(context) {
+Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const openarm_srf::ArmsConfig& arms, const openarm_srf::ArmCheck& check, Start start) : context_(context) {
   using Params = std::map<std::string, srf_engine::ParamValue>;
   using Strings = std::vector<std::string>;
   if (start != Start::ReadOnly) device.set_guard(check.guard(device.joints()));  // 장치가 돌기 전에
@@ -24,7 +24,7 @@ Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& dev
   if (start == Start::Active && motors->get_current_state().id != State::PRIMARY_STATE_ACTIVE) throw std::runtime_error("the arms got no torque: " + motors->state_reason());
   Strings joints, plugins{"joint_state_broadcaster"};
   for (const auto& joint : device.joints()) joints.push_back(joint.name);
-  Params parameters{{"update_rate", 1.0 / kCycle}, {"joint_state_broadcaster.type", std::string("joint_state_broadcaster/JointStateBroadcaster")}, {"joint_state_broadcaster.joints", joints}};
+  Params parameters{{"update_rate", 1.0 / openarm_srf::kCycle}, {"joint_state_broadcaster.type", std::string("joint_state_broadcaster/JointStateBroadcaster")}, {"joint_state_broadcaster.joints", joints}};
   for (const auto& [name, controller] : arms.controllers()) {
     if (start == Start::ReadOnly) break;
     plugins.push_back(name);
@@ -36,7 +36,7 @@ Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& dev
   types.add("joint_state_broadcaster/JointStateBroadcaster", [] { return std::make_unique<srf_control::JointStateBroadcaster>(); });
   types.add("joint_trajectory_controller/JointTrajectoryController", [&device, &check] { return std::make_unique<ArmController>(device, check); });
   auto manager = std::make_unique<srf_control::ControllerManagerNode>(context, "controller_manager", std::move(parameters), motors->control(), std::move(types));
-  context.devices().set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, kCycle);
+  context.devices().set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, openarm_srf::kCycle);
   nodes_.push_back(std::move(manager));
   nodes_.push_back(std::move(motors));
   nodes_.push_back(std::make_unique<opencr_srf::EStopNode>(context, device));

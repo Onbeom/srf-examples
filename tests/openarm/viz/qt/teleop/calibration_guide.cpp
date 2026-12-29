@@ -6,10 +6,12 @@
 #include <algorithm>
 #include <array>
 
-#include "viz/qt/look.hpp"
+#include "qt/look.hpp"
 #include "viz/qt/teleop/calibration_figure.hpp"
 
 namespace openarm::qt {
+
+using openarm_srf::viz::look;
 namespace {
 
 constexpr std::array<const char*, 3> kSteps{"still", "raise", "lower"};

@@ -7,14 +7,17 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "qt/look.hpp"
 #include "srf_viz/qt/translator.hpp"
-#include "viz/qt/look.hpp"
 #include "viz/qt/teleop/dial_slider.hpp"
 #include "viz/qt/teleop/phone_motion_view.hpp"
 
 namespace openarm::qt {
 
-TeleopView::TeleopView(srf_viz::qt::VizModel& viz, PhoneTeleopModel& model, ArmMover& mover, const ArmsConfig& arms, QWidget* parent)
+using openarm_srf::viz::color_of;
+using openarm_srf::viz::look;
+
+TeleopView::TeleopView(srf_viz::qt::VizModel& viz, PhoneTeleopModel& model, openarm_srf::viz::ArmMover& mover, const openarm_srf::ArmsConfig& arms, QWidget* parent)
     : QWidget(parent), model_(model), state_(new QLabel(this)), problem_(new QLabel(this)), start_(new QPushButton(this)), arms_(viz, model, mover, arms, this) {
   using srf_viz::qt::say;
   auto* all = new QVBoxLayout(this);

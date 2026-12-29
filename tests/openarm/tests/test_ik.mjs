@@ -1,6 +1,6 @@
 // 손끝 → 관절 (viz/web/front/ik.ts): 일곱 관절 팔에서 닿는 자세는 닿고, 한계를 안 넘고, 먼 곳은 안 닿는다고 말한다.   node tests/test_ik.mjs
 import assert from 'node:assert/strict';
-import { solve } from '../viz/web/front/ik.ts';
+import { solve } from '../../../libs/openarm-srf/viz/web/front/ik.ts';
 
 const multiply = (a, b) => a.map((row) => [0, 1, 2, 3].map((c) => row.reduce((sum, value, k) => sum + value * b[k][c], 0)));
 const shift = (x, y, z) => [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z], [0, 0, 0, 1]];

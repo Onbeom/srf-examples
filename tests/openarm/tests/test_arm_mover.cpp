@@ -1,4 +1,4 @@
-// Qt · 터미널의 "팔 움직이기" (viz/core/arm_mover.hpp): 막대의 걸음, 멈추기, 화면이 멈추면 팔도 멈추기, 끊김, 다른 App 고르기. ./run-tests.sh
+// Qt · 터미널의 "팔 움직이기" (openarm-srf/viz/core/arm_mover.hpp): 막대의 걸음, 멈추기, 화면이 멈추면 팔도 멈추기, 끊김, 다른 App 고르기. ./run-tests.sh
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -6,10 +6,10 @@
 #include <thread>
 #include <utility>
 
+#include "core/arm_mover.hpp"
 #include "srf_viz/core/queue_dispatcher.hpp"
 #include "test_framework.hpp"
 #include "tests/fake_arm.hpp"
-#include "viz/core/arm_mover.hpp"
 
 namespace {
 
@@ -20,11 +20,11 @@ struct Fixture {
   openarm::testing::FakeArm arm;
   srf_engine::Context viz{arm.viewer("viz_tui")};
   srf_viz::core::QueueDispatcher screen;
-  openarm::ArmTeleop teleop{viz, arm.config(), nullptr};
-  openarm::ArmMover mover{teleop, screen};
+  openarm_srf::viz::ArmTeleop teleop{viz, arm.config(), nullptr};
+  openarm_srf::viz::ArmMover mover{teleop, screen};
   std::string told;
   srf_viz::core::Connection told_connection = mover.told.connect([this](const std::string& text) { told = text; });
-  const std::map<std::string, openarm::JointLimits> limits{{"joint", {.linear = false, .lower = -1.0, .upper = 1.0, .effort = 10.0}}};
+  const std::map<std::string, openarm_srf::viz::JointLimits> limits{{"joint", {.linear = false, .lower = -1.0, .upper = 1.0, .effort = 10.0}}};
   bool hears = true;
 
   Fixture() {

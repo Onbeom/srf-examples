@@ -8,11 +8,11 @@
 #include <thread>
 #include <utility>
 
-#include "engine/arms_config.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "srf_engine/action/action_server.hpp"
 #include "srf_engine/context.hpp"
-#include "srf_engine/msgs/control_msgs.hpp"
 #include "srf_engine/msgs.hpp"
+#include "srf_engine/msgs/control_msgs.hpp"
 #include "srf_engine/node.hpp"
 
 namespace openarm::testing {
@@ -29,7 +29,7 @@ class FakeArm {
     options.network.add_server("127.0.0.1", context.peer_network()->port());
     return options;
   }
-  [[nodiscard]] ArmsConfig config() const { return ArmsConfig(srf_engine::Json::parse(R"({"controllers": {"left": [")" + joint_ + R"("]}})").value()); }
+  [[nodiscard]] openarm_srf::ArmsConfig config() const { return openarm_srf::ArmsConfig(srf_engine::Json::parse(R"({"controllers": {"left": [")" + joint_ + R"("]}})").value()); }
   [[nodiscard]] double at() const { return at_; }
   [[nodiscard]] double longest_step() const { return longest_; }
   [[nodiscard]] int cancelled() const { return cancelled_; }

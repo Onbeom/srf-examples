@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/arm_check.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_control/controllers/joint_trajectory_controller.hpp"
 
@@ -12,7 +12,7 @@ namespace openarm {
 
 class ArmController final : public srf_control::JointTrajectoryController {
  public:
-  ArmController(const openarm_srf::OpenArmBaseHardware& device, const ArmCheck& check) : device_(device), check_(check) {}  // 둘이 이것보다 오래 산다
+  ArmController(const openarm_srf::OpenArmBaseHardware& device, const openarm_srf::ArmCheck& check) : device_(device), check_(check) {}  // 둘이 이것보다 오래 산다
 
  protected:
   [[nodiscard]] std::string refusal(const srf_engine::msgs::control::FollowJointTrajectoryGoal& goal) const override;
@@ -23,7 +23,7 @@ class ArmController final : public srf_control::JointTrajectoryController {
 
  private:
   const openarm_srf::OpenArmBaseHardware& device_;
-  const ArmCheck& check_;
+  const openarm_srf::ArmCheck& check_;
 };
 
 }  // namespace openarm

@@ -4,8 +4,8 @@
 #include <memory>
 #include <vector>
 
-#include "engine/arm_check.hpp"
-#include "engine/arms_config.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"
@@ -19,7 +19,7 @@ class Robot {
     Inactive,  // 읽기까지만. 힘은 사람이 켠다 (노드 openarm 의 activate)
     Active,    // 팔에 힘을 준 채
   };
-  Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmsConfig& arms, const ArmCheck& check, Start start);  // device · check 가 이것보다 오래 산다
+  Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const openarm_srf::ArmsConfig& arms, const openarm_srf::ArmCheck& check, Start start);  // device · check 가 이것보다 오래 산다
   ~Robot();
   void start();  // 제어 루프. 못 하면 std::runtime_error
 

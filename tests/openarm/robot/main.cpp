@@ -10,13 +10,13 @@
 #include <stdexcept>
 #include <string>
 
-#include "engine/arms_config.hpp"
 #include "engine/robot.hpp"
+#include "engine/teleop/phone_teleop.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "openarm_srf/openarm_hardware.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/util/args.hpp"
-#include "engine/teleop/phone_teleop.hpp"
 
 namespace {
 
@@ -34,9 +34,9 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   if (!read_only && (options.network.host != "127.0.0.1" || !options.network.servers.empty()) && !options.network.security_on())
     throw std::runtime_error("not started: this App moves the arms, and --bind or network.servers without network.security lets others on the network do it. Turn network.security on in the app.yaml, or leave them out");
 
-  const auto arms = openarm::ArmsConfig::load(config);
+  const auto arms = openarm_srf::ArmsConfig::load(config);
   if (arms.simulator_only()) throw std::runtime_error("not started: this 'arms' is for the simulator (its speed limits are too high for real arms). Use configs/arms.yaml");
-  const openarm::ArmCheck check(arms);
+  const openarm_srf::ArmCheck check(arms);
   openarm_srf::CanOptions motors;
   motors.right = arms.can().right, motors.left = arms.can().left, motors.fd = arms.can().fd, motors.torque = !read_only;
 

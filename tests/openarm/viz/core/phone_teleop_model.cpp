@@ -149,7 +149,7 @@ std::string PhoneTeleopModel::problem() const {
   std::string out;
   const auto add = [&](const char* key, auto stands) {
     for (const auto& phone : phones_)
-      if (stands(phone)) out += (out.empty() ? "" : "  ") + srf_viz::i18n::text(key, srf_viz::tr(("openarm." + phone.side).c_str()));
+      if (stands(phone)) out += (out.empty() ? "" : "  ") + srf_viz::i18n::text(key, srf_viz::tr(("openarm-srf.arms." + phone.side).c_str()));
   };
   add("teleop.waiting", [](const Phone& phone) { return phone.waiting; });
   add("teleop.calibrating", [](const Phone& phone) { return phone.step != "-" && phone.step != "done"; });

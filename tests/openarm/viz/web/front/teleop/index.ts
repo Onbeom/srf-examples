@@ -1,8 +1,7 @@
 // The tab "Move the arms by phone": the IMU of both iPhones, start and stop of the node iphone_imu_arm_teleop, and the arms as they go (viz/web/iphone_imu_arm_teleop_web_plugin.hpp)
 import { t, tr } from 'srf-viz/i18n';
 import { Scene3d } from 'srf-viz/scene3d';
-import { ArmWays, GHOST, NO_WAY } from '../ArmWays.ts';
-import type { ArmMover } from '../ArmMover.ts';
+import { ArmWays, GHOST, NO_WAY, type ArmMover } from 'openarm-srf';
 import definePhoneMotion, { type PhoneMotion } from './PhoneMotion.ts';
 import defineTeleop, { DIALS, type Teleop } from './Teleop.ts';
 
@@ -36,7 +35,7 @@ export function teleopTab(host: TeleopHost, entry: { options: Record<string, str
   const phones = new Map(Object.entries(entry.options).map(([phone, controller]) => {
     const motion = document.createElement(definePhoneMotion(window)) as PhoneMotion;
     motion.phone = phone;
-    motion.arm = t(controller.startsWith('left') ? 'openarm.left' : 'openarm.right');
+    motion.arm = t(controller.startsWith('left') ? 'openarm-srf.arms.left' : 'openarm-srf.arms.right');
     host.onTopic(`${phone}/target_pose`, ({ pose }) => goals.set(sideOf(controller), { pose, at: performance.now() }));
     host.onTopic(`${phone}/target_joint_states`, ({ names, positions }) => targets.set(sideOf(controller), { joints: new Map(names.map((name, i) => [name, positions[i]])), at: performance.now() }));
     host.onTopic(`${phone}/imu/data`, (message) => motion.imu(message));
@@ -97,7 +96,7 @@ export function teleopTab(host: TeleopHost, entry: { options: Record<string, str
     context.arc(goal.x, goal.y, 8, 0, 2 * Math.PI);
     context.fill();
     context.font = '600 13px system-ui, sans-serif';
-    context.fillText(tr(no ? 'teleop.goal_no_way' : 'teleop.goal', tr(`openarm.${side}`), Math.round(100 * Math.hypot(...point.map((value, i) => value - hand[i])))), goal.x + 14, goal.y - 12);
+    context.fillText(tr(no ? 'teleop.goal_no_way' : 'teleop.goal', tr(`openarm-srf.arms.${side}`), Math.round(100 * Math.hypot(...point.map((value, i) => value - hand[i])))), goal.x + 14, goal.y - 12);
   };
 
   /** the arm where it is going, see-through, and the way of its hand: every joint goes as fast as the others and stands when it is there, as the node moves them */

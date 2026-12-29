@@ -10,8 +10,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "engine/arms_config.hpp"
 #include "engine/robot.hpp"
+#include "engine/teleop/phone_teleop.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "openarm_srf/simulator/simulated_openarm_hardware.hpp"
 #include "simulator/truth_window.hpp"
 #include "srf_engine/app.hpp"
@@ -22,7 +23,6 @@
 #include "srf_simulator/robots/arm_robot.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
-#include "engine/teleop/phone_teleop.hpp"
 
 namespace {
 
@@ -52,8 +52,8 @@ int run(int argc, char** argv, const srf_engine::Args& args) {
   auto& body = dynamic_cast<srf_simulator::robots::ArmRobot&>(*world.find(settings.robots.front().name));
   body.set_manual_arm(false);  // 처음부터 제어기의 명령을 듣는다
 
-  const auto arms = openarm::ArmsConfig::load(config);
-  const openarm::ArmCheck check(arms);
+  const auto arms = openarm_srf::ArmsConfig::load(config);
+  const openarm_srf::ArmCheck check(arms);
   srf_engine::App app(nullptr, options);
   openarm_srf::simulator::SimulatedOpenArmHardware device(arms.joints());
   srf_simulator::Simulator simulator(world);

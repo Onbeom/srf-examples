@@ -11,19 +11,19 @@
 #include <string>
 #include <vector>
 
+#include "engine/teleop/phone_arm.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/lifecycle/lifecycle_node.hpp"
 #include "srf_engine/util/json.hpp"
-#include "engine/arm_check.hpp"
-#include "engine/arms_config.hpp"
-#include "engine/teleop/phone_arm.hpp"
 
 namespace openarm {
 
 class IphoneImuArmTeleopNode final : public srf_engine::LifecycleNode {
  public:
   // teleop: configs/teleop.yaml (arms, 나머지는 파라미터). 팔의 제어기와 같은 App 에 둔다. check 가 이것보다 오래 산다. 설정이 틀렸으면 던진다
-  IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const ArmsConfig& arms, const ArmCheck& check);
+  IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const openarm_srf::ArmsConfig& arms, const openarm_srf::ArmCheck& check);
   ~IphoneImuArmTeleopNode() override;
 
  protected:
@@ -37,11 +37,11 @@ class IphoneImuArmTeleopNode final : public srf_engine::LifecycleNode {
 
   srf_engine::Parameter<double> input_timeout_, calibration_delay_, reach_, sensitivity_, max_speed_, max_acceleration_, near_speed_, look_ahead_, push_;
   double fastest_ = 0.0;  // rad/s: max_speed 는 여기까지
-  const ArmCheck& check_;
+  const openarm_srf::ArmCheck& check_;
   const std::string root_frame_;
   std::mutex mutex_;                              // arms_ 의 목표 · way_
   std::vector<std::unique_ptr<PhoneArm>> arms_;
-  std::optional<ArmWalk> way_;                    // 두 팔이 켠 때부터 가는 길. 없으면 꺼져 있다
+  std::optional<openarm_srf::ArmWalk> way_;                    // 두 팔이 켠 때부터 가는 길. 없으면 꺼져 있다
   std::mutex measured_mutex_;                     // 걸음을 보내는 동안에도 관절 값은 들어온다
   PhoneArm::Positions measured_;
   double measured_at_ = -1e18;

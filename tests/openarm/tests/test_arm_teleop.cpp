@@ -1,4 +1,4 @@
-// 화면의 팔 명령 (viz/core/arm_teleop.hpp): 팔의 답을 기다리는 동안 관절 값이 와도 답을 읽는다. ./run-tests.sh
+// 화면의 팔 명령 (openarm-srf/viz/core/arm_teleop.hpp): 팔의 답을 기다리는 동안 관절 값이 와도 답을 읽는다. ./run-tests.sh
 #include <atomic>
 #include <chrono>
 #include <future>
@@ -6,6 +6,7 @@
 #include <string>
 #include <thread>
 
+#include "core/arm_teleop.hpp"
 #include "srf_engine/action/action_client.hpp"
 #include "srf_engine/action/action_server.hpp"
 #include "srf_engine/context.hpp"
@@ -13,8 +14,7 @@
 #include "srf_viz/web/web_rpc.hpp"
 #include "test_framework.hpp"
 #include "tests/fake_arm.hpp"
-#include "viz/core/arm_teleop.hpp"
-#include "viz/web/arm_teleop_rpc.hpp"
+#include "web/arm_teleop_rpc.hpp"
 
 namespace {
 
@@ -48,7 +48,7 @@ SRF_TEST(arm_teleop_refuses_an_app_without_threads) {
   srf_engine::Context viz(app("viz_web", 0));
   bool refused = false;
   try {
-    openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(), nullptr);
+    openarm_srf::viz::ArmTeleop teleop(viz, openarm_srf::ArmsConfig(), nullptr);
   } catch (const std::invalid_argument&) {
     refused = true;
   }
@@ -70,7 +70,7 @@ SRF_TEST(arm_teleop_reads_the_answer_of_the_arm_while_joint_states_come) {
   auto options = app("viz_web", 2);
   options.network.add_server("127.0.0.1", arm.peer_network()->port());
   srf_engine::Context viz(options);
-  openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
+  openarm_srf::viz::ArmTeleop teleop(viz, openarm_srf::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
   for (int i = 0; i < 500 && viz.services().owners("left/follow_joint_trajectory/send_goal").empty(); ++i) std::this_thread::sleep_for(10ms);
   std::this_thread::sleep_for(500ms);  // 팔이 이 App 의 구독을 알 때까지
 
@@ -98,9 +98,9 @@ SRF_TEST(arm_teleop_stops_the_arm_while_the_page_shows_another_app) {
   options.network.add_server("127.0.0.1", arm.peer_network()->port());
   options.network.add_server("127.0.0.1", phones.peer_network()->port());
   srf_engine::Context viz(options);
-  openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
+  openarm_srf::viz::ArmTeleop teleop(viz, openarm_srf::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
   srf_viz::web::WebRpc rpc(viz);
-  openarm::ArmTeleopRpc teleop_rpc(teleop);
+  openarm_srf::viz::ArmTeleopRpc teleop_rpc(teleop);
   teleop_rpc.add_to(rpc);
   rpc.start();
   for (int i = 0; i < 500 && viz.services().owners("left/follow_joint_trajectory/cancel_goal").empty(); ++i) std::this_thread::sleep_for(10ms);
@@ -121,8 +121,8 @@ namespace {
 struct Pages {
   openarm::testing::FakeArm arm;
   srf_engine::Context viz{arm.viewer("viz_web")};
-  openarm::ArmTeleop teleop{viz, arm.config(), nullptr};
-  openarm::ArmTeleopRpc teleop_rpc{teleop};
+  openarm_srf::viz::ArmTeleop teleop{viz, arm.config(), nullptr};
+  openarm_srf::viz::ArmTeleopRpc teleop_rpc{teleop};
   srf_viz::web::WebRpc rpc{viz};
 
   Pages() {

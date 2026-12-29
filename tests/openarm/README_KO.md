@@ -199,6 +199,6 @@ Qt 창과 터미널에도 같은 칸이 있다: 같은 값, 같은 단추, 같�
 
 - 이 로봇에는 `base_link` 가 없고 뿌리가 `world` 다. 화면의 고정 좌표 `map` 을 그 자리에 둔다.
 - 메시는 이 저장소에 없다. 겉모습 메시 (`.dae`) 가 커서 화면을 연 뒤 몇 초 있어야 팔이 다 나온다.
-- 계획은 화면 프로그램 안에서 한다: `configs/arms.yaml` 의 `tips` 에 적은 팔마다 계획 노드 하나. 목표의 관절값은 화면이 구한다 (`viz/web/front/ik.ts`).
-- `viz/core/` 는 화면들이 같이 쓰는 것이다: 팔 명령, 막대 · 기본자세 · 멈추기의 규칙 (셋이 모두 하나 `arm_mover` 를 쓴다), 계획. 웹 화면은 열린 것마다 `viz/web/arm_page` 하나를 두고 움직이는 동안 0.1 초마다 부른다. 웹 칸의 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
+- 계획은 화면 프로그램 안에서 한다: `configs/arms.yaml` 의 `tips` 에 적은 팔마다 계획 노드 하나. 목표의 관절값은 화면이 구한다 (`openarm-srf/viz/web/front/ik.ts`).
+- 두 팔의 화면은 웹 · Qt · 터미널 모두 [openarm-srf](https://github.com/dooboostore-robotics/openarm-srf/blob/main/README_KO.md#뷰어-플러그인) 의 `viz/` 에 있다. 여기에는 화면마다 `main` 과 탭 **폰으로 팔 움직이기** 만 있다: 그 노드 (`engine/nodes/`) 가 여기 있어서다.
 - `robot` 과 `simulator` 의 포트가 같다. 둘을 같이 띄우려면 `PORT=9010 ./run-simulator.sh` 와 `SERVER=127.0.0.1:9010 ./run-viz-web.sh`.

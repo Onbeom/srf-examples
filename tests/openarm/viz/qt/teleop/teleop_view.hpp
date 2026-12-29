@@ -17,7 +17,7 @@ class PhoneMotionView;
 
 class TeleopView final : public QWidget {
  public:
-  TeleopView(srf_viz::qt::VizModel& viz, PhoneTeleopModel& model, ArmMover& mover, const ArmsConfig& arms, QWidget* parent = nullptr);  // 모두 이것보다 오래 산다
+  TeleopView(srf_viz::qt::VizModel& viz, PhoneTeleopModel& model, openarm_srf::viz::ArmMover& mover, const openarm_srf::ArmsConfig& arms, QWidget* parent = nullptr);  // 모두 이것보다 오래 산다
   void refresh();  // 화면이 보이는 동안 1 초에 30 번
 
  private:

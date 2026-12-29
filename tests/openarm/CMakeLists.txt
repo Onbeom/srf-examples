@@ -22,9 +22,9 @@ foreach(lib srf-engine srf-tf srf-viz srf-control srf-manipulation opencr-srf op
 endforeach()
 
 # 로봇의 노드들과 충돌 검사: 진짜 팔과 시뮬레이터가 같이 쓴다
-add_library(openarm_engine STATIC engine/arms_config.cpp engine/arm_check.cpp engine/arm_walk.cpp engine/arm_controller.cpp engine/arm_goals.cpp engine/robot.cpp)
+add_library(openarm_engine STATIC engine/arm_controller.cpp engine/robot.cpp)
 target_include_directories(openarm_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
+target_link_libraries(openarm_engine PUBLIC openarm_srf::arms srf_control::srf_control PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 target_compile_options(openarm_engine PRIVATE -Wall -Wextra -Wpedantic)
 
 # 아이폰: 받는 것 (engine/teleop/phones.hpp) 과 그것으로 팔을 움직이는 것 (engine/nodes/iphone_imu_arm_teleop_node.hpp). robot 과 simulator 의 App 안에서 돈다
@@ -38,16 +38,18 @@ if(TARGET openarm_srf::hardware)  # 진짜 팔 (리눅스)
   target_compile_options(robot PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# 화면 셋이 같이 쓰는 것 (viz/core): 걸음 · 계획 · 멈추기 (ArmTeleop), 그것을 부르는 막대와 기본자세 (ArmMover), App 마다 관절 값 (ArmStates), 보여 줄 값 (ArmsModel: Qt · 터미널)
-add_library(openarm_viz STATIC viz/core/arm_teleop.cpp viz/core/arm_states.cpp viz/core/planned_arm.cpp viz/core/arm_mover.cpp viz/core/arms_model.cpp viz/core/joint_limits.cpp viz/core/phone_teleop_model.cpp)
-target_link_libraries(openarm_viz PUBLIC openarm_engine srf_viz::core)
+# 화면: 두 팔의 것은 openarm-srf/viz, 여기는 폰으로 팔 움직이기 (viz/core/phone_teleop_model.hpp) 와 main 뿐
+add_subdirectory(${_libs}/openarm-srf/viz ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_viz)
+add_library(openarm_viz STATIC viz/core/phone_teleop_model.cpp)
+target_include_directories(openarm_viz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(openarm_viz PUBLIC openarm_srf::viz_core)
 target_compile_options(openarm_viz PRIVATE -Wall -Wextra -Wpedantic)
 
 # 시험: ./run-tests.sh
 get_target_property(SRF_ENGINE_SOURCE_DIR srf_engine SOURCE_DIR)  # 엔진의 시험 틀
-add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_mover.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp tests/test_phone_teleop_model.cpp viz/web/arm_teleop_rpc.cpp viz/web/arm_page.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
+add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_mover.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp tests/test_phone_teleop_model.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
 target_include_directories(openarm_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
-target_link_libraries(openarm_tests PRIVATE openarm_teleop openarm_viz srf_viz::web)
+target_link_libraries(openarm_tests PRIVATE openarm_teleop openarm_viz openarm_srf::viz_web)
 target_compile_options(openarm_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_subdirectory(${_libs}/openarm-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_simulator)
 add_executable(simulator simulator/main.cpp simulator/truth_window.cpp)
@@ -59,23 +61,21 @@ foreach(tool move lifecycle)
   target_link_libraries(${tool} PRIVATE srf_engine::srf_engine)
   target_compile_options(${tool} PRIVATE -Wall -Wextra -Wpedantic)
 endforeach()
-target_link_libraries(move PRIVATE openarm_engine)  # configs/arms.yaml (engine/arms_config.hpp)
+target_link_libraries(move PRIVATE openarm_srf::arms)  # configs/arms.yaml
 
 add_subdirectory(${_libs}/srf-tf/viz ${CMAKE_CURRENT_BINARY_DIR}/srf-tf_viz)
 add_subdirectory(${_libs}/iphone-srf/viz ${CMAKE_CURRENT_BINARY_DIR}/iphone-srf_viz)
-add_executable(viz_web viz/web/main.cpp viz/web/arm_teleop_rpc.cpp viz/web/arm_page.cpp viz/web/iphone_imu_arm_teleop_web_plugin.cpp)
+add_executable(viz_web viz/web/main.cpp viz/web/iphone_imu_arm_teleop_web_plugin.cpp)
 target_include_directories(viz_web PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(viz_web PRIVATE openarm_viz srf_viz::web srf_tf::viz_web iphone_srf::viz_web)
+target_link_libraries(viz_web PRIVATE openarm_viz openarm_srf::viz_web srf_viz::web srf_tf::viz_web iphone_srf::viz_web)
 target_compile_definitions(viz_web PRIVATE OPENARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
 srf_viz_web_library(viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts → artifacts/viz/web/openarm.js
 srf_engine_translations(viz_web)  # artifacts/lang
 target_compile_options(viz_web PRIVATE -Wall -Wextra -Wpedantic)
 if(OPENARM_BUILD_VIZ_QT AND TARGET srf_viz::qt)
-  add_library(openarm_viz_qt STATIC viz/qt/openarm_qt_plugin.cpp viz/qt/arms_panel.cpp viz/qt/joint_row.cpp viz/qt/torque_button.cpp
-    viz/qt/arm_view/arm_view.cpp viz/qt/arm_view/arm_scene.cpp viz/qt/arm_view/arm_handle.cpp viz/qt/arm_view/arm_ways.cpp viz/qt/arm_view/plan_bar.cpp viz/qt/arm_view/plan_player.cpp
+  add_library(openarm_viz_qt STATIC viz/qt/teleop/teleop_qt_plugin.cpp
     viz/qt/teleop/teleop_view.cpp viz/qt/teleop/teleop_arms.cpp viz/qt/teleop/phone_motion_view.cpp viz/qt/teleop/calibration_guide.cpp viz/qt/teleop/calibration_figure.cpp viz/qt/teleop/dial_slider.cpp)
-  target_link_libraries(openarm_viz_qt PUBLIC openarm_viz srf_viz::qt)
-  target_compile_definitions(openarm_viz_qt PUBLIC QT_NO_EMIT)  # Signal::emit (srf_viz/core/signal.hpp)
+  target_link_libraries(openarm_viz_qt PUBLIC openarm_viz openarm_srf::viz_qt)
   srf_engine_translations(openarm_viz_qt)
   add_executable(viz_qt viz/qt/main.cpp)
   target_link_libraries(viz_qt PRIVATE openarm_viz_qt srf_viz::qt_plugins srf_tf::viz_qt iphone_srf::viz_qt)
@@ -86,14 +86,9 @@ if(OPENARM_BUILD_VIZ_QT AND TARGET srf_viz::qt)
   endforeach()
 endif()
 if(OPENARM_BUILD_VIZ_TUI AND TARGET srf_viz::features_tui)
-  add_library(openarm_viz_tui STATIC viz/tui/openarm_tui_plugin.cpp viz/tui/arms_page.cpp viz/tui/arms_table.cpp)
-  target_link_libraries(openarm_viz_tui PUBLIC openarm_viz srf_viz::features_tui)
-  srf_engine_translations(openarm_viz_tui)
   add_executable(viz_tui viz/tui/main.cpp)
-  target_link_libraries(viz_tui PRIVATE openarm_viz_tui srf_tf::viz_tui iphone_srf::viz_tui)
+  target_link_libraries(viz_tui PRIVATE openarm_viz openarm_srf::viz_tui srf_tf::viz_tui iphone_srf::viz_tui)
   target_sources(openarm_tests PRIVATE tests/test_arms_page.cpp)
-  target_link_libraries(openarm_tests PRIVATE openarm_viz_tui)
-  foreach(target openarm_viz_tui viz_tui)
-    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
-  endforeach()
+  target_link_libraries(openarm_tests PRIVATE openarm_srf::viz_tui)
+  target_compile_options(viz_tui PRIVATE -Wall -Wextra -Wpedantic)
 endif()

@@ -37,7 +37,7 @@ std::string name_of(const srf_engine::Json& own, const std::string& phone) {
 
 }  // namespace
 
-PhoneArm::PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const ArmsConfig& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits)
+PhoneArm::PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const openarm_srf::ArmsConfig& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits)
     : phone_(std::move(phone)), goals_(context, name_of(own, phone_), arms.controller(name_of(own, phone_)).joints) {
   const auto& joints = goals_.joints();
   for (const auto& joint : joints) {
@@ -82,7 +82,7 @@ srf_engine::msgs::Quaternion PhoneArm::turned(double sensitivity) const {
   return srf_engine::math::from_axis_angle({sign * q.x / sine, sign * q.y / sine, sign * q.z / sine}, std::min(2.0 * std::atan2(sine, std::abs(q.w)) * sensitivity, kFarthest));
 }
 
-std::string PhoneArm::step(const Positions& measured, double now, double timeout, const Following& how, ArmWalk& way) {
+std::string PhoneArm::step(const Positions& measured, double now, double timeout, const Following& how, openarm_srf::ArmWalk& way) {
   if (const auto why = goals_.refused(); !why.empty()) {  // 팔은 몇 ms 뒤의 자리로 다시 보므로, 여기서 된다고 본 걸음도 거절할 때가 있다. 막힌 것과 같다: 거기 선다
     // 그 자리에 버티면 두 팔이 번갈아 거절되며 서로 파고든다: 방금 지나온 자리로 물러난다. 거기 서 있었으면 팔이 있는 데로 반씩: 몸 가까이에서 처진 팔은 서 있으라는 것도 거절돼 갇힌다
     const bool back = !trail_.empty() && !std::equal(before_.begin(), before_.end(), trail_.front().second.begin(), [](double a, double b) { return std::abs(a - b) < kMoved; });

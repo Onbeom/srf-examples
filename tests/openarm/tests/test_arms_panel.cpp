@@ -14,12 +14,12 @@
 #include <string>
 #include <thread>
 
+#include "core/arms_model.hpp"
+#include "qt/arms_panel.hpp"
 #include "srf_viz/core/queue_dispatcher.hpp"
 #include "srf_viz/qt/translator.hpp"
 #include "test_framework.hpp"
 #include "tests/fake_arm.hpp"
-#include "viz/core/arms_model.hpp"
-#include "viz/qt/arms_panel.hpp"
 
 using namespace std::chrono_literals;
 
@@ -35,9 +35,9 @@ SRF_TEST(arms_panel_shows_and_moves_the_arm) {
   srf_engine::Context viz(arm.viewer("viz_qt"));
   const auto arms = arm.config();
   srf_viz::core::QueueDispatcher screen;
-  openarm::ArmsModel model(viz, arms, nullptr, screen);
+  openarm_srf::viz::ArmsModel model(viz, arms, nullptr, screen);
   model.follow("arm", srf_engine::net::app_named("arm"));
-  openarm::qt::ArmsPanel panel(model);
+  openarm_srf::viz::ArmsPanel panel(model);
   panel.resize(380, 600);
   panel.show();
   const auto urdf = std::make_shared<const srf_engine::msgs::String>(srf_engine::msgs::String{openarm::testing::FakeArm::urdf("openarm_left_joint1")});
@@ -101,7 +101,7 @@ SRF_TEST(arms_panel_shows_and_moves_the_arm) {
 
   QPushButton* torque = nullptr;  // 그 관절의 것
   CHECK(until([&] {
-    for (auto* one : panel.findChildren<QPushButton*>()) if (one->text() == QObject::tr("openarm.torque_on")) torque = one;
+    for (auto* one : panel.findChildren<QPushButton*>()) if (one->text() == QObject::tr("openarm-srf.arms.torque_on")) torque = one;
     return torque != nullptr;
   }));
   torque->click();

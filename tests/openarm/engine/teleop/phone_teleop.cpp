@@ -14,7 +14,7 @@ srf_engine::Json part(const srf_engine::AppConfig& config, const std::string& na
 
 }  // namespace
 
-PhoneTeleop::PhoneTeleop(srf_engine::Context& context, const srf_engine::AppConfig& config, const ArmsConfig& arms, const ArmCheck& check)
+PhoneTeleop::PhoneTeleop(srf_engine::Context& context, const srf_engine::AppConfig& config, const openarm_srf::ArmsConfig& arms, const openarm_srf::ArmCheck& check)
     : phones_(context, part(config, "phones"), part(config, "sensor_stream")), teleop_(context, part(config, "teleop"), arms, check) {}
 
 }  // namespace openarm

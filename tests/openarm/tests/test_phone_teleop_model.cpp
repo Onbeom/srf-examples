@@ -4,6 +4,7 @@
 #include <string>
 #include <thread>
 
+#include "core/arm_teleop.hpp"
 #include "srf_engine/lifecycle/lifecycle_node.hpp"
 #include "test_framework.hpp"
 #include "tests/fake_arm.hpp"
@@ -116,6 +117,20 @@ SRF_TEST(phone_teleop_model_starts_stops_and_says_why_not) {
   talks = false;
   CHECK(until([&] { return !model.can_start() && !model.phones()[0].imu; }, 5s));
   CHECK(model.state().tone == srf_viz::core::Tone::Error);
+}
+
+// "팔 멈추기" 는 폰을 따라가는 노드도 끈다: 폰의 걸음은 짧아 목표를 취소하는 것만으로는 팔이 다시 간다
+SRF_TEST(stopping_the_arms_switches_the_phone_node_off) {
+  openarm::testing::FakeArm arm;
+  PhoneNode node(arm.context);
+  srf_engine::Context viz(arm.viewer("viz"));
+  srf_engine::LifecycleServiceClient client(viz, openarm::PhoneTeleopModel::kNode);
+  openarm_srf::viz::ArmTeleop teleop(viz, arm.config(), nullptr, &client);
+  for (int i = 0; i < 400 && (!client.connected() || viz.services().owners("left/follow_joint_trajectory/cancel_goal").empty()); ++i) std::this_thread::sleep_for(20ms);
+  CHECK_EQ(std::string(), client.activate());
+  CHECK(node.get_current_state().label == "active");
+  CHECK_EQ(std::string(), teleop.stop());
+  CHECK(node.get_current_state().label == "inactive");
 }
 
 SRF_TEST(phones_stop_in_every_app_at_once) {

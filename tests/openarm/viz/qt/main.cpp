@@ -8,17 +8,22 @@
 #include <utility>
 #include <vector>
 
-#include "engine/arms_config.hpp"
+#include "core/arm_teleop.hpp"
+#include "core/arms_model.hpp"
 #include "iphone_srf_qt_plugin.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
+#include "qt/openarm_srf_qt_plugin.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
+#include "srf_engine/lifecycle/lifecycle_service_client.hpp"
 #include "srf_tf_qt_plugins.hpp"
 #include "srf_viz/core/i18n.hpp"
+#include "srf_viz/core/queue_dispatcher.hpp"
 #include "srf_viz/qt/plugins/registry.hpp"
 #include "srf_viz/qt/viz.hpp"
 #include "srf_viz/qt/viz_cli.hpp"
-#include "viz/core/arm_teleop.hpp"
-#include "viz/qt/openarm_qt_plugin.hpp"
+#include "viz/core/phone_teleop_model.hpp"
+#include "viz/qt/teleop/teleop_qt_plugin.hpp"
 
 int main(int argc, char** argv) try {
   QApplication application(argc, argv);
@@ -35,7 +40,7 @@ int main(int argc, char** argv) try {
   srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
-  defaults.plugins = "openarm,iphone,tf,diagnostics,apps";
+  defaults.plugins = "openarm,iphone_imu_arm_teleop,iphone,tf,diagnostics,apps";
   srf_viz::qt::VizOptions options;
   bool help = false;
   std::string error;
@@ -46,10 +51,10 @@ int main(int argc, char** argv) try {
   if (help) return 0;
 
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
-  const auto arms = config.config("arms") ? openarm::ArmsConfig::load(config) : openarm::ArmsConfig();
-  std::unique_ptr<const openarm::ArmCheck> check;
+  const auto arms = config.config("arms") ? openarm_srf::ArmsConfig::load(config) : openarm_srf::ArmsConfig();
+  std::unique_ptr<const openarm_srf::ArmCheck> check;
   try {
-    check = std::make_unique<const openarm::ArmCheck>(arms);
+    check = std::make_unique<const openarm_srf::ArmCheck>(arms);
   } catch (const std::exception& problem) {
     std::fprintf(stderr, "[viz-qt] plans are not checked for collisions here, only by the arm when they are executed: %s\n", problem.what());
   }
@@ -62,14 +67,17 @@ int main(int argc, char** argv) try {
   app_options.executor_threads = 2;  // ArmTeleop 의 콜백은 팔의 답을 기다린다: 답을 읽는 스레드에서 돌면 안 된다
   for (const auto& server : servers) app_options.network.servers.emplace_back(server.find(':') == std::string::npos ? server + ":9000" : server, servers.size() == 1 ? options.server_public_key : std::string());
   app_options.packages = config.packages();  // URDF 메시
-  app_options.remappings = openarm::ArmTeleop::remappings(arms);
+  app_options.remappings = openarm_srf::viz::ArmTeleop::remappings(arms);
   config.add_tool_network(app_options.network, options.peer_port != 0, options.security);
   srf_engine::App app(nullptr, app_options);
 
   srf_viz::qt::VizPluginRegistry registry;
-  openarm::PhoneTeleopModel::Phones teleop;
-  if (const auto own = config.config("teleop")) teleop = openarm::PhoneTeleopModel::phones_of(*own);
-  registry.add("openarm", [&arms, &check, teleop] { return std::make_unique<openarm::qt::OpenArmQtPlugin>(arms, check.get(), teleop); });
+  srf_engine::LifecycleServiceClient phone_teleop(app.context(), openarm::PhoneTeleopModel::kNode);
+  srf_viz::core::QueueDispatcher screen;
+  openarm_srf::viz::ArmsModel model(app.context(), arms, check.get(), screen, &phone_teleop);
+  registry.add("openarm", [&] { return std::make_unique<openarm_srf::viz::OpenArmQtPlugin>(model, arms, screen); });
+  if (const auto own = config.config("teleop")) registry.add(openarm::PhoneTeleopModel::kNode, [&, phones = openarm::PhoneTeleopModel::phones_of(*own)] { return std::make_unique<openarm::qt::IphoneImuArmTeleopQtPlugin>(phones, phone_teleop, model.mover(), arms); });
+  else std::erase(options.plugins, openarm::PhoneTeleopModel::kNode);
   iphone_srf::viz::Iphones phones;
   if (const auto listed = config.config("phones")) for (const auto& [prefix, own] : listed->as_object()) phones.push_back({.prefix = prefix});
   if (phones.empty()) phones.emplace_back();

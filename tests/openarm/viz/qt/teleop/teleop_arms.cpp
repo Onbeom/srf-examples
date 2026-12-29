@@ -19,13 +19,13 @@ constexpr std::array<const char*, 3> kAxes{"#ff6b6b", "#54d18c", "#6aa9ff"};
 
 }  // namespace
 
-TeleopArms::TeleopArms(srf_viz::qt::VizModel& viz, const PhoneTeleopModel& model, ArmMover& mover, const ArmsConfig& arms, QWidget* parent) : model_(model), arms_(viz, mover, arms, parent) {
+TeleopArms::TeleopArms(srf_viz::qt::VizModel& viz, const PhoneTeleopModel& model, openarm_srf::viz::ArmMover& mover, const openarm_srf::ArmsConfig& arms, QWidget* parent) : model_(model), arms_(viz, mover, arms, parent) {
   arms_.view()->look_from(-3.14, 0.37, 1.38, QVector3D(0.0F, 0.0F, 0.42F));
   arms_.view()->add_overlay([this](QPainter& painter, const auto&) { draw(painter); });
 }
 
 // 관절마다 같은 빠르기로 가고 다 온 것은 선다: 노드가 그렇게 움직인다
-std::vector<srf_engine::msgs::Vector3> TeleopArms::way(const PhoneTeleopModel::Phone& phone, const ArmHandle& arm) const {
+std::vector<srf_engine::msgs::Vector3> TeleopArms::way(const PhoneTeleopModel::Phone& phone, const openarm_srf::viz::ArmHandle& arm) const {
   std::vector<srf_engine::msgs::Vector3> out;
   const auto now = arm.joints(arms_.now()), to = arm.joints(phone.target);
   if (!now || !to) return out;
@@ -45,8 +45,8 @@ void TeleopArms::refresh() {
   arms_.read();
   auto ghosts = arms_.ways().ghosts();
   for (const auto& phone : model_.phones()) {
-    const auto arm = std::ranges::find(arms_.arms(), phone.controller, &ArmHandle::controller);
-    if (arm != arms_.arms().end() && !way(phone, *arm).empty()) ghosts.push_back(arms_.ways().ghost(phone.target, phone.unreachable.empty() ? ArmWays::kGhost : ArmWays::kNoWay));
+    const auto arm = std::ranges::find(arms_.arms(), phone.controller, &openarm_srf::viz::ArmHandle::controller);
+    if (arm != arms_.arms().end() && !way(phone, *arm).empty()) ghosts.push_back(arms_.ways().ghost(phone.target, phone.unreachable.empty() ? openarm_srf::viz::ArmWays::kGhost : openarm_srf::viz::ArmWays::kNoWay));
   }
   arms_.view()->set_ghosts(std::move(ghosts));
 }
@@ -56,9 +56,9 @@ void TeleopArms::draw(QPainter& painter) {
   if (!eye) return;
   arms_.ways().draw(painter, *arms_.view(), arms_.root(), arms_.arms());
   for (const auto& phone : model_.phones()) {
-    const auto arm = std::ranges::find(arms_.arms(), phone.controller, &ArmHandle::controller);
+    const auto arm = std::ranges::find(arms_.arms(), phone.controller, &openarm_srf::viz::ArmHandle::controller);
     if (arm == arms_.arms().end()) continue;
-    arms_.view()->draw_way(painter, arms_.root(), way(phone, *arm), QColor(phone.unreachable.empty() ? ArmWays::kGhost : ArmWays::kNoWay), 3.0);
+    arms_.view()->draw_way(painter, arms_.root(), way(phone, *arm), QColor(phone.unreachable.empty() ? openarm_srf::viz::ArmWays::kGhost : openarm_srf::viz::ArmWays::kNoWay), 3.0);
     if (const auto now = arm->joints(arms_.now()); now && phone.goal) draw_goal(painter, *eye, phone, arm->hand(*now));
   }
 }
@@ -68,7 +68,7 @@ void TeleopArms::draw_goal(QPainter& painter, const srf_viz::qt::TipHandle::Eye&
   const auto goal = eye.project({p.x, p.y, p.z}), from = eye.project(hand);
   if (!goal) return;
   const bool lost = !phone.unreachable.empty();
-  const QColor color = lost ? QColor(ArmWays::kNoWay) : QColor(phone.side == "left" ? "#ffb347" : "#4fc3f7");
+  const QColor color = lost ? QColor(openarm_srf::viz::ArmWays::kNoWay) : QColor(phone.side == "left" ? "#ffb347" : "#4fc3f7");
   if (from) {
     QPen dashes(color, 2.0, Qt::CustomDashLine);
     dashes.setDashPattern({2.5, 2.0});
@@ -89,7 +89,7 @@ void TeleopArms::draw_goal(QPainter& painter, const srf_viz::qt::TipHandle::Eye&
   painter.setFont(font);
   painter.setPen(color);
   const auto far = std::lround(100.0 * std::hypot(p.x - hand.x, p.y - hand.y, p.z - hand.z));
-  painter.drawText(*goal + QPointF(14.0, -12.0), QString::fromStdString(srf_viz::i18n::text(lost ? "teleop.goal_no_way" : "teleop.goal", srf_viz::tr(("openarm." + phone.side).c_str()), std::to_string(far))));
+  painter.drawText(*goal + QPointF(14.0, -12.0), QString::fromStdString(srf_viz::i18n::text(lost ? "teleop.goal_no_way" : "teleop.goal", srf_viz::tr(("openarm-srf.arms." + phone.side).c_str()), std::to_string(far))));
 }
 
 }  // namespace openarm::qt

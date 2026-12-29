@@ -11,7 +11,7 @@
 #include <string>
 #include <thread>
 
-#include "engine/arms_config.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "srf_engine/action/action_client.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
@@ -44,7 +44,7 @@ int run(const srf_engine::Args& args) {
     if (mark + 1 + used != word.size()) throw std::invalid_argument("not a number: " + word);
   }
   if (!args.unknown().empty()) throw std::invalid_argument("unknown argument: " + args.unknown().front());
-  const auto joints = openarm::ArmsConfig::load(config).controller(controller).joints;
+  const auto joints = openarm_srf::ArmsConfig::load(config).controller(controller).joints;
 
   srf_engine::Context::Options options;
   options.name = options.network.name = "move";

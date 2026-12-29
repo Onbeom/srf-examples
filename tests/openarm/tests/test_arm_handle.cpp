@@ -1,15 +1,15 @@
-// Qt 의 OpenArm 탭의 손잡이 (viz/qt/arm_view/arm_handle.hpp): 끈 만큼 손이 간다, 못 가는 자리, 손가락. ./run-tests.sh
+// Qt 의 OpenArm 탭의 손잡이 (openarm-srf/viz/qt/arm_view/arm_handle.hpp): 끈 만큼 손이 간다, 못 가는 자리, 손가락. ./run-tests.sh
 #include <cmath>
 #include <map>
 #include <string>
 
+#include "qt/arm_view/arm_handle.hpp"
 #include "srf_viz/core/queue_dispatcher.hpp"
 #include "test_framework.hpp"
 #include "tests/fake_arm.hpp"
-#include "viz/qt/arm_view/arm_handle.hpp"
 
 SRF_TEST(arm_handle_takes_the_hand_where_it_is_dragged) {
-  const openarm::ArmsConfig arms(srf_engine::Json::parse(R"({"root_frame": "root", "tips": {"left": "tip"},
+  const openarm_srf::ArmsConfig arms(srf_engine::Json::parse(R"({"root_frame": "root", "tips": {"left": "tip"},
     "controllers": {"left": ["left_x", "left_y"], "left_gripper": ["left_finger"]}})").value());
   const auto slide = [](const std::string& name, const std::string& parent, const std::string& child, const std::string& axis, const std::string& upper) {
     return "<link name=\"" + child + "\"/><joint name=\"" + name + "\" type=\"prismatic\"><parent link=\"" + parent + "\"/><child link=\"" + child + "\"/><axis xyz=\"" + axis +
@@ -20,9 +20,9 @@ SRF_TEST(arm_handle_takes_the_hand_where_it_is_dragged) {
   openarm::testing::FakeArm fake;
   srf_engine::Context viz(fake.viewer("viz_qt"));
   srf_viz::core::QueueDispatcher screen;
-  openarm::ArmTeleop teleop(viz, arms, nullptr);
-  openarm::ArmMover mover(teleop, screen);
-  auto handles = openarm::qt::ArmHandle::of(urdf, arms, mover);
+  openarm_srf::viz::ArmTeleop teleop(viz, arms, nullptr);
+  openarm_srf::viz::ArmMover mover(teleop, screen);
+  auto handles = openarm_srf::viz::ArmHandle::of(urdf, arms, mover);
   CHECK(handles.size() == 1);
   if (handles.empty()) return;
   auto& arm = handles.front();

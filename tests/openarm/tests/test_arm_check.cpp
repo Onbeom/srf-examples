@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/arm_check.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
 #include "srf_engine/app_config.hpp"
 #include "test_framework.hpp"
 
@@ -14,8 +14,8 @@ using srf_manipulation::Pose;
 
 struct Setup {
   srf_engine::AppConfig config = srf_engine::AppConfig::load(std::getenv("OPENARM_CONFIG") != nullptr ? std::getenv("OPENARM_CONFIG") : "artifacts/tests.yaml");
-  openarm::ArmsConfig arms = openarm::ArmsConfig::load(config);
-  openarm::ArmCheck check{arms};
+  openarm_srf::ArmsConfig arms = openarm_srf::ArmsConfig::load(config);
+  openarm_srf::ArmCheck check{arms};
   std::vector<openarm_srf::Joint> joints = arms.joints();
 };
 Setup& robot() {

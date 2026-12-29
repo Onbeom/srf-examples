@@ -9,7 +9,7 @@
 #include "srf_viz/tui/testing/tui_driver.hpp"
 #include "test_framework.hpp"
 #include "tests/fake_arm.hpp"
-#include "viz/tui/openarm_tui_plugin.hpp"
+#include "tui/openarm_plugin.hpp"
 
 using namespace std::chrono_literals;
 
@@ -18,7 +18,7 @@ SRF_TEST(arms_page_shows_and_moves_the_arm) {
   srf_engine::Context viz(arm.viewer("viz_tui"));
   const auto arms = arm.config();
   srf_viz::tui::App app(viz, {.title = "t"});
-  app.install(std::make_unique<openarm::tui::OpenArmTuiPlugin>(arms, nullptr));
+  app.install(std::make_unique<openarm_srf::viz::OpenArmTuiPlugin>(arms, nullptr));
   srf_viz::tui::TuiDriver drive(app, 150, 40);
   const auto until = [&](auto done, std::chrono::milliseconds longest = 8s) {
     for (const auto end = std::chrono::steady_clock::now() + longest; std::chrono::steady_clock::now() < end; std::this_thread::sleep_for(30ms)) {

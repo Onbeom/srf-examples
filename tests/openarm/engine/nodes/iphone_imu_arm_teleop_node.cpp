@@ -30,7 +30,7 @@ bool positive(double value) { return value > 0.0; }
 
 }  // namespace
 
-IphoneImuArmTeleopNode::IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const ArmsConfig& arms, const ArmCheck& check)
+IphoneImuArmTeleopNode::IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const openarm_srf::ArmsConfig& arms, const openarm_srf::ArmCheck& check)
     : LifecycleNode(context, "iphone_imu_arm_teleop", parameters(teleop)), check_(check), root_frame_(arms.root_frame()) {
   input_timeout_ = declare_parameter<double>("input_timeout", 0.3, positive);
   calibration_delay_ = declare_parameter<double>("calibration_delay", 5.0, [](double value) { return value >= 0.0; });

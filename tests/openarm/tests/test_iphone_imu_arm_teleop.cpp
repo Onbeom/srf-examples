@@ -11,7 +11,8 @@
 #include <thread>
 #include <vector>
 
-#include "engine/arm_check.hpp"
+#include "engine/nodes/iphone_imu_arm_teleop_node.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
 #include "srf_engine/action/action_client.hpp"
 #include "srf_engine/action/action_server.hpp"
 #include "srf_engine/app_config.hpp"
@@ -19,7 +20,6 @@
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs/control_msgs.hpp"
 #include "srf_engine/urdf.hpp"
-#include "engine/nodes/iphone_imu_arm_teleop_node.hpp"
 #include "test_framework.hpp"
 
 namespace {
@@ -34,8 +34,8 @@ const std::string kController = "left_joint_trajectory_controller";
 
 struct Config {
   srf_engine::AppConfig app = srf_engine::AppConfig::load(std::getenv("OPENARM_CONFIG"));
-  openarm::ArmsConfig arms = openarm::ArmsConfig::load(app);
-  openarm::ArmCheck check{arms};
+  openarm_srf::ArmsConfig arms = openarm_srf::ArmsConfig::load(app);
+  openarm_srf::ArmCheck check{arms};
   std::vector<openarm_srf::Joint> joints = arms.joints();
 };
 

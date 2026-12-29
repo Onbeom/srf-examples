@@ -9,14 +9,17 @@
 #include <cmath>
 #include <numbers>
 
+#include "qt/look.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/attitude_view.hpp"
 #include "srf_viz/qt/translator.hpp"
-#include "viz/qt/look.hpp"
 #include "viz/qt/teleop/calibration_guide.hpp"
 
 namespace openarm::qt {
+
+using openarm_srf::viz::color_of;
+using openarm_srf::viz::look;
 
 PhoneMotionView::PhoneMotionView(QWidget* parent)
     : QWidget(parent), name_(new QLabel(this)), link_(new QLabel(this)), guide_(new CalibrationGuide(this)), attitude_(new srf_viz::qt::AttitudeView({0.5, 1.0, 0.07}, this)), turned_(new QLabel("-", this)) {
@@ -72,7 +75,7 @@ PhoneMotionView::PhoneMotionView(QWidget* parent)
 }
 
 void PhoneMotionView::show_phone(const PhoneTeleopModel::Phone& phone) {
-  name_->setText(QString::fromStdString(phone.name + " → " + srf_viz::tr(("openarm." + phone.side).c_str())));
+  name_->setText(QString::fromStdString(phone.name + " → " + srf_viz::tr(("openarm-srf.arms." + phone.side).c_str())));
   link_->setText(QString::fromStdString(phone.imu ? srf_viz::i18n::text("teleop.phone_on", std::to_string(std::lround(phone.hz))) : srf_viz::tr("teleop.phone_off")));
   look(link_, color_of(phone.imu ? srf_viz::core::Tone::Good : srf_viz::core::Tone::Error));
   guide_->show_step(phone.step, phone.step_left);
