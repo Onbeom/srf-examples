@@ -31,6 +31,13 @@ class BeltTest(unittest.TestCase):
         self.assertAlmostEqual(float(row["angle"][0]), math.radians(30), places=5)
         self.assertTrue(math.isnan(row["angle"][1]))
 
+    def test_a_hidden_thing_that_was_found_is_not_counted(self):
+        rows = self.rows(thing("can", [10, 10, 50, 50]), thing("pet", [60, 10, 90, 50], visible_ratio=0.2))
+        said = {"cls": np.array([1, 1]), "score": np.array([0.9, 0.8]), "box": np.array([[10, 10, 50, 50], [60, 10, 90, 50.0]]), "angle": np.zeros(2), "confidence": np.zeros(2)}
+        score = BeltScore(rows, [said], [said], CLASSES)
+        self.assertEqual(score.at(0.4).at_threshold(), {"precision": 0.0, "recall": 0.0, "false": 1})
+        self.assertEqual(score.taken_for(0.4)["can"], {"can": 0, "pet": 1, "other": 0, "missed": 0})
+
     def test_other_taken_for_a_can_is_a_false_answer(self):
         rows = self.rows(thing("can", [10, 10, 50, 50]), thing("other", [100, 10, 150, 60]))
         said = {"cls": np.array([0, 0]), "score": np.array([0.9, 0.5]), "box": rows[0]["box"], "angle": np.zeros(2), "confidence": np.zeros(2)}

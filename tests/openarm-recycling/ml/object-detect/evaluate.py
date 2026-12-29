@@ -30,16 +30,17 @@ def score(cfg, split, detector, threshold, picture):
         part = whole.part(keep)
         if not part.rows:  # 앞의 몇 장만 잴 때
             continue
-        out[name] = part.ap() | {"images": len(part.rows), "at_threshold": part.at(threshold).at_threshold()}
+        out[name] = part.ap() | {"images": len(part.rows), "at_threshold": part.at(threshold).at_threshold(), "each": {kind: part.at(threshold, kind).at_threshold() for kind in cfg.classes}}
         s = out[name]
-        print(f"{split}, {name}: {s['images']} pictures | AP50 " + " ".join(f"{k} {v['AP50']:.3f}" for k, v in s["classes"].items()) + f" | can + pet mAP50 {s['picked']['mAP50']:.3f} mAP50-95 {s['picked']['mAP50-95']:.3f} | at {threshold} precision {s['at_threshold']['precision']:.3f} recall {s['at_threshold']['recall']:.3f}", flush=True)
+        print(f"{split}, {name}: {s['images']} pictures | AP50 " + " ".join(f"{k} {v['AP50']:.3f}" for k, v in s["classes"].items()) + f" | can + pet mAP50 {s['picked']['mAP50']:.3f} mAP50-95 {s['picked']['mAP50-95']:.3f} | at {threshold} precision {s['at_threshold']['precision']:.3f} recall {s['at_threshold']['recall']:.3f} | " + " ".join(f"{k} {v['precision']:.3f}/{v['recall'] or 0:.3f}" for k, v in s["each"].items()), flush=True)
     answers = whole.at(threshold)
     visible, crushed, truncated, area = (answers.truths(name) for name in ("visible", "crushed", "truncated", "area"))
     out["recall"] = {"whole, not crushed": answers.recall((visible >= 0.95) & ~crushed & ~truncated), "whole, crushed": answers.recall((visible >= 0.95) & crushed & ~truncated), "30-70 % visible": answers.recall(visible < 0.7),
                      "cut by the picture's edge": answers.recall(truncated), "smaller than 32x32 px": answers.recall(area < 32 ** 2)}
     out["thresholds"] = {t / 100: whole.at(t / 100).at_threshold() for t in range(20, 75, 5)}
+    out["taken_for"] = whole.taken_for(threshold)
     out["angle"] = answers.angle(whole.picked)
-    print(split, json.dumps({k: out[k] for k in ("recall", "thresholds", "angle")}, indent=1))
+    print(split, json.dumps({k: out[k] for k in ("recall", "thresholds", "taken_for", "angle")}, indent=1))
     Misses(answers, cfg.classes).draw(picture)
     return out
 

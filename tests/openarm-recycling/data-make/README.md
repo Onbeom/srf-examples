@@ -34,7 +34,7 @@ The sets have different seeds, and `make.py` stops if they overlap or if an item
 - **Cameras**: 60 % chest (D455), 20 % each wrist (D405). The stand height is drawn between 0.42 and 0.62 m for every scene, and the chest camera tilts with it. The height is in the label (`scene.raised`, m above 0.42).
 - **A third of the items are crushed.** That is not a class, only a field of the label.
 - **A class for the rest (`other`)**: cartons, boxes, paper, cups. Without it the network would have to call them can or PET or be punished for seeing them.
-- The same settings and seeds can give slightly different resting places (under 1 mm in what was compared) with another build of the program.
+- **The same seed does not give the same bytes twice.** The random choices are the same, but a tumbling item can come to rest elsewhere: most did not move, the largest difference seen was 33 mm. The cause is not known. Each label is right for its own picture, since both come from the same moment. To compare two networks, keep the test set, do not make it again.
 
 Speed on a laptop (RTX 5060 Laptop, 24 threads): 38 pictures a second with 12 generators, 1.3 GB of GPU memory.
 
