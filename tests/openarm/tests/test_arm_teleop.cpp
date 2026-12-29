@@ -1,4 +1,4 @@
-// 화면의 팔 명령 (viz/web/arm_teleop.hpp): 팔의 답을 기다리는 동안 관절 값이 와도 답을 읽는다. ./run-tests.sh
+// 화면의 팔 명령 (viz/core/arm_teleop.hpp): 팔의 답을 기다리는 동안 관절 값이 와도 답을 읽는다. ./run-tests.sh
 #include <atomic>
 #include <chrono>
 #include <future>
@@ -12,7 +12,8 @@
 #include "srf_engine/msgs/control_msgs.hpp"
 #include "srf_viz/web/web_rpc.hpp"
 #include "test_framework.hpp"
-#include "viz/web/arm_teleop.hpp"
+#include "viz/core/arm_teleop.hpp"
+#include "viz/web/arm_teleop_rpc.hpp"
 
 namespace {
 
@@ -70,7 +71,8 @@ SRF_TEST(arm_teleop_reads_the_answer_of_the_arm_while_joint_states_come) {
   srf_engine::Context viz(options);
   openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
   srf_viz::web::WebRpc rpc(viz);
-  teleop.add_rpc(rpc);
+  openarm::ArmTeleopRpc teleop_rpc(teleop);
+  teleop_rpc.add_to(rpc);
   rpc.start();
   for (int i = 0; i < 500 && viz.services().owners("left/follow_joint_trajectory/send_goal").empty(); ++i) std::this_thread::sleep_for(10ms);
   std::this_thread::sleep_for(500ms);  // 팔이 이 App 의 구독을 알 때까지
@@ -104,7 +106,8 @@ SRF_TEST(arm_teleop_stops_the_arm_while_the_page_shows_another_app) {
   srf_engine::Context viz(options);
   openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
   srf_viz::web::WebRpc rpc(viz);
-  teleop.add_rpc(rpc);
+  openarm::ArmTeleopRpc teleop_rpc(teleop);
+  teleop_rpc.add_to(rpc);
   rpc.start();
   for (int i = 0; i < 500 && viz.services().owners("left/follow_joint_trajectory/cancel_goal").empty(); ++i) std::this_thread::sleep_for(10ms);
 

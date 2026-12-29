@@ -10,7 +10,7 @@ An OpenArm v1.0 (two arms of seven joints, each with a gripper) in srf, to look 
 flowchart LR
   S["simulator<br/>(physics)"] --- N["nodes and checks<br/>(engine/)"]
   C["robot<br/>(motors on CAN)"] --- N
-  N -- "joint_states · tf · diagnostics" --> V["viz-web"]
+  N -- "joint_states · tf · diagnostics" --> V["viz-web · viz-qt · viz-tui"]
   V -- "goals · E-STOP" --> N
   M["move"] -- "goals" --> N
   P["two iPhones"] -- "Wi-Fi" --> N
@@ -26,6 +26,8 @@ No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the
 | `./run-robot.sh` · `./stop-robot.sh` | The real arms, without torque until a person activates them. `PORT=9000`. `--read-only`: they cannot be activated either |
 | `./run-lifecycle.sh` | The state of a node, as `ros2 lifecycle`: `get openarm`, `set openarm activate`, `set openarm deactivate`. `SERVER=127.0.0.1:9000` |
 | `./run-viz-web.sh` · `./stop-viz-web.sh` | The viewer, http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
+| `./run-viz-qt.sh` | The viewer as a Qt window. `SERVER=127.0.0.1:9000` |
+| `./run-viz-tui.sh` | The viewer in the terminal, also over SSH. `SERVER=127.0.0.1:9000` |
 | `./run-move.sh` | Moves some joints from the command line. `SERVER=127.0.0.1:9000` |
 | `./run-tests.sh` | The collision check with the shape of the real robot, the arm commands of the page, steering by phone, and the IK of the page (needs `node`). No arms |
 
@@ -88,6 +90,8 @@ The app listens on 127.0.0.1 only. With `--bind` to another address, or with `ne
 ## Move the arms
 
 The OpenArm panel shows for each joint its angle, its load (what the motor gives; yellow above 60% of its limit, red above 90%) and what is wrong with its motor (**E**). Turn on **Move the arms** and drag a slider or type an angle: the arm goes there in short steps. **Home pose** sends both arms to 0° (hanging down) and leaves the grippers as they are. When the straight way would touch the body, the arm first opens to the side and comes down from there. The see-through arm goes ahead on the way, in the tab for the phones too; red for some seconds = there is no way, and the page says what is in it. **Stop the arms** cancels every goal, also one of `run-move.sh`. One page moves the arms at a time, the last one that turned it on.
+
+The Qt window and the terminal have the same panel: the same values, switches and rules. Leaving the panel stops the arms. In the terminal: `↑↓` joint, `o` the same joint of the other arm, `←→` 1° (1 mm), `Shift+←→` 5, `Enter` type a value, `m` move the arms on / off, `Space` stop, `h` home pose (asks when moving is off), `t` torque of the joint, `T` torque of both arms (letting go asks first). The two arms stand side by side when there is room: `[` folds the left column. Dragging the hand in 3D and the phones are in the web only.
 
 The switch **Torque** for both arms, and **on / off** at each joint, let the torque go and give it back. Letting go takes two presses: **they fall**. With one joint off only that one gives way, the others hold. Meanwhile that arm refuses goals, and an E-STOP and its reset leave the joint off. When it gets its torque again it holds the place where it is. From the command line: the service `<joint>/set_torque`, and `run-lifecycle.sh`.
 
@@ -185,7 +189,7 @@ Known are only the collision shapes of the URDF: **arm against arm, and arm agai
 | **Stop the arms**, Ctrl-C in `run-move.sh` | stop |
 | The page is closed, or you switch to another tab, while a planned trajectory goes | stop after about 0.5 s without a word from the page |
 | The page is closed while a slider moves the arm | finish the step that was sent last, at most 0.5 s of way: in the simulator they stood after 0.8 s |
-| The viewer program (`run-viz-web.sh`) or `run-move.sh` ends or is killed while the arm goes | stop, in the simulator within 0.3 s |
+| The viewer program (`run-viz-web.sh`, `run-viz-qt.sh`, `run-viz-tui.sh`) or `run-move.sh` ends or is killed while the arm goes | stop, in the simulator within 0.3 s (measured with the web viewer and `run-move.sh`) |
 | The network between them and the arms breaks without a word (a cable is pulled) | **go on until the connection counts as lost, up to about 10 s**: mostly to the end of the goal. The E-STOP of that page does not reach them either: power switch |
 
 The rows about the real arms are what the code does and what the tests with made-up motors show, not what was seen on an arm.
@@ -195,5 +199,6 @@ The rows about the real arms are what the code does and what the tests with made
 - This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
 - The meshes are not in this repository. The visual ones (`.dae`) are large: the arms are complete a few seconds after the page opens.
 - The viewer plans: one planner node for each arm named under `tips` in `configs/arms.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
-- The source of the panel is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
+- `viz/core/` is what the viewers share: the commands to the arms, the rules of the panel (Qt and terminal), the plans. The source of the web panel is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
+- The Qt window does not read `.dae` meshes yet: it draws those links with their collision shapes.
 - `robot` and `simulator` have the same port. For both at once: `PORT=9010 ./run-simulator.sh` and `SERVER=127.0.0.1:9010 ./run-viz-web.sh`.

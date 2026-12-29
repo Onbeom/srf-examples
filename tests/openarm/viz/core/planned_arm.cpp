@@ -1,4 +1,4 @@
-#include "viz/web/planned_arm.hpp"
+#include "viz/core/planned_arm.hpp"
 
 #include <algorithm>
 #include <any>

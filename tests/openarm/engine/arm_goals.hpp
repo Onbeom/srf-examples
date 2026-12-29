@@ -1,5 +1,5 @@
 #pragma once
-// 팔 하나의 궤적 제어기에 잇달아 보내는 목표: 새 걸음이 앞의 것을 대신한다. 화면의 슬라이더 (viz/web/arm_teleop.hpp) 와 폰 (engine/nodes/iphone_imu_arm_teleop_node.hpp) 이 같이 쓴다. 스레드에 안전하지 않다
+// 팔 하나의 궤적 제어기에 잇달아 보내는 목표: 새 걸음이 앞의 것을 대신한다. 화면의 슬라이더 (viz/core/arm_teleop.hpp) 와 폰 (engine/nodes/iphone_imu_arm_teleop_node.hpp) 이 같이 쓴다. 스레드에 안전하지 않다
 #include <deque>
 #include <string>
 #include <utility>

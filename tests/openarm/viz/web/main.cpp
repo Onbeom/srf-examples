@@ -13,7 +13,8 @@
 #include "srf_viz/web/viz_web.hpp"
 #include "srf_viz/web/viz_web_cli.hpp"
 #include "srf_viz/web/viz_web_plugins.hpp"
-#include "viz/web/arm_teleop.hpp"
+#include "viz/core/arm_teleop.hpp"
+#include "viz/web/arm_teleop_rpc.hpp"
 #include "viz/web/iphone_imu_arm_teleop_web_plugin.hpp"
 
 int main(int argc, char** argv) {
@@ -57,8 +58,9 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "[viz-web] plans are not checked for collisions here, only by the arm when they are executed: %s\n", problem.what());
   }
   openarm::ArmTeleop teleop(app.context(), arms, check.get(), &phone_teleop);
+  openarm::ArmTeleopRpc teleop_rpc(teleop);
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
-  teleop.add_rpc(web.rpc());
+  teleop_rpc.add_to(web.rpc());
   if (!web.initialize(error)) {
     std::fprintf(stderr, "[viz-web] %s\n", error.c_str());
     return 1;
