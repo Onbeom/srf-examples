@@ -73,6 +73,7 @@ std::string ArmClient::move(const Motion& motion) {
     goal.trajectory.points.push_back(std::move(point));
   }
   auto why = send(arm_, goal, &going_);
+  replaced_ = !why.empty();
   if (why.empty()) for (std::size_t j = 0; j < joints_.size(); ++j) sent_sag_[j] += (sag_[j] - sent_sag_[j]) * std::min(1.0, motion.end() / kBlend);
   return why;
 }
@@ -90,7 +91,11 @@ std::string ArmClient::grip(double opening) {
 std::string ArmClient::trouble() const {
   using srf_engine::GoalStatus;
   if (going_ == nullptr || going_->status() == GoalStatus::Accepted || going_->status() == GoalStatus::Succeeded) return {};
-  return why_ended(going_->result());
+  const auto ended = going_->result();
+  // shortcut: 내 새 길에 밀려난 것을 code 로 가른다. tests/openarm 의 ArmGoals 가 오면 그것을 쓴다
+  const auto* result = std::any_cast<srf_engine::msgs::control::FollowJointTrajectoryResult>(&ended.result);
+  if (replaced_ && ended.status == GoalStatus::Canceled && result != nullptr && result->error_code == srf_engine::msgs::control::FollowJointTrajectoryResult::INVALID_GOAL) return {};
+  return why_ended(ended);
 }
 
 std::string ArmClient::send(Client& client, const Goal& goal, Handle* going) {

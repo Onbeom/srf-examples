@@ -30,13 +30,15 @@ int main() {
   srf_engine::Context context;
   std::atomic<bool> stop{false}, done{false};
   using Server = srf_engine::ActionServer<FollowJointTrajectoryGoal, FollowJointTrajectoryFeedback, FollowJointTrajectoryResult>;
+  std::atomic<int> sent{0};
   Server controller(context, "left_joint_trajectory_controller/follow_joint_trajectory", [&](auto& handle) {
     FollowJointTrajectoryResult result;
+    const int mine = ++sent;  // 새 목표가 앞의 것을 밀어낸다 (진짜 제어기처럼)
     const double told = handle.goal().trajectory.points.back().positions[0];
     if (told > 9.0) return result.error_string = "too far", handle.abort(), result;
-    while (!done && !stop && !handle.is_cancel_requested()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    while (!done && !stop && sent == mine) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     if (stop) result.error_string = "the E-STOP is on", handle.abort();
-    if (handle.is_cancel_requested()) result.error_string = "canceled";
+    if (sent != mine) result.error_code = FollowJointTrajectoryResult::INVALID_GOAL, result.error_string = "replaced", handle.request_cancel();
     return result;
   }, {}, 2);
   ArmClient arm(context, "left", {"joint"});
@@ -51,6 +53,10 @@ int main() {
   check(arm.trouble().empty(), "a refused path is not a stopped one");
   check(arm.move(Motion::straight({0.0}, {0.5})).empty() && arm.trouble().empty(), "a path on its way is no trouble");
   check(arm.move(Motion::straight({0.0}, {0.4})).empty(), "a second path is taken");
+  check(arm.move(Motion::straight({0.0}, {10.0})) == "too far", "a third path is refused while the second is on its way");
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  check(arm.trouble().empty(), "a path that my own next one pushed out is not a stopped one");
+  check(arm.move(Motion::straight({0.0}, {0.4})).empty(), "the arm goes on after a refusal");
   stop = true;
   wait("a path that is stopped on its way says why", [&] { return arm.trouble() == "the E-STOP is on"; });
   stop = false;

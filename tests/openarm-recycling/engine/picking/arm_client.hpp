@@ -47,7 +47,8 @@ class ArmClient {
   const std::vector<std::string> joints_;
   const std::string finger_;
   Client arm_, gripper_;
-  Handle going_;  // 팔의 마지막 길
+  Handle going_;           // 받아들여진 마지막 길
+  bool replaced_ = false;  // 그 뒤에 보낸 길이 거절됐다: 제어기는 새 길을 보기 전에 앞의 것부터 그만둔다
   mutable std::mutex mutex_;
   std::map<std::string, double> pose_;
   State state_;
