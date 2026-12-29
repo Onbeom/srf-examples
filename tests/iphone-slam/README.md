@@ -19,7 +19,7 @@ Hold the phone so that walls or furniture are in view, move slowly, and keep fac
 
 ## Several phones
 
-Shows the phones side by side, each with its pictures, IMU and GPS. No SLAM.
+Shows the phones side by side, each with its pictures, IMU, GPS and a screen to press (published on `<phone>/touch`). No SLAM.
 
 ```bash
 CONFIG=configs/two_phones.yaml ./run-real.sh

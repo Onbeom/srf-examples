@@ -19,7 +19,7 @@
 
 ## 폰 여러 대
 
-폰들을 나란히 보인다: 저마다 영상 · IMU · GPS. SLAM 은 하지 않는다.
+폰들을 나란히 보인다: 저마다 영상 · IMU · GPS, 그리고 누를 수 있는 화면 (`<폰>/touch` 로 나온다). SLAM 은 하지 않는다.
 
 ```bash
 CONFIG=configs/two_phones.yaml ./run-real.sh
