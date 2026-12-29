@@ -22,7 +22,7 @@ drop:               # 벨트 위에 떨어뜨려 물리로 자리 잡게 한다
 belt: {speed: [0.1, 0.4], still: 0.25}   # m/s. still = 멈춘 벨트
 
 surfaces:           # 재질 바꾸기: 확률 chance 로 textures 의 하나. shade 밝기 · tint 색의 폭
-  - {part: line/belt/mesh_1, chance: 0.8, textures: [rubber.jpg, plastic_1.jpg, plastic_3.jpg, fabric_2.jpg, woven.jpg, carpet_2.jpg, leather_1.jpg], size: [0.2, 1.0], shade: [0.12, 0.7], tint: 0.25}
+  - {part: line/belt/mesh_1, chance: 0.8, textures: [rubber.jpg, plastic_1.jpg, plastic_3.jpg, fabric_2.jpg, woven.jpg, carpet_2.jpg, leather_1.jpg], size: [0.2, 1.0], shade: [0.16, 0.7], tint: 0.25}
   - {part: line/mesh_1, chance: 0.9, textures: [metal_1.jpg, metal_2.jpg, metal_3.jpg, metal_4.jpg, brushed_metal.jpg, plastic_1.jpg, plastic_4.jpg], size: [0.3, 1.5], shade: [0.25, 1.0], tint: 0.85}   # 틀: 색이 하나면 망이 그것을 외운다
   - {part: line/mesh_4, chance: 0.9, textures: [metal_1.jpg, metal_2.jpg, metal_3.jpg, metal_4.jpg, brushed_metal.jpg, plastic_1.jpg, plastic_4.jpg], size: [0.3, 1.5], shade: [0.25, 1.0], tint: 0.85}
   - {part: floor/, chance: 0.9, textures: [concrete_1.jpg, concrete_2.jpg, concrete_3.jpg, floor_1.jpg, floor_2.jpg, floor_3.jpg, floor_4.jpg, tile_floor.png, plastic_4.jpg, terracotta.jpg, carpet_1.jpg], size: [0.8, 3.0], shade: [0.35, 1.0], tint: 0.5}
@@ -53,7 +53,7 @@ cameras:            # 렌즈 값과 링크는 line 의 cameras. tilt_deg = 거�
 light:              # key 큰 빛 · ambient 둘레 빛의 배율 · dim 전체 밝기 (자연로그) · warm 색온도
   key: [0.3, 0.9]
   ambient: [0.6, 1.4]
-  dim: [-0.7, 0.15]
+  dim: [-0.35, 0.35]
   warm: [-0.12, 0.12]
   background: [0.2, 0.85]   # 벽의 밝기
 photo:              # make.py: 렌즈 · 센서 · 압축
