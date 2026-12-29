@@ -37,7 +37,7 @@ void ItemFeeder::update(srf_simulator::World& world) {
   const double y = dice_.range(feed_["y"]);
   ItemPlacement placement;
   placement.yaw = dice_.angle();
-  if (dice_.chance(feed_["lying"])) placement.tip = ItemPlacement::kLying;
+  if (dice_.chance(feed_["lying"])) placement.tip = ItemPlacement::lying(one.item);
   one.item.config.pose = placement.pose(one.item, {feed_["x"].as_double(), y, top_ + 0.02 + placement.middle_height(one.item)});
   one.item.config.name = one.name;
   world.add(one.item.config);

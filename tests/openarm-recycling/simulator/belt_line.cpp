@@ -12,8 +12,8 @@
 namespace openarm_recycling {
 
 namespace {
-LineWorld raised(LineWorld world, double by) {
-  world.raise_robots(by);
+LineWorld placed(LineWorld world, const srf_engine::Json& line) {
+  world.raise_robots(line["raise"].as_double()), world.widen_belt(line["wide"].as_double());
   return world;
 }
 
@@ -29,7 +29,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
       line_(config.config("line").value()),
       arms_(config.config("arms").value()),
       paths_(srf_simulator::with_simulator_package(config.paths())),
-      settings_(raised(LineWorld(options.world_file, options.layout, paths_), line_["raise"].as_double())),
+      settings_(placed(LineWorld(options.world_file, options.layout, paths_), line_)),
       world_(settings_.config(), srf_simulator::robots::make_robot),
       simulator_(world_),
       feeder_(line_, paths_, options.seed),

@@ -4,6 +4,8 @@
 // 렌즈 · 센서 · JPEG 는 make.py 가 입힌다. 값은 모두 data.yaml 에
 #include <QGuiApplication>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <optional>
@@ -50,7 +52,7 @@ int run(const srf_engine::Args& args) {
     return 2;
   }
   const std::string file = std::filesystem::absolute(files[0]).string();  // ./ 로 적은 그림도 온전한 경로로: 상대 경로면 렌더러가 제 그림 폴더에서 찾는다
-  const Json config = srf_engine::yaml::load(file);
+  Json config = srf_engine::yaml::load(file);
   const auto paths = srf_simulator::with_simulator_package(srf_engine::AppConfig::load(std::filesystem::absolute(app).string()).paths());  // 로봇의 몸이 있는 자리
   const auto beside = [&](const char* name) { return srf_engine::yaml::resolve_path(config[name].as_string(), file, paths); };  // 이 파일 옆의 파일
   const LineWorld world(beside("world"), "", paths);
@@ -58,11 +60,7 @@ int run(const srf_engine::Args& args) {
   const Json line = srf_engine::yaml::load(beside("line"));
   const double top = line["belt"]["top"].as_double();
   Json items = srf_engine::yaml::load(beside("items"));
-  if (!other_items.empty()) {
-    const Json& other = items[other_items];
-    for (const auto& [name, list] : other["files"].as_object()) items["kinds"][name]["files"] = list, items["kinds"][name]["made"] = Json::object();
-    items["prints"] = other["prints"];
-  }
+  if (!other_items.empty()) items = ItemShop::only(items, other_items), config["drop"]["pair"] = 0.0;  // 짝은 지어낸 모양의 이름이다
   const ItemShop shop(items, beside("items"), paths, std::filesystem::path(out) / "prints");
   const RobotFigure robot(stands.front().object.urdf, stands.front().object.packages);  // 두 로봇의 몸은 같다
   const ArmPoses arms(robot, config["robot"], top);
@@ -76,12 +74,14 @@ int run(const srf_engine::Args& args) {
     Dice dice(scene_seed);
     const std::size_t mine = dice.index(stands.size());  // 이 장면을 보는 로봇
     const auto& raise = config["robot"]["raise"].as_array();
-    const double raised = dice.range(0.0, 1.0), up = raise.at(0).as_double() + raised * (raise.at(1).as_double() - raise.at(0).as_double());
+    const double raised = dice.range(0.0, 1.0), half = line["belt"]["half"].as_double(), near = std::abs(stands[mine].object.pose.y);
+    Stance stance{raise.at(0).as_double() + raised * (raise.at(1).as_double() - raise.at(0).as_double()), dice.range(config["robot"]["back"]), dice.range(config["belt"]["width"]) / (2.0 * half)};
+    stance.back = std::max(stance.back, half * stance.wide + config["robot"]["clear"].as_double() - near);  // 넓은 벨트 속에 서지 않는다
     const auto base_of = [&](std::size_t i) {
       const auto& at = stands[i].object.pose;
-      return Pose::rpy({at.x, at.y, at.z + up}, {0.0, 0.0, at.yaw});
+      return Pose::rpy({at.x, at.y + (at.y < 0.0 ? -stance.back : stance.back), at.z + stance.raise}, {0.0, 0.0, at.yaw});
     };
-    const SettledBelt settled = maker.make(base_of(mine), up, dice);
+    const SettledBelt settled = maker.make(base_of(mine), stance, dice);
     const BeltScene scene(*settled.world, settled.items, settled.speed);
     for (int view = 0; view < views && writer.written() < count; ++view) {
       const std::string camera = camera_for(config["cameras"], dice);
@@ -93,7 +93,7 @@ int run(const srf_engine::Args& args) {
         shot.reset();
         for (std::size_t i = 0; i < stands.size(); ++i) {
           const Pose base = base_of(i);
-          const auto joints = arms.pose(base, scene.things(), i == mine ? looking : "", dice);
+          const auto joints = arms.pose(base, scene.things(), i == mine ? looking : "", stance.wide, dice);
           if (!joints) break;
           add_robot(robot, base, *joints, dice.range(config["robot"]["shade"]), robots);
           if (i == mine) shot = rig.aim(camera, robot, base, *joints, raised, dice);
@@ -102,7 +102,7 @@ int run(const srf_engine::Args& args) {
       }
       if (picture.rgb.empty()) throw std::runtime_error("no arm pose found for " + camera + " (scene " + std::to_string(scene_seed) + "): raise robot.attempts");
       Json values = Json::object();
-      values["seed"] = static_cast<std::int64_t>(scene_seed), values["belt_speed"] = scene.speed(), values["exposure"] = shot->exposure, values["raised"] = up;
+      values["seed"] = static_cast<std::int64_t>(scene_seed), values["belt_speed"] = scene.speed(), values["exposure"] = shot->exposure, values["raised"] = stance.raise, values["distance"] = near + stance.back, values["belt_width"] = 2.0 * half * stance.wide;
       writer.write(*shot, picture, values);
     }
   }

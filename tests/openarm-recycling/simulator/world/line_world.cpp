@@ -1,6 +1,7 @@
 #include "world/line_world.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <stdexcept>
 
 namespace openarm_recycling {
@@ -21,6 +22,23 @@ double LineWorld::belt_speed() const {
 
 void LineWorld::stop_belt() {
   for (auto& object : config_.objects) for (auto& part : object.objects) if (part.belt) part.belt->speed = 0.0;
+}
+
+void LineWorld::move_back_robots(double by) {
+  const auto back = [by](auto& pose) { pose.y += pose.y < 0.0 ? -by : by; };
+  for (auto& object : config_.objects) if (object.name.starts_with("stand_") || object.name.find("_bin_") != std::string::npos) back(object.pose);
+  for (auto& robot : config_.robots) back(robot.object.pose);
+}
+
+void LineWorld::widen_belt(double by) {
+  const std::function<void(srf_simulator::ObjectConfig&)> widen = [&](srf_simulator::ObjectConfig& object) {
+    for (auto& [name, part] : object.parts) {
+      part.y *= by, part.b *= by;
+      if (part.mesh) part.mesh = srf_simulator::warped(*part.mesh, [by](srf_simulator::Vec3f p) { return srf_simulator::Vec3f{p[0], p[1] * by, p[2]}; });
+    }
+    for (auto& inner : object.objects) widen(inner);
+  };
+  for (auto& object : config_.objects) if (std::any_of(object.objects.begin(), object.objects.end(), [](const auto& inner) { return inner.belt.has_value(); })) widen(object);
 }
 
 void LineWorld::raise_robots(double by) {

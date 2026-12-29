@@ -1,0 +1,8 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.07
+parts:
+  mesh_9: {shape: mesh, mesh: ./meshes/jug_mesh_9.obj, color: [0.75, 0.8, 0.2], gloss: 0.6, roughness: 0.3}
+  mesh_2: {shape: mesh, mesh: ./meshes/jug_mesh_2.obj, color: [1, 1, 1], texture: ./prints/waves.png, gloss: 1, roughness: 0.35}
+  mesh_4: {shape: mesh, mesh: ./meshes/jug_mesh_4.obj, color: [0.1, 0.3, 0.6], gloss: 0.5}
+  solid: {shape: box, size: [0.0940, 0.0940, 0.2250], visible: false}

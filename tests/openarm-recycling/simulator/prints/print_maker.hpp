@@ -15,8 +15,10 @@ class PrintMaker : public PrintSource {
  public:
   PrintMaker(const srf_engine::Json& values, std::filesystem::path folder);  // values: 설정의 items/prints · folder: PNG 를 쓸 곳
   Print next(Dice& dice) override;
+  Print page(Dice& dice) override;
 
  private:
+  Print save(const QImage& image, Print print);
   QColor color(Dice& dice) const;
   QString word(Dice& dice) const;
   void background(QPainter& paint, const QColor& main, const QColor& second, Dice& dice) const;

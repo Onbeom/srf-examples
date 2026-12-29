@@ -36,16 +36,25 @@ class BeltPictures(PictureSet):
 
     def not_avoided(self, files):
         """지어낸 모양이 똑같이 나올 수 있는 물건 파일: 멀쩡한 캔 · 병 · 네모 팩인데 그 크기가 shapes 의 avoid 에 없다"""
-        shapes, out = self.items.get("shapes", {}), set()
+        shapes, kinds, out = self.items.get("shapes", {}), self.items["kinds"], set()
         for one in files:
-            shape = next((s for s, start in (("can", "can_"), ("bottle", "bottle_"), ("pack", "brick_")) if Path(one).name.startswith(start)), None)
-            if shape not in shapes or "crushed" in one:
+            form = next((f for f, start in (("can", "can_"), ("bottle", "bottle_"), ("pack", "brick_"), ("pack", "milk_"), ("tube", "paper_tube")) if Path(one).name.startswith(start)), None)
+            if form is None or "crushed" in one:
                 continue
             solid = yaml.safe_load((self.items_path.parent / one).read_text(encoding="utf-8"))["parts"]["solid"]
             size = [2 * solid["radius"], solid["height"]] if solid["shape"] == "cylinder" else [solid["size"][0], solid["size"][2]]
-            if not any(max(abs(a - b) for a, b in zip(size, known)) < 1e-6 for known in shapes[shape]["avoid"]):
-                out.add(one)
+            kind = next(name for split in self.apart() for name, theirs in self.items[split]["files"].items() if one in theirs)
+            for shape in (shapes[name] for name in kinds[kind].get("made", {})):  # 같은 종류의 같은 모양끼리만
+                if shape["form"] == form and bool(shape.get("gable")) == Path(one).name.startswith("milk_") and self.within(size, shape) and not any(max(abs(a - b) for a, b in zip(size, known)) < 1e-6 for known in shape.get("avoid", [])):
+                    out.add(one)
         return out
+
+    @staticmethod
+    def within(size, shape):
+        """이 [굵기, 높이] 가 그 모양에서 나올 수 있나"""
+        across = shape.get("diameter") or shape["width"]
+        high = shape.get("height") or [size[0] * k for k in shape["tall"]]
+        return all(low <= one <= top for one, (low, top) in zip(size, (across, high)))
 
     def apart(self):
         """제 물건을 따로 가진 묶음들 (items.yaml 에 그 이름의 칸이 있다)"""

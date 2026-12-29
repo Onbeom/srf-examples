@@ -42,6 +42,40 @@ def box(x, y, z):
     return np.array(points), np.array(uv), np.array(faces)
 
 
+def lump(x, y, z, seed, depth=0.35, folds=(4, 11)):
+    """구겨 뭉친 것: 접힌 금을 겹쳐 흔든 공. 삼각형마다 제 점을 가져 금이 날카롭다"""
+    rng, t = np.random.default_rng(seed), np.linspace(-np.pi / 2, np.pi / 2, 19)
+    points, uv, faces = lathe(np.stack([np.cos(t), np.sin(t)], -1))
+    high = np.zeros(len(points))
+    for _ in range(8):
+        way = rng.normal(size=3)
+        high += np.arcsin(np.sin(points @ (way / np.linalg.norm(way) * rng.uniform(*folds)) + rng.uniform(0, 6))) / np.pi
+    points = points * (1 + depth * high / 2)[:, None] * [x, y, z]
+    points[:, 2] = np.maximum(points[:, 2], -0.7 * z) + 0.7 * z
+    return points[faces.ravel()], uv[faces.ravel()], np.arange(faces.size).reshape(-1, 3)
+
+
+def sheet(x, y, puff, wrinkle, seed, folds=(3, 9)):
+    """얇은 것: 앞뒤 두 겹, 가운데가 puff 만큼 부풀고 wrinkle 만큼 구겨졌다"""
+    rng, n = np.random.default_rng(seed), 25
+    u, v = (a.ravel() for a in np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing="ij"))
+    high = sum(np.arcsin(np.sin(rng.uniform(*folds) * (np.cos(a) * u + np.sin(a) * v) + rng.uniform(0, 6))) / np.pi for a in rng.uniform(0, np.pi, 7)) * wrinkle
+    thick = 0.0006 + puff / 2 * np.sqrt(np.maximum((1 - u ** 4) * (1 - v ** 4), 0))
+    cell = np.array([t for i in range(n - 1) for j in range(n - 1) for p in [i * n + j] for t in ((p, p + n, p + n + 1), (p, p + n + 1, p + 1))])
+    points = np.concatenate([np.stack([u * x / 2, v * y / 2, high + side * thick], -1) for side in (1, -1)])
+    return points - [0, 0, points[:, 2].min()], np.tile(np.stack([(u + 1) / 2, (v + 1) / 2], -1), (2, 1)), np.concatenate([cell, cell[:, ::-1] + n * n])
+
+
+def cup(low, high, h, wall=0.001, rim=0.0015):
+    return {"skin": lathe([(0, 0), (low, 0), *[(low + (high - low) * t, h * t) for t in np.linspace(0, 1, 9)], (high + rim, h), (high + rim, h + 0.0015)]),
+            "inside": lathe([(high + rim, h + 0.0015), (high - wall, h + 0.001), *[(high - wall + (low - high) * t, h * (1 - t) + 0.002 * t) for t in np.linspace(0, 1, 9)], (0, 0.002)])}
+
+
+def gable(x, y, z):
+    points, uv, faces = box(x, y, z)
+    return points * np.stack([np.ones(len(points)), 1 - 0.95 * np.clip((points[:, 2] / z - 0.75) / 0.17, 0, 1), np.ones(len(points))], -1), uv, faces
+
+
 def joined(*parts):
     at = np.cumsum([0] + [len(p[0]) for p in parts])
     return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]), np.concatenate([p[2] + n for p, n in zip(parts, at)])
@@ -65,7 +99,7 @@ def save(name, mesh):
     flat = np.cross(points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]])
     for k in range(3):
         np.add.at(normals, faces[:, k], flat)
-    if "box" not in name:
+    if not any(flat in name for flat in ("box", "milk", "lump")):
         _, same = np.unique(points.round(6), axis=0, return_inverse=True)  # 돌린 겉면의 이음매: 같은 자리의 법선을 더한다
         whole = np.zeros((same.max() + 1, 3))
         np.add.at(whole, same.ravel(), normals)
@@ -97,6 +131,10 @@ def bottle(r, h, neck, label, square=2.0, shoulder=0.72):
             "mesh_4": lathe([(neck + 0.002, 0.91 * h), (neck + 0.002, h - 0.001), (neck, h), (0, h)])}
 
 
+def opaque(parts):
+    return {"mesh_9": parts["mesh_1"], "mesh_2": parts["mesh_2"], "mesh_4": parts["mesh_4"]}  # mesh_1 이면 생성기가 맑은 페트로 칠한다
+
+
 def print_look(name):
     return f"color: [1, 1, 1], texture: ./prints/{name}.png, gloss: 1, roughness: 0.35"
 
@@ -104,6 +142,11 @@ def print_look(name):
 ALU = "color: [0.6, 0.61, 0.63], texture: package://srf_simulator/textures/brushed_metal.jpg, texture_size: 0.05, gloss: 0.75, metallic: 1"
 CLEAR = "color: [0.75, 0.85, 0.9], texture: package://srf_simulator/textures/plastic_1.jpg, texture_size: 0.05, gloss: 1.3, opacity: 0.26, roughness: 0.05"
 CAP = "color: [0.1, 0.3, 0.6], gloss: 0.5"
+GREEN = "color: [0.12, 0.45, 0.22], gloss: 1.6, opacity: 0.85, roughness: 0.05"
+BROWN = "color: [0.32, 0.15, 0.05], gloss: 1.6, opacity: 0.88, roughness: 0.05"
+PALE = "color: [0.78, 0.86, 0.84], gloss: 1.8, opacity: 0.45, roughness: 0.04"
+FOAM = "color: [0.7, 0.7, 0.69], gloss: 0.05, roughness: 0.85"
+FILM = "color: [0.85, 0.87, 0.9], gloss: 1.3, opacity: 0.35, roughness: 0.1"
 CAN_LOOK = {"top": ALU, "tab": ALU, "bottom": ALU}
 ITEMS = {  # 이름: (부품의 메시, 부품의 겉, 몸의 반 (x, y), 높이)
     "can_500ml": (can(0.033, 0.168), CAN_LOOK | {"body": print_look("waves")}, (0.033, 0.033), 0.168),
@@ -113,7 +156,7 @@ ITEMS = {  # 이름: (부품의 메시, 부품의 겉, 몸의 반 (x, y), 높이
     "bottle_wide": (bottle(0.037, 0.165, 0.021, (0.25, 0.62), shoulder=0.75), {"mesh_1": CLEAR, "mesh_2": print_look("checks"), "mesh_4": CAP}, (0.037, 0.037), 0.165),
     "bottle_small": (bottle(0.025, 0.115, 0.013, (0.15, 0.5), shoulder=0.6), {"mesh_1": CLEAR, "mesh_2": print_look("sun"), "mesh_4": CAP}, (0.025, 0.025), 0.115),
     "brick_box": ({"skin": box(0.06, 0.04, 0.12)}, {"skin": print_look("leaf")}, (0.03, 0.02), 0.12),
-    "tray": ({"skin": lathe([(0, 0), (0.045, 0), (0.06, 0.03), (0.066, 0.03), (0.066, 0.032), (0.058, 0.032), (0.043, 0.003), (0, 0.003)], square=5.0)}, {"skin": "color: [0.93, 0.93, 0.9], gloss: 0.3"}, (0.062, 0.062), 0.032),
+    "tray": ({"skin": lathe([(0, 0), (0.045, 0), (0.06, 0.03), (0.066, 0.03), (0.066, 0.032), (0.058, 0.032), (0.043, 0.003), (0, 0.003)], square=5.0)}, {"skin": "color: [0.75, 0.75, 0.73], gloss: 0.3"}, (0.062, 0.062), 0.032),
     "paper_tube": ({"skin": lathe([*rings(0.021, 0, 0.1), *rings(0.019, 0.1, 0), (0.021, 0)])}, {"skin": "color: [0.62, 0.48, 0.34], gloss: 0.05"}, (0.021, 0.021), 0.1),
     # val: 에폭을 고르는 묶음. 씨는 차례에서 나오니 새 물건은 끝에 붙인다
     "can_335ml": (can(0.0265, 0.146), CAN_LOOK | {"body": print_look("rings")}, (0.0265, 0.0265), 0.146),
@@ -121,13 +164,52 @@ ITEMS = {  # 이름: (부품의 메시, 부품의 겉, 몸의 반 (x, y), 높이
     "bottle_tall": (bottle(0.0335, 0.245, 0.0135, (0.35, 0.6), shoulder=0.64), {"mesh_1": CLEAR, "mesh_2": print_look("rings"), "mesh_4": CAP}, (0.0335, 0.0335), 0.245),
     "bottle_box": (bottle(0.04, 0.18, 0.017, (0.15, 0.45), square=3.5, shoulder=0.68), {"mesh_1": CLEAR, "mesh_2": print_look("mountain"), "mesh_4": CAP}, (0.04, 0.04), 0.18),
     "brick_cube": ({"skin": box(0.07, 0.07, 0.085)}, {"skin": print_look("tiles")}, (0.035, 0.035), 0.085),
-    "tub": ({"skin": lathe([(0, 0), (0.042, 0), (0.05, 0.055), (0.053, 0.055), (0.053, 0.057), (0.048, 0.057), (0.04, 0.002), (0, 0.002)])}, {"skin": "color: [0.9, 0.9, 0.88], gloss: 0.4"}, (0.053, 0.053), 0.057),
+    "tub": ({"skin": lathe([(0, 0), (0.042, 0), (0.05, 0.055), (0.053, 0.055), (0.053, 0.057), (0.048, 0.057), (0.04, 0.002), (0, 0.002)])}, {"skin": "color: [0.75, 0.75, 0.73], gloss: 0.4"}, (0.053, 0.053), 0.057),
+    # test_new
+    "tin_tuna": ({"body": lathe(rings(0.043, 0, 0.036)), "inside": lathe([(0.043, 0.036), (0.044, 0.037), (0.0415, 0.037), (0.0415, 0.002), (0, 0.002)]), "bottom": lathe([(0, 0), (0.043, 0)])}, {"body": print_look("waves"), "inside": ALU, "bottom": ALU}, (0.044, 0.044), 0.037),
+    "pipe_short": ({"body_tube": lathe([*rings(0.0135, 0, 0.115), *rings(0.0115, 0.115, 0), (0.0135, 0)])}, {"body_tube": ALU}, (0.0135, 0.0135), 0.115),
+    "lump_foil": ({"foil": lump(0.036, 0.028, 0.026, 21)}, {"foil": "color: [0.8, 0.8, 0.82], gloss: 0.8, metallic: 1, roughness: 0.25"}, (0.036, 0.028), 0.044),
+    "box_tea": ({"skin": box(0.12, 0.065, 0.08)}, {"skin": print_look("letters")}, (0.06, 0.0325), 0.08),
+    "lump_paper": ({"wad": lump(0.042, 0.036, 0.03, 22)}, {"wad": "color: [0.74, 0.73, 0.69], gloss: 0.05, roughness: 0.9"}, (0.042, 0.036), 0.051),
+    "letter": ({"page": sheet(0.15, 0.21, 0.0, 0.008, 23)}, {"page": "color: [0.9, 0.9, 0.86], texture: ./prints/lines.png, gloss: 0.05, roughness: 0.85"}, (0.075, 0.105), 0.016),
+    "milk_small": ({"skin": gable(0.057, 0.057, 0.115)}, {"skin": print_look("dots")}, (0.0285, 0.0285), 0.115),
+    "cup_small": (cup(0.024, 0.034, 0.068), {"skin": print_look("sun"), "inside": "color: [0.86, 0.86, 0.84], gloss: 0.3"}, (0.0355, 0.0355), 0.07),
+    "cup_clear": (dict(zip(("skin_clear", "inside"), cup(0.029, 0.044, 0.112).values())), {"skin_clear": CLEAR, "inside": CLEAR}, (0.0455, 0.0455), 0.114),
+    "jug": (opaque(bottle(0.047, 0.225, 0.017, (0.18, 0.55), square=3.2, shoulder=0.66)), {"mesh_9": "color: [0.75, 0.8, 0.2], gloss: 0.6, roughness: 0.3", "mesh_2": print_look("waves"), "mesh_4": CAP}, (0.047, 0.047), 0.225),
+    "lump_bag": ({"bag": lump(0.085, 0.066, 0.045, 24, 0.4)}, {"bag": "color: [0.72, 0.72, 0.73], gloss: 1, opacity: 0.85, roughness: 0.2"}, (0.085, 0.066), 0.076),
+    "pouch": ({"skin": sheet(0.125, 0.17, 0.03, 0.003, 25)}, {"skin": print_look("checks")}, (0.0625, 0.085), 0.035),
+    "film_sheet": ({"film": sheet(0.17, 0.2, 0.004, 0.016, 26)}, {"film": FILM}, (0.085, 0.1), 0.03),
+    "glass_soju": (opaque(bottle(0.0325, 0.213, 0.0135, (0.2, 0.45), shoulder=0.6)), {"mesh_9": GREEN, "mesh_2": print_look("dots"), "mesh_4": ALU}, (0.0325, 0.0325), 0.213),
+    "glass_beer": (opaque(bottle(0.0305, 0.235, 0.0125, (0.22, 0.48), shoulder=0.58)), {"mesh_9": BROWN, "mesh_2": print_look("leaf"), "mesh_4": ALU}, (0.0305, 0.0305), 0.235),
+    "glass_jar": (opaque(bottle(0.036, 0.095, 0.031, (0.25, 0.62), shoulder=0.76)), {"mesh_9": PALE, "mesh_2": print_look("sun"), "mesh_4": "color: [0.75, 0.6, 0.25], gloss: 0.8, metallic: 0.8"}, (0.036, 0.036), 0.095),
+    "foam_plate": ({"foam": lathe([(0, 0), (0.062, 0), (0.084, 0.02), (0.09, 0.02), (0.09, 0.023), (0.082, 0.023), (0.06, 0.004), (0, 0.004)])}, {"foam": FOAM}, (0.09, 0.09), 0.023),
+    "foam_box": ({"foam": box(0.13, 0.07, 0.045)}, {"foam": FOAM}, (0.065, 0.035), 0.045),
+    "foam_bowl": (dict(zip(("foam_skin", "inside"), cup(0.038, 0.056, 0.075, 0.003, 0.004).values())), {"foam_skin": FOAM, "inside": FOAM}, (0.06, 0.06), 0.077),
+    "mitt": ({"rubber": joined(lump(0.05, 0.085, 0.018, 27, 0.1), *[(p * [0.011, 0.04, 0.011] + [x, y, 0.01], u, f) for x, y in ((-0.034, 0.095), (-0.012, 0.11), (0.012, 0.11), (0.034, 0.095)) for p, u, f in [lathe(np.stack([np.cos(np.linspace(-1.57, 1.57, 9)), np.sin(np.linspace(-1.57, 1.57, 9))], -1))] for p in [p[:, [0, 2, 1]]]])}, {"rubber": "color: [0.85, 0.45, 0.5], gloss: 0.5, roughness: 0.45"}, (0.05, 0.12), 0.03),
+    "cloth": ({"cloth": sheet(0.16, 0.19, 0.006, 0.02, 28, (2, 5))}, {"cloth": "color: [0.45, 0.6, 0.75], texture: package://srf_simulator/textures/fabric_3.jpg, texture_size: 0.5, gloss: 0, roughness: 0.95"}, (0.08, 0.095), 0.035),
+    "cell": ({"skin_cell": lathe(rings(0.013, 0, 0.048)), "ends": lathe([(0.013, 0.048), (0.005, 0.048), (0.005, 0.05), (0, 0.05)]), "foot": lathe([(0, 0), (0.013, 0)])}, {"skin_cell": print_look("letters"), "ends": ALU, "foot": ALU}, (0.013, 0.013), 0.05),
+    # val
+    "tin_tall": ({"body": lathe(rings(0.037, 0, 0.108)), "inside": lathe([(0.037, 0.108), (0.038, 0.109), (0.0355, 0.109), (0.0355, 0.002), (0, 0.002)]), "bottom": lathe([(0, 0), (0.037, 0)])}, {"body": print_look("mountain"), "inside": ALU, "bottom": ALU}, (0.038, 0.038), 0.109),
+    "box_flat": ({"skin": box(0.16, 0.1, 0.03)}, {"skin": print_look("rings")}, (0.08, 0.05), 0.03),
+    "lump_note": ({"wad": lump(0.034, 0.03, 0.028, 31)}, {"wad": "color: [0.8, 0.72, 0.6], gloss: 0.05, roughness: 0.9"}, (0.034, 0.03), 0.048),
+    "cup_tall": (cup(0.029, 0.043, 0.13), {"skin": print_look("tiles"), "inside": "color: [0.86, 0.86, 0.84], gloss: 0.3"}, (0.0445, 0.0445), 0.132),
+    "lump_black": ({"bag": lump(0.075, 0.07, 0.04, 32, 0.4)}, {"bag": "color: [0.06, 0.06, 0.07], gloss: 1, roughness: 0.2"}, (0.075, 0.07), 0.068),
+    "pouch_long": ({"skin": sheet(0.09, 0.19, 0.022, 0.003, 33)}, {"skin": print_look("rings")}, (0.045, 0.095), 0.027),
+    "glass_drink": (opaque(bottle(0.0255, 0.14, 0.0125, (0.15, 0.55), shoulder=0.68)), {"mesh_9": BROWN, "mesh_2": print_look("tiles"), "mesh_4": ALU}, (0.0255, 0.0255), 0.14),
+    "glass_wide": (opaque(bottle(0.041, 0.12, 0.036, (0.2, 0.55), square=3.0, shoulder=0.8)), {"mesh_9": PALE, "mesh_2": print_look("mountain"), "mesh_4": "color: [0.7, 0.12, 0.12], gloss: 0.8, metallic: 0.5"}, (0.041, 0.041), 0.12),
+    "foam_dish": ({"foam": lathe([(0, 0), (0.05, 0), (0.066, 0.022), (0.072, 0.022), (0.072, 0.025), (0.064, 0.025), (0.048, 0.004), (0, 0.004)], square=5.0)}, {"foam": FOAM}, (0.066, 0.066), 0.025),
+    "foam_slab_box": ({"foam": box(0.1, 0.09, 0.028)}, {"foam": FOAM}, (0.05, 0.045), 0.028),
+    "cloth_dark": ({"cloth": sheet(0.2, 0.14, 0.006, 0.02, 34, (2, 5))}, {"cloth": "color: [0.35, 0.3, 0.28], texture: package://srf_simulator/textures/woven.jpg, texture_size: 0.5, gloss: 0, roughness: 0.95"}, (0.1, 0.07), 0.035),
+    "stick": ({"wood": lathe([(0, 0), *rings(0.0035, 0, 0.19), (0, 0.19)])}, {"wood": "color: [0.75, 0.6, 0.4], gloss: 0.1, roughness: 0.8"}, (0.0035, 0.0035), 0.19),
 }
+ROLLS = ("can_", "bottle_", "paper_tube", "pipe_short", "cell", "stick", "glass_soju", "glass_beer", "glass_jar", "glass_drink")  # 나머지는 상자로 부딪힌다
+WHOLE = ("pipe", "lump", "letter", "pouch", "film", "glass", "foam", "mitt", "cloth", "cell", "stick", "jug")               # 찌그러진 것을 따로 만들지 않는다
+MASS = {"pipe": 0.09, "tin": 0.05, "box": 0.03, "jug": 0.07, "glass_drink": 0.12, "glass": 0.3, "mitt": 0.03, "cloth": 0.04, "cell": 0.05, "foam": 0.006, "lump": 0.008, "pouch": 0.01}   # kg. 없으면 0.015
 
 
 def items():
     for seed, (name, (meshes, looks, (x, y), height)) in enumerate(ITEMS.items()):
-        for crushed in (False, True):
+        for crushed in (False, True)[:1 if name.startswith(WHOLE) else 2]:
             file, top, made = name + "_crushed" * crushed, height, meshes
             solid = f"shape: cylinder, radius: {x}, height: {top}"
             if crushed:
@@ -135,9 +217,9 @@ def items():
                 every = np.concatenate([points for points, *_ in made.values()])
                 low, x, y, top = every.min(0), np.ptp(every[:, 0]) / 2, np.ptp(every[:, 1]) / 2, np.ptp(every[:, 2])
                 made = {part: (points - [low[0] + x, low[1] + y, low[2]], uv, faces) for part, (points, uv, faces) in made.items()}
-            if crushed or name in ("brick_box", "tray", "brick_cube", "tub"):  # 구르지 않는 것
+            if crushed or not name.startswith(ROLLS):
                 solid = f"shape: box, size: [{2 * x:.4f}, {2 * y:.4f}, {top:.4f}]"
-            lines = ["# make.py 가 만든다", "body_type: dynamic", "mass: 0.015", "parts:"]
+            lines = ["# make.py 가 만든다", "body_type: dynamic", f"mass: {next((kg for start, kg in MASS.items() if name.startswith(start)), 0.015)}", "parts:"]
             for part, mesh in made.items():
                 save(f"{file}_{part}", mesh)
                 lines.append(f"  {part}: {{shape: mesh, mesh: ./meshes/{file}_{part}.obj, {looks[part]}}}")
@@ -166,6 +248,10 @@ def prints():
                 "rings": words(two(np.abs(y % 64 - 32) < 7, (90, 60, 200), (235, 235, 235)), "MELO", (255, 255, 255)),
                 "tiles": two(((x % 64 < 5) | (y % 64 < 5)), (170, 190, 60), (250, 250, 250)),
                 "mountain": words(two(y > 130 + np.abs(x % 256 - 128) * 0.7, (250, 225, 190), (130, 90, 40)), "PEAK", (40, 60, 200))}
+    rng = np.random.default_rng(5)
+    pictures["lines"] = np.full((h, w, 3), 245, np.uint8)
+    for line in range(24, h - 12, 9):
+        pictures["lines"][line:line + 3, 24:int(w - 24 - rng.choice([0, 0, 0, 150]))] = 70
     for name, picture in pictures.items():
         cv2.imwrite(str(HERE / "prints" / f"{name}.png"), picture)
 

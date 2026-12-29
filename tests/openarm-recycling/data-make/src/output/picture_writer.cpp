@@ -35,7 +35,7 @@ Json label_of(const std::string& image, const Shot& shot, const Picture& picture
     for (const int x : {one.x0, one.y0, one.x1, one.y1}) box.push(x);
     object["variant"] = thing.kind, object["item"] = thing.variant, object["crushed"] = thing.crushed, object["visible"] = one.pixels >= 40, object["bbox"] = box;
     object["pixels"] = one.pixels, object["visible_ratio"] = std::round(1000.0 * one.pixels / std::max(one.whole, 1)) / 1000, object["truncated"] = one.cut;
-    object["lying"] = thing.lying(), object["axis_deg"] = thing.kind == "other" || !thing.lying() ? Json() : PictureWriter::axis_deg(lens, thing);
+    object["lying"] = thing.lying(), object["axis_deg"] = !thing.lying() || !thing.longish() ? Json() : PictureWriter::axis_deg(lens, thing);
     object["center"] = list(thing.center), object["axis"] = list(thing.axis), object["distance"] = std::round(std::hypot(d.x, d.y, d.z) * 1000) / 1000;
     objects.push(object);
   }

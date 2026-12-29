@@ -26,7 +26,7 @@ PrintMaker::PrintMaker(const Json& values, std::filesystem::path folder) : value
 
 Print PrintMaker::next(Dice& dice) {
   const QColor main = color(dice), second = color(dice), ink = contrast(main, dice);
-  Print print{std::filesystem::absolute(folder_ / (std::to_string(++made_) + ".png")).string(), {main.redF(), main.greenF(), main.blueF()}, dice.range(values_["gloss"]), dice.range(values_["roughness"]), dice.chance(values_["metallic"]) ? dice.range(0.4, 1.0) : 0.0};
+  Print print{{}, {main.redF(), main.greenF(), main.blueF()}, dice.range(values_["gloss"]), dice.range(values_["roughness"]), dice.chance(values_["metallic"]) ? dice.range(0.4, 1.0) : 0.0};
   QImage image(kWidth, kHeight, QImage::Format_RGB888);
   image.fill(main);
   if (!dice.chance(values_["plain"])) {
@@ -43,8 +43,33 @@ Print PrintMaker::next(Dice& dice) {
     }
     if (dice.chance(values_["small_print"])) small_print(paint, x + kWidth * dice.range(0.2, 0.35), dice);
   }
+  return save(image, std::move(print));
+}
+
+Print PrintMaker::save(const QImage& image, Print print) {
+  print.path = std::filesystem::absolute(folder_ / (std::to_string(++made_) + ".png")).string();
   if (!image.save(QString::fromStdString(print.path), "PNG", 90)) throw std::runtime_error("cannot write " + print.path);  // 90 = 거의 누르지 않는다 (빠르다)
   return print;
+}
+
+// 단마다 글줄, 큰 제목, 이따금 사진 자리
+Print PrintMaker::page(Dice& dice) {
+  const QColor paper = dice.chance(0.25) ? color(dice).lighter(150) : QColor::fromHsvF(0.12F, static_cast<float>(dice.range(0.0, 0.15)), static_cast<float>(dice.range(0.75, 1.0))), ink = QColor::fromHsvF(0.6F, 0.2F, static_cast<float>(dice.range(0.05, 0.35)));
+  QImage image(kWidth, kHeight * 2, QImage::Format_RGB888);
+  image.fill(paper);
+  QPainter paint(&image);
+  const int columns = 1 + static_cast<int>(dice.index(4)), line = 6 + static_cast<int>(dice.index(6));
+  const double wide = 1.0 * kWidth / columns;
+  if (dice.chance(0.7)) words(paint, contrast(paper, dice), kWidth / 2.0, dice);
+  for (int i = 0; i < columns; ++i) for (double y = dice.range(20.0, 160.0); y < 2 * kHeight - 20; y += line) {
+    if (dice.chance(0.03)) {
+      const double high = dice.range(40.0, 140.0);
+      paint.fillRect(QRectF(i * wide + 8, y, wide - 16, high), color(dice)), y += high + line;
+    }
+    if (!dice.chance(0.08)) paint.fillRect(QRectF(i * wide + 8, y, (wide - 16) * (dice.chance(0.8) ? 1.0 : dice.range(0.3, 0.9)), line * 0.4), ink);
+  }
+  paint.end();
+  return save(image, {{}, {paper.redF(), paper.greenF(), paper.blueF()}, 0.1, 0.9, 0.0});
 }
 
 QColor PrintMaker::color(Dice& dice) const {

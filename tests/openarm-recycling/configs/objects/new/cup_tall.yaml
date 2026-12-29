@@ -1,0 +1,7 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.015
+parts:
+  skin: {shape: mesh, mesh: ./meshes/cup_tall_skin.obj, color: [1, 1, 1], texture: ./prints/tiles.png, gloss: 1, roughness: 0.35}
+  inside: {shape: mesh, mesh: ./meshes/cup_tall_inside.obj, color: [0.86, 0.86, 0.84], gloss: 0.3}
+  solid: {shape: box, size: [0.0890, 0.0890, 0.1320], visible: false}

@@ -8,6 +8,8 @@ namespace openarm_recycling {
 struct ItemPlacement {
   static constexpr double kStanding = 0.0, kLying = 1.5708;  // rad: tip
 
+  static double lying(const Item& item) { return item.height < item.radius ? kStanding : kLying; }  // 얇은 것 (봉지 · 접시) 은 세워 두면 이미 누운 것이다: 모로 놓으면 날로 선다
+
   double tip = kStanding;  // 눕히는 각
   double roll = 0.0;       // 먼저 물건의 축 둘레로
   double yaw = 0.0;        // 마지막에 세로축 둘레로

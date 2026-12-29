@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.03
+parts:
+  skin: {shape: mesh, mesh: ./meshes/box_tea_crushed_skin.obj, color: [1, 1, 1], texture: ./prints/letters.png, gloss: 1, roughness: 0.35}
+  solid: {shape: box, size: [0.1221, 0.0770, 0.0752], visible: false}

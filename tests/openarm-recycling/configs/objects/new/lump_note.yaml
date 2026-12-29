@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.008
+parts:
+  wad: {shape: mesh, mesh: ./meshes/lump_note_wad.obj, color: [0.8, 0.72, 0.6], gloss: 0.05, roughness: 0.9}
+  solid: {shape: box, size: [0.0680, 0.0600, 0.0480], visible: false}

@@ -1,11 +1,11 @@
-"""벨트 검출기의 채점. 대표 숫자는 집는 것 (can · pet) 만."""
+"""벨트 검출기의 채점. 대표 숫자는 통이 있는 것 (집는 것) 만."""
 import numpy as np
 
 from detector import box_iou  # rl_recycling/object-detector-server (cfg 가 자리를 알려 준다)
 from srf_gym.detect.answers import Answers
 from srf_gym.detect.score import match, mean_ap, summary
 
-PICKED = ("can", "pet")
+PICKED = ("metal", "paper", "carton", "plastic", "film")
 
 
 def overlap(row, f):
@@ -36,7 +36,7 @@ class BeltScore:
         return out | {"picked": {f"m{k}": float(np.mean([v[k] for v in mine])) if mine else 0.0 for k in ("AP50", "AP50-95")}}
 
     def at(self, threshold, name=None):
-        """이 문턱에서 집는 것 (name: 그 종류만) 의 정밀도 · 재현율: 캔을 페트라 하면 둘 다 틀린 것이다. 다른 것 (other) 을 집는 것이라 해도 헛것이다"""
+        """이 문턱에서 집는 것 (name: 그 종류만) 의 정밀도 · 재현율: 캔을 플라스틱이라 하면 둘 다 틀린 것이다. 집지 않는 것 (유리 · 스티로폼 · other) 을 집는 것이라 해도 헛것이다"""
         kinds = self.picked if name is None else [self.classes.index(name)]
 
         def only(things):
