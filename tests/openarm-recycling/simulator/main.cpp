@@ -1,5 +1,6 @@
 // 시뮬레이터 app: 벨트 줄과 OpenArm 두 대. 로봇마다 진짜와 같은 노드가 제 App 에서 돈다
 //   --seconds 를 주면 그만큼을 되는 대로 빠르게 돌고 끝난다 (--pictures 폴더: 끝에 그림을 쓴다). 안 주면 실시간으로, Ctrl-C 까지
+#include <QGuiApplication>
 #include <pthread.h>
 
 #include <chrono>
@@ -63,6 +64,8 @@ int main(int argc, char** argv) {
   sigset_t stop;
   sigemptyset(&stop), sigaddset(&stop, SIGINT), sigaddset(&stop, SIGTERM);
   if (!args.value("--seconds")) pthread_sigmask(SIG_BLOCK, &stop, nullptr);  // 스레드를 만들기 전에: sigwait 가 받는다. --seconds 는 기다리지 않으니 신호가 그대로 끝낸다
+  if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");  // 창을 열지 않는다
+  const QGuiApplication app(argc, argv);
   try {
     return run(args, stop);
   } catch (const std::exception& error) {

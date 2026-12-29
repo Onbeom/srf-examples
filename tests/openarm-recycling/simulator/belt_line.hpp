@@ -35,6 +35,7 @@ class BeltLine {
   [[nodiscard]] srf_simulator::World& world() { return world_; }
   [[nodiscard]] const srf_simulator::WorldConfig& settings() const { return settings_; }
   [[nodiscard]] const std::vector<std::unique_ptr<RobotStation>>& robots() const { return robots_; }
+  [[nodiscard]] const openarm::ArmCheck& check() const { return *check_; }
   [[nodiscard]] std::string report() { return counter_.report(feeder_.items()); }
 
  private:

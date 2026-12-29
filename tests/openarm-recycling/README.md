@@ -9,6 +9,7 @@ Now: the simulator of the belt with both robots, items that come at random, and 
 | Folder | What |
 |---|---|
 | `simulator/` | the belt line: world, two robots, items, counting, pictures |
+| `engine/planning/` | one arm in the world: IK, collision with belt and bins, where it reaches |
 | `configs/` | `line.yaml` (items, bins, views), `worlds/line.yaml` (belt, stands, bins, robots), `objects/` (open bins) |
 | `data-make/` | training pictures of the belt |
 | `ml/` | training of the detector |
@@ -27,9 +28,12 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml
 
 # 300 s as fast as it goes, then the count and three pictures. No screen needed
-QT_QPA_PLATFORM=offscreen ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
+./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
+
+# where the hands reach on the belt, in numbers and drawn on it. --layout opposite | guides
+./build/reach --config artifacts/app.yaml --world configs/worlds/line.yaml --pictures out
 
 ctest --test-dir build -R item_counter
 ```
 
-The same seed gives the same items. Finished items stay counted, but only the newest 8 stay in the world (`feed.keep`): a pile in a bin makes the physics slower with each item.
+The items are the ones the detector learns from (`data-make/config/data.yaml`). The same seed gives the same items. Finished items stay counted, but only the newest 8 stay in the world (`feed.keep`): a pile in a bin makes the physics slower with each item.

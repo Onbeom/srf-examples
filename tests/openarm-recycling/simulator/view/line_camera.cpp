@@ -3,6 +3,7 @@
 #include <QImage>
 
 #include <stdexcept>
+#include <utility>
 
 #include "srf_simulator/render/gpu_renderer.hpp"
 #include "srf_simulator/render/scene_source.hpp"
@@ -28,13 +29,13 @@ std::vector<std::string> LineCamera::views() const {
   return out;
 }
 
-void LineCamera::take(const std::string& view, const std::string& file) const {
+void LineCamera::take(const std::string& view, const std::string& file, std::vector<render::Instance> more) const {
   const auto& v = views_[view];
   render::Camera camera;
   camera.width = 1600, camera.height = 900;
   camera.set_fov(v["fov"].as_double() * 3.14159265358979 / 180.0);
   camera.world_from_optical = render::Pose::scale_free_look(point(v["from"]), point(v["to"]));
-  std::vector<render::Instance> instances;
+  auto instances = std::move(more);
   render::add_basic_world_instances(line_.world(), instances);
   for (const auto& robot : line_.robots()) mesh_->add_instances(robot->body(), robot->body().joint_positions(), instances);
   render::Frame frame;

@@ -8,33 +8,7 @@ feed:                      # 벨트 앞 끝에 하나씩 떨어뜨린다
   keep: 8                  # 끝난 물건은 새것부터 이만큼만 남기고 치운다 (세기는 남는다): 통에 쌓인 것은 서로 닿아 물리가 점점 느려진다
 bins: {can_bin_1: can, pet_bin_1: pet, can_bin_2: can, pet_bin_2: pet, rest_bin: other}   # 통 → 담을 종류
 bin_inside: [0.47, 0.41, 0.57]
-items:                     # data-make 의 ItemShop 이 읽는다. 상표 없는 것만
-  kinds:
-    can:
-      share: 0.35
-      crushed: 0.33
-      files: [package://srf_simulator/objects/plain_can.yaml, package://srf_simulator/objects/plain_can_crushed.yaml]
-      across: [0.95, 1.25]
-      along: [0.85, 1.3]
-      flat: [0.6, 1.0]
-      look: {skin: [body], print: 0.0, tint: 0.4, bare: 0.08}
-    pet:
-      share: 0.35
-      crushed: 0.33
-      files: [package://srf_simulator/objects/plain_bottle.yaml, package://srf_simulator/objects/plain_bottle_crushed.yaml]
-      across: [0.95, 1.2]
-      along: [0.95, 1.4]
-      flat: [0.55, 1.0]
-      look: {shell: [mesh_1, mesh_3], label: [mesh_2], cap: [mesh_4, mesh_5, mesh_6, mesh_7], print: 0.0, tint: 0.4, bare: 0.25, clear: [0.15, 0.5]}
-    other:
-      share: 0.30
-      crushed: 0.33
-      files: [package://srf_simulator/objects/plain_carton.yaml, package://srf_simulator/objects/plain_carton_crushed.yaml, package://srf_simulator/objects/cardboard_box.yaml, package://srf_simulator/objects/cardboard_box_crushed.yaml, package://openarm_recycling/data-make/config/objects/paper_ball.yaml, package://openarm_recycling/data-make/config/objects/paper_cup.yaml]
-      across: [0.7, 1.1]
-      along: [0.7, 1.1]
-      flat: [0.7, 1.0]
-      look: {skin: [skin], print: 0.0, tint: 0.4}
-  prints: [package://srf_simulator/textures/plain_can_1.jpg]
+items: package://openarm_recycling/data-make/config/data.yaml   # 검출기가 배우는 것과 같은 물건 (그 파일의 items)
 views:                     # 그림: 보는 자리 · 바라볼 점 · 가로 화각 (도)
   whole: {from: [-3.2, -3.9, 3.0], to: [0.15, -0.15, 0.62], fov: 52}
   above: {from: [0.15, -0.3, 5.9], to: [0.15, -0.29, 0.0], fov: 50}

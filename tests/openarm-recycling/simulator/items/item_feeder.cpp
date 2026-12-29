@@ -3,9 +3,18 @@
 #include <cmath>
 #include <utility>
 
+#include "srf_engine/util/yaml.hpp"
+
 namespace openarm_recycling {
 
-ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), shop_(line["items"], {}, paths), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
+namespace {
+data_make::ItemShop shop(const std::string& items, const srf_simulator::Paths& paths, const std::string& prints) {
+  const auto file = srf_engine::yaml::resolve_path(items, {}, paths);
+  return data_make::ItemShop(srf_engine::yaml::load(file)["items"], file, paths, prints);
+}
+}  // namespace
+
+ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), shop_(shop(line["items"].as_string(), paths, prints_.path().toStdString())), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
 
 void ItemFeeder::update(srf_simulator::World& world) {
   if (world.time() < next_) return;

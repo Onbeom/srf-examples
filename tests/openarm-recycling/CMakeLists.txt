@@ -22,12 +22,14 @@ add_library(openarm_engine STATIC ${_openarm}/engine/arm_check.cpp ${_openarm}/e
 target_include_directories(openarm_engine PUBLIC ${_openarm})
 target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 
-# 물건 만들기 (모양 · 크기 · 색을 흔든다) 는 data-make 의 것
-find_package(Qt6 REQUIRED COMPONENTS Gui)
-add_library(belt_line STATIC data-make/src/items/item_shop.cpp simulator/items/item_feeder.cpp simulator/items/item_counter.cpp simulator/robot_station.cpp simulator/belt_line.cpp simulator/view/line_camera.cpp)
-target_include_directories(belt_line PUBLIC simulator data-make/src)
-target_link_libraries(belt_line PUBLIC openarm_engine openarm_srf::simulator srf_simulator::robots PRIVATE Qt6::Gui)
+add_subdirectory(data-make)  # 물건 만들기: 검출기가 배우는 것과 같은 물건이 벨트에 나온다
+add_library(belt_line STATIC engine/planning/arm_model.cpp engine/planning/reach_map.cpp simulator/obstacle_map.cpp simulator/items/item_feeder.cpp simulator/items/item_counter.cpp simulator/robot_station.cpp simulator/belt_line.cpp simulator/view/line_camera.cpp)
+target_include_directories(belt_line PUBLIC . simulator)
+target_link_libraries(belt_line PUBLIC openarm_engine openarm_srf::simulator srf_simulator::robots data_make_items)
 target_compile_options(belt_line PRIVATE -Wall -Wextra -Wpedantic)
+add_executable(reach tools/reach.cpp)
+target_link_libraries(reach PRIVATE belt_line)
+target_compile_options(reach PRIVATE -Wall -Wextra -Wpedantic)
 enable_testing()
 add_executable(test_item_counter tests/test_item_counter.cpp)
 target_link_libraries(test_item_counter PRIVATE belt_line)

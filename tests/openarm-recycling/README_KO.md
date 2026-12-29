@@ -9,6 +9,7 @@ OpenArm 두 대로 하는 벨트 분리수거. 로봇마다 한 팔은 캔 (노�
 | 폴더 | 무엇 |
 |---|---|
 | `simulator/` | 벨트 줄: 월드, 로봇 두 대, 물건, 세기, 그림 |
+| `engine/planning/` | 월드에 선 팔 하나: IK, 벨트 · 통과의 충돌, 닿는 곳 |
 | `configs/` | `line.yaml` (물건 · 통 · 보는 자리), `worlds/line.yaml` (벨트 · 받침대 · 통 · 로봇), `objects/` (위가 뚫린 통) |
 | `data-make/` | 벨트의 학습 그림 |
 | `ml/` | 검출기 학습 |
@@ -27,9 +28,12 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml
 
 # 300 초를 되는 대로 빠르게, 끝에 센 것과 그림 세 장. 화면이 없어도 된다
-QT_QPA_PLATFORM=offscreen ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
+./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
+
+# 손이 벨트의 어디에 닿나: 숫자와 벨트 위의 색. --layout opposite | guides
+./build/reach --config artifacts/app.yaml --world configs/worlds/line.yaml --pictures out
 
 ctest --test-dir build -R item_counter
 ```
 
-씨가 같으면 나오는 물건도 같다. 끝난 물건은 계속 세지만 월드에는 새것 8 개만 남긴다 (`feed.keep`): 통에 쌓이면 하나마다 물리가 느려진다.
+물건은 검출기가 배우는 것과 같다 (`data-make/config/data.yaml`). 씨가 같으면 나오는 물건도 같다. 끝난 물건은 계속 세지만 월드에는 새것 8 개만 남긴다 (`feed.keep`): 통에 쌓이면 하나마다 물리가 느려진다.
