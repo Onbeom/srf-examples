@@ -71,13 +71,14 @@ srf_viz_web_library(viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts
 srf_engine_translations(viz_web)  # artifacts/lang
 target_compile_options(viz_web PRIVATE -Wall -Wextra -Wpedantic)
 if(OPENARM_BUILD_VIZ_QT AND TARGET srf_viz::qt)
-  add_library(openarm_viz_qt STATIC viz/qt/openarm_qt_plugin.cpp viz/qt/arms_panel.cpp viz/qt/joint_row.cpp viz/qt/torque_button.cpp)
+  add_library(openarm_viz_qt STATIC viz/qt/openarm_qt_plugin.cpp viz/qt/arms_panel.cpp viz/qt/joint_row.cpp viz/qt/torque_button.cpp
+    viz/qt/arm_view/arm_view.cpp viz/qt/arm_view/arm_handle.cpp viz/qt/arm_view/arm_ways.cpp viz/qt/arm_view/plan_bar.cpp viz/qt/arm_view/plan_player.cpp)
   target_link_libraries(openarm_viz_qt PUBLIC openarm_viz srf_viz::qt)
   target_compile_definitions(openarm_viz_qt PUBLIC QT_NO_EMIT)  # Signal::emit (srf_viz/core/signal.hpp)
   srf_engine_translations(openarm_viz_qt)
   add_executable(viz_qt viz/qt/main.cpp)
   target_link_libraries(viz_qt PRIVATE openarm_viz_qt srf_viz::qt_plugins srf_tf::viz_qt iphone_srf::viz_qt)
-  target_sources(openarm_tests PRIVATE tests/test_arms_panel.cpp)
+  target_sources(openarm_tests PRIVATE tests/test_arms_panel.cpp tests/test_arm_handle.cpp)
   target_link_libraries(openarm_tests PRIVATE openarm_viz_qt)
   foreach(target openarm_viz_qt viz_qt)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)

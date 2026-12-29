@@ -1,5 +1,5 @@
 #pragma once
-// Qt 화면의 OpenArm 칸 (ArmsPanel). App 은 executor_threads > 0 이고 ArmTeleop::remappings 를 가져야 한다
+// Qt 화면의 OpenArm 칸 (ArmsPanel) 과 탭 (ArmView). App 은 executor_threads > 0 이고 ArmTeleop::remappings 를 가져야 한다
 #include <chrono>
 #include <memory>
 
@@ -11,6 +11,7 @@ class QTimer;
 
 namespace openarm::qt {
 
+class ArmView;
 class ArmsPanel;
 
 class OpenArmQtPlugin final : public srf_viz::qt::VizPlugin {
@@ -28,6 +29,7 @@ class OpenArmQtPlugin final : public srf_viz::qt::VizPlugin {
   srf_viz::core::QueueDispatcher screen_;
   std::unique_ptr<ArmsModel> model_;
   ArmsPanel* panel_ = nullptr;
+  ArmView* view_ = nullptr;
   QTimer* timer_ = nullptr;
   std::shared_ptr<const srf_engine::msgs::DiagnosticArray> said_;
   std::chrono::steady_clock::time_point said_at_{};

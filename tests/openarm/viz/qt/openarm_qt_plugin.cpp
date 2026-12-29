@@ -8,6 +8,7 @@
 #include <string>
 
 #include "srf_viz/qt/viz_model.hpp"
+#include "viz/qt/arm_view/arm_view.hpp"
 #include "viz/qt/arms_panel.hpp"
 
 namespace openarm::qt {
@@ -20,6 +21,8 @@ void OpenArmQtPlugin::initialize(srf_viz::qt::VizHost& host) {
   panel_ = new ArmsPanel(*model_);
   dock->setWidget(panel_);
   host.add_dock(dock, Qt::RightDockWidgetArea);
+  view_ = new ArmView(host.model(), model_->mover(), arms_);
+  host.add_tab(view_, "OpenArm");
   timer_ = new QTimer(panel_);
   QObject::connect(timer_, &QTimer::timeout, panel_, [this] { refresh(); });
   timer_->start(100);
@@ -46,8 +49,9 @@ void OpenArmQtPlugin::shutdown() {
   if (!model_) return;
   timer_->stop();
   if (model_->mover().driving()) model_->mover().halt();
-  delete panel_;  // model_ 을 쓴다
-  panel_ = nullptr;
+  delete panel_;  // 둘 다 model_ 을 쓴다
+  delete view_;
+  panel_ = nullptr, view_ = nullptr;
   model_.reset();
 }
 

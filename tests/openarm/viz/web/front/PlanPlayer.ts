@@ -7,8 +7,8 @@ import type { ArmMover, Plan } from './ArmMover.ts';
 import { poseAt } from './ArmWays.ts';
 import { PLANNERS, type PlanBar, type PlanShown, type Way } from './PlanBar.ts';
 
-/** path: the way of the TCP */
-interface Planned { arm: ArmHandle; phase: PlanShown['phase']; text: SrfViz.Said; plan: Plan | null; path: Point[]; time: number; playing: boolean }
+/** path: the way of the TCP. sent: to the arm, the answer is on its way */
+interface Planned { arm: ArmHandle; phase: PlanShown['phase']; text: SrfViz.Said; plan: Plan | null; path: Point[]; time: number; playing: boolean; sent: boolean }
 
 const WAY = 'openarm.way';
 
@@ -24,15 +24,16 @@ export class PlanPlayer {
     bar.onWay = (way) => this.choose(way);
     bar.onPlay = () => this.play();
     bar.onSeek = (time) => { if (this.planned?.phase === 'ready') this.planned.time = time, this.planned.playing = false; };
-    bar.onCancel = () => { if (this.planned?.phase === 'going') void mover.halt(); letGo(); };
+    bar.onCancel = () => { if (this.planned?.sent || this.planned?.phase === 'going') void mover.halt(); this.planned = null; letGo(); };
     bar.onExecute = () => void this.execute();
   }
 
-  forget() { this.planned = null; }
+  /** what is on its way stays: its stop button must not go away */
+  forget() { if (this.planned?.phase !== 'going') this.planned = null; }
 
   /** plans the way to where the handle is, and plays it once when it comes */
   async ask(arm: ArmHandle) {
-    const mine: Planned = this.planned = { arm, phase: 'planning', text: t('openarm.planning'), plan: null, path: [], time: 0, playing: true };
+    const mine: Planned = this.planned = { arm, phase: 'planning', text: t('openarm.planning'), plan: null, path: [], time: 0, playing: true, sent: false };
     try {
       const plan = await this.mover.plan(new Map(arm.joints.map(({ name }, i) => [name, arm.goal!.q[i]])), PLANNERS[this.way]);
       if (this.planned !== mine) return;
@@ -94,10 +95,11 @@ export class PlanPlayer {
 
   private async execute() {
     const mine = this.planned;
-    if (!mine?.plan || mine.phase !== 'ready') return;
-    mine.playing = false;
+    if (!mine?.plan || mine.phase !== 'ready' || mine.sent) return;
+    mine.playing = false, mine.sent = true;
     const problem = await this.mover.execute(mine.plan);
     if (this.planned !== mine) return void (problem || this.mover.halt());  // canceled while the answer was on its way
+    mine.sent = false;
     if (problem) mine.text = problem;
     else mine.phase = 'going', mine.text = t('openarm.going'), mine.arm.letGo();
   }
