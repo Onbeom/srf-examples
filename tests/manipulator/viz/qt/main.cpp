@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
   srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "3d";
-  defaults.plugins = "moveit,manipulator,map_surface,tf,opencr,realsense,diagnostics,apps";
+  defaults.plugins = "map,moveit,manipulator,map_surface,tf,opencr,realsense,diagnostics,apps";
 
   srf_viz::qt::VizOptions options;
   bool help = false;
