@@ -1,0 +1,8 @@
+# 모든 폰에 똑같은 값 (iphone-srf 의 SensorStreamNode). 무엇을 보낼지는 폰의 앱에서 켠다
+connection: wifi          # 암호화되지 않고 같은 공유기의 누구나 붙을 수 있다: 믿는 공유기에서만
+enable_imu: true
+enable_color: true
+color_decimation: 4       # 1920×1080 → 480×270
+enable_depth: true
+enable_pointcloud: false  # 앱은 깊이와 점 구름을 함께 보내지 않는다
+depth_topic: depth_image

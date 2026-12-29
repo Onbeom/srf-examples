@@ -18,6 +18,7 @@ struct RobotOptions {
   std::string robot_description;                                 // URDF 본문
   std::string root_frame;                                        // 화면의 map 을 여기에 둔다
   std::map<std::string, std::vector<std::string>> controllers;  // 이름 → 관절. 비우면 관절을 읽기만 한다
+  bool activate = true;                                          // 노드 openarm 을 active 까지: 팔에 힘이 들어간다. false: 읽기까지만 (inactive), 사람이 켠다
 };
 [[nodiscard]] RobotOptions robot_options(const srf_engine::Json& arms, std::string robot_description);  // configs/arms.yaml
 

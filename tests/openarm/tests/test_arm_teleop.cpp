@@ -1,10 +1,12 @@
 // 화면의 팔 명령 (viz/web/arm_teleop.hpp): 팔의 답을 기다리는 동안 관절 값이 와도 답을 읽는다. ./run-tests.sh
+#include <atomic>
 #include <chrono>
 #include <future>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
+#include "srf_engine/action/action_client.hpp"
 #include "srf_engine/action/action_server.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs/control_msgs.hpp"
@@ -30,10 +32,10 @@ srf_engine::Context::Options app(const std::string& name, std::size_t threads) {
   return options;
 }
 
-Json call(srf_viz::web::WebRpc& rpc, const std::string& method, const std::string& params) {
+Json call(srf_viz::web::WebRpc& rpc, const std::string& method, const std::string& params, const std::string& to = "") {
   auto answer = std::make_shared<std::promise<std::string>>();
   auto text = answer->get_future();
-  rpc.handle(R"({"id":1,"method":")" + method + R"(","params":)" + params + "}", [answer](std::string reply) { answer->set_value(std::move(reply)); });
+  rpc.handle(R"({"id":1,"method":")" + method + R"(","app":")" + to + R"(","params":)" + params + "}", [answer](std::string reply) { answer->set_value(std::move(reply)); });
   if (text.wait_for(20s) != std::future_status::ready) throw std::runtime_error("no answer to " + method);
   return Json::parse(text.get()).value();
 }
@@ -80,5 +82,36 @@ SRF_TEST(arm_teleop_reads_the_answer_of_the_arm_while_joint_states_come) {
   std::printf("  answered in %.2f s: %s\n", seconds, reply.dump().c_str());
   CHECK(!reply.contains("error") && !reply["result"].contains("error"));
   CHECK(seconds < 1.0);
+  rpc.shutdown();
+}
+
+// 화면의 rpc 는 고른 App (★) 에게 간다. 다른 App (아이폰) 을 고른 채 눌러도 팔은 서야 한다
+SRF_TEST(arm_teleop_stops_the_arm_while_the_page_shows_another_app) {
+  srf_engine::Context arm(app("arm", 2)), phones(app("phones", 0));
+  std::atomic<bool> stopped{false};
+  srf_engine::ActionServer<control::FollowJointTrajectoryGoal, control::FollowJointTrajectoryFeedback, control::FollowJointTrajectoryResult> controller(
+      arm, "left/follow_joint_trajectory", [&stopped](auto& goal) {
+        for (int i = 0; i < 1000 && !goal.is_cancel_requested(); ++i) std::this_thread::sleep_for(10ms);
+        stopped = goal.is_cancel_requested();
+        return control::FollowJointTrajectoryResult{};
+      }, [](const control::FollowJointTrajectoryGoal&) { return true; });
+
+  auto options = app("viz_web", 2);
+  options.network.add_server("127.0.0.1", arm.peer_network()->port());
+  options.network.add_server("127.0.0.1", phones.peer_network()->port());
+  srf_engine::Context viz(options);
+  openarm::ArmTeleop teleop(viz, Json::parse(R"({"controllers": {"left": ["joint"]}, "tips": {}})").value(), nullptr);
+  srf_viz::web::WebRpc rpc(viz);
+  teleop.add_rpc(rpc);
+  rpc.start();
+  for (int i = 0; i < 500 && viz.services().owners("left/follow_joint_trajectory/cancel_goal").empty(); ++i) std::this_thread::sleep_for(10ms);
+
+  // 다른 쪽 (run-move.sh) 이 보낸 목표
+  srf_engine::ActionClient<control::FollowJointTrajectoryGoal, control::FollowJointTrajectoryFeedback, control::FollowJointTrajectoryResult> mover(arm, "left/follow_joint_trajectory");
+  CHECK(mover.send_goal(control::FollowJointTrajectoryGoal{})->accepted());
+  const auto reply = call(rpc, "openarm/stop", "{}", "phones");
+  CHECK(!reply.contains("error") && !reply["result"].contains("error"));
+  for (int i = 0; i < 200 && !stopped; ++i) std::this_thread::sleep_for(10ms);
+  CHECK(stopped);
   rpc.shutdown();
 }

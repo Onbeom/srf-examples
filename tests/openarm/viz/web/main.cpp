@@ -1,10 +1,11 @@
-// 웹 화면: 두 팔의 모양과 좌표, 관절 값과 관절 움직이기 (front/). robot (진짜 팔) 이나 simulator 에 붙는다
+// 웹 화면: 두 팔의 모양과 좌표, 관절 값과 관절 움직이기 (front/), 붙은 아이폰들. robot (진짜 팔) 이나 simulator 에, 그리고 설정의 network.servers (phones) 에 붙는다
 #include <cstdio>
 #include <exception>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "iphone_srf_web_plugin.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_tf_web_plugins.hpp"
@@ -24,9 +25,14 @@ int main(int argc, char** argv) {
   }
   if (help) return 0;
 
+  const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
+
   srf_viz::web::VizWebPluginRegistry registry;
   registry.add("openarm", "OpenArm", "/openarm.js");
   srf_tf::viz::register_web_plugins(registry, {"tf"});
+  iphone_srf::viz::Iphones phones;
+  if (const auto listed = config.config("phones")) for (const auto& [prefix, own] : listed->as_object()) phones.push_back({.prefix = prefix});
+  if (!phones.empty()) iphone_srf::viz::register_web_plugin(registry, std::move(phones));
   srf_viz::web::register_web_plugins(registry, {"diagnostics"});
 
   srf_engine::Context::Options app_options;
@@ -34,7 +40,6 @@ int main(int argc, char** argv) {
   app_options.network.trust_known_apps = true;  // 붙은 App 에 팔 명령을 보낸다
   app_options.executor_threads = 2;             // ArmTeleop 의 콜백은 팔의 답을 기다린다: 답을 읽는 스레드에서 돌면 안 된다
   if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_public_key);
-  const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
   app_options.packages = config.packages();  // URDF 메시 (/package/…)
   config.add_tool_network(app_options.network, false, options.security);
   const auto arms = config.config("arms").value_or(srf_engine::Json::object());
