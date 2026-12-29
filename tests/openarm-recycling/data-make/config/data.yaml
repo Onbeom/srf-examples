@@ -47,7 +47,7 @@ robot:
   look: {down: 0.6, distance: [0.12, 0.45], x: [-0.5, 0.5], y: [-0.17, 0.17], near: 0.08}   # 손목 카메라: 아래로 · 벨트까지 · 보는 자리
 
 cameras:            # 렌즈 값과 링크는 line 의 cameras. tilt_deg = 거기 적힌 숙임에 더하는 각, 받침대가 가장 낮을 때와 가장 높을 때. cover = 로봇이 이보다 많이 가린 그림은 버린다
-  chest: {share: 0.6, tilt_deg: [0, 21], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.03, deg: 3}}
+  chest: {share: 0.6, tilt_deg: [0, 0], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.03, deg: 3}}
   left_wrist: {share: 0.2, tilt_deg: [0, 0], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
   right_wrist: {share: 0.2, tilt_deg: [0, 0], exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
 light:              # key 큰 빛 · ambient 둘레 빛의 배율 · dim 전체 밝기 (자연로그) · warm 색온도
