@@ -1,0 +1,5 @@
+# 화면의 설정: app.yaml 에 폰의 app 을 더한 것 (run-phones.sh 를 안 띄웠으면 붙지 않은 채로 둔다). robot 은 이 파일을 읽지 않는다
+extends: ./app.yaml
+network:
+  servers:
+    phones: {host: 127.0.0.1, port: 9020, connect: true}

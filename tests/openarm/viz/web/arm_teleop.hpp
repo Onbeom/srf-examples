@@ -289,11 +289,13 @@ class ArmTeleop {
     std::string failed;
     bool reached = false;
     for (auto& [name, arm] : arms_) {  // 하나가 안 되어도 나머지는 세운다
-      try {
-        reached = !context_.services().owners(arm.client->name() + "/cancel_goal").empty() || reached;
-        arm.client->cancel_all_goals();
-      } catch (const std::exception& error) {
-        failed += name + ": " + error.what() + "  ";
+      for (const auto app : context_.services().owners(arm.client->name() + "/cancel_goal")) {  // 화면이 고른 App (★) 이 다른 것이어도 팔은 선다
+        reached = true;
+        try {
+          arm.client->cancel_all_goals(srf_engine::net::app_id(app));
+        } catch (const std::exception& error) {
+          failed += name + ": " + error.what() + "  ";
+        }
       }
     }
     if (!reached) failed = "no arm that takes commands is connected";

@@ -17,13 +17,14 @@ flowchart LR
 
 ## 필요한 것
 
-여기서 ROS 노드는 돌지 않지만 ROS 2 는 깔려 있어야 한다: `make-config.sh` 가 로봇의 몸을 `ros2 pkg` 와 `xacro` 로 찾는다. 패키지는 `openarm_description` (URDF, 메시), `openarm_bimanual_moveit_config` (SRDF), `realsense2_description` (카메라 메시) 이다. `run-move.sh` 와 `stop-` 스크립트를 뺀 나머지는 `source <OpenArm 작업공간>/install/setup.bash` 한 셸에서 부른다. 팔의 모양이 없으면 `robot` 과 `simulator` 는 켜지지 않는다.
+여기서 ROS 노드는 돌지 않지만 ROS 2 는 깔려 있어야 한다: `make-config.sh` 가 로봇의 몸을 `ros2 pkg` 와 `xacro` 로 찾는다. 패키지는 `openarm_description` (URDF, 메시), `openarm_bimanual_moveit_config` (SRDF), `realsense2_description` (카메라 메시) 이다. `run-move.sh` · `run-phones.sh` 와 `stop-` 스크립트를 뺀 나머지는 `source <OpenArm 작업공간>/install/setup.bash` 한 셸에서 부른다. 팔의 모양이 없으면 `robot` 과 `simulator` 는 켜지지 않는다.
 
 | 명령 | 하는 일 |
 |---|---|
 | `./run-simulator.sh` · `./stop-simulator.sh` | [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 의 물리 속의 팔. `PORT=9000` |
 | `./run-robot.sh` · `./stop-robot.sh` | 진짜 팔. `PORT=9000`. `--read-only`: 관절만 읽는다 |
 | `./run-viz-web.sh` · `./stop-viz-web.sh` | 화면 http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
+| `./run-phones.sh` · `./stop-phones.sh` | [와이파이로 붙는 아이폰 두 대](#아이폰). `PORT=9020` |
 | `./run-move.sh` | 명령줄에서 관절 몇 개를 옮긴다. `SERVER=127.0.0.1:9000` |
 | `./run-tests.sh` | 진짜 로봇의 모양으로 하는 충돌 검사, 화면의 팔 명령, 화면의 IK 시험 (`node` 가 있어야 한다). 팔은 필요 없다 |
 
@@ -99,6 +100,28 @@ OpenArm 패널에서 **팔 움직이기**를 켜고 슬라이더를 끈다: 팔�
 - 같은 제어기에 새 목표를 보내면 팔이 있는 자리에서 앞의 목표를 대신한다. 앞의 것은 취소로 끝난다.
 
 **E-PAUSE** 와 **E-STOP** 은 오른쪽 위 대상 메뉴에 있다. 켜진 단추를 1 초 누르면 풀린다. 소프트웨어라서 네트워크와 앱이 살아 있어야 한다: 진짜 정지는 전원 스위치다.
+
+## 아이폰
+
+[SensorStream](https://github.com/martijnhabers/sensorstream_driver) 앱을 켠 아이폰 두 대 (드라이버: [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf)) 가 카메라 · 깊이 · 움직임을 와이파이로 보낸다. 보기만 한다: 폰으로 팔을 움직이는 것은 여기 없다.
+
+```bash
+./run-phones.sh      # 처음 줄에 이 컴퓨터의 주소가 나온다
+./run-viz-web.sh     # 다른 터미널에서
+```
+
+폰은 자기가 누구인지 말하지 않는다. 그래서 폰마다 포트가 다르다 (`configs/phones.yaml`):
+
+| 폰 | 앱에 넣을 포트 | 토픽 |
+|---|---|---|
+| 왼쪽 | 5678 | `iphone_left/…` |
+| 오른쪽 | 5679 | `iphone_right/…` |
+
+앱에서: **Settings › Network** → Wi-Fi, 같은 와이파이에 있는 이 컴퓨터의 주소, 그 폰의 포트. IMU · RGB · Depth 를 켜고 **Start Streaming**. 화면에서는 오른쪽 위 대상을 `phones` 로 고르고 (★) **iPhone** 탭을 연다. 팔을 보려면 다시 `openarm` 을 고른다.
+
+- "waiting for the iPhone" 이 그대로면 이 컴퓨터의 방화벽이 포트를 막았을 수 있다. ufw 라면: `sudo ufw allow from <내 네트워크, 예: 192.168.0.0/24> to any port 5678:5679 proto tcp`.
+- **믿는 와이파이에서만.** 폰이 보내는 것은 암호화되지 않고, 그 안의 어느 기기든 폰 대신 붙을 수 있다. 그래서 `robot` 의 일부가 아니라 따로 도는 프로그램이다.
+- 지어낸 폰 두 대로만 돌려 봤다. 진짜 폰으로는 아직이다.
 
 ## 거절하는 것
 

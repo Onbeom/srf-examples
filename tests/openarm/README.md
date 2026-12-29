@@ -17,13 +17,14 @@ flowchart LR
 
 ## What it needs
 
-No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the body of the robot with `ros2 pkg` and `xacro` in the packages `openarm_description` (URDF, meshes), `openarm_bimanual_moveit_config` (SRDF) and `realsense2_description` (meshes of the cameras). Call every script except `run-move.sh` and the `stop-` ones in a shell with `source <OpenArm workspace>/install/setup.bash`. Without the shape of the arms, `robot` and `simulator` do not start.
+No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the body of the robot with `ros2 pkg` and `xacro` in the packages `openarm_description` (URDF, meshes), `openarm_bimanual_moveit_config` (SRDF) and `realsense2_description` (meshes of the cameras). Call every script except `run-move.sh`, `run-phones.sh` and the `stop-` ones in a shell with `source <OpenArm workspace>/install/setup.bash`. Without the shape of the arms, `robot` and `simulator` do not start.
 
 | Command | What it does |
 |---|---|
 | `./run-simulator.sh` · `./stop-simulator.sh` | The arms in the physics of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator). `PORT=9000` |
 | `./run-robot.sh` · `./stop-robot.sh` | The real arms. `PORT=9000`. `--read-only`: only read the joints |
 | `./run-viz-web.sh` · `./stop-viz-web.sh` | The viewer, http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
+| `./run-phones.sh` · `./stop-phones.sh` | [Two iPhones over Wi-Fi](#iphones). `PORT=9020` |
 | `./run-move.sh` | Moves some joints from the command line. `SERVER=127.0.0.1:9000` |
 | `./run-tests.sh` | The collision check with the shape of the real robot, the arm commands of the page, and its IK (needs `node`). No arms |
 
@@ -99,6 +100,28 @@ rad, fingers in m. The other joints of that controller are told to stay where th
 - A new goal of the same controller takes the place of the one before, from where the arm is. The one before ends as canceled.
 
 **E-PAUSE** and **E-STOP** are in the target menu at the top right. Hold the lit button for 1 s to reset. They are software and need the network and the app: the power switch is the real one.
+
+## iPhones
+
+Two iPhones with the [SensorStream](https://github.com/martijnhabers/sensorstream_driver) app (driver: [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf)) send their camera, depth and motion over Wi-Fi. They only show: nothing here moves the arms by a phone.
+
+```bash
+./run-phones.sh      # its first lines show the addresses of this computer
+./run-viz-web.sh     # in another terminal
+```
+
+A phone does not say which one it is, so each has a port of its own (`configs/phones.yaml`):
+
+| Phone | Port in the app | Topics |
+|---|---|---|
+| left | 5678 | `iphone_left/…` |
+| right | 5679 | `iphone_right/…` |
+
+In the app: **Settings › Network** → Wi-Fi, the address of this computer in the same Wi-Fi, the port of that phone. Turn on IMU, RGB and Depth, then **Start Streaming**. In the viewer choose `phones` as the target (★) at the top right and open the **iPhone** tab; choose `openarm` again for the arms.
+
+- "waiting for the iPhone" stays: a firewall on this computer may block the port. With ufw: `sudo ufw allow from <your network, such as 192.168.0.0/24> to any port 5678:5679 proto tcp`.
+- **Only in a Wi-Fi you trust.** What the phones send is not encrypted, and any device there can connect in place of a phone. That is why this is a program of its own and not a part of `robot`.
+- Tried with two made-up phones, not yet with real ones.
 
 ## What is refused
 

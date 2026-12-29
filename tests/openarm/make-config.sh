@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 이 컴퓨터의 설정 파일을 만든다: app.yaml + 로봇의 몸이 있는 자리.   ./make-config.sh <만들 파일>
+# 이 컴퓨터의 설정 파일을 만든다: app.yaml + 로봇의 몸이 있는 자리.   ./make-config.sh <만들 파일> [configs/ 의 바탕 파일, 기본 app.yaml]
 #   메시와 URDF 는 복사해 두지 않는다: ROS 2 에 깔린 openarm_description 에서 읽는다. OpenArm 을 띄우는 것과 같은 셸 (install/setup.bash 를 source 한) 에서 부른다
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$here/artifacts/openarm_v1_description/urdf"
 {
-  echo "extends: ../configs/app.yaml"
+  echo "extends: ../configs/${2:-app.yaml}"
   echo "configs:"  # 경로는 이 파일 기준으로 읽힌다
-  echo "  arms: ../configs/arms.yaml"
+  for name in arms phones sensor_stream; do echo "  $name: ../configs/$name.yaml"; done
   echo "packages:"
   for package in openarm_description openarm_bimanual_moveit_config realsense2_description; do
     if share=$(ros2 pkg prefix --share "$package" 2>/dev/null); then
