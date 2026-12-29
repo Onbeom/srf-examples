@@ -15,26 +15,28 @@ A model is a folder with `detector.onnx` and `classes.json`. The object-detector
 
 ## Scores
 
-mAP50 of can and PET. P / R = precision / recall at threshold 0.4. Everything but the photos is drawn by the simulator.
+mAP50 of can and PET. P / R = precision / recall at threshold 0.4. Everything but the photos is drawn by the simulator. All three networks were scored on the same pictures.
 
-| Set | Pictures / scenes | v1 | v2 |
-|---|---|---|---|
-| `test_new`: items never seen | 1000 / 250 | 0.776 | **0.893** |
-| - chest / wrists | 624 / 376 pictures | 0.799 / 0.717 | 0.916 / 0.833 |
-| - can P / R | | 0.83 / 0.57 | 0.81 / 0.79 |
-| - PET P / R | | 0.68 / 0.86 | 0.84 / 0.91 |
-| New scenes, made-up items | 2000 / 500 | 0.753 | 0.903 |
-| New scenes, the items of v1 | 3000 / 750 | 0.953 | 0.928 |
-| Real photos from the wrist of another robot | 64 (32 cans, 23 bottles) | 0.454 | 0.534 |
+| Set | Pictures / scenes | v1 | v2 | v3 |
+|---|---|---|---|---|
+| `v3/test_new`: items never seen, the line as it is built now | 1000 / 250 | 0.698 | 0.856 | **0.894** |
+| - chest / wrists | 591 / 409 pictures | 0.759 / 0.584 | 0.898 / 0.762 | 0.920 / 0.835 |
+| - can P / R | | 0.76 / 0.53 | 0.75 / 0.83 | 0.80 / 0.84 |
+| - PET P / R | | 0.55 / 0.81 | 0.75 / 0.86 | 0.86 / 0.87 |
+| `v3/test`: new scenes, made-up items | 2000 / 500 | 0.681 | 0.881 | 0.919 |
+| `test_new` of the older line | 1000 / 250 | 0.777 | 0.893 | 0.861 |
+| Real photos from the wrist of another robot | 64 (32 cans, 23 bottles) | 0.45 | 0.53 | 0.46 |
 
-- **Not good enough for the real belt yet.** On the photos 58 % of what v2 calls can or PET at 0.4 is wrong. With so few photos the step from v1 to v2 there can be chance (90 % range of the difference: -0.03 to +0.19). There are no photos of the belt itself.
-- **Epoch**: chosen on items that are in no training set (20 of 30 for v2), never on the photos. More epochs did not help the photos.
-- **Threshold**: 0.4 to look, 0.55 to grip (precision 0.89, recall 0.80 on `test_new`; picked on that same set, so a little flattering).
-- **Weak**: things more than half hidden or cut by the edge, things smaller than 32 x 32 pixels, crushed cans, flat walls taken for PET in the photos.
-- The pictures of v1 and v2 showed an older line: both robots on one side, other bins, a frame that was always blue and one finger drawn beside its place.
+- **Good in the simulator, not good enough for the real belt.** On the photos v3 is not better than v2 (90 % range of the difference: -0.17 to +0.03). It says can or PET on empty wall or floor less often (10 times instead of 34), but it also finds less (45 % instead of 62 %) and calls 11 of 23 bottles a can. There are no photos of the belt itself.
+- **What is missing is most likely real pictures.** As a yardstick RF-DETR Small, which starts from weights others learned on real photos, was taught with the same pictures as v2: 0.95 on these photos after 4 epochs, 0.96 on the older `test_new`. It is another kind of network too; the two reasons were not tested apart. It is not used in the product.
+- The photos are few and helped to choose the ranges in `cfg.py`, so for v3 they are not an independent check.
+- **Epoch**: the best on `val`, whose items are in no training set (30 of 30 for v3, 20 for v2), never on the photos.
+- **Threshold**: 0.4 to look, 0.55 to grip (v3: precision 0.90, recall 0.78 on `v3/test_new`; picked on that same set, so a little flattering).
+- **Weak**: things more than half hidden or cut by the edge, bags and cups taken for cans (81 of 447 `other` in full view).
 
-## What changed for v3
+## How v3 learns
 
 - Things that are hidden or cut to less than 0.3 are neither taught nor called background.
-- While learning, every picture gets another zoom, brightness, colour, blur and noise, and patches that cover parts of it (`cfg.py`). v2 learned without them.
-- Walls, floor and frame change their colours; nearly black pictures are gone. Brightness alone is not what is wrong with the photos: making them as dark as the pictures of v2 made its score worse (0.46 to 0.35 on 40 photos), brighter ones changed little (0.50).
+- Every picture gets another zoom, brightness, colour, blur and noise, and patches that cover parts of it (`cfg.py`). v1 and v2 learned without them.
+- The pictures show the line as it is built now, with walls, floor and frame in changing colours. Those of v1 and v2 showed an older line with one finger drawn beside its place.
+- Brightness alone is not what is wrong with the photos: v2 got worse when they were made as dark as its pictures (0.46 to 0.35 on 40 photos), and brighter ones changed little (0.50).
