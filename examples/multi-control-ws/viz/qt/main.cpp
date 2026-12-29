@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   srf_viz::qt::VizCliDefaults defaults;
   defaults.fixed_frame = "map";
   defaults.tab = "2d";
-  defaults.plugins = "apps,map,markers,tf,slam,maps,navigation,teleop,diagnostics,opencr,lds03,realsense,iphone,android,picam,odometry,mapeditor,map_surface,resources";
+  defaults.plugins = "apps,map,map_surface,markers,tf,slam,maps,navigation,teleop,diagnostics,opencr,lds03,realsense,iphone,android,picam,odometry,mapeditor,resources";
   defaults.usage_extra = srf_viz::tr("multi-control-ws.main.server_host_port_repeat_for");
 
   srf_viz::qt::VizOptions options;
