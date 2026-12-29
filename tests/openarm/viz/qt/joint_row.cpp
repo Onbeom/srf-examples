@@ -12,17 +12,13 @@
 #include <cmath>
 #include <utility>
 
+#include "viz/qt/look.hpp"
 #include "viz/qt/torque_button.hpp"
 
 namespace openarm::qt {
 namespace {
 
 constexpr double kTicks = 10.0;  // 막대 한 칸 = 0.1° · 0.1 mm
-
-const char* color_of(srf_viz::core::Tone tone) {
-  using srf_viz::core::Tone;
-  return tone == Tone::Error ? "color: #ff6b6b;" : tone == Tone::Warn ? "color: #ffb36b;" : "color: #7f8ea3;";
-}
 
 }  // namespace
 

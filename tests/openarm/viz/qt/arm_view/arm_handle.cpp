@@ -67,11 +67,11 @@ std::optional<srf_manipulation::Joints> ArmHandle::aim() const {
   return q;
 }
 
-std::optional<srf_manipulation::Joints> ArmHandle::now() const {
+std::optional<srf_manipulation::Joints> ArmHandle::joints(const srf_manipulation::Pose& from) const {
   srf_manipulation::Joints q;
   for (const auto& joint : chain_.joint_names) {
-    const auto at = now_.find(joint);
-    if (at == now_.end()) return std::nullopt;
+    const auto at = from.find(joint);
+    if (at == from.end()) return std::nullopt;
     q.push_back(at->second);
   }
   return q;

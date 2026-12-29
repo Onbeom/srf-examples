@@ -10,11 +10,10 @@
 #include <vector>
 
 #include "engine/arms_config.hpp"
-#include "srf_viz/qt/scene_view.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "viz/core/arm_mover.hpp"
 #include "viz/qt/arm_view/arm_handle.hpp"
-#include "viz/qt/arm_view/arm_ways.hpp"
+#include "viz/qt/arm_view/arm_scene.hpp"
 #include "viz/qt/arm_view/plan_bar.hpp"
 #include "viz/qt/arm_view/plan_player.hpp"
 
@@ -38,23 +37,18 @@ class ArmView final : public QWidget {
     QPointF at;
   };
 
-  void read();  // 보는 App · 로봇의 글 · 관절값
   void let_go();
   void drop();
   void tell(const char* key);
   [[nodiscard]] std::optional<Drag> pick(QPointF at);
   void draw(QPainter& painter);
 
-  srf_viz::qt::VizModel& viz_;
   ArmMover& mover_;
-  const ArmsConfig& config_;
-  srf_viz::qt::SceneView* scene_;
+  ArmScene arms_;
+  srf_viz::qt::SceneView* scene_;  // arms_ 의 것
   PlanBar* bar_;
   QLabel* note_;
   QElapsedTimer noted_;
-  std::string app_, urdf_;
-  std::vector<ArmHandle> arms_;
-  ArmWays ways_;
   PlanPlayer player_;
   std::optional<Drag> drag_, over_;
   QTimer* timer_;

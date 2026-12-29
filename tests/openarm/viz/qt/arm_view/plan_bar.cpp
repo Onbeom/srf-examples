@@ -10,16 +10,13 @@
 #include <QVBoxLayout>
 
 #include "srf_viz/qt/translator.hpp"
+#include "viz/qt/look.hpp"
 
 namespace openarm::qt {
 namespace {
 
 constexpr const char* kWay = "openarm/way";
 constexpr double kSlider = 100.0;  // 막대 한 칸 = 0.01 s
-
-void look(QWidget* widget, const QString& style) {
-  if (widget->styleSheet() != style) widget->setStyleSheet(style);
-}
 
 }  // namespace
 

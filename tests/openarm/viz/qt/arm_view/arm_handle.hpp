@@ -36,6 +36,7 @@ class ArmHandle {
   [[nodiscard]] bool held() const { return target_.has_value(); }
   [[nodiscard]] srf_manipulation::Pose pose(const srf_manipulation::Joints& q) const;     // 이 팔의 관절 이름 → 값
   [[nodiscard]] srf_engine::msgs::Vector3 hand(const srf_manipulation::Joints& q) const { return chain_.fk(q).translation; }
+  [[nodiscard]] std::optional<srf_manipulation::Joints> joints(const srf_manipulation::Pose& from) const;  // 이 팔의 것만, 손까지의 차례로. 없는 관절이 있으면 없다
   [[nodiscard]] std::optional<srf_manipulation::Joints> aim() const;  // 가고 있는 곳: 막대가 시킨 것도. 없으면 서 있다
 
   void hear(srf_manipulation::Pose now) { now_ = std::move(now); }
@@ -54,7 +55,7 @@ class ArmHandle {
   };
   ArmHandle(std::string controller, srf_manipulation::ArmChain chain, ArmMover& mover);
 
-  [[nodiscard]] std::optional<srf_manipulation::Joints> now() const;  // 아직 안 온 관절이 있으면 없다
+  [[nodiscard]] std::optional<srf_manipulation::Joints> now() const { return joints(now_); }
   [[nodiscard]] std::optional<Transform> tip() const;
   [[nodiscard]] std::optional<srf_viz::qt::TipHandle::Grip> grip() const;
 

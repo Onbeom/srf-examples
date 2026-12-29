@@ -42,6 +42,9 @@ export default (w: Window) => {
     arms!: HTMLElement;
     private on: boolean | null = null;
     private busy = false;
+    /** what was asked and not done. It stays until the next press or until the arms begin or cease to follow; a stop that failed until the next press only: it may be the arms of another App */
+    private failed: { by: 'start' | 'stop' | 'set'; problem: SrfViz.Said } | null = null;
+    private said: boolean | null = null;  // the last that the node said
     private held: Dial | null = null;  // on its way to the node: what the node says now is old
 
     @onConnectedBody
@@ -88,7 +91,8 @@ export default (w: Window) => {
         slider.addEventListener('input', () => this.write(name));
         slider.addEventListener('change', async () => {
           this.held = name;
-          this.problem(await this.set(name, Number(slider.value)));
+          const problem = await this.set(name, Number(slider.value));
+          if (this.failed?.by !== 'stop') this.fail('set', problem);
           this.held = null;
         });
       }
@@ -97,10 +101,15 @@ export default (w: Window) => {
 
     show(on: boolean | null, why: SrfViz.Said, arms?: Standing) {
       this.on = on;
+      if (on !== null) {
+        if (this.said !== null && this.said !== on && this.failed?.by !== 'stop') this.failed = null;
+        this.said = on;
+      }
       const state = this.querySelector<HTMLElement>('.state');
       if (!state) return;
       setLevel(state, t(on === null ? 'teleop.unknown' : !on ? 'teleop.off' : arms?.calibrating.length ? 'teleop.learning' : 'teleop.on'), on === null ? 'bad' : on && !arms?.calibrating.length ? 'ok' : '');
-      if (on) this.problem(t((tr) => STANDING.flatMap((why) => (arms?.[why] ?? []).map((arm) => tr(`teleop.${why}`, tr(arm)))).join('  ')));
+      if (this.failed) this.problem(this.failed.problem);
+      else if (on) this.problem(t((tr) => STANDING.flatMap((why) => (arms?.[why] ?? []).map((arm) => tr(`teleop.${why}`, tr(arm)))).join('  ')));
       else if (why) this.problem(why);
       this.querySelector<HTMLButtonElement>('.start')!.disabled = this.busy || on !== false;  // "stop" can always be pressed
     }
@@ -119,22 +128,26 @@ export default (w: Window) => {
       this.write(dial);
     }
 
+    private fail(by: 'start' | 'stop' | 'set', problem: SrfViz.Said) {
+      this.failed = problem ? { by, problem } : null;
+      this.problem(problem);
+    }
     private problem(text: SrfViz.Said) { setLevel(this.querySelector<HTMLElement>('.problem')!, text, ''); }
 
     @eventClickDelegateLight('.start')
     async onStart() {
       if (this.busy || this.on !== false) return;
       this.busy = true;
+      this.fail('start', '');
       this.show(this.on, '');
-      this.problem('');
       const problem = await this.start();
       this.busy = false;
+      if (this.failed?.by !== 'stop') this.fail('start', problem);
       this.show(this.on, '');
-      this.problem(problem);
     }
 
     @eventClickDelegateLight('.stop')
-    async onStop() { this.problem(await this.stop()); }
+    async onStop() { this.fail('stop', await this.stop()); }
   }
 
   return tagName;

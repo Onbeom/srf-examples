@@ -39,13 +39,13 @@ if(TARGET openarm_srf::hardware)  # 진짜 팔 (리눅스)
 endif()
 
 # 화면 셋이 같이 쓰는 것 (viz/core): 걸음 · 계획 · 멈추기 (ArmTeleop), 그것을 부르는 막대와 기본자세 (ArmMover), App 마다 관절 값 (ArmStates), 보여 줄 값 (ArmsModel: Qt · 터미널)
-add_library(openarm_viz STATIC viz/core/arm_teleop.cpp viz/core/arm_states.cpp viz/core/planned_arm.cpp viz/core/arm_mover.cpp viz/core/arms_model.cpp viz/core/joint_limits.cpp)
+add_library(openarm_viz STATIC viz/core/arm_teleop.cpp viz/core/arm_states.cpp viz/core/planned_arm.cpp viz/core/arm_mover.cpp viz/core/arms_model.cpp viz/core/joint_limits.cpp viz/core/phone_teleop_model.cpp)
 target_link_libraries(openarm_viz PUBLIC openarm_engine srf_viz::core)
 target_compile_options(openarm_viz PRIVATE -Wall -Wextra -Wpedantic)
 
 # 시험: ./run-tests.sh
 get_target_property(SRF_ENGINE_SOURCE_DIR srf_engine SOURCE_DIR)  # 엔진의 시험 틀
-add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_mover.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp viz/web/arm_teleop_rpc.cpp viz/web/arm_page.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
+add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_mover.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp tests/test_phone_teleop_model.cpp viz/web/arm_teleop_rpc.cpp viz/web/arm_page.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
 target_include_directories(openarm_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
 target_link_libraries(openarm_tests PRIVATE openarm_teleop openarm_viz srf_viz::web)
 target_compile_options(openarm_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -72,7 +72,8 @@ srf_engine_translations(viz_web)  # artifacts/lang
 target_compile_options(viz_web PRIVATE -Wall -Wextra -Wpedantic)
 if(OPENARM_BUILD_VIZ_QT AND TARGET srf_viz::qt)
   add_library(openarm_viz_qt STATIC viz/qt/openarm_qt_plugin.cpp viz/qt/arms_panel.cpp viz/qt/joint_row.cpp viz/qt/torque_button.cpp
-    viz/qt/arm_view/arm_view.cpp viz/qt/arm_view/arm_handle.cpp viz/qt/arm_view/arm_ways.cpp viz/qt/arm_view/plan_bar.cpp viz/qt/arm_view/plan_player.cpp)
+    viz/qt/arm_view/arm_view.cpp viz/qt/arm_view/arm_scene.cpp viz/qt/arm_view/arm_handle.cpp viz/qt/arm_view/arm_ways.cpp viz/qt/arm_view/plan_bar.cpp viz/qt/arm_view/plan_player.cpp
+    viz/qt/teleop/teleop_view.cpp viz/qt/teleop/teleop_arms.cpp viz/qt/teleop/phone_motion_view.cpp viz/qt/teleop/calibration_guide.cpp viz/qt/teleop/calibration_figure.cpp viz/qt/teleop/dial_slider.cpp)
   target_link_libraries(openarm_viz_qt PUBLIC openarm_viz srf_viz::qt)
   target_compile_definitions(openarm_viz_qt PUBLIC QT_NO_EMIT)  # Signal::emit (srf_viz/core/signal.hpp)
   srf_engine_translations(openarm_viz_qt)

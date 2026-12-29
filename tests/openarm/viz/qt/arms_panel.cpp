@@ -10,15 +10,11 @@
 #include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/translator.hpp"
 #include "viz/qt/joint_row.hpp"
+#include "viz/qt/look.hpp"
 #include "viz/qt/torque_button.hpp"
 
 namespace openarm::qt {
 namespace {
-
-const char* color_of(srf_viz::core::Tone tone) {
-  using srf_viz::core::Tone;
-  return tone == Tone::Good ? "color: #54d18c;" : tone == Tone::Warn ? "color: #ffb36b;" : "color: #ff6b6b;";
-}
 
 void show_said(QLabel* label, const ArmsModel::Said& said) {
   label->setText(QString::fromStdString(said.text));

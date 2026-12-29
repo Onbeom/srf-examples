@@ -67,7 +67,9 @@ int main(int argc, char** argv) try {
   srf_engine::App app(nullptr, app_options);
 
   srf_viz::qt::VizPluginRegistry registry;
-  registry.add("openarm", [&arms, &check] { return std::make_unique<openarm::qt::OpenArmQtPlugin>(arms, check.get()); });
+  openarm::PhoneTeleopModel::Phones teleop;
+  if (const auto own = config.config("teleop")) teleop = openarm::PhoneTeleopModel::phones_of(*own);
+  registry.add("openarm", [&arms, &check, teleop] { return std::make_unique<openarm::qt::OpenArmQtPlugin>(arms, check.get(), teleop); });
   iphone_srf::viz::Iphones phones;
   if (const auto listed = config.config("phones")) for (const auto& [prefix, own] : listed->as_object()) phones.push_back({.prefix = prefix});
   if (phones.empty()) phones.emplace_back();

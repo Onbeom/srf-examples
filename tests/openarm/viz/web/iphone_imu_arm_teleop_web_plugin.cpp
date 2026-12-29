@@ -7,14 +7,6 @@
 namespace openarm {
 namespace {
 
-const std::string kNode = "iphone_imu_arm_teleop";
-
-std::map<std::string, std::string> phones_of(const srf_engine::Json& teleop) {
-  std::map<std::string, std::string> out;
-  for (const auto& [phone, own] : teleop["arms"].as_object()) out[phone] = own["controller"].as_string();
-  return out;
-}
-
 srf_engine::Json answer(const std::string& error) {
   auto reply = srf_engine::Json::object();
   if (!error.empty()) reply["error"] = error;
@@ -23,10 +15,10 @@ srf_engine::Json answer(const std::string& error) {
 
 }  // namespace
 
-IphoneImuArmTeleopWebPlugin::IphoneImuArmTeleopWebPlugin(const srf_engine::Json& teleop, srf_engine::LifecycleServiceClient& node) : IphoneImuArmTeleopWebPlugin(phones_of(teleop), node) {}
+IphoneImuArmTeleopWebPlugin::IphoneImuArmTeleopWebPlugin(const srf_engine::Json& teleop, srf_engine::LifecycleServiceClient& node) : IphoneImuArmTeleopWebPlugin(PhoneTeleopModel::phones_of(teleop), node) {}
 
-IphoneImuArmTeleopWebPlugin::IphoneImuArmTeleopWebPlugin(std::map<std::string, std::string> phones, srf_engine::LifecycleServiceClient& node)
-    : VizWebPlugin({kNode, "iPhone → OpenArm", "/openarm.js", phones}), phones_(std::move(phones)), teleop_(node) {}
+IphoneImuArmTeleopWebPlugin::IphoneImuArmTeleopWebPlugin(PhoneTeleopModel::Phones phones, srf_engine::LifecycleServiceClient& node)
+    : VizWebPlugin({PhoneTeleopModel::kNode, "iPhone → OpenArm", "/openarm.js", phones}), phones_(std::move(phones)), teleop_(node) {}
 
 void IphoneImuArmTeleopWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   using srf_engine::Json;

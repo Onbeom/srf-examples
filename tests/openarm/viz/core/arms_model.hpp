@@ -48,6 +48,7 @@ class ArmsModel {
   void tick();
 
   [[nodiscard]] ArmMover& mover() { return mover_; }
+  [[nodiscard]] srf_engine::LifecycleServiceClient& phones() { return phones_; }  // 폰으로 움직이는 노드
   [[nodiscard]] const std::vector<Joint>& joints() const { return joints_; }  // 왼팔, 오른팔. 팔마다 그리퍼가 마지막
   [[nodiscard]] Said link() const;     // 팔이 관절 값을 보내나
   [[nodiscard]] bool silent() const;   // 보내다가 끊겼거나 아직 안 왔다

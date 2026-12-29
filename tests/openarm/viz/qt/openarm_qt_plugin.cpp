@@ -10,6 +10,7 @@
 #include "srf_viz/qt/viz_model.hpp"
 #include "viz/qt/arm_view/arm_view.hpp"
 #include "viz/qt/arms_panel.hpp"
+#include "viz/qt/teleop/teleop_view.hpp"
 
 namespace openarm::qt {
 
@@ -23,6 +24,11 @@ void OpenArmQtPlugin::initialize(srf_viz::qt::VizHost& host) {
   host.add_dock(dock, Qt::RightDockWidgetArea);
   view_ = new ArmView(host.model(), model_->mover(), arms_);
   host.add_tab(view_, "OpenArm");
+  if (!phones_.empty()) {
+    teleop_ = std::make_unique<PhoneTeleopModel>(host.model().node().context(), phones_, model_->phones());
+    teleop_view_ = new TeleopView(host.model(), *teleop_, model_->mover(), arms_);
+    host.add_tab(teleop_view_, "teleop.title");
+  }
   timer_ = new QTimer(panel_);
   QObject::connect(timer_, &QTimer::timeout, panel_, [this] { refresh(); });
   timer_->start(100);
@@ -32,7 +38,9 @@ void OpenArmQtPlugin::refresh() {
   auto& viz = host_->model();
   screen_.drain();
   const auto app = viz.focus_robot();
-  model_->follow(app, app.empty() ? srf_engine::net::AppFilter() : srf_engine::net::app_named(app));
+  const auto to = app.empty() ? srf_engine::net::AppFilter() : srf_engine::net::app_named(app);
+  model_->follow(app, to);
+  if (teleop_) teleop_->follow(app, to), teleop_->tick();
   model_->hear(viz.joint_states(), viz.robot_description());
   if (const auto now = viz.diagnostics(); now != said_) said_ = now, said_at_ = std::chrono::steady_clock::now();
   std::optional<srf_engine::msgs::DiagnosticStatus> status;
@@ -49,9 +57,11 @@ void OpenArmQtPlugin::shutdown() {
   if (!model_) return;
   timer_->stop();
   if (model_->mover().driving()) model_->mover().halt();
-  delete panel_;  // 둘 다 model_ 을 쓴다
+  delete panel_;  // 모두 model_ 을 쓴다
   delete view_;
-  panel_ = nullptr, view_ = nullptr;
+  delete teleop_view_;
+  panel_ = nullptr, view_ = nullptr, teleop_view_ = nullptr;
+  teleop_.reset();
   model_.reset();
 }
 

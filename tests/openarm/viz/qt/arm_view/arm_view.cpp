@@ -15,12 +15,11 @@ constexpr int kNoteMs = 4000;
 }  // namespace
 
 ArmView::ArmView(srf_viz::qt::VizModel& viz, ArmMover& mover, const ArmsConfig& arms, QWidget* parent)
-    : QWidget(parent), viz_(viz), mover_(mover), config_(arms), scene_(new srf_viz::qt::SceneView(viz, this)), bar_(new PlanBar(scene_)), note_(new QLabel(scene_)), ways_(mover, viz.robot_model()), player_(mover, *bar_, [this] { let_go(); }), timer_(new QTimer(this)) {
+    : QWidget(parent), mover_(mover), arms_(viz, mover, arms, this), scene_(arms_.view()), bar_(new PlanBar(scene_)), note_(new QLabel(scene_)), player_(mover, *bar_, [this] { let_go(); }), timer_(new QTimer(this)) {
   auto* all = new QVBoxLayout(this);
   all->setContentsMargins(0, 0, 0, 0);
   all->addWidget(scene_);
   scene_->look_from(-0.42, 0.47, 1.15, QVector3D(0.1F, 0.0F, 0.42F));  // 앞에서, 조금 위에서
-  for (const char* layer : {"axes", "scan", "imu", "map", "global_costmap", "local_costmap", "plan", "local_plan", "trail", "odom", "filtered"}) scene_->set_enabled(layer, false);
   scene_->installEventFilter(this);
   scene_->add_overlay([this](QPainter& painter, const auto&) { draw(painter); });
   auto* over = new QVBoxLayout(scene_);
@@ -40,57 +39,43 @@ ArmView::ArmView(srf_viz::qt::VizModel& viz, ArmMover& mover, const ArmsConfig& 
   timer_->start(33);
 }
 
-void ArmView::read() {
-  const auto description = viz_.robot_description();
-  const auto app = viz_.focus_robot();
-  if (const std::string text = description ? description->data : std::string(); app != app_ || text != urdf_) {
-    let_go();
+void ArmView::refresh() {
+  if (arms_.read()) {
     player_.clear();
     drag_.reset(), over_.reset();
-    app_ = app, urdf_ = text;
-    arms_ = ArmHandle::of(urdf_, config_, mover_);
   }
-  const auto state = viz_.joint_states();
-  if (!state) return;
-  srf_manipulation::Pose now;
-  for (std::size_t i = 0; i < state->name.size() && i < state->position.size(); ++i) now[state->name[i]] = state->position[i];
-  for (auto& arm : arms_) arm.hear(now);
-}
-
-void ArmView::refresh() {
-  read();
   player_.step();
-  auto ghosts = ways_.ghosts();
-  for (const auto& arm : arms_) {
-    if (mover_.runs().contains(arm.controller()) && !arm.goal()) continue;  // ways_ 가 보인다
+  auto ghosts = arms_.ways().ghosts();
+  for (const auto& arm : arms_.arms()) {
+    if (mover_.runs().contains(arm.controller()) && !arm.goal()) continue;  // ArmWays 가 보인다
     const auto played = player_.playing(arm);
     const auto q = played ? played : arm.goal() ? std::optional(arm.goal()->q) : arm.aim();
-    if (q) ghosts.push_back(ways_.ghost(arm.pose(*q), played || !arm.goal() || arm.goal()->reached ? ArmWays::kGhost : ArmWays::kNoWay));
+    if (q) ghosts.push_back(arms_.ways().ghost(arm.pose(*q), played || !arm.goal() || arm.goal()->reached ? ArmWays::kGhost : ArmWays::kNoWay));
   }
   scene_->set_ghosts(std::move(ghosts));
   if (noted_.isValid() && noted_.elapsed() > kNoteMs) note_->clear(), noted_.invalidate();
 }
 
 void ArmView::draw(QPainter& painter) {
-  const auto eye = scene_->eye(config_.root_frame());
+  const auto eye = scene_->eye(arms_.root());
   if (!eye) return;
-  ways_.draw(painter, *scene_, config_.root_frame(), arms_);
+  arms_.ways().draw(painter, *scene_, arms_.root(), arms_.arms());
   const auto way = player_.way();
-  scene_->draw_way(painter, config_.root_frame(), way, QColor("#ffdc5a"), 3.0);
+  scene_->draw_way(painter, arms_.root(), way, QColor("#ffdc5a"), 3.0);
   painter.setPen(Qt::NoPen);
   painter.setBrush(QColor("#ffdc5a"));
   for (const auto& point : way) if (const auto at = eye->project(point)) painter.drawEllipse(*at, 2.5, 2.5);
   const auto& lit = drag_ ? drag_ : over_;
-  for (const auto& arm : arms_) arm.draw(painter, *eye, lit && lit->arm == &arm ? std::optional(lit->part) : std::nullopt);
+  for (const auto& arm : arms_.arms()) arm.draw(painter, *eye, lit && lit->arm == &arm ? std::optional(lit->part) : std::nullopt);
 }
 
 // 공이 먼저다 (둘이 겹치면 앞의 것), 그다음 손가락 · 화살표 · 고리
 std::optional<ArmView::Drag> ArmView::pick(QPointF at) {
-  const auto eye = scene_->eye(config_.root_frame());
+  const auto eye = scene_->eye(arms_.root());
   if (!eye) return std::nullopt;
   std::optional<Drag> best;
   std::pair<bool, double> rank;
-  for (auto& arm : arms_) {
+  for (auto& arm : arms_.arms()) {
     const auto hit = arm.pick(*eye, at);
     if (!hit) continue;
     const std::pair<bool, double> next(hit->part.kind != srf_viz::qt::TipHandle::Kind::Ball, hit->depth);
@@ -108,7 +93,7 @@ bool ArmView::eventFilter(QObject* watched, QEvent* event) {
     drag_ = pick(mouse->position());
     if (!drag_) return false;
     if (drag_->part.kind != srf_viz::qt::TipHandle::Kind::Finger) {  // 새 자세: 계획했던 것은 끝났다
-      for (auto& arm : arms_) if (&arm != drag_->arm) arm.let_go();
+      for (auto& arm : arms_.arms()) if (&arm != drag_->arm) arm.let_go();
       player_.forget();
     }
     return true;
@@ -125,7 +110,7 @@ bool ArmView::eventFilter(QObject* watched, QEvent* event) {
       }
       return false;
     }
-    if (const auto eye = scene_->eye(config_.root_frame())) drag_->arm->drag(*eye, drag_->part, drag_->at, mouse->position());
+    if (const auto eye = scene_->eye(arms_.root())) drag_->arm->drag(*eye, drag_->part, drag_->at, mouse->position());
     drag_->at = mouse->position();
     return true;
   }
@@ -153,7 +138,7 @@ void ArmView::drop() {
 }
 
 void ArmView::let_go() {
-  for (auto& arm : arms_) arm.let_go();
+  for (auto& arm : arms_.arms()) arm.let_go();
   player_.forget();
 }
 
