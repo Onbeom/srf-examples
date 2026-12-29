@@ -21,6 +21,7 @@ translation:
   "openarm.out_of_reach": "The arm does not reach that pose"
   "openarm.panel": "OpenArm"
   "openarm.pause": "Pause"
+  "openarm.plan_again": "This plan is gone: plan again"
   "openarm.planned_instead": "Planned · a joint path, no straight one was found"
   "openarm.planned_joint": "Planned · joint path"
   "openarm.planned_straight": "Planned · straight"

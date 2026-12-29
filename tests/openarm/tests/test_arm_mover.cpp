@@ -79,6 +79,15 @@ SRF_TEST(arm_stands_when_the_screen_hangs) {
   const double at = f.arm.at();
   std::this_thread::sleep_for(500ms);
   CHECK(std::abs(f.arm.at() - at) < 0.001 && at < 0.9);
+  CHECK(!f.until([&] { return std::abs(f.arm.at() - at) > 0.02; }, 1s));  // 화면이 돌아와도 저절로 이어 가지 않는다
+  CHECK(!f.mover.driving() && !f.told.empty());
+}
+
+SRF_TEST(arm_mover_forgets_what_a_hung_screen_asked) {
+  Fixture f;
+  f.mover.torque(false, "joint");  // 팔을 세운 다음에 푼다
+  std::this_thread::sleep_for(1500ms);
+  CHECK(!f.until([&] { return !f.arm.torque(); }, 1s));
 }
 
 SRF_TEST(arm_mover_gives_up_when_the_arm_is_silent_or_refuses) {

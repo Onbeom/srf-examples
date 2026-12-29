@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "srf_engine/net/origin_state.hpp"
+
 namespace openarm {
 namespace {
 
@@ -21,13 +23,9 @@ std::vector<srf_engine::Remapping> ArmTeleop::remappings(const ArmsConfig& arms)
 }
 
 ArmTeleop::ArmTeleop(srf_engine::Context& context, const ArmsConfig& arms, const ArmCheck* check, srf_engine::LifecycleServiceClient* phones)
-    : context_(context), node_(context, "openarm_teleop"), check_(check), arms_torque_(context, "openarm"), phones_(phones) {
+    : context_(context), node_(context, "openarm_teleop"), states_(node_), check_(check), arms_torque_(context, "openarm"), phones_(phones) {
   // 스레드가 없으면 콜백이 연결을 읽는 스레드에서 돈다: mutex_ 를 쥔 move 는 답을, 그 스레드는 mutex_ 를 기다려 연결이 끊기고 멈추기도 그동안 안 된다
   if (context.executor().inline_mode()) throw std::invalid_argument("ArmTeleop needs an App with executor_threads > 0");
-  node_.subscribe<srf_engine::msgs::JointState>("joint_states", [this](const srf_engine::msgs::JointState& state) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    for (std::size_t i = 0; i < state.name.size() && i < state.position.size(); ++i) now_[state.name[i]] = state.position[i];
-  });
   for (const auto& [name, controller] : arms.controllers()) arms_[name] = std::make_unique<PlannedArm>(context, name, controller, arms.root_frame());
   node_.create_wall_timer(0.1, [this] { watch(); });
 }
@@ -67,14 +65,7 @@ ArmTeleop::Proposal ArmTeleop::plan(const srf_manipulation::Pose& start, const s
     }
     goal.request.planner_id = planner;
     auto plan = arm->plan(goal);
-    if (plan.error.empty() && check_ != nullptr) {
-      srf_manipulation::Pose now;
-      {
-        std::lock_guard<std::mutex> lock(mutex_);
-        now = now_;
-      }
-      arm->avoid(plan, *check_, goal, std::move(now));
-    }
+    if (plan.error.empty() && check_ != nullptr) arm->avoid(plan, *check_, goal, states_.of(srf_engine::net::detail::publish_target()).at);
     if (!plan.error.empty()) return out.error = plan.error, out;
     out.straight = plan.straight;
     out.trajectory = plan.trajectory;

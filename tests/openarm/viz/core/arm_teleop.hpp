@@ -1,5 +1,5 @@
 #pragma once
-// 화면 → 팔 (robot · simulator) 의 액션 <제어기>/follow_joint_trajectory. 막는 것은 팔 쪽이 한다 (engine/robot). 웹은 rpc 로 (viz/web/arm_teleop_rpc.hpp), Qt · 터미널은 ArmMover 로 부른다
+// 화면 → 팔 (robot · simulator) 의 액션 <제어기>/follow_joint_trajectory. 막는 것은 팔 쪽이 한다 (engine/robot). 화면 셋이 모두 ArmMover 로 부른다
 //   명령은 부른 스레드의 대상 (★) 에게 간다. 멈추기만 모든 App 에. 답을 기다린다: 화면 스레드에서 부르지 않는다. 어느 스레드에서 불러도 된다
 #include <chrono>
 #include <cstdint>
@@ -14,6 +14,7 @@
 #include "srf_engine/context.hpp"
 #include "srf_engine/lifecycle/lifecycle_service_client.hpp"
 #include "srf_engine/node.hpp"
+#include "viz/core/arm_states.hpp"
 #include "viz/core/planned_arm.hpp"
 
 namespace openarm {
@@ -46,6 +47,8 @@ class ArmTeleop {
   ArmTeleop(srf_engine::Context& context, const ArmsConfig& arms, const ArmCheck* check, srf_engine::LifecycleServiceClient* phones = nullptr);
   ~ArmTeleop();
 
+  [[nodiscard]] const ArmStates& states() const { return states_; }
+
   Drive start();
   Answer move(std::int64_t token, const std::string& controller, std::vector<double> positions, double seconds);
   // 팔마다 하나 있는 srf-manipulation 의 계획 노드가 세우고, 다른 팔이나 제 몸에 닿는 길이면 거절한다. 아무것도 안 움직인다. start · goal: 관절 → 값
@@ -62,11 +65,11 @@ class ArmTeleop {
 
   srf_engine::Context& context_;
   srf_engine::Node node_;
+  ArmStates states_;
   const ArmCheck* const check_;
   srf_engine::LifecycleServiceClient arms_torque_;
   srf_engine::LifecycleServiceClient* phones_;  // 폰으로 움직이는 노드. 탭의 것과 같은 하나라야 켜지는 중에 멈춰도 멈춘다. 없으면 nullptr
   std::mutex mutex_;                            // 아래 전부
-  srf_manipulation::Pose now_;                  // 관절 → 마지막 joint_states
   Clock::time_point alive_{};
   std::int64_t plans_ = 0;
   std::map<std::string, std::unique_ptr<PlannedArm>> arms_;  // 제어기 이름 → 팔. 만든 뒤로 늘지도 줄지도 않는다

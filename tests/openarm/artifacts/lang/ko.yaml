@@ -21,6 +21,7 @@ translation:
   "openarm.out_of_reach": "팔이 그 자세에 닿지 않습니다"
   "openarm.panel": "OpenArm"
   "openarm.pause": "멈춤"
+  "openarm.plan_again": "이 계획은 지워졌습니다. 다시 계획하세요"
   "openarm.planned_instead": "계획됨 · 직선이 안 돼 관절 길로"
   "openarm.planned_joint": "계획됨 · 관절 길"
   "openarm.planned_straight": "계획됨 · 직선"

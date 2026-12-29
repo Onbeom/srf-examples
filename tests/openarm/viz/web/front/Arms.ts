@@ -3,9 +3,9 @@
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, onDisconnected } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { element, setLevel } from 'srf-viz/util';
-import { SILENT_MS, type ArmMover } from './ArmMover.ts';
+import type { ArmMover } from './ArmMover.ts';
 import defineJoint, { type Joint } from './Joint.ts';
-import { limitsOf, nearOf, type Limits } from './limits.ts';
+import { limitsOf, type Limits } from './limits.ts';
 
 interface Row { name: string; index: number; limits?: Limits; view: Joint }
 
@@ -19,6 +19,7 @@ export interface Arms extends HTMLElement {
   clear(): void;
 }
 
+const SILENT_MS = 1000;  // without joint_states for so long the arms are away
 const DRAW_MS = 100, STATUS_MS = 3500, CONFIRM_MS = 3000;
 
 export default (w: Window) => {
@@ -119,7 +120,6 @@ export default (w: Window) => {
 
     show({ names, positions, efforts }: Parameters<Arms['show']>[0], urdf: string) {
       [this.names, this.positions, this.efforts, this.urdf, this.at] = [names, positions, efforts, urdf, Date.now()];
-      this.mover.hear({ names, positions }, urdf);
     }
 
     status({ level, message, values }: Parameters<Arms['status']>[0]) {
@@ -153,9 +153,9 @@ export default (w: Window) => {
         return;  // a new row has nothing to show in until it is on the page
       }
       this.drawTorque();
-      for (const { name, index, limits, view } of this.rows) {
-        const at = this.positions[index], to = this.mover.goal(name), torque = this.said.get(`${name}/torque`);
-        view.show(at, this.efforts[index], this.mover.sliding(name) || (to !== undefined && Math.abs(to - at) >= nearOf(limits?.linear)) ? to : undefined);
+      for (const { name, index, view } of this.rows) {
+        const torque = this.said.get(`${name}/torque`);
+        view.show(this.positions[index], this.efforts[index], this.mover.goal(name));
         view.state(torque === undefined ? null : torque === 'on', this.said.get(`${name}/error`) ?? '');
       }
     }

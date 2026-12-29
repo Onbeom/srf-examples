@@ -3,9 +3,6 @@
 /** rad and N·m, a finger m and N. effort: the most its motor may give, 0 = not told */
 export interface Limits { linear: boolean; lower: number; upper: number; effort: number }
 
-/** so near a joint is there */
-export const nearOf = (linear?: boolean) => (linear ? 0.0005 : 0.005);
-
 /** the joints that move by themselves: the second finger follows the first (mimic) */
 export function limitsOf(urdf: string) {
   const joints = new Map<string, Limits>();

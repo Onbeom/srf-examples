@@ -38,14 +38,14 @@ if(TARGET openarm_srf::hardware)  # 진짜 팔 (리눅스)
   target_compile_options(robot PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# 화면 셋이 같이 쓰는 것 (viz/core): 걸음 · 계획 · 멈추기 (ArmTeleop), 그것을 부르는 막대와 기본자세 (ArmMover), 보여 줄 값 (ArmsModel). 앞의 둘은 웹도 쓴다
-add_library(openarm_viz STATIC viz/core/arm_teleop.cpp viz/core/planned_arm.cpp viz/core/arm_mover.cpp viz/core/arms_model.cpp viz/core/joint_limits.cpp)
+# 화면 셋이 같이 쓰는 것 (viz/core): 걸음 · 계획 · 멈추기 (ArmTeleop), 그것을 부르는 막대와 기본자세 (ArmMover), App 마다 관절 값 (ArmStates), 보여 줄 값 (ArmsModel: Qt · 터미널)
+add_library(openarm_viz STATIC viz/core/arm_teleop.cpp viz/core/arm_states.cpp viz/core/planned_arm.cpp viz/core/arm_mover.cpp viz/core/arms_model.cpp viz/core/joint_limits.cpp)
 target_link_libraries(openarm_viz PUBLIC openarm_engine srf_viz::core)
 target_compile_options(openarm_viz PRIVATE -Wall -Wextra -Wpedantic)
 
 # 시험: ./run-tests.sh
 get_target_property(SRF_ENGINE_SOURCE_DIR srf_engine SOURCE_DIR)  # 엔진의 시험 틀
-add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_mover.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp viz/web/arm_teleop_rpc.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
+add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_mover.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp viz/web/arm_teleop_rpc.cpp viz/web/arm_page.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
 target_include_directories(openarm_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
 target_link_libraries(openarm_tests PRIVATE openarm_teleop openarm_viz srf_viz::web)
 target_compile_options(openarm_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -63,7 +63,7 @@ target_link_libraries(move PRIVATE openarm_engine)  # configs/arms.yaml (engine/
 
 add_subdirectory(${_libs}/srf-tf/viz ${CMAKE_CURRENT_BINARY_DIR}/srf-tf_viz)
 add_subdirectory(${_libs}/iphone-srf/viz ${CMAKE_CURRENT_BINARY_DIR}/iphone-srf_viz)
-add_executable(viz_web viz/web/main.cpp viz/web/arm_teleop_rpc.cpp viz/web/iphone_imu_arm_teleop_web_plugin.cpp)
+add_executable(viz_web viz/web/main.cpp viz/web/arm_teleop_rpc.cpp viz/web/arm_page.cpp viz/web/iphone_imu_arm_teleop_web_plugin.cpp)
 target_include_directories(viz_web PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(viz_web PRIVATE openarm_viz srf_viz::web srf_tf::viz_web iphone_srf::viz_web)
 target_compile_definitions(viz_web PRIVATE OPENARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
