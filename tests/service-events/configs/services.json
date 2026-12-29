@@ -313,6 +313,15 @@
    "\"nav_cell/cancel\"": "a place on the map"
   }
  },
+ "examples/multi-control-ws/viz/nodes/dispatcher/dispatcher_node.cpp": {
+  "shown": {
+   "\"dispatcher/status\"": "names of apps, orders and places, times, the folder of the record",
+   "\"dispatcher/plan\"": "names of apps, orders and places, times",
+   "\"dispatcher/run\"": "how to share the orders and a time",
+   "\"dispatcher/go_home\"": "names of apps",
+   "\"dispatcher/stop\"": "empty"
+  }
+ },
  "tests/rl_recycling/engine/nodes/status/robot_status_node.cpp": {
   "shown": {
    "\"arm/set_torque\"": "motor on or off",
