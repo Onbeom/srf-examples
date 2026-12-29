@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
     options.world_file = args.get("--world"), options.layout = args.get("--layout"), options.port = args.get("--port", options.port);
     BeltLine line(config, options);
     line.run(args.get("--seconds", 42.0));
-    const auto [speed, top, rail] = line.belt();
+    const double speed = line.belt().speed, top = line.belt().top;
 
     std::vector<render::Instance> tiles;
     for (const auto& robot : line.robots()) {

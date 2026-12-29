@@ -50,7 +50,7 @@ void BeltLine::stop() {
 
 void BeltLine::set_speed(double speed) { simulator_.runner().set_speed(speed); }
 
-Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double()}; }
+Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double(), line_["belt"]["half"].as_double()}; }
 
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
