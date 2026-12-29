@@ -20,7 +20,8 @@ using srf_manipulation::Pose;
 namespace {
 
 constexpr double kStep = 0.05;       // s: 길의 점 사이
-constexpr double kAbove = 0.04;      // m: 물건의 꼭대기보다 이만큼 위에 와서 따라가다 내려간다
+constexpr double kAbove = 0.04;      // m: 손끝이 물건에서 이만큼 떨어진 데서 따라가다 다가간다
+constexpr double kBeyond = 0.02;     // m: 기운 손의 손끝은 서 있는 물건의 축을 지나서 닫는다 (× 기운 만큼)
 constexpr double kSettle = 0.2;      // s: 내려가기 전에 위에서 함께 가며 흔들림을 재운다
 constexpr double kSpare = 0.2;       // s: 다음 길이 늦게 와도 멈추지 않게 더 따라간다
 constexpr double kDescend = 0.9;     // s
@@ -136,7 +137,7 @@ std::optional<Motion> PickPlanner::descend(const Meeting& meeting, const Vector3
     auto at = along(meeting.at, meeting.velocity, std::min(t, kClose) + lift_time * (up - up * up / 2));  // 들면서 벨트의 빠르기에서 천천히 선다
     const double away = 1.0 - smooth(std::clamp(2.0 * (t + kDescend) / kDescend, 0.0, 1.0));              // 옛 자리에서 고친 자리로, 반쯤 내려갈 때까지
     at.x += shift.x * away, at.y += shift.y * away;
-    at = t < 0.0 ? above(meeting, at, (meeting.over - meeting.at.z) * (1.0 - smooth(1.0 + t / kDescend))) : Vector3{at.x, at.y, meeting.at.z + (meeting.lift - meeting.at.z) * smooth(up)};
+    at = t < 0.0 ? above(meeting, at, meeting.back * (1.0 - smooth(1.0 + t / kDescend))) : Vector3{at.x, at.y, meeting.at.z + (meeting.lift - meeting.at.z) * smooth(up)};
     Joints next;
     if (!arm_.follow({at, meeting.turn}, q, next)) return std::nullopt;
     points.emplace_back(next.begin(), next.end());
@@ -152,22 +153,27 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& item, const std::vector<Be
   const auto& c = item.center.translation;
   const auto& v = item.velocity;  // 둥근 것은 굴러서 벨트보다 느리다
   if (std::abs(v.z) > 0.02 || v.x < 0.02 || std::hypot(v.x, v.y) > 0.15) return std::nullopt;  // 아직 떨어지거나 튀거나 걸려 있다
-  const double tall = half_extent(item, {0.0, 0.0, 1.0}), top = c.z + tall, bottom = c.z - tall, z = std::max(bottom + 0.025, top - kDeep);
+  const double tall = half_extent(item, {0.0, 0.0, 1.0}), top = c.z + tall, bottom = c.z - tall;
   Pick pick;
   pick.item = item;
   auto& meeting = pick.meeting;
-  meeting.velocity = {v.x, v.y, 0.0}, meeting.over = top + kAbove, meeting.lift = std::max(z + 0.12, belt_.rail + z - bottom + 0.04);
+  meeting.velocity = {v.x, v.y, 0.0};
   const auto all = grasps(item);
   for (double x = std::max(along_[0], c.x + v.x * (earliest + kSettle + kDescend + 0.3 - item.time)); x <= along_[1]; x += 0.04) {
     const double meet = item.time + (x - c.x) / v.x;
     const double y = c.y + v.y * (meet - item.time);
     for (const auto& grasp : all) {
+      const auto [tilt, outward] = GraspSeeds::kLeans[grasp.lean];
+      const double z = std::max(bottom + 0.025, top - kDeep / std::cos(tilt));  // 기운 손은 손바닥이 물건 옆으로 가서 더 낮게 쥔다: 병은 위로 갈수록 좁아 미끄러진다
       const Joints* seed = seeds_.near(x, y, z, grasp.closing, grasp.lean);
       if (seed == nullptr || !fingers_clear(item, grasp, z, others)) continue;
-      meeting.turn = arm_.downward(grasp.closing, GraspSeeds::kLeans[grasp.lean].tilt, GraspSeeds::kLeans[grasp.lean].outward);
+      meeting.turn = arm_.downward(grasp.closing, tilt, outward);
       const auto facing = math::rotate(meeting.turn, {0.0, 0.0, 1.0});
-      meeting.at = {x + facing.x * (z - c.z) / facing.z, y + facing.y * (z - c.z) / facing.z, z};  // 손의 축이 물건의 가운데를 지난다
-      const auto waiting = [&](double t) { return Transform{above(meeting, along(meeting.at, meeting.velocity, t), meeting.over - z), meeting.turn}; };
+      meeting.at = {x + facing.x * kBeyond, y + facing.y * kBeyond, z};
+      meeting.lift = std::max(z + 0.12, belt_.rail + z - bottom + 0.04);
+      meeting.back = top - z + kAbove;
+      if (tilt > 0.0) meeting.back = std::min(meeting.back, (half_extent(item, {facing.x / std::sin(tilt), facing.y / std::sin(tilt), 0.0}) + kAbove) / std::sin(tilt));  // 옆으로 빠지는 것이 더 가깝다
+      const auto waiting = [&](double t) { return Transform{above(meeting, along(meeting.at, meeting.velocity, t), meeting.back), meeting.turn}; };
       Joints reach, over, q;
       if (!arm_.follow({meeting.at, meeting.turn}, *seed, reach) || !arm_.follow(waiting(-kDescend), reach, q) || !arm_.follow(waiting(-kDescend - kSettle), q, over)) continue;
       std::optional<Motion> approach = Motion::straight(from, over);

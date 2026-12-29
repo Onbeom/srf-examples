@@ -30,7 +30,7 @@ struct Meeting {
   srf_engine::msgs::Vector3 at;        // 손끝 (월드)
   srf_engine::msgs::Quaternion turn;   // 손의 방향
   srf_engine::msgs::Vector3 velocity;  // 물건과 함께 가는 빠르기
-  double over = 0.0, lift = 0.0;       // m: 내려가기 전의 높이, 들어 올린 높이
+  double back = 0.0, lift = 0.0;       // m: 다가가기 전에 손의 축을 따라 물러난 거리, 들어 올린 높이
 };
 
 struct Pick {
