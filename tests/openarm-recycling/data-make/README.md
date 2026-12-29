@@ -17,11 +17,14 @@ What comes out: `out/v2/<set>/{images/*.jpg, labels.jsonl}` and `sample_<set>.jp
 
 | Set | Pictures | What it asks |
 |---|---|---|
-| `train` · `val` | 40 000 · 2 000 | to learn from · to pick the best epoch |
+| `train` | 40 000 | to learn from |
+| `val` | 1 000 | to pick the best epoch: items that are in no other set |
 | `test` | 2 000 | new scenes, items drawn by the same rules |
 | `test_new` | 1 000 | an item never seen, of a kind of shape that was seen ([config/objects/new](config/objects/new)) |
 
-The sets have different seeds, and `make.py` stops if they overlap or if an item file of `test_new` is also used in `train`. `train` draws cans, bottles and cartons of any size within a range, so `test_new` does not ask about an unknown kind of shape: its cans are cans of another size, print, lid and dents. Sizes within 3 mm of an item of `test_new` are drawn again (`avoid` in the config; `make.py` stops if one is missing there). The only check that owes nothing to this generator is real photos.
+The sets have different seeds, and `make.py` stops if they overlap or if an item file of `val` or `test_new` is also used in `train`. `train` draws cans, bottles and cartons of any size within a range, so `test_new` does not ask about an unknown kind of shape: its cans are cans of another size, print, lid and dents. Sizes within 3 mm of an item of `val` or `test_new` are drawn again (`avoid` in the config; `make.py` stops if one is missing there). The only check that owes nothing to this generator is real photos.
+
+`val` has its own items because a `val` made like `train` does not notice when the network only learns `train` by heart: in the first training it still rose while the score on real photos fell. The pictures of v2 were made before this `val` was, so a few cans and bottles of `train` there can be within 3 mm of its sizes.
 
 | File | What it does |
 |---|---|

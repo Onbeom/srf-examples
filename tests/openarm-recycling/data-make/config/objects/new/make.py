@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_new 의 물건: 학습에 없는 모양과 그림. 이 폴더의 meshes/ · prints/ · *.yaml 을 만든다 (상표 없음, 손으로 고치지 않는다).
+"""test_new 와 val 의 물건: 학습에 없는 모양과 그림, 둘은 서로도 다르다. 이 폴더의 meshes/ · prints/ · *.yaml 을 만든다 (상표 없음, 손으로 고치지 않는다).
   make.py      (numpy · opencv)"""
 from pathlib import Path
 
@@ -115,6 +115,13 @@ ITEMS = {  # 이름: (부품의 메시, 부품의 겉, 몸의 반 (x, y), 높이
     "brick_box": ({"skin": box(0.06, 0.04, 0.12)}, {"skin": print_look("leaf")}, (0.03, 0.02), 0.12),
     "tray": ({"skin": lathe([(0, 0), (0.045, 0), (0.06, 0.03), (0.066, 0.03), (0.066, 0.032), (0.058, 0.032), (0.043, 0.003), (0, 0.003)], square=5.0)}, {"skin": "color: [0.93, 0.93, 0.9], gloss: 0.3"}, (0.062, 0.062), 0.032),
     "paper_tube": ({"skin": lathe([*rings(0.021, 0, 0.1), *rings(0.019, 0.1, 0), (0.021, 0)])}, {"skin": "color: [0.62, 0.48, 0.34], gloss: 0.05"}, (0.021, 0.021), 0.1),
+    # val: 에폭을 고르는 묶음. 씨는 차례에서 나오니 새 물건은 끝에 붙인다
+    "can_335ml": (can(0.0265, 0.146), CAN_LOOK | {"body": print_look("rings")}, (0.0265, 0.0265), 0.146),
+    "can_250ml": (can(0.0265, 0.095), CAN_LOOK | {"body": print_look("tiles")}, (0.0265, 0.0265), 0.095),
+    "bottle_tall": (bottle(0.0335, 0.245, 0.0135, (0.35, 0.6), shoulder=0.64), {"mesh_1": CLEAR, "mesh_2": print_look("rings"), "mesh_4": CAP}, (0.0335, 0.0335), 0.245),
+    "bottle_box": (bottle(0.04, 0.18, 0.017, (0.15, 0.45), square=3.5, shoulder=0.68), {"mesh_1": CLEAR, "mesh_2": print_look("mountain"), "mesh_4": CAP}, (0.04, 0.04), 0.18),
+    "brick_cube": ({"skin": box(0.07, 0.07, 0.085)}, {"skin": print_look("tiles")}, (0.035, 0.035), 0.085),
+    "tub": ({"skin": lathe([(0, 0), (0.042, 0), (0.05, 0.055), (0.053, 0.055), (0.053, 0.057), (0.048, 0.057), (0.04, 0.002), (0, 0.002)])}, {"skin": "color: [0.9, 0.9, 0.88], gloss: 0.4"}, (0.053, 0.053), 0.057),
 }
 
 
@@ -128,7 +135,7 @@ def items():
                 every = np.concatenate([points for points, *_ in made.values()])
                 low, x, y, top = every.min(0), np.ptp(every[:, 0]) / 2, np.ptp(every[:, 1]) / 2, np.ptp(every[:, 2])
                 made = {part: (points - [low[0] + x, low[1] + y, low[2]], uv, faces) for part, (points, uv, faces) in made.items()}
-            if crushed or name in ("brick_box", "tray"):  # 구르지 않는 것
+            if crushed or name in ("brick_box", "tray", "brick_cube", "tub"):  # 구르지 않는 것
                 solid = f"shape: box, size: [{2 * x:.4f}, {2 * y:.4f}, {top:.4f}]"
             lines = ["# make.py 가 만든다", "body_type: dynamic", "mass: 0.015", "parts:"]
             for part, mesh in made.items():
@@ -155,7 +162,10 @@ def prints():
                 "letters": words(np.full((h, w, 3), (45, 45, 45), np.uint8), "TONIC", (120, 230, 160)),
                 "leaf": words(two(((x + y) % 128 < 40) & (y > 170), (235, 245, 240), (70, 150, 60)), "GREEN", (50, 110, 40)),
                 "checks": two((x // 64 + y // 64) % 2 == 0, (240, 235, 250), (150, 60, 200)),
-                "sun": words(two((x % 256 - 128) ** 2 + (y - 60) ** 2 < 2200, (60, 140, 250), (150, 240, 255)), "SUNNY", (30, 40, 120))}
+                "sun": words(two((x % 256 - 128) ** 2 + (y - 60) ** 2 < 2200, (60, 140, 250), (150, 240, 255)), "SUNNY", (30, 40, 120)),
+                "rings": words(two(np.abs(y % 64 - 32) < 7, (90, 60, 200), (235, 235, 235)), "MELO", (255, 255, 255)),
+                "tiles": two(((x % 64 < 5) | (y % 64 < 5)), (170, 190, 60), (250, 250, 250)),
+                "mountain": words(two(y > 130 + np.abs(x % 256 - 128) * 0.7, (250, 225, 190), (130, 90, 40)), "PEAK", (40, 60, 200))}
     for name, picture in pictures.items():
         cv2.imwrite(str(HERE / "prints" / f"{name}.png"), picture)
 
