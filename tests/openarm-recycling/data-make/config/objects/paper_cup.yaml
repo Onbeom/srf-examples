@@ -1,0 +1,6 @@
+# 종이컵 (litter.yaml 의 메시)
+body_type: dynamic
+mass: 0.01
+parts:
+  skin: {shape: mesh, mesh: package://srf_simulator/objects/meshes/litter/mesh_2.obj, color: [0.95, 0.94, 0.9], texture: package://srf_simulator/textures/paper.jpg, texture_size: 0.1, gloss: 0.1, pose: {z: 0.045}}
+  solid: {shape: box, size: [0.055, 0.055, 0.09], color: [1, 1, 1], visible: false}

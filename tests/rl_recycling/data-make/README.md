@@ -21,7 +21,7 @@ What comes out: `out/v1/{train,val,test}/{images/*.jpg, labels.jsonl}` and `samp
 | `config/data_v2.yaml` | The v1 values plus mission viewpoints · scenes holding an object · light dents · ground truth of cut-off bins |
 | `dataset.cpp` | Decides scene · viewpoint · ground truth and draws a PNG (moved from recycling-ws). When the v2 shares are 0, the images are the same as v1 down to the byte |
 | `shake.cpp` · `shaken/` | Adds floor · wall materials and clutter to that scene (bins · tape · pillars stay), and puts an object in the hand |
-| `make.py` | Splits the work, adds blur · noise · JPEG, and joins the sets |
+| `make.py` | Calls the generator for each piece. Splitting the work, blur · noise · JPEG and joining the sets are in `srf_gym.synthetic` |
 
 - **train · val · test have different seed ranges.** If they overlap, it stops before making anything.
 - **JPEG quality 50~95.** This includes the default of the real camera node (70) and keeps the detector from learning compression marks as objects.

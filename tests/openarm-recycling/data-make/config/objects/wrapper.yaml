@@ -1,0 +1,9 @@
+# 구겨진 과자 봉지 (litter.yaml 의 메시)
+body_type: dynamic
+mass: 0.01
+parts:
+  skin: {shape: mesh, mesh: package://srf_simulator/objects/meshes/litter/mesh_15.obj, color: [0.93, 0.93, 0.95], texture: package://srf_simulator/textures/plastic.jpg, texture_size: 0.1, gloss: 0.5, pose: {z: 0.007}}
+  solid: {shape: box, size: [0.14, 0.09, 0.012], color: [1, 1, 1], visible: false}
+one_of:
+  shape_2: {parts: {skin: {mesh: package://srf_simulator/objects/meshes/litter/mesh_1.obj, pose: {z: 0.01}}}}
+  shape_3: {parts: {skin: {mesh: package://srf_simulator/objects/meshes/litter/mesh_20.obj, pose: {z: 0.002}}}}

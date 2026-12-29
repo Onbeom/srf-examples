@@ -78,7 +78,7 @@ examples/recycling-ws/      예제: 분리수거 로봇
 examples/default-ws/        예제: 기본 TurtleBot3 workspace
 examples/multi-control-ws/  예제: 로봇 여러 대, 웹 뷰어 하나
 examples/physical-ai-ws/    예제: 리더와 팔로워 로봇, 디지털 트윈
-tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator, swarm, openarm)
+tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator, swarm, openarm, openarm-recycling)
 templates/my-app/         내 앱의 출발점 — "내 로봇 프로젝트 시작하기" 참고
 ```
 

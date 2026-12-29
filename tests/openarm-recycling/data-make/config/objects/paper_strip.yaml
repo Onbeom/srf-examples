@@ -1,0 +1,8 @@
+# 종잇조각 · 영수증 (litter.yaml 의 메시)
+body_type: dynamic
+mass: 0.01
+parts:
+  skin: {shape: mesh, mesh: package://srf_simulator/objects/meshes/litter/mesh_16.obj, color: [0.97, 0.97, 0.95], texture: package://srf_simulator/textures/paper.jpg, texture_size: 0.08, gloss: 0.05, pose: {z: 0.002}}
+  solid: {shape: box, size: [0.1, 0.025, 0.004], color: [1, 1, 1], visible: false}
+one_of:
+  shape_2: {parts: {skin: {mesh: package://srf_simulator/objects/meshes/litter/mesh_6.obj}}}

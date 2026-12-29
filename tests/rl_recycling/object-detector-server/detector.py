@@ -118,7 +118,7 @@ class Detector:
         found, (w, h) = self.detect(image), image.size
         out = []
         for cls, score, box, angle, confidence in zip(*(found[k] for k in ("cls", "score", "box", "angle", "confidence"))):
-            category, label = self.classes[cls].split("/", 1)
+            category, _, label = self.classes[cls].partition("/")  # "can" 처럼 / 가 없으면 label 은 빈칸
             out.append({"category": category, "label": label, "score": round(float(score), 3),
                         "bbox": [math.floor(float(v) * 1000 + 0.5) for v in box / [w, h, w, h]],
                         "angle": round((math.degrees(float(angle)) + 90.0) % 180.0 - 90.0, 1), "angle_confidence": round(float(confidence), 2)})

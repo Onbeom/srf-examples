@@ -22,20 +22,20 @@ Each run leaves in `runs/<time>/`: `params/detector.yaml` (the merged values) ·
 
 | File | What it does |
 |---|---|
-| `detector_cfg.py` | The values and the reasons for them |
-| `model.py` | Network · loss |
+| `detector_cfg.py` | The values of this task. Network and training values, with the reasons, are in [`srf_gym/detect/cfg.py`](../../../../libs/srf-gym/srf_gym/detect/cfg.py) |
+| `model.py` | Takes the network and the loss from `srf_gym.detect` |
 | `data.py` | Reading the ground truth (17 classes, projection of the long axis) |
-| `train.py` · `export.py` · `report.py` | What the shared trainer (`srf_gym.supervised`) needs from this task: batches, loss, score · exporting · report |
+| `train.py` · `export.py` · `report.py` | What the shared detector trainer (`srf_gym.detect`) needs from this task: labels, decoding, score · exporting · report |
 | `evaluate.py` | Scoring. Runs with the same `detector.py` as the server |
 | `real/labels_bins.jsonl` | Ground truth of 64 real wrist photos (the photos are not in git) |
 
 ## How it learns
 
-[`srf_gym.supervised`](../../../../libs/srf-gym/README.md#learning-from-pictures) runs the training: epochs, moving average, checkpoints, going on after a stop, the log. `DetectorTrainer` in `train.py` fills in what is special to finding objects:
+[`srf_gym.supervised`](../../../../libs/srf-gym/README.md#learning-from-pictures) runs the training: epochs, moving average, checkpoints, going on after a stop, the log. `srf_gym.detect.trainer.DetectorTrainer` fills in what is special to finding objects, and `RecyclingTrainer` in `train.py` what is special to this task (`evaluate`, `saved`):
 
 | Function | Here |
 |---|---|
-| `make_net` | A network that finds the middle point of each object (`model.py`) |
+| `make_net` | A network that finds the middle point of each object (`srf_gym/detect/net.py`) |
 | `batches` | Every picture with labels, 40 % of the empty ones, shuffled; some are mirrored |
 | `loss` | Changes brightness and color a little, then adds up how far off the middle, size, place and angle are |
 | `evaluate` | Finds objects in the validation pictures and scores them. mAP50-95 over all 17 classes picks `best.pt` |

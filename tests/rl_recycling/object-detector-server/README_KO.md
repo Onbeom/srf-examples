@@ -19,7 +19,7 @@ curl -F 'info={"encoding":"jpeg"}' -F image=@photo.jpg localhost:8768/detect/cen
 - `run.sh` 는 서버를 뒤에 띄우고 바로 끝난다. 부른 스크립트가 끝날 때 `stop.sh <포트>` 를 따로 불러야 꺼진다.
 - 받은 사진은 메모리에서만 다룬다. 디스크에 쓰는 것은 `run/<포트>.log` 한 장에 한 줄이고, 못 써도 답은 나간다.
 - **기본은 이 컴퓨터에서만** 들린다. 암호가 없으니 `--host 0.0.0.0` 은 믿는 망에서만.
-- 답: `objects` (`category` · `label` · `score` · `bbox` 0~1000 · `angle` 도 · `angle_confidence`), `tags` (수거함 안쪽 AprilTag), 보낸 `meta` 그대로.
+- 답: `objects` (`category` · `label` (`can/cola` 를 / 에서 나눈 것. / 가 없는 종류는 `label` 이 빈칸) · `score` · `bbox` 0~1000 · `angle` 도 · `angle_confidence`), `tags` (수거함 안쪽 AprilTag), 보낸 `meta` 그대로.
 - 모델은 **경로의 이름**으로 고른다. object-detector 는 `configs/ml/model.json` 의 `detector.model` 을 주소의 이름보다 먼저 쓰니 모델을 바꿀 때 그것도 바꾼다.
 - 우리 망 (`centernet`) 과 견줄 상대 (`yolo-obb`) 두 형식을 읽는다. `ml/object-detect/evaluate.py` 도 이 폴더의 `detector.py` 로 채점한다: 잰 것이 서비스되는 것이다.
 - GPU: venv 옆에 `.ort-cuda12` (CUDA 12 용 onnxruntime-gpu) 가 있으면 그것을 쓰고, 못 쓰면 CPU 로 내려간다.

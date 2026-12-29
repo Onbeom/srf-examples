@@ -1,0 +1,41 @@
+[English](README.md) · 한국어
+
+# data-make — 벨트 검출기의 학습 그림
+
+재활용 공장의 벨트를 OpenArm 로봇의 카메라가 본 그대로 그리고 정답을 같이 낸다: 어느 것이 캔 · 페트병 · 그 밖의 것인지, 어디 있는지, 어느 쪽으로 누웠는지. 학습은 [../ml/object-detect](../ml/object-detect).
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+python make.py config/data.yaml --urdf arm.urdf --package openarm_description=DIR                      # 끝까지. 멈췄다 다시 불러도 이어 만든다
+python make.py config/data.yaml --urdf arm.urdf --package openarm_description=DIR --out /tmp/d --count 24   # 묶음마다 24 장만 (견본 보기)
+ctest --test-dir build && python -m unittest discover -s tests
+```
+
+팔의 URDF 와 메시는 이 저장소에 없다: ROS 2 패키지 `openarm_description` 의 것을 쓴다. URDF 는 두 손과 카메라가 달린 로봇 하나다. 파이썬에는 numpy · opencv · pillow · PyYAML 이 있어야 한다.
+
+나오는 것: `out/v1/<묶음>/{images/*.jpg, labels.jsonl}` 와 정답을 그려 넣은 `sample_<묶음>.jpg`. git 에는 넣지 않는다.
+
+| 묶음 | 장수 | 무엇을 묻나 |
+|---|---|---|
+| `train` · `val` | 40 000 · 2 000 | 배우기 · 가장 좋은 에폭 고르기 |
+| `test` | 3 000 | 같은 물건들의 새 장면 |
+| `test_new` | 1 000 | 다른 묶음에 없는 모양과 그림 ([config/objects/new](config/objects/new)) |
+
+묶음마다 씨가 다르다. 씨가 겹치거나, `test_new` 의 물건 파일 · 그림이 `train` 에도 있으면 `make.py` 가 멈춘다. `test_new` 의 캔은 그림 · 뚜껑 · 찌그러짐이 새것이고 크기는 `train` 의 범위 안이다. 병과 그 밖의 것은 모양도 새것이다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `config/data.yaml` | 숫자 모두: 장수 · 물건 · 벨트 · 빛 · 카메라 · 로봇 · 렌즈 · JPEG |
+| `src/items` · `src/scene` | 물건 하나를 만든다 (크기 · 그림 · 색 · 찌그러짐) · 물리로 벨트에 떨어뜨린다 |
+| `src/robot` · `src/camera` | 두 팔의 자세를 고른다 · 카메라 셋 가운데 하나를 겨눠 그린다 |
+| `src/output` | 그림과 `labels.jsonl` 의 한 줄을 쓴다 |
+| `belt_pictures.py` · `label_check.py` · `sheet.py` | 조각마다 생성기를 부른다 · 정답을 모두 검사한다 · 견본을 그린다. 나눠 돌리기와 카메라 느낌은 `srf_gym.synthetic` 에 |
+
+- **카메라**: 가슴 (D455) 60 %, 손목 (D405) 둘이 20 % 씩. 받침 높이는 장면마다 0.42 – 0.62 m 에서 고르고 가슴 카메라의 기울기가 따라간다. 높이는 정답에 있다 (`scene.raised`, 0.42 에서 위로 m).
+- **물건의 셋 중 하나는 찌그러졌다.** 종류가 아니라 정답의 칸이다.
+- **나머지의 종류 (`other`)**: 우유팩 · 상자 · 종이 · 컵. 이것이 없으면 망은 그것들을 캔이나 페트라 하거나, 봤다고 벌을 받는다.
+- **씨가 같아도 똑같은 파일이 다시 나오지 않는다.** 고른 값은 같지만 구르는 물건이 다른 데서 멈출 수 있다: 거의 다 그대로였고 가장 큰 차이는 33 mm 였다. 까닭은 모른다. 정답과 그림은 같은 순간에서 나오므로 서로 맞는다. 망 둘을 견주려면 test 를 다시 만들지 말고 그대로 둔다.
+
+노트북 (RTX 5060 Laptop, 24 스레드) 에서 생성기 12 개로 1 초에 38 장, GPU 메모리 1.3 GB.
+
+없는 것: 사람 손 · 병 속의 물 · 젖거나 더러운 벨트 · 유리 · 25 cm 쯤보다 큰 것.
