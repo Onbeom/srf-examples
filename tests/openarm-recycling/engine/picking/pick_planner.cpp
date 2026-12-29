@@ -34,7 +34,8 @@ constexpr double kDescend = 0.9;     // s
 constexpr double kAhead = 6.0;       // s: 떠나서 만날 때까지의 길이보다 조금 길다
 constexpr double kClose = 0.6;       // s: 닫는 동안 벨트와 함께 간다
 constexpr double kFollow = 0.9;      // rad/s: 물건을 따라갈 때의 한계. 제어기의 한계는 1.0, 처짐을 고치는 몫이 더 든다
-constexpr double kWidest = 0.080;    // m: 손은 88 mm 벌어진다
+constexpr double kOpen = 0.088;      // m: 다 벌린 손의 안쪽
+constexpr double kWidest = 0.080;    // m: 이보다 넓은 것은 안 집는다
 constexpr double kDeep = 0.075;      // m: 물건의 꼭대기가 손끝에서 손바닥 쪽으로 이만큼까지 들어간다 (손바닥은 90 mm)
 constexpr double kFingerThick = 0.03, kFingerWide = 0.061, kFingerEnd = 0.009;  // m: 벌린 손가락 하나의 발자국과, 손끝 (hand_tcp) 보다 더 나온 길이 (URDF 의 메시로 잰 값)
 
@@ -226,6 +227,7 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<B
   pick.item = whole;
   auto& meeting = pick.meeting;
   meeting.velocity = {v.x, v.y, 0.0};
+  meeting.grip = math::apply(math::inverse(whole.center), c);
   std::vector<BeltItem> near_by{item};
   std::copy_if(others.begin(), others.end(), std::back_inserter(near_by), [&](const BeltItem& other) { return other.name != item.name && std::abs(other.center.translation.x - c.x) < 0.5; });
   for (double x = std::max(along_[0], c.x + v.x * (earliest + kSettle + kDescend + 0.3 - item.time)); x <= along_[1]; x += 0.04) {
@@ -233,6 +235,7 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<B
     const double y = c.y + v.y * (meet - item.time);
     for (const auto& grasp : all) {
       const double tilt = GraspSeeds::kLeans[grasp.lean].tilt;
+      meeting.wide = grasp.width;
       meeting.turn = arm_.downward(grasp.closing, GraspSeeds::kLeans[grasp.lean].tilt, GraspSeeds::kLeans[grasp.lean].outward);
       const auto facing = math::rotate(meeting.turn, {0.0, 0.0, 1.0});
       const double below = kFingerEnd * -facing.z + kFingerWide / 2 * std::abs(math::rotate(meeting.turn, {1.0, 0.0, 0.0}).z) + 0.044 * std::abs(math::rotate(meeting.turn, {0.0, 1.0, 0.0}).z);  // 기운 손은 손가락의 모서리가 손끝보다 낮다
@@ -295,6 +298,13 @@ std::optional<Pick> PickPlanner::again(const Pick& pick, const BeltItem& item, c
   if (!grasp) return std::nullopt;
   out.grasp = std::move(*grasp);
   return out;
+}
+
+HandPlace PickPlanner::place(const Pick& pick, const BeltItem& item, const Pose& now, double time) const {
+  const auto tip = arm_.tip(arm_.of(now));
+  const auto grip = math::apply(Transform{along(item.center.translation, item.velocity, time - item.time), item.center.rotation}, pick.meeting.grip);
+  const auto in_hand = math::apply(math::inverse(tip), grip);
+  return {std::abs(in_hand.y) - (kOpen - pick.meeting.wide) / 2, in_hand.z - half_extent(item, math::rotate(tip.rotation, {0.0, 0.0, 1.0})) - kFingerEnd};
 }
 
 std::optional<Motion> PickPlanner::deliver(const Pick& pick, const Joints& from, const Pose& now) const {

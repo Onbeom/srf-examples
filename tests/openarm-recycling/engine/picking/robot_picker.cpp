@@ -53,16 +53,16 @@ ArmClient::Sag sag_of(const ArmModel& model, const std::map<std::string, double>
 }  // namespace
 
 RobotPicker::Side::Side(srf_engine::Context& context, const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains)
+                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains, double lag)
     : model(arms, side, packages, world_from_robot),
       scene(model.scene(map, open_hands(now))),
       planner(model, check, scene, map, belt, bins, stretch(side, world_from_robot), now),
-      client(context, side, model.joints(), sag_of(model, gains)),
+      client(context, side, model.joints(), lag, sag_of(model, gains)),
       picker(context.name() + " " + side, client, planner, source) {}
 
 RobotPicker::RobotPicker(srf_engine::Context& context, const srf_engine::Json& arms, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot, const PlanningScene::Map& map, const Pose& now, const Belt& belt,
-                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains) {
-  for (const auto& [side, own] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, own_half(map, world_from_robot, side == "left"), now, belt, own, source, gains));
+                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains, double lag) {
+  for (const auto& [side, own] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, own_half(map, world_from_robot, side == "left"), now, belt, own, source, gains, lag));
 }
 
 void RobotPicker::start() {

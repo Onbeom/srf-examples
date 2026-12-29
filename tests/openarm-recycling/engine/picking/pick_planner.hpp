@@ -37,6 +37,14 @@ struct Meeting {
   srf_engine::msgs::Vector3 velocity;  // 물건과 함께 가는 빠르기
   double back = 0.0, lift = 0.0;       // m: 다가가기 전에 손의 축을 따라 물러난 거리, 들어 올린 높이
   std::array<double, 2> across{};      // m: 들면서 옆 (y) 으로 가도 되는 거리. 물건이 난간에 안 닿는 만큼
+  double wide = 0.0;                   // m: 닫는 쪽으로 물건의 폭
+  srf_engine::msgs::Vector3 grip;      // 쥐는 데의 가운데 (물건의 축으로). 목을 쥐지 않으면 0
+};
+
+// 벌린 손이 물건의 어디에 있나
+struct HandPlace {
+  double beside = 0.0;  // m: 닫는 쪽으로 벗어난 거리에서 손가락과 물건 사이의 여유를 뺀 것. 0 보다 크면 손가락이 물건 위로 내려앉는다
+  double above = 0.0;   // m: 손끝에서 물건까지, 손이 보는 쪽으로. 0 이면 닿는 높이다
 };
 
 struct Pick {
@@ -61,6 +69,7 @@ class PickPlanner {
   [[nodiscard]] std::optional<Pick> pick(const BeltItem& whole, const std::vector<BeltItem>& all_items, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now, double earliest) const;
   // 물건 위에서 다시 본 자리로 내려가는 길을 고친다. 너무 옮겨 갔거나 넘어졌으면 없다
   [[nodiscard]] std::optional<Pick> again(const Pick& pick, const BeltItem& item, const srf_manipulation::Pose& now) const;
+  [[nodiscard]] HandPlace place(const Pick& pick, const BeltItem& item, const srf_manipulation::Pose& now, double time) const;  // time 에 잰 자세 now 의 손
   // 쥔 물건을 from 에서 통 위로. 곧게 못 가면 기다리는 자세를 거쳐서
   [[nodiscard]] std::optional<Motion> deliver(const Pick& pick, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now) const;
   [[nodiscard]] std::optional<Motion> go(const srf_manipulation::Joints& from, const srf_manipulation::Joints& to, const srf_manipulation::Pose& now) const;  // 곧게, 닿는 것이 없으면
