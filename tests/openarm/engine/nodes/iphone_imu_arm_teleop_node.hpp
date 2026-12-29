@@ -34,7 +34,7 @@ class IphoneImuArmTeleopNode final : public srf_engine::LifecycleNode {
   void halt();  // 두 팔을 세운다. mutex_ 를 쥐고 부른다
   void publish_diagnostics();
 
-  srf_engine::Parameter<double> input_timeout_, calibration_delay_, reach_, sensitivity_, max_speed_, max_acceleration_;
+  srf_engine::Parameter<double> input_timeout_, calibration_delay_, reach_, sensitivity_, max_speed_, max_acceleration_, near_speed_, look_ahead_;
   double fastest_ = 0.0;  // rad/s: max_speed 는 여기까지
   const ArmCheck& check_;
   const std::string root_frame_;

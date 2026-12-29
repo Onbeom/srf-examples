@@ -22,8 +22,6 @@ constexpr double kStuck = 0.15;     // s: 목표가 남았는데 이만큼 서 �
 constexpr double kStep = 1e-4;     // rad: 이보다 작으면 간 것이 아니다
 constexpr double kThere = 0.002;    // m: 다 왔다
 constexpr double kOff = 0.01;       // m: IK 의 답이 목표에서 이보다 멀면 팔이 거기 못 닿는다
-constexpr double kNearSpeed = 0.4;  // rad/s: 몸이나 다른 팔이 앞에 있을 때. 빠르면 팔이 스스로 E-STOP 을 건다 (ArmCheck::guard 는 0.05 s 앞을 본다)
-constexpr double kLook = 0.12;      // s: 멈추는 거리에 더해 이만큼 앞까지 본다
 constexpr double kSilentArm = 1.0;  // s: 제어기가 답하지 않는 것을 이만큼은 기다린다
 constexpr double kTurnWeight = 0.08;  // m/rad: 위치가 먼저다. 방향을 먼저 맞추면 손목이 금방 한계에 닿아 팔이 선다
 
@@ -75,6 +73,7 @@ std::string PhoneArm::start(const Positions& measured, double now, double delay)
   sent_at_ = moving_at_ = now;
   target_ = home_;
   blocked_.clear(), unreachable_.clear();
+  slow_ = false;
   trail_.clear();
   goals_.forget();
   return {};
@@ -160,18 +159,20 @@ std::string PhoneArm::step(const Positions& measured, double now, double timeout
   const double passed = std::clamp(now - sent_at_, 0.0, kShortest);
   sent_at_ = now;
   auto speed = how.max_speed;
+  bool near = false;
   for (const double part : {0.5, 1.0}) {
     auto to = here, on = here;  // 가려는 쪽과, 지금 가고 있는 쪽: 폰이 방향을 바꿔도 팔은 잠깐 가던 데로 간다
     for (std::size_t i = 0; i < here.size(); ++i) {
-      const double v = std::min(std::abs(sent_[i].velocity) + how.max_acceleration * kShortest, how.max_speed), far = v * kLook + v * v / (2.0 * how.max_acceleration);
+      const double v = std::min(std::abs(sent_[i].velocity) + how.max_acceleration * kShortest, how.max_speed), far = v * how.look_ahead + v * v / (2.0 * how.max_acceleration);
       to[i] += part * std::clamp(wanted[i] - here[i], -far, far);
-      on[i] += part * std::copysign(std::abs(sent_[i].velocity) * kLook + sent_[i].velocity * sent_[i].velocity / (2.0 * how.max_acceleration), sent_[i].velocity);
+      on[i] += part * std::copysign(std::abs(sent_[i].velocity) * how.look_ahead + sent_[i].velocity * sent_[i].velocity / (2.0 * how.max_acceleration), sent_[i].velocity);
     }
     for (const auto* pose : {&to, &on}) {
-      if (!way.at(goals_.joints(), *pose).empty() || !way.meets(goals_.joints(), *pose).empty()) speed = std::min(speed, kNearSpeed);
+      if (!way.at(goals_.joints(), *pose).empty() || !way.meets(goals_.joints(), *pose).empty()) near = true, speed = std::min(speed, how.near_speed);
     }
     if (part == 1.0) way.coming(goals_.joints(), on);
   }
+  slow_ = near && std::any_of(sent_.begin(), sent_.end(), [](const auto& joint) { return std::abs(joint.velocity) > kStanding; });
   auto next = sent_;
   std::vector<double> positions;
   for (std::size_t i = 0; i < next.size(); ++i) {

@@ -60,9 +60,9 @@ export function teleopTab(host: TeleopHost, entry: { options: Record<string, str
     heardAt = performance.now();
     const get = (key: string) => status.values.find((value) => value.key === key)?.value ?? '-', at = status.message.indexOf(': ');
     const arms = (which: (phone: string) => boolean) => [...phones].filter(([phone]) => which(phone)).map(([, { arm }]) => arm);
-    const waiting = arms((phone) => get(`${phone}/waiting`) === 'true'), blocked = arms((phone) => !['', '-'].includes(get(`${phone}/blocked`)));
+    const waiting = arms((phone) => get(`${phone}/waiting`) === 'true'), stands = (phone: string) => !['', '-'].includes(get(`${phone}/blocked`)), blocked = arms(stands), slow = arms((phone) => get(`${phone}/slow`) === 'true' && !stands(phone));
     const step = (phone: string) => (get(`${phone}/waiting`) === 'true' ? '-' : get(`${phone}/calibration`)), calibrating = arms((phone) => !['-', 'done'].includes(step(phone)));
-    teleop.show(get('state') === 'active', at < 0 ? '' : status.message.slice(at + 2), { waiting, calibrating, blocked });
+    teleop.show(get('state') === 'active', at < 0 ? '' : status.message.slice(at + 2), { waiting, calibrating, blocked, slow });
     for (const { name } of DIALS) teleop.dial(name, get(name) === '-' ? null : Number(get(name)), Number(get(`${name}_limit`)) || undefined);
     for (const [phone, controller] of Object.entries(entry.options)) unreachable.set(sideOf(controller), get(`${phone}/unreachable`) === '-' ? '' : get(`${phone}/unreachable`));
     for (const [phone, motion] of phones) motion.turned(get(`${phone}/turned`)), motion.calibration(step(phone), Number(get(`${phone}/calibration_left`)) || 0);

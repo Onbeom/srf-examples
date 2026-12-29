@@ -63,6 +63,7 @@ translation:
   "teleop.phone_off": "● 연결 안 됨"
   "teleop.phone_on": "● 연결됨 %s Hz"
   "teleop.sensitivity": "민감도"
+  "teleop.slow": "%s은 몸이나 다른 팔이 가까워서 천천히 갑니다"
   "teleop.start": "제어 시작"
   "teleop.step_done": "됐습니다. 지금부터 팔이 폰을 따라갑니다"
   "teleop.step_lower": "아래로 다시 내리세요"

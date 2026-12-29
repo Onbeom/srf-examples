@@ -28,6 +28,8 @@ struct Following {
   double sensitivity = 1.0;       // 폰을 돌린 각도의 몇 배로 손이 도나
   double max_speed = 0.8;         // rad/s
   double max_acceleration = 3.0;  // rad/s²: 부드럽게 떠나고 선다
+  double near_speed = 0.4;        // rad/s: 몸이나 다른 팔이 앞에 있을 때. 빠르면 팔이 스스로 E-STOP 을 건다 (ArmCheck::guard 는 0.05 s 앞을 본다)
+  double look_ahead = 0.12;       // s: 멈추는 거리에 더해 이만큼 앞까지 본다
 };
 
 class PhoneArm {
@@ -41,6 +43,8 @@ class PhoneArm {
   [[nodiscard]] const PhoneTurn& turn() const { return turn_; }
   [[nodiscard]] const std::string& phone() const { return phone_; }
   [[nodiscard]] const std::string& blocked() const { return blocked_; }  // 무엇에 닿을까 봐 서 있나. 빈 글: 따라가는 중
+
+  [[nodiscard]] bool slow() const { return slow_; }  // 몸이나 다른 팔이 가까워 천천히 가는 중
 
   [[nodiscard]] const srf_engine::msgs::Transform& goal() const { return goal_; }  // 폰이 가리키는 손끝의 자리와 방향
   // 화면의 미리보기: 팔이 가고 있는 자세 (joints() 차례), 거기 못 가는 까닭 (빈 글: 간다)
@@ -73,6 +77,7 @@ class PhoneArm {
   srf_engine::msgs::Transform edge_;  // unreachable_ 인 동안: 갈 수 있는 끝. 목표는 이것을 넘지 않는다
   std::deque<std::pair<double, std::vector<double>>> trail_;  // 방금 지나온 자리 (때, 관절), 오래된 것부터: 거절되면 여기로 물러난다
   std::string blocked_, unreachable_;
+  bool slow_ = false;
   bool absent_ = true, standing_ = true;  // 폰이 없다. 없거나 앞을 아직 몰라 서 있다
 };
 

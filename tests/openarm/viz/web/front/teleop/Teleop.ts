@@ -11,9 +11,9 @@ export const DIALS = [
 ] as const;
 export type Dial = (typeof DIALS)[number]['name'];
 
-/** arms that wait for their phone (waiting), whose phone has not shown yet which way is ahead (calibrating), that would touch something (blocked) */
+/** arms that wait for their phone (waiting), whose phone has not shown yet which way is ahead (calibrating), that would touch something (blocked), that go slowly because something is near (slow) */
 export type Standing = Record<(typeof STANDING)[number], SrfViz.Said[]>;
-const STANDING = ['waiting', 'calibrating', 'blocked'] as const;
+const STANDING = ['waiting', 'calibrating', 'blocked', 'slow'] as const;
 
 export interface Teleop extends HTMLElement {
   /** what went wrong, '' = done */

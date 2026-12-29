@@ -43,6 +43,8 @@ IphoneImuArmTeleopNode::IphoneImuArmTeleopNode(srf_engine::Context& context, con
   sensitivity_ = declare_parameter<double>("sensitivity", 1.0, [](double value) { return value >= 0.1 && value <= 3.0; });
   max_speed_ = declare_parameter<double>("max_speed", std::min(0.8 * fastest, 2.0), [this](double value) { return value >= 0.05 && value <= fastest_; });
   max_acceleration_ = declare_parameter<double>("max_acceleration", std::min(3.0 * fastest, 8.0), positive);
+  near_speed_ = declare_parameter<double>("near_speed", 0.4, [](double value) { return value >= 0.05 && value <= 1.0; });
+  look_ahead_ = declare_parameter<double>("look_ahead", 0.12, [](double value) { return value >= 0.05 && value <= 0.3; });  // 길면 보는 두 자리 사이로 몸을 건너뛴다
   for (const auto& [phone, own] : teleop["arms"].as_object()) {
     arms_.push_back(std::make_unique<PhoneArm>(context, phone, own, arms, robot, joints));
   }
@@ -114,7 +116,7 @@ void IphoneImuArmTeleopNode::step() {
     try {
       for (const auto& arm : arms_) {
         if (!why.empty()) break;
-        why = arm->step(measured, now(), input_timeout_.value(), {reach_.value(), sensitivity_.value(), max_speed_.value(), max_acceleration_.value()}, *way_);
+        why = arm->step(measured, now(), input_timeout_.value(), {reach_.value(), sensitivity_.value(), max_speed_.value(), max_acceleration_.value(), near_speed_.value(), look_ahead_.value()}, *way_);
         srf_engine::msgs::PoseStamped goal;
         goal.header.stamp = now(), goal.header.frame_id = root_frame_;
         goal.pose.position = {arm->goal().translation.x, arm->goal().translation.y, arm->goal().translation.z};
@@ -158,6 +160,7 @@ void IphoneImuArmTeleopNode::publish_diagnostics() {
       std::snprintf(turned, sizeof(turned), "%.1f", arm->turn().angle() * 180.0 / 3.14159265358979323846);
       status.values.push_back({arm->phone() + "/turned", turned});           // °, 켠 때부터
       status.values.push_back({arm->phone() + "/blocked", arm->blocked()});  // 더 가면 무엇에 닿아서 서 있나
+      status.values.push_back({arm->phone() + "/slow", arm->slow() ? "true" : "false"});  // 몸이나 다른 팔이 가까워 천천히
       status.values.push_back({arm->phone() + "/unreachable", arm->unreachable()});  // 폰이 가리키는 데로 못 가는 까닭
       status.values.push_back({arm->phone() + "/waiting", arm->waiting() ? "true" : "false"});  // 끊긴 폰을 기다리나
       status.values.push_back({arm->phone() + "/calibration", arm->turn().calibration()});      // 사람이 지금 할 것: still · raise · lower · done

@@ -63,6 +63,7 @@ translation:
   "teleop.phone_off": "● Not connected"
   "teleop.phone_on": "● Connected %s Hz"
   "teleop.sensitivity": "Sensitivity"
+  "teleop.slow": "%s goes slowly: the body or the other arm is near"
   "teleop.start": "Start"
   "teleop.step_done": "Done. The arm follows the phone from now on"
   "teleop.step_lower": "Lower it again"
