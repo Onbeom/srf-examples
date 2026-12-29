@@ -72,6 +72,11 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.ask("/detect/fake", self.multipart(info | {"encoding": "bgr8"}, raw), "multipart/form-data; boundary=x")[1]["objects"], got["objects"])
         self.assertEqual(self.ask("/health")[1], {"ok": True, "models": ["fake"], "loaded": {"fake": "CPUExecutionProvider"}})
 
+    def test_class_without_a_slash(self):
+        detector = server.Detector(Path(self.folder.name) / "models/fake", "cpu")
+        detector.classes = ["can", "other"]
+        self.assertEqual([(o["category"], o["label"]) for o in detector.answer(Image.new("RGB", (640, 360)))], [("other", "")])
+
     def test_full_disk_does_not_stop_answers(self):
         data = io.BytesIO()
         Image.new("RGB", (640, 360)).save(data, "JPEG")

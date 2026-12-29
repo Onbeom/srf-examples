@@ -22,11 +22,12 @@ from PIL import Image
 
 from data import CLASSES, labels_of, load
 from detector_cfg import HERE, load_cfg
+from srf_gym.detect.answers import Answers
+from srf_gym.detect.score import average_precision, match, mean_ap, summary  # noqa: F401 (test_detect)
 
 sys.path.append(str(HERE.parents[1] / "object-detector-server"))
 from detector import Detector, apart, box_iou, devices, rectangle  # noqa: E402
 
-LEVELS = np.linspace(0.5, 0.95, 10)
 ASPECT = 0.45  # 회전 상자를 풀 수 없을 때 폭 / 길이
 
 
@@ -72,40 +73,11 @@ def rotated_iou(a, b, touching):
     return out
 
 
-def match(iou, level):
-    """점수 순 검출 (행) 마다 맞춘 정답 번호 (-1 = 헛것). 정답 하나는 한 번만."""
-    out, free = np.full(len(iou), -1), np.ones(iou.shape[1], bool)
-    for i, row in enumerate(iou):
-        if free.any():
-            j = int(np.argmax(np.where(free, row, -1)))
-            if row[j] >= level:
-                out[i], free[j] = j, False
-    return out
-
-
-def average_precision(score, hit, truths):
-    """COCO 의 101 점 AP."""
-    tp = np.cumsum(hit[np.argsort(-score, kind="stable")])
-    recall, precision = tp / truths, tp / np.arange(1, len(tp) + 1)
-    precision = np.append(np.maximum.accumulate(precision[::-1])[::-1], 0.0)
-    return float(precision[np.searchsorted(recall, np.linspace(0, 1, 101))].mean())
-
-
-def mean_ap(rows, found):
-    """→ {"box" · "rotated": {클래스: [IoU 문턱마다 AP]}}"""
-    names = [c for c in range(len(CLASSES)) if any((r["cls"] == c).any() for r in rows)]
-    points = {(kind, c): ([], []) for kind in ("box", "rotated") for c in names}
-    for row, f in zip(rows, found):
-        turned = f["corners"] if "corners" in f else corners(f["box"], np.where(f["confidence"] >= 0.5, f["angle"], math.nan))
-        truth = corners(row["box"], row["angle"], row["size"])
-        for c in names:
-            d, t = f["cls"] == c, row["cls"] == c
-            iou = box_iou(f["box"][d], row["box"][t])
-            for kind, m in (("box", iou), ("rotated", rotated_iou(turned[d], truth[t], iou > 0))):
-                points[kind, c][0].append(f["score"][d])
-                points[kind, c][1].append(np.array([match(m, level) >= 0 for level in LEVELS]).reshape(len(LEVELS), -1))
-    n = {c: sum(int((r["cls"] == c).sum()) for r in rows) for c in names}
-    return n, {kind: {c: [average_precision(np.concatenate(points[kind, c][0]), hit, n[c]) for hit in np.concatenate(points[kind, c][1], 1)] for c in names} for kind in ("box", "rotated")}
+def overlaps(row, f):
+    """똑바른 상자와 회전 상자의 IoU. 회전 상자는 종류가 같고 똑바른 상자가 닿는 짝만"""
+    turned = f["corners"] if "corners" in f else corners(f["box"], np.where(f["confidence"] >= 0.5, f["angle"], math.nan))
+    iou = box_iou(f["box"], row["box"])
+    return {"box": iou, "rotated": rotated_iou(turned, corners(row["box"], row["angle"], row["size"]), (iou > 0) & (f["cls"][:, None] == row["cls"][None]))}
 
 
 KIND = {c: next(i for i, n in enumerate(CLASSES) if n.split("/")[0] == name.split("/")[0]) if name.split("/")[0] in ("can", "pet", "paper") else c for c, name in enumerate(CLASSES)}
@@ -137,39 +109,19 @@ def fair(row, found):
 
 def score(rows, found, served):
     """rows: data.load 의 정답 · found: 영상마다 Detector.detect 의 답 (낮은 문턱, every_class) · served: 서버가 내는 답."""
-    n, ap = mean_ap(rows, found)
-    out = {"images": len(rows), "truths": sum(n.values())}
-    for kind, table in ap.items():
-        out[kind] = {"mAP50": float(np.mean([a[0] for a in table.values()])), "mAP50-95": float(np.mean(list(table.values())))}
-    out["classes"] = {CLASSES[c]: {"n": n[c], "AP50": a[0], "AP50-95": float(np.mean(a))} for c, a in ap["box"].items()}
-
-    # 서버의 답에서 (IoU 0.5, 종류까지 같아야 맞다)
-    tp = fp = on_gripper = 0
-    seen, errors, lying, standing, masks = [], [], [], [], {}
-    for row, f in zip(rows, served):
-        got = match(box_iou(f["box"], row["box"]) * (f["cls"][:, None] == row["cls"][None]), 0.5)
-        mask = masks.setdefault(row["size"], gripper_mask(row["size"])) if (got < 0).any() else None
-        for i in np.flatnonzero(got < 0):
-            x0, y0, x1, y1 = np.round(f["box"][i]).astype(int)
-            on_gripper += mask[y0:max(y1, y0 + 1), x0:max(x1, x0 + 1)].mean() > 0.5
-        hit = np.isin(np.arange(len(row["cls"])), got)
-        tp, fp = tp + int(hit.sum()), fp + int((got < 0).sum())
-        seen += zip(hit, row["distance"], (row["box"][:, 2:] - row["box"][:, :2]).prod(1), row["visible"], row["truncated"], row["held"])
-        for i, j in enumerate(got):
-            if j < 0 or CLASSES[row["cls"][j]].split("/")[0] not in ("can", "pet", "paper"):
-                continue
-            (standing if math.isnan(row["angle"][j]) else lying).append(f["confidence"][i] >= 0.5)  # object-detector 가 각도를 믿는 문턱
-            if not math.isnan(row["angle"][j]):
-                d = (f["angle"][i] - row["angle"][j]) % math.pi
-                errors.append(math.degrees(min(d, math.pi - d)))
-    hit, distance, area, visible, truncated, held = (np.array(v) for v in zip(*seen))
-    rate = lambda mask: {"n": int(mask.sum()), "recall": float(hit[mask].mean()) if mask.any() else None}
-    out["at_threshold"] = {"precision": tp / max(tp + fp, 1), "recall": float(hit.mean()), "false": fp, "false_on_gripper": int(on_gripper)}
+    out = {"images": len(rows)} | summary(*mean_ap(rows, found, len(CLASSES), overlaps), CLASSES)
+    answers = Answers(rows, served, lambda row, f: box_iou(f["box"], row["box"]))
+    on_gripper, masks = 0, {}
+    for k, i in answers.false():
+        mask = masks.setdefault(rows[k]["size"], gripper_mask(rows[k]["size"]))
+        x0, y0, x1, y1 = np.round(served[k]["box"][i]).astype(int)
+        on_gripper += mask[y0:max(y1, y0 + 1), x0:max(x1, x0 + 1)].mean() > 0.5
+    out["at_threshold"] = answers.at_threshold() | {"false_on_gripper": int(on_gripper)}
+    distance, area, visible, truncated, held = (answers.truths(name) for name in ("distance", "area", "visible", "truncated", "held"))
+    rate = answers.recall
     out["slices"] = {"멀리 (1 m 넘게)": rate(distance > 1.0), "가까이 (0.3 m 안)": rate(distance < 0.3), "작게 (32x32 px 안)": rate(area < 32 ** 2),
                      "가려진 것 (30~70 % 보임)": rate(visible < 0.7), "화면 끝에 잘린 것": rate(truncated), "그리퍼가 쥔 것": rate(held), "통째로 보이는 것": rate((visible >= 0.95) & ~truncated)}
-    share = lambda v: float(np.mean(v)) if v else None
-    out["angle"] = {"n": len(errors), "median": float(np.median(errors)) if errors else None, "p90": float(np.percentile(errors, 90)) if errors else None,
-                    "over_15deg": share([e > 15 for e in errors]), "confident_lying": share(lying), "confident_standing": share(standing)}
+    out["angle"] = answers.angle([c for c, name in enumerate(CLASSES) if name.split("/")[0] in ("can", "pet", "paper")])
     return out
 
 

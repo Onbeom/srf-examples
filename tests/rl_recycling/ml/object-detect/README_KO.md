@@ -22,20 +22,20 @@ PYTHON_SERVER=<서버의 파이썬> object-detect/run-all.sh v1 <견줄 모델 �
 
 | 파일 | 하는 일 |
 |---|---|
-| `detector_cfg.py` | 값과 그 까닭 |
-| `model.py` | 망 · 손실 |
+| `detector_cfg.py` | 이 과제의 값. 망 · 학습의 값과 까닭은 [`srf_gym/detect/cfg.py`](../../../../libs/srf-gym/srf_gym/detect/cfg.py) 에 |
+| `model.py` | 망과 손실을 `srf_gym.detect` 에서 가져온다 |
 | `data.py` | 정답 읽기 (종류 17, 긴 축의 투영) |
-| `train.py` · `export.py` · `report.py` | 공통 학습기 (`srf_gym.supervised`) 에 넣을 이 과제의 것 (묶음 · 손실 · 채점) · 내보내기 · 보고서 |
+| `train.py` · `export.py` · `report.py` | 공통 검출기 학습 (`srf_gym.detect`) 에 넣을 이 과제의 것 (정답 읽기 · 풀기 · 채점) · 내보내기 · 보고서 |
 | `evaluate.py` | 채점. 서버와 같은 `detector.py` 로 돌린다 |
 | `real/labels_bins.jsonl` | 진짜 손목 사진 64 장의 정답 (사진은 git 에 없다) |
 
 ## 어떻게 배우나
 
-학습을 돌리는 일 (에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록) 은 [`srf_gym.supervised`](../../../../libs/srf-gym/README_KO.md#그림을-보고-배우기) 가 한다. `train.py` 의 `DetectorTrainer` 는 물체 찾기에만 있는 것을 채운다:
+학습을 돌리는 일 (에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록) 은 [`srf_gym.supervised`](../../../../libs/srf-gym/README_KO.md#그림을-보고-배우기) 가 한다. `srf_gym.detect.trainer.DetectorTrainer` 는 물체 찾기에만 있는 것을, `train.py` 의 `RecyclingTrainer` 는 이 과제의 것 (`evaluate` · `saved`) 을 채운다:
 
 | 함수 | 여기서 하는 일 |
 |---|---|
-| `make_net` | 물체의 가운데 점을 찾는 망을 만든다 (`model.py`) |
+| `make_net` | 물체의 가운데 점을 찾는 망을 만든다 (`srf_gym/detect/net.py`) |
 | `batches` | 정답이 있는 그림은 모두, 빈 그림은 40 % 만 뽑아 섞는다. 몇은 좌우로 뒤집는다 |
 | `loss` | 밝기와 색을 조금 흔들고, 가운데 · 크기 · 자리 · 각도가 틀린 만큼을 더한다 |
 | `evaluate` | 검증 그림에서 물체를 찾아 채점한다. 17 종류의 mAP50-95 로 `best.pt` 를 고른다 |

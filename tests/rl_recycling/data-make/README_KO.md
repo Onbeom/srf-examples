@@ -21,7 +21,7 @@ python make.py config/data_v2.yaml                          # v2 → out/v2
 | `config/data_v2.yaml` | v1 의 값에 미션 시점 · 쥔 장면 · 가벼운 눌림 · 잘린 수거함의 정답을 더한 것 |
 | `dataset.cpp` | 장면 · 시점 · 정답을 정해 PNG 로 그린다 (recycling-ws 에서 옮김). v2 의 몫이 0 이면 v1 과 바이트까지 같은 그림이 나온다 |
 | `shake.cpp` · `shaken/` | 그 장면에 바닥 · 벽의 재질과 잡동사니를 더하고 (수거함 · 테이프 · 기둥은 그대로), 물품을 손에 쥐인다 |
-| `make.py` | 나눠 돌리고, 흐림 · 잡음 · JPEG 를 입히고, 묶음을 합친다 |
+| `make.py` | 조각마다 생성기를 부른다. 나눠 돌리기 · 흐림 · 잡음 · JPEG · 합치기는 `srf_gym.synthetic` 에 |
 
 - **train · val · test 는 씨의 범위가 다르다.** 겹치면 만들기 전에 멈춘다.
 - **JPEG 품질 50~95.** 실물 카메라 노드의 기본 (70) 을 품고, 압축 자국을 물체로 배우지 않게.
