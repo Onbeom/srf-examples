@@ -18,7 +18,7 @@ OpenArm 두 대로 하는 벨트 분리수거. 로봇마다 한 팔은 캔 (노�
 
 ## 빌드와 실행
 
-팔 모델 v1.0 은 이 저장소에 없다. `make-config.sh` 가 가지고 있는 곳의 URDF 와 패키지를 받아 `artifacts/` (git 에 안 들어간다) 를 만든다: 패키지의 자리와, 0.52 m 받침대 위에 세운 URDF 사본.
+팔 모델 v1.0 은 이 저장소에 없다. `make-config.sh` 가 가지고 있는 곳의 URDF 와 패키지를 받아 `artifacts/` (git 에 안 들어간다) 를 만든다: 패키지의 자리와 URDF 사본.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
