@@ -1,5 +1,5 @@
 # 학습 그림의 숫자는 모두 여기. 길이 m, 각 rad (deg 라고 적은 것만 도), [작게, 크게] 는 그 사이에서 고르게
-out: ../out/v2
+out: ../out/v3
 count: {train: 40000, val: 1000, test: 2000, test_new: 1000}
 seed: {train: 500000, val: 800000, test: 700000, test_new: 400000}  # 조각마다 +1. 묶음끼리 겹치면 make.py 가 멈춘다
 chunk: 24           # 한 번에 그리는 장수 (views 의 배수: 한 장면은 한 묶음에만 든다)
@@ -81,7 +81,10 @@ belt: {speed: [0.1, 0.4], still: 0.25}   # m/s. still = 멈춘 벨트
 
 surfaces:           # 재질 바꾸기: 확률 chance 로 textures 의 하나. shade 밝기 · tint 색의 폭
   - {part: line/belt/mesh_1, chance: 0.8, textures: [rubber.jpg, plastic_1.jpg, plastic_3.jpg, fabric_2.jpg, woven.jpg, carpet_2.jpg, leather_1.jpg], size: [0.2, 1.0], shade: [0.12, 0.7], tint: 0.25}
-  - {part: floor/, chance: 0.7, textures: [concrete_1.jpg, concrete_2.jpg, concrete_3.jpg, floor_1.jpg, floor_3.jpg, tile_floor.png, plastic_4.jpg], size: [0.8, 3.0], shade: [0.3, 0.8], tint: 0.2}
+  - {part: line/mesh_1, chance: 0.9, textures: [metal_1.jpg, metal_2.jpg, metal_3.jpg, metal_4.jpg, brushed_metal.jpg, plastic_1.jpg, plastic_4.jpg], size: [0.3, 1.5], shade: [0.25, 1.0], tint: 0.85}   # 틀: 색이 하나면 망이 그것을 외운다
+  - {part: line/mesh_4, chance: 0.9, textures: [metal_1.jpg, metal_2.jpg, metal_3.jpg, metal_4.jpg, brushed_metal.jpg, plastic_1.jpg, plastic_4.jpg], size: [0.3, 1.5], shade: [0.25, 1.0], tint: 0.85}
+  - {part: floor/, chance: 0.9, textures: [concrete_1.jpg, concrete_2.jpg, concrete_3.jpg, floor_1.jpg, floor_2.jpg, floor_3.jpg, floor_4.jpg, tile_floor.png, plastic_4.jpg, terracotta.jpg, carpet_1.jpg], size: [0.8, 3.0], shade: [0.35, 1.0], tint: 0.5}
+  - {part: wall/, chance: 0.9, textures: [plaster_1.jpg, plaster_3.jpg, plaster_wall.jpg, brick.png, metal_1.jpg, wall_panel.png, concrete_2.jpg, wood_2.jpg, plastic_1.jpg], size: [0.6, 3.0], shade: [0.4, 1.0], tint: 0.5}
 backdrop:           # 벨트 건너편에 놓는 것
   count: [0, 4]
   x: [-2.5, 2.5]

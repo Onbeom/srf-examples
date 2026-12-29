@@ -13,7 +13,7 @@ ctest --test-dir build && python -m unittest discover -s tests
 
 The URDF and the meshes of the arm are not in this repository: they come from the ROS 2 package `openarm_description`. The URDF is one arm robot with both hands and its cameras. Python needs numpy, opencv, pillow and PyYAML.
 
-What comes out: `out/v2/<set>/{images/*.jpg, labels.jsonl}` and `sample_<set>.jpg` with the answers drawn in. It is not put in git.
+What comes out: `out/v3/<set>/{images/*.jpg, masks/*.png, labels.jsonl}` and `sample_<set>.jpg` with the answers drawn in. A mask has the size of its picture: the value n is thing number n in `objects` (counted from 1), 0 is everything else. It is not put in git.
 
 | Set | Pictures | What it asks |
 |---|---|---|
@@ -41,6 +41,8 @@ The sets have different seeds, and `make.py` stops if they overlap or if an item
 - **All classes get their prints from the same place**, so a print says nothing about the class. No brands.
 - **42 % of the cans and bottles are crushed, and most lie.** Crushed is not a class, only a field of the label.
 - **A class for the rest (`other`)**: cartons, boxes, paper, cups. Without it the network would have to call them can or PET or be punished for seeing them.
+- **`visible_ratio` is the visible part of the whole thing**: what something else hides and what the edge of the picture cuts off both count. In the sets v1 and v2 the edge did not count, so a sliver at the edge was a whole thing there. Below 0.3 a thing is not taught, and not called background either.
+- **The belt frame, the wall and the floor change their colours** from scene to scene. In v1 and v2 the frame was always the same blue.
 - **The same seed does not give the same bytes twice.** The random choices are the same, but a tumbling item can come to rest elsewhere: most did not move, the largest difference seen was 33 mm. The cause is not known. Each label is right for its own picture, since both come from the same moment. To compare two networks, keep the test set, do not make it again.
 
 Speed on a laptop (RTX 5060 Laptop, 24 threads): 25 pictures a second with 8 generators beside a training that uses the same GPU.

@@ -56,6 +56,20 @@ void CameraRig::draw(const Shot& shot, const std::vector<Instance>& instances, F
   backend_ = srf_simulator::render::render_camera(shot.lens, instances, shot.light, frame, options);
 }
 
+int CameraRig::whole(const Shot& shot, const std::vector<Instance>& thing, int id) const {
+  Frame alone;
+  draw(shot, thing, alone, true);
+  const auto w = static_cast<std::size_t>(alone.width);
+  bool leaves = false;
+  for (std::size_t i = 0; i < alone.ids.size() && !leaves; ++i) leaves = alone.ids[i] == id && (i < w || i + w >= alone.ids.size() || i % w == 0 || i % w == w - 1);
+  if (leaves) {
+    Shot wide = shot;
+    wide.lens.cx += wide.lens.width, wide.lens.cy += wide.lens.height, wide.lens.width *= 3, wide.lens.height *= 3;
+    draw(wide, thing, alone, true);
+  }
+  return static_cast<int>(std::count(alone.ids.begin(), alone.ids.end(), id));
+}
+
 Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vector<Instance>& robots) const {
   // 번호는 속이 비치지 않게 그린 것에서: 그리는 쪽은 맑은 곳 (병의 몸통) 에 뒤의 것의 번호를 남긴다
   auto solid = scene.instances();
@@ -63,7 +77,7 @@ Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vec
   for (auto& instance : solid) if (instance.material.see_through) instance.material.opacity = 1.0F, instance.material.see_through = false;
   Frame frame;
   draw(shot, solid, frame, true);
-  Picture picture{frame.width, frame.height, {}, {}};
+  Picture picture{frame.width, frame.height, {}, {}, {}};
   if (static_cast<double>(std::count(frame.ids.begin(), frame.ids.end(), kRobot)) > cameras_[shot.camera]["cover"].as_double() * static_cast<double>(frame.ids.size())) return picture;
 
   // 벨트가 흐른 만큼 옮겨 여러 번 그려 섞는다: 서 있는 틀 · 로봇은 번지지 않는다. 정답은 노출의 한가운데
@@ -89,17 +103,21 @@ Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vec
       one.x0 = std::min(one.x0, x), one.x1 = std::max(one.x1, x + 1), one.y0 = std::min(one.y0, y), one.y1 = std::max(one.y1, y + 1), ++one.pixels;
     }
   }
-  Frame alone;
+  std::map<int, std::uint8_t> number;
   for (const auto& thing : scene.things()) {
     const auto it = seen.find(thing.id);
     if (it == seen.end()) continue;
     Seen& one = it->second;
     std::vector<Instance> self;
     for (const auto& instance : solid) if (instance.id == thing.id) self.push_back(instance);
-    draw(shot, self, alone, true);
-    one.whole = static_cast<int>(std::count(alone.ids.begin(), alone.ids.end(), thing.id));
+    one.whole = std::max(one.pixels, whole(shot, self, thing.id));
     one.thing = &thing, one.cut = one.x0 == 0 || one.y0 == 0 || one.x1 == frame.width || one.y1 == frame.height;
     picture.seen.push_back(one);
+    number[thing.id] = static_cast<std::uint8_t>(picture.seen.size());
+  }
+  for (const int id : frame.ids) {
+    const auto it = number.find(id);
+    picture.mask.push_back(it == number.end() ? std::uint8_t{0} : it->second);
   }
   return picture;
 }

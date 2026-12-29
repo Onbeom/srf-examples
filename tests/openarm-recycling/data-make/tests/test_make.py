@@ -43,6 +43,11 @@ class MakeTest(unittest.TestCase):
             for wrong in ({"bbox": [10, 10, 10, 20]}, {"bbox": [0, 0, 641, 10]}, {"variant": "paper"}, {"visible_ratio": 1.2}, {"variant": "other"}):
                 self.assertEqual(len(faults(label | {"objects": [good | wrong]}, Path(folder))), 1, wrong)
             self.assertEqual(len(faults(label | {"image": "b.jpg", "objects": []}, Path(folder))), 1)
+            mask = Image.new("L", (640, 360))
+            mask.paste(1, (0, 0, 10, 10))
+            mask.save(Path(folder) / "m.png")
+            for pixels, wrong in ((100, 0), (99, 1)):
+                self.assertEqual(len(faults(label | {"mask": "m.png", "objects": [good | {"pixels": pixels}]}, Path(folder))), wrong)
 
 
 if __name__ == "__main__":

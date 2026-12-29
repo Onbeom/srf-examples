@@ -19,6 +19,8 @@ class CameraRig {
   [[nodiscard]] Shot aim(const std::string& camera, const OpenArm& robot, const srf_simulator::render::Pose& base, const OpenArm::Joints& joints, double raised, Dice& dice) const;  // raised: 받침대의 높이가 범위의 어디인가 (0 … 1)
   // robots: 로봇들의 조각 (벨트와 같이 흐르지 않는다). 그 번호는 kRobot
   [[nodiscard]] Picture take(const Shot& shot, const BeltScene& scene, const std::vector<srf_simulator::render::Instance>& robots) const;
+  // 물건 하나 (id 의 조각들) 를 혼자 그렸을 때의 화소 수. 화면 밖으로 나간 몫도 센다 (사방으로 한 화면까지)
+  [[nodiscard]] int whole(const Shot& shot, const std::vector<srf_simulator::render::Instance>& thing, int id) const;
   [[nodiscard]] const std::string& backend() const { return backend_; }  // 무엇으로 그렸나 ("cuda: …")
 
  private:
