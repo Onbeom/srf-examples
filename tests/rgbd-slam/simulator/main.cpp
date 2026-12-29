@@ -1,7 +1,7 @@
 // rgbd-slam ws 의 시뮬레이터: 손에 든 RealSense (+ 라즈베리파이) 로 큰 사무실을 걸으며 SLAM 한다 (진실 화면 창이 뜬다, --headless 면 창 없이).
 //   월드 · 렌더 · 진실 화면 · 시뮬 카메라 는 전부 라이브러리 것이다 (tests/simulator 와 같은 짜임):
 //     srf-simulator  data/worlds/office.yaml (사무실 30 × 18 m) · robots::FlyingRobot (손에 든 몸, 벽에 막히고 자유롭게 걷는다) · SceneWindow (진실 화면)
-//     realsense-srf/sim  SimulatedRealSense — engine 에 넣으면 실기와 같은 RealSenseNode 가 탄다
+//     realsense-srf/simulator  SimulatedRealSenseHardware — engine 에 넣으면 실기와 같은 RealSenseNode 가 탄다
 //   robots/     handheld: 손에 든 카메라 (odom · IMU 는 쓰지 않는다)    walker.hpp  걷는 사람 (웨이포인트 + 손 흔들림)
 //   엔진 (RealSenseNode · 재구성 · cartographer · 지도 노드 …) 은 ../engine 이 띄운다 — 여기는 장치만 만들어 넣는다.
 //   토픽: cmd_vel_teleop (Viz 텔레옵 · 창의 키보드 → twist_mux → cmd_vel → 몸) · sim/truth (진실 자세 JSON — walk_check 가 SLAM 추정과 비교한다)
@@ -24,12 +24,12 @@
 #include <string>
 #include <vector>
 
-#include "realsense_sim_panel.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "realsense_simulator_panel.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
-#include "android_srf/sim/simulated_sensor_server.hpp"
+#include "android_srf/simulator/simulated_sensor_server.hpp"
 #include "iphone_srf/nodes/sensor_stream/sensor_stream_node.hpp"
-#include "iphone_srf/sim/simulated_sensor_stream.hpp"
+#include "iphone_srf/simulator/simulated_sensor_stream.hpp"
 #include "robots/robot.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/math.hpp"
@@ -286,7 +286,7 @@ int main(int argc, char** argv) {
   office_light.fill = 0.15F;
   office_light.sky = {0.62F, 0.62F, 0.64F};
   office_light.ground = {0.42F, 0.41F, 0.40F};
-  realsense_srf::sim::SimulatedRealSenseOptions camera_options;  // 시뮬 RealSense D435: 손 몸의 카메라 자리 (FlyingRobot 의 CameraMount) 에 붙는다
+  realsense_srf::simulator::SimulatedRealSenseOptions camera_options;  // 시뮬 RealSense D435: 손 몸의 카메라 자리 (FlyingRobot 의 CameraMount) 에 붙는다
   camera_options.urdf_text = bot.engine.robot_description;
   camera_options.urdf_dir = RGBD_SLAM_DESCRIPTION_DIR;
   camera_options.color_link = camera_options.depth_link = "camera_rgb_optical_frame";
@@ -305,8 +305,8 @@ int main(int argc, char** argv) {
   auto* body = static_cast<srf_simulator::robots::FlyingRobot*>(robot);
   std::unique_ptr<SharedCameraMount> shared_mount;
   if (!bot.engine.cameras.empty()) shared_mount = std::make_unique<SharedCameraMount>(*body, bot.engine.cameras.size(), body_name == "turtlebot2");
-  std::vector<std::unique_ptr<realsense_srf::sim::SimulatedRealSense>> cameras;
-  std::vector<realsense_srf::RealSenseCamera*> devices;
+  std::vector<std::unique_ptr<realsense_srf::simulator::SimulatedRealSenseHardware>> cameras;
+  std::vector<realsense_srf::RealSenseBaseHardware*> devices;
   const std::size_t camera_count = bot.engine.lidar ? 0 : std::max<std::size_t>(1, bot.engine.cameras.size());  // 3D 라이다 몸은 RealSense 가 없다
   for (std::size_t i = 0; i < camera_count; ++i) {
     auto options = camera_options;
@@ -315,10 +315,10 @@ int main(int argc, char** argv) {
       options.serial = "sim_" + bot.engine.cameras[i];  // diagnostics 에서 카메라를 가른다
       options.seed = seed + static_cast<std::uint32_t>(i);
     }
-    cameras.push_back(std::make_unique<realsense_srf::sim::SimulatedRealSense>(options));
+    cameras.push_back(std::make_unique<realsense_srf::simulator::SimulatedRealSenseHardware>(options));
     devices.push_back(cameras.back().get());
   }
-  realsense_srf::sim::SimulatedRealSense* camera = cameras.empty() ? nullptr : cameras[0].get();
+  realsense_srf::simulator::SimulatedRealSenseHardware* camera = cameras.empty() ? nullptr : cameras[0].get();
   // --record: SLAM 노드 없이 원재료만 담는다 (기록에 SLAM 의 tf 가 섞이지 않게). 엔진보다 먼저 켜야 tf_static · robot_description (latched) 도 담긴다
   std::unique_ptr<srf::bag::Recorder> recorder;
   if (!record_path.empty()) {
@@ -357,10 +357,10 @@ int main(int argc, char** argv) {
     mount.position = {0.0, 0.0, 0.08}, mount.rpy = phone_rpy, mount.seed = seed, mount.noisy = noisy;
     using Address = std::map<std::string, ParamValue>;
     if (phone_name == "iphone")
-      phone = make_phone<iphone_srf::sim::SimulatedSensorStream, iphone_srf::SensorStreamNode>(ui, iphone_srf::sim::SimulatedSensorStreamOptions{}, mount, "sensor_stream",
+      phone = make_phone<iphone_srf::simulator::SimulatedSensorStream, iphone_srf::SensorStreamNode>(ui, iphone_srf::simulator::SimulatedSensorStreamOptions{}, mount, "sensor_stream",
                                                                                                [](const auto& device) { return Address{{"usbmuxd_socket", device.usbmuxd_socket()}}; });
     else
-      phone = make_phone<android_srf::sim::SimulatedSensorServer, android_srf::SensorServerNode>(ui, android_srf::sim::SimulatedSensorServerOptions{}, mount, "sensor_server",
+      phone = make_phone<android_srf::simulator::SimulatedSensorServer, android_srf::SensorServerNode>(ui, android_srf::simulator::SimulatedSensorServerOptions{}, mount, "sensor_server",
                                                                                                  [](const auto& device) { return Address{{"port", device.port()}}; });
     msgs::TransformStamped mounted;
     mounted.header.frame_id = "base_link", mounted.child_frame_id = "imu_link";
@@ -470,13 +470,13 @@ int main(int argc, char** argv) {
     sigdelset(&stop_signals, SIGTERM);
     if (!recorder) pthread_sigmask(SIG_UNBLOCK, &stop_signals, nullptr);  // 두 번째 Ctrl+C 는 끝나기를 기다리지 않는다
   } else {  // 진실 화면 + 오른쪽 탭 (카메라 color · depth) — 키보드 (WASD) 는 cmd_vel_teleop 로
-    std::vector<std::unique_ptr<realsense_srf::sim::RealSenseSimUiPlugin>> camera_tabs;  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+    std::vector<std::unique_ptr<realsense_srf::simulator::RealSenseSimulatorUiPlugin>> camera_tabs;  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
     srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), ui, "cmd_vel_teleop", nullptr, [&simulator](double next) { simulator.runner().set_speed(next); }, speed);
     window.setWindowTitle("rgbd-slam simulator — office");
     window.setAttribute(Qt::WA_ShowWithoutActivating);  // 켜질 때 포커스를 가져가지 않는다 (터미널에 치던 키가 창으로 가지 않게)
     window.set_simulation(&simulator.host());
     for (auto& c : cameras) {
-      camera_tabs.push_back(std::make_unique<realsense_srf::sim::RealSenseSimUiPlugin>(c.get()));
+      camera_tabs.push_back(std::make_unique<realsense_srf::simulator::RealSenseSimulatorUiPlugin>(c.get()));
       window.add_plugin(*camera_tabs.back());
     }
     window.resize(1500, 900);

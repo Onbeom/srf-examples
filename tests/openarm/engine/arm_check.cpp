@@ -85,7 +85,7 @@ std::string ArmCheck::path(const std::vector<std::string>& names, const std::vec
   return {};
 }
 
-openarm_srf::OpenArmDevice::Guard ArmCheck::guard(std::vector<openarm_srf::Joint> joints) const {
+openarm_srf::OpenArmBaseHardware::Guard ArmCheck::guard(std::vector<openarm_srf::Joint> joints) const {
   struct State {
     std::vector<double> last;  // 마지막으로 잰 것. 조용한 관절은 거기 있다고 본다
     std::vector<double> target;  // 앞 바퀴에 시킨 것

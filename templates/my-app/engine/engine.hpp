@@ -9,10 +9,10 @@
 #include "srf_engine/node.hpp"
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 }
 namespace lds03_srf {
-class LdsDevice;
+class LdsBaseHardware;
 }
 
 namespace my_app {
@@ -26,7 +26,7 @@ struct EngineOptions {
 
 class Engine {
  public:
-  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice& lidar, const EngineOptions& options);
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware& lidar, const EngineOptions& options);
   ~Engine();
   void start();  // runs the sensor and control loops. Throws std::runtime_error when it cannot
   void stop();

@@ -28,9 +28,9 @@
 #include "engine/engine.hpp"
 #include "real/drone_config.hpp"
 #include "simulator/hardwares/mavlink_autopilot.hpp"
-#include "simulator/hardwares/simulated_battery.hpp"
-#include "simulator/hardwares/simulated_flight.hpp"
-#include "simulator/hardwares/simulated_light.hpp"
+#include "simulator/hardwares/simulated_battery_hardware.hpp"
+#include "simulator/hardwares/simulated_flight_hardware.hpp"
+#include "simulator/hardwares/simulated_light_hardware.hpp"
 #include "simulator/world/swarm_world.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
@@ -47,9 +47,9 @@ namespace render = srf_simulator::render;
 
 struct Drone {
   FlyingRobot* body = nullptr;
-  std::unique_ptr<swarm::SimulatedBattery> battery;
-  std::unique_ptr<swarm::SimulatedFlight> flight;
-  std::unique_ptr<swarm::SimulatedLight> light;
+  std::unique_ptr<swarm::SimulatedBatteryHardware> battery;
+  std::unique_ptr<swarm::SimulatedFlightHardware> flight;
+  std::unique_ptr<swarm::SimulatedLightHardware> light;
   std::unique_ptr<srf_engine::App> app;
   std::unique_ptr<swarm::Engine> engine;               // 둘 중 하나: 드론의 프로그램을 여기서
   std::unique_ptr<swarm::MavlinkAutopilot> autopilot;  // 또는 밖의 프로그램이 모는 비행 컨트롤러
@@ -113,9 +113,9 @@ int run(int argc, char** argv, const srf_engine::Args& args) {
     const auto& name = world_config.robots[i].name;
     Drone drone;
     drone.body = &dynamic_cast<FlyingRobot&>(*world.find(name));
-    drone.battery = std::make_unique<swarm::SimulatedBattery>(devices.minutes, random.uniform(devices.charge[0], devices.charge[1]));
-    drone.flight = std::make_unique<swarm::SimulatedFlight>(*drone.body, *drone.battery, devices.outdoors, random.next_seed());
-    drone.light = std::make_unique<swarm::SimulatedLight>(devices.broken_lights.erase(name) != 0);
+    drone.battery = std::make_unique<swarm::SimulatedBatteryHardware>(devices.minutes, random.uniform(devices.charge[0], devices.charge[1]));
+    drone.flight = std::make_unique<swarm::SimulatedFlightHardware>(*drone.body, *drone.battery, devices.outdoors, random.next_seed());
+    drone.light = std::make_unique<swarm::SimulatedLightHardware>(devices.broken_lights.erase(name) != 0);
     srf_engine::Context::Options options;
     options.name = options.network.name = name;
     options.network.announce = false;

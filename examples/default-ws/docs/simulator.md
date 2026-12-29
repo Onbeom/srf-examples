@@ -78,7 +78,7 @@ If you start with `--pucks 0`, only the yellow puck is shown. If a puck you move
 
 ## 5. D435 camera
 
-- The camera is the [realsense-srf simulator](../../../libs/realsense-srf/sim/) (`SimulatedRealSense`). It is 160×120 and runs at 5 Hz.
+- The camera is the [realsense-srf simulator](../../../libs/realsense-srf/simulator/) (`SimulatedRealSenseHardware`). It is 160×120 and runs at 5 Hz.
 - Where to see it: the right-side tab of the Qt window, and the Camera tab in the web UI (`viz/web/www/plugins/camera.js`).
 
 ### When the arm is not visible

@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "engine/arm_check.hpp"
-#include "openarm_srf/openarm_device.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_control/control_manager.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"
@@ -24,7 +24,7 @@ struct RobotOptions {
 
 class Robot {
  public:
-  Robot(srf_engine::Context& context, openarm_srf::OpenArmDevice& device, const ArmCheck& check, const RobotOptions& options);  // device · check 가 이것보다 오래 산다
+  Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmCheck& check, const RobotOptions& options);  // device · check 가 이것보다 오래 산다
   ~Robot();
   void start();  // 제어 루프. 못 하면 std::runtime_error
 

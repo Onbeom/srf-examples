@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "simulator/hardwares/simulated_light.hpp"
+#include "simulator/hardwares/simulated_light_hardware.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/world.hpp"
@@ -15,7 +15,7 @@ using srf_drone_swarm::Vec3;
 class SwarmWorld final : public srf_simulator::World, public srf_simulator::render::SceneSource {
  public:
   using World::World;
-  void draw(const srf_simulator::SimulatorRobot& body, const SimulatedLight& light) { drones_.push_back({&body, &light}); }
+  void draw(const srf_simulator::SimulatorRobot& body, const SimulatedLightHardware& light) { drones_.push_back({&body, &light}); }
   void draw_with(std::shared_ptr<const srf_simulator::render::RobotMesh> mesh) { mesh_ = std::move(mesh); }
   void add_render_instances(std::vector<srf_simulator::render::Instance>& out, bool = false) const override {
     using namespace srf_simulator::render;
@@ -35,7 +35,7 @@ class SwarmWorld final : public srf_simulator::World, public srf_simulator::rend
  private:
   struct Drone {
     const srf_simulator::SimulatorRobot* body;
-    const SimulatedLight* light;
+    const SimulatedLightHardware* light;
   };
   std::vector<Drone> drones_;
   std::shared_ptr<const srf_simulator::render::RobotMesh> mesh_;

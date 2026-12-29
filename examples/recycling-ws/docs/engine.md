@@ -107,7 +107,7 @@ Building directly on the Pi (`pak`, Ubuntu 26.04 arm64) is slow, so we cross-com
 1. Read arguments and environment variables (argument > environment variable > default).
 2. Create the `srf_engine::Context`: 10 executor threads, real clock (`SystemTimeSource`), peer network `0.0.0.0:9000`.
 3. (Optional) Start the `--record` recorder and the `--ros2` bridge **before the nodes** — so latched topics published during construction (`map` · `tf_static`) are captured too.
-4. Create the devices: `OpenCrSerial` · `Lds03Device` · `RealSenseDevice`.
+4. Create the devices: `OpenCrHardware` · `Lds03Hardware` · `RealSenseHardware`.
 5. Create the `Engine` and `start()` → until Ctrl+C (SIGINT/SIGTERM), call `log_status()` every 10 ms (prints SLAM · EKF status every 5 s).
 
 | Argument | Environment variable | Default | Meaning |
@@ -155,7 +155,7 @@ The minimal set for collecting training data. `--profile data-maker` turns off l
 
 ### Simulator — `srf_recycling_ws_simulator`
 
-`./run-simulator.sh` (run `./build.sh simulator` first). `simulator/main.cpp` takes the simulated devices of the driver repos (`SimulatedOpenCr` · `SimulatedLds` · `SimulatedRealSense`) and plugs them into **the same `Engine`**. Only the engine-side differences from the real robot:
+`./run-simulator.sh` (run `./build.sh simulator` first). `simulator/main.cpp` takes the simulated devices of the driver repos (`SimulatedOpenCrHardware` · `SimulatedLdsHardware` · `SimulatedRealSenseHardware`) and plugs them into **the same `Engine`**. Only the engine-side differences from the real robot:
 
 | | Real robot (`real/run.cpp`) | Simulator (`simulator/main.cpp`) |
 |---|---|---|
@@ -177,15 +177,15 @@ The minimal set for collecting training data. `--profile data-maker` turns off l
 
 Device classes handle **only the physical connection**; the Sensor layer publishes topics and the Control layer writes commands. That way swapping only the device implementation switches between real robot and simulator.
 
-Each device and its nodes live in their own driver repo, pulled in as submodules next to `srf` (`../../libs/opencr-srf`, `../../libs/lds03-srf`, `../../libs/realsense-srf`; CMake targets `opencr_srf::opencr_srf`, `lds03_srf::lds03_srf`, `realsense_srf::realsense_srf` + `realsense_srf::device` when librealsense2 is found). Each driver also brings the simulated device with the same interface (its `sim/` folder).
+Each device and its nodes live in their own driver repo, pulled in as submodules next to `srf` (`../../libs/opencr-srf`, `../../libs/lds03-srf`, `../../libs/realsense-srf`; CMake targets `opencr_srf::opencr_srf`, `lds03_srf::lds03_srf`, `realsense_srf::realsense_srf` + `realsense_srf::hardware` when librealsense2 is found). Each driver also brings the simulated device with the same interface (its `simulator/` folder).
 
 | Interface | Real implementation | Logical layer | What it does |
 |---|---|---|---|
-| `opencr_srf::OpenCrDevice` | `OpenCrSerial` | `OpenCrControl` · `OpenCrImu` (opencr-srf) · `robot_status` (here) | Wheel velocity · arm position commands, wheel · arm state, IMU, buzzer |
-| `lds03_srf::LdsDevice` | `Lds03Device` | `Lds03Sensor` | 360-beam `LaserScan` |
-| `realsense_srf::RealSenseCamera` | `RealSenseDevice` | `RealSenseSensor` | color (JPEG) · depth (16UC1 mm) |
+| `opencr_srf::OpenCrBaseHardware` | `OpenCrHardware` | `OpenCrControl` · `OpenCrImuSensor` (opencr-srf) · `robot_status` (here) | Wheel velocity · arm position commands, wheel · arm state, IMU, buzzer |
+| `lds03_srf::LdsBaseHardware` | `Lds03Hardware` | `Lds03Sensor` | 360-beam `LaserScan` |
+| `realsense_srf::RealSenseBaseHardware` | `RealSenseHardware` | `RealSenseSensor` | color (JPEG) · depth (16UC1 mm) |
 
-### OpenCR (`OpenCrSerial`)
+### OpenCR (`OpenCrHardware`)
 
 - USB serial at 115200, one-line ASCII protocol (firmware side: [opencr-srf/firmware/README.md](https://github.com/dooboostore-robotics/opencr-srf/blob/main/firmware/README.md)).
   - Sends: `C,<left>,<right>` (wheel rad/s, every 20 ms) · `A,<j1>,<j2>,<j3>,<j4>,<gripper m>` (blank = hold) · `AT,…` (arm torque) · `AR,…` (arm reboot) · `B,<Hz>,<ms>` (buzzer).
@@ -198,14 +198,14 @@ Each device and its nodes live in their own driver repo, pulled in as submodules
 - Gyro bias correction (`GyroBias`): when the wheels have been still for more than 0.5 s, it slowly tracks the gyro reading and subtracts it. If the value the firmware measured once at boot is wrong, the heading keeps drifting even while standing still.
 - `OpenCrControl` exports state (`wheel_*/position·velocity`, `joint1~4 · gripper_*/position·velocity·effort`). Arm commands are NaN until the controller writes its first value, so **the arm doesn't snap to the zero pose at startup**. Arm commands go out every 50 ms; the wheel `C` line and the arm hold are both sent from one place, `tick()` at the end of `write`.
 
-### LDS-03 (`Lds03Device`)
+### LDS-03 (`Lds03Hardware`)
 
 - 230400 baud, start command `AA 55 F0 0F`. The USB2LDS only sends data once DTR is lowered.
 - Checks packet checksums and collects one revolution into 360 beams (range 0.05–12 m). Angle direction is reversed (`reverse`).
 - Points that hit the robot body (inside the box x −0.21–0.075, y ±0.17 in base_link, lidar mounted at x = 0.060) are removed.
 - Publish frame `base_scan`; no scan for more than 1 s counts as disconnected.
 
-### RealSense D435 (`RealSenseDevice`)
+### RealSense D435 (`RealSenseHardware`)
 
 - D435 mounted on the wrist (link5 bracket). Receives color RGB8 · depth Z16 via librealsense2. Runtime default for both is 640×360 @ 30 fps (`real/run.cpp`).
 - A worker thread pre-encodes color to JPEG and depth to 16UC1 (mm); the Sensor layer just copies the latest (no encoding on consumer threads).
@@ -314,7 +314,7 @@ Published by the engine base (devices · status):
 
 | Name | Kind | By | Content |
 |---|---|---|---|
-| `imu` | topic Imu | OpenCrImu | 50 Hz poll (firmware 20 Hz), `imu_link` |
+| `imu` | topic Imu | OpenCrImuSensor | 50 Hz poll (firmware 20 Hz), `imu_link` |
 | `scan` | topic LaserScan | Lds03Sensor | 10 Hz, `base_scan` |
 | `camera/color/image_raw` · `camera/depth/image_rect_raw` | topic Image | RealSenseSensor | JPEG · 16UC1 mm |
 | `odom` · `joint_states` | topic | controller_manager | Wheel odometry · joint state |

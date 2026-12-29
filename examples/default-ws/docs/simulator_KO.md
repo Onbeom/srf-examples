@@ -78,7 +78,7 @@ Ctrl + drag  →  SceneEditor 가 edits.move(id, x, y) 호출
 
 ## 5. D435 카메라
 
-- 카메라는 [realsense-srf 의 시뮬레이터 구현](../../../libs/realsense-srf/sim/) (`SimulatedRealSense`) 이다. 크기는 160×120, 주기는 5 Hz 다.
+- 카메라는 [realsense-srf 의 시뮬레이터 구현](../../../libs/realsense-srf/simulator/) (`SimulatedRealSenseHardware`) 이다. 크기는 160×120, 주기는 5 Hz 다.
 - 보는 곳: Qt 창 오른쪽 탭, 웹의 Camera 탭 (`viz/web/www/plugins/camera.js`).
 
 ### 팔이 안 보일 때

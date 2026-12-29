@@ -8,10 +8,10 @@ SimRobot make_turtlebot_manipulator(const RobotArgs& a) {
   SimRobot r;
   auto* robot = &dynamic_cast<Robot&>(a.body);
   r.robot = robot;
-  r.opencr = std::make_unique<opencr_srf::sim::SimulatedOpenCr>(opencr_srf::sim::SimulatedOpenCrOptions{false, 42U, {}});  // 팔 관절 상태도 OpenCR 로 (→ joint_states)
-  lds03_srf::sim::SimulatedLdsOptions lds;
+  r.opencr = std::make_unique<opencr_srf::simulator::SimulatedOpenCrHardware>(opencr_srf::simulator::SimulatedOpenCrOptions{false, 42U, {}});  // 팔 관절 상태도 OpenCR 로 (→ joint_states)
+  lds03_srf::simulator::SimulatedLdsOptions lds;
   lds.noisy = false;
-  r.lidar = std::make_unique<lds03_srf::sim::SimulatedLds>(lds);
+  r.lidar = std::make_unique<lds03_srf::simulator::SimulatedLdsHardware>(lds);
   r.engine.robot_description = read_app_urdf("urdf/turtlebot3_manipulation.urdf");
   r.engine.camera_color_frame = "camera_color_optical_frame", r.engine.camera_depth_frame = "camera_depth_optical_frame";  // 손목 D435: 두 센서가 15 mm 떨어져 있다
   r.engine.gripper_mask = std::string(POINTS_MAP_SURFACE_CONFIGS_DIR) + "/sim_realsense_gripper_ignore_mask.json";  // recycling-ws 가 시뮬에서 잰 것

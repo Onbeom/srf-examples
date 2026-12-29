@@ -107,7 +107,7 @@ Pi (`pak`, Ubuntu 26.04 arm64) 에서 바로 빌드하면 느려서, PC (x86) �
 1. 인자와 환경 변수를 읽는다 (인자 > 환경 변수 > 기본값).
 2. `srf_engine::Context` 를 만든다: executor 스레드 10 개, 진짜 시계 (`SystemTimeSource`), peer 네트워크 `0.0.0.0:9000`.
 3. (고르면) `--record` 녹화와 `--ros2` bridge 를 **노드보다 먼저** 켠다 — 노드를 만드는 동안 나오는 latched 토픽 (`map` · `tf_static`) 도 잡히게.
-4. 장치를 만든다: `OpenCrSerial` · `Lds03Device` · `RealSenseDevice`.
+4. 장치를 만든다: `OpenCrHardware` · `Lds03Hardware` · `RealSenseHardware`.
 5. `Engine` 을 만들고 `start()` → Ctrl+C (SIGINT/SIGTERM) 까지 10 ms 마다 `log_status()` 를 부른다 (5 s 마다 SLAM · EKF 상태를 찍는다).
 
 | 인자 | 환경 변수 | 기본 | 뜻 |
@@ -155,7 +155,7 @@ Pi (`pak`, Ubuntu 26.04 arm64) 에서 바로 빌드하면 느려서, PC (x86) �
 
 ### 시뮬레이터 — `srf_recycling_ws_simulator`
 
-`./run-simulator.sh` (먼저 `./build.sh simulator`). `simulator/main.cpp` 가 드라이버 저장소의 가짜 장치 (`SimulatedOpenCr` · `SimulatedLds` · `SimulatedRealSense`) 를 **같은 `Engine`** 에 끼운다. 엔진 쪽에서 진짜 로봇과 다른 것은 이것뿐이다.
+`./run-simulator.sh` (먼저 `./build.sh simulator`). `simulator/main.cpp` 가 드라이버 저장소의 가짜 장치 (`SimulatedOpenCrHardware` · `SimulatedLdsHardware` · `SimulatedRealSenseHardware`) 를 **같은 `Engine`** 에 끼운다. 엔진 쪽에서 진짜 로봇과 다른 것은 이것뿐이다.
 
 | | 진짜 로봇 (`real/run.cpp`) | 시뮬레이터 (`simulator/main.cpp`) |
 |---|---|---|
@@ -177,15 +177,15 @@ Pi (`pak`, Ubuntu 26.04 arm64) 에서 바로 빌드하면 느려서, PC (x86) �
 
 장치 클래스는 **물리 연결만** 맡고, 센서 층이 토픽을 내고 제어 층이 명령을 쓴다. 그래서 장치 구현만 바꾸면 진짜 로봇과 시뮬레이터가 바뀐다.
 
-장치와 그 노드는 저마다의 드라이버 저장소에 있고, `srf` 옆에 submodule 로 들어온다 (`../../libs/opencr-srf`, `../../libs/lds03-srf`, `../../libs/realsense-srf`; CMake target `opencr_srf::opencr_srf`, `lds03_srf::lds03_srf`, `realsense_srf::realsense_srf` + librealsense2 가 있으면 `realsense_srf::device`). 드라이버마다 같은 인터페이스의 가짜 장치도 들어 있다 (`sim/` 폴더).
+장치와 그 노드는 저마다의 드라이버 저장소에 있고, `srf` 옆에 submodule 로 들어온다 (`../../libs/opencr-srf`, `../../libs/lds03-srf`, `../../libs/realsense-srf`; CMake target `opencr_srf::opencr_srf`, `lds03_srf::lds03_srf`, `realsense_srf::realsense_srf` + librealsense2 가 있으면 `realsense_srf::hardware`). 드라이버마다 같은 인터페이스의 가짜 장치도 들어 있다 (`simulator/` 폴더).
 
 | 인터페이스 | 진짜 구현 | 논리 층 | 하는 일 |
 |---|---|---|---|
-| `opencr_srf::OpenCrDevice` | `OpenCrSerial` | `OpenCrControl` · `OpenCrImu` (opencr-srf) · `robot_status` (여기) | 바퀴 속도 · 팔 위치 명령, 바퀴 · 팔 상태, IMU, 버저 |
-| `lds03_srf::LdsDevice` | `Lds03Device` | `Lds03Sensor` | 360 줄기 `LaserScan` |
-| `realsense_srf::RealSenseCamera` | `RealSenseDevice` | `RealSenseSensor` | 색 (JPEG) · 깊이 (16UC1 mm) |
+| `opencr_srf::OpenCrBaseHardware` | `OpenCrHardware` | `OpenCrControl` · `OpenCrImuSensor` (opencr-srf) · `robot_status` (여기) | 바퀴 속도 · 팔 위치 명령, 바퀴 · 팔 상태, IMU, 버저 |
+| `lds03_srf::LdsBaseHardware` | `Lds03Hardware` | `Lds03Sensor` | 360 줄기 `LaserScan` |
+| `realsense_srf::RealSenseBaseHardware` | `RealSenseHardware` | `RealSenseSensor` | 색 (JPEG) · 깊이 (16UC1 mm) |
 
-### OpenCR (`OpenCrSerial`)
+### OpenCR (`OpenCrHardware`)
 
 - USB 시리얼 115200, 한 줄짜리 ASCII 규약 (펌웨어 쪽: [opencr-srf/firmware/README.md](https://github.com/dooboostore-robotics/opencr-srf/blob/main/firmware/README_KO.md)).
   - 보내기: `C,<left>,<right>` (바퀴 rad/s, 20 ms 마다) · `A,<j1>,<j2>,<j3>,<j4>,<gripper m>` (빈칸 = 그대로) · `AT,…` (팔 토크) · `AR,…` (팔 다시 켜기) · `B,<Hz>,<ms>` (버저).
@@ -198,14 +198,14 @@ Pi (`pak`, Ubuntu 26.04 arm64) 에서 바로 빌드하면 느려서, PC (x86) �
 - 자이로 치우침 보정 (`GyroBias`): 바퀴가 0.5 s 넘게 서 있으면 자이로 값을 천천히 따라가 그만큼 뺀다. 펌웨어가 켤 때 한 번 잰 값이 틀리면 서 있어도 방향이 계속 흐른다.
 - `OpenCrControl` 은 상태를 내보낸다 (`wheel_*/position·velocity`, `joint1~4 · gripper_*/position·velocity·effort`). 팔 명령은 controller 가 첫 값을 쓸 때까지 NaN 이라, **켤 때 팔이 0 자세로 튀지 않는다**. 팔 명령은 50 ms 마다 나가고, 바퀴의 `C` 줄과 팔 유지는 둘 다 `write` 끝의 `tick()` 한 곳에서 보낸다.
 
-### LDS-03 (`Lds03Device`)
+### LDS-03 (`Lds03Hardware`)
 
 - 230400 baud, 시작 명령 `AA 55 F0 0F`. USB2LDS 는 DTR 을 내려야 데이터를 보낸다.
 - 패킷 checksum 을 보고 한 바퀴를 360 줄기로 모은다 (거리 0.05–12 m). 각도 방향은 뒤집는다 (`reverse`).
 - 로봇 몸에 맞은 점은 뺀다 (base_link 에서 x −0.21–0.075, y ±0.17 상자 안, 라이다는 x = 0.060 에 달려 있다).
 - 내는 프레임은 `base_scan`; 1 s 넘게 scan 이 없으면 끊긴 것으로 친다.
 
-### RealSense D435 (`RealSenseDevice`)
+### RealSense D435 (`RealSenseHardware`)
 
 - 손목 (link5 받침) 에 단 D435. librealsense2 로 색 RGB8 · 깊이 Z16 을 받는다. 돌 때의 기본은 둘 다 640×360 @ 30 fps (`real/run.cpp`).
 - 작업 스레드가 색은 JPEG 로, 깊이는 16UC1 (mm) 로 미리 만들어 두고, 센서 층은 가장 새것을 복사만 한다 (쓰는 쪽 스레드에서 인코딩하지 않는다).
@@ -314,7 +314,7 @@ map ──(cartographer_node)──▶ odom ──(ekf_filter_node)──▶ bas
 
 | 이름 | 종류 | 누가 | 내용 |
 |---|---|---|---|
-| `imu` | 토픽 Imu | OpenCrImu | 50 Hz 로 읽음 (펌웨어 20 Hz), `imu_link` |
+| `imu` | 토픽 Imu | OpenCrImuSensor | 50 Hz 로 읽음 (펌웨어 20 Hz), `imu_link` |
 | `scan` | 토픽 LaserScan | Lds03Sensor | 10 Hz, `base_scan` |
 | `camera/color/image_raw` · `camera/depth/image_rect_raw` | 토픽 Image | RealSenseSensor | JPEG · 16UC1 mm |
 | `odom` · `joint_states` | 토픽 | controller_manager | 바퀴 odometry · 관절 상태 |

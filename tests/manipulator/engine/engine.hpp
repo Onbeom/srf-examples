@@ -13,10 +13,10 @@
 #include "srf_engine/util/json.hpp"
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 }
 namespace realsense_srf {
-class RealSenseCamera;
+class RealSenseBaseHardware;
 }
 
 namespace manipulator {
@@ -31,7 +31,7 @@ struct EngineOptions {
 class Engine {
  public:
   // camera 가 없으면 3D 지도도 없다: 계획기가 물체를 모르고 간다 (read_esdf_world 가 꺼진다)
-  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, realsense_srf::RealSenseCamera* camera, const EngineOptions& options);
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& options);
   ~Engine();
   void start();  // 센서와 제어 루프를 돌린다. 못 하면 std::runtime_error
   void stop();

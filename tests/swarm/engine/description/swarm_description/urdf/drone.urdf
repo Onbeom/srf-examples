@@ -53,7 +53,7 @@
     <visual><geometry><mesh filename="package://swarm_description/meshes/propeller_cw.stl"/></geometry><material name="dark"/></visual>
   </link>
 
-  <!-- LED 모듈: 몸 아래에 단 부품 (engine/light_device.hpp). 빛은 시뮬레이터가 이 자리에 그린다 -->
+  <!-- LED 모듈: 몸 아래에 단 부품 (engine/light_base_hardware.hpp). 빛은 시뮬레이터가 이 자리에 그린다 -->
   <joint name="led_joint" type="fixed">
     <origin xyz="0 0 -0.012" rpy="0 0 0"/>
     <parent link="base_link"/>

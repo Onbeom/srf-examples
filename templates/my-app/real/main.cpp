@@ -9,8 +9,8 @@
 
 #include "engine/app.hpp"
 #include "engine/engine.hpp"
-#include "lds03_srf/lds03_device.hpp"
-#include "opencr_srf/opencr_serial.hpp"
+#include "lds03_srf/lds03_hardware.hpp"
+#include "opencr_srf/opencr_hardware.hpp"
 #include "srf_engine/util/args.hpp"
 
 namespace {
@@ -27,8 +27,8 @@ int run(const srf_engine::Args& args) {
   options.robot_description = my_app::read_urdf(config);
   options.maps_directory = context.artifacts_directory() + "/maps";
 
-  opencr_srf::OpenCrSerial opencr(options.wheel_radius, options.wheel_separation, args.get("--opencr", "/dev/opencr"), 115200, 0.02, 0.5, -1.0, -1.0);  // -1: the wheels of firmware/pak count the other way
-  lds03_srf::Lds03Device lidar(args.get("--lidar", ""));  // empty: finds it
+  opencr_srf::OpenCrHardware opencr(options.wheel_radius, options.wheel_separation, args.get("--opencr", "/dev/opencr"), 115200, 0.02, 0.5, -1.0, -1.0);  // -1: the wheels of firmware/pak count the other way
+  lds03_srf::Lds03Hardware lidar(args.get("--lidar", ""));  // empty: finds it
   my_app::Engine engine(context, opencr, lidar, options);
   engine.start();
   std::printf("[my_app] 0.0.0.0:%d\n", port);

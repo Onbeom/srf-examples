@@ -25,7 +25,7 @@ The detector and VLA, trained on synthetic simulator data, have never been evalu
 - [ ] `data-maker/make-vlm-data.sh` calls a nonexistent build target `srf_recycling_ws_real_steps`. `./build.sh data-engine` builds `srf_recycling_ws_real`.
 - [ ] `data-maker/run-maker.sh` · `stop-maker.sh` look only in `build/`, so they fail on Mac (`build-mac/`). The maker `--help` defaults (0.05 · 1.0) differ from the code (0.12 · 0.6).
 - [ ] data-maker arm commands go straight to `arm_joint_command` — in the engine that is the `joint_state_mux` output topic, so they may collide (check on the real robot).
-- [ ] Stale comments: `vla_pilot_node.hpp` "state 13", camera 5/2 Hz in `run.cpp` usage (actually 60/30), `run.hpp` `--disable llm/vlm/vla`, `opencr_serial.hpp` arm watchdog 500 ms (firmware 1500 ms) · "M lines unused",
+- [ ] Stale comments: `vla_pilot_node.hpp` "state 13", camera 5/2 Hz in `run.cpp` usage (actually 60/30), `run.hpp` `--disable llm/vlm/vla`, `opencr_hardware.hpp` arm watchdog 500 ms (firmware 1500 ms) · "M lines unused",
   `engine.cpp` "four joints ±180°" (joint4 −1.79~2.04), `viz/web` depth "424x240", `mission_manager_node.hpp` · `goto.cpp` "blockers are pushed aside with the arm", `data_maker.hpp` "14 steps" (actually 18).
 - [ ] URDF joint limits were hand-edited in the expanded file — re-expanding the xacro reverts to the old limits ([description README](engine/description/srf_recycling_ws_description/README.md)).
 - [ ] Marker `bin_3x` height 0.25 m differs from the simulator bin's 0.16 m.

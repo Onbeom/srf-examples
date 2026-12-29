@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "realsense_sim_panel.hpp"
+#include "realsense_simulator_panel.hpp"
 #include "simulator/panels/arm_panel.hpp"
 #include "simulator/simulation.hpp"
 #include "srf_engine/util/args.hpp"
@@ -59,7 +59,7 @@ int run(int argc, char** argv, const srf_engine::Args& args) {
     int signal = 0;
     sigwait(&stop, &signal);
   } else {
-    realsense_srf::sim::RealSenseSimUiPlugin camera_tab(simulation.camera());  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+    realsense_srf::simulator::RealSenseSimulatorUiPlugin camera_tab(simulation.camera());  // 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
     manipulator::sim::ArmPanelPlugin arm_tab(simulation.arm());
     srf_simulator::SceneWindow window(scene, simulation.simulator().snapshots(), ui, "cmd_vel_teleop", nullptr, [&](double speed) { runner.set_speed(speed); }, 1.0);
     window.setWindowTitle(QStringLiteral("manipulator simulator"));

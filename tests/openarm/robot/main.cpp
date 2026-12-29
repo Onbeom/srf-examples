@@ -1,4 +1,4 @@
-// 진짜 OpenArm 을 CAN 으로 움직이는 app (openarm-srf 의 OpenArmCanDevice). 노드는 시뮬레이터와 같다 (engine/robot). 화면은 run-viz-web.sh
+// 진짜 OpenArm 을 CAN 으로 움직이는 app (openarm-srf 의 OpenArmHardware). 노드는 시뮬레이터와 같다 (engine/robot). 화면은 run-viz-web.sh
 //   켜면 두 팔이 지금 자세 그대로 힘을 준다. --read-only 는 관절만 읽는다: 모터를 켜지 않고 목표도 안 보낸다 (E-STOP 0 만은 그때도 모터에 꺼지라고 보낸다). 새 팔 · 새 배선이면 이것부터
 //   끄면 (Ctrl-C) 힘이 풀려 팔이 떨어진다
 #include <pthread.h>
@@ -11,7 +11,7 @@
 #include <string>
 
 #include "engine/robot.hpp"
-#include "openarm_srf/openarm_can_device.hpp"
+#include "openarm_srf/openarm_hardware.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/util/args.hpp"
@@ -42,7 +42,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   auto robot_options = openarm::robot_options(*arms, urdf);
   if (read_only) robot_options.controllers.clear();
 
-  openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()), motors);
+  openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()), motors);
   {
     srf_engine::Context context(options);
     openarm::Robot robot(context, device, check, robot_options);

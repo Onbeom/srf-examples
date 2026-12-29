@@ -25,9 +25,9 @@ target_include_directories(openarm_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 target_compile_options(openarm_engine PRIVATE -Wall -Wextra -Wpedantic)
 
-if(TARGET openarm_srf::device)  # 진짜 팔 (리눅스)
+if(TARGET openarm_srf::hardware)  # 진짜 팔 (리눅스)
   add_executable(robot robot/main.cpp)
-  target_link_libraries(robot PRIVATE openarm_engine openarm_srf::device)
+  target_link_libraries(robot PRIVATE openarm_engine openarm_srf::hardware)
   target_compile_options(robot PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 

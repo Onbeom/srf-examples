@@ -41,11 +41,11 @@
 #include "panels/arm_panel.hpp"
 #include "engine.hpp"
 #include "robots/waffle_pi_arm.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
-#include "opencr_srf/sim/simulated_buzzer.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
-#include "realsense_sim_panel.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
+#include "opencr_srf/simulator/simulated_buzzer.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
+#include "realsense_simulator_panel.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 
 #ifndef SRF_DEFAULT_WS_URDF_PATH
 #define SRF_DEFAULT_WS_URDF_PATH "engine/description/default_ws_description/urdf/turtlebot3_manipulation.urdf"
@@ -206,20 +206,20 @@ int main(int argc, char** argv) {
   srf_simulator::Simulator simulator(context, *world, *robot_model);
 
   // 하드웨어 시뮬: 각 하드웨어 레포의 시뮬 장치 (srf-simulator 플러그인 — 로봇 장착 자리에 붙고, 엔진에는 실기와 같은 장치 인터페이스)
-  opencr_srf::sim::SimulatedBuzzer buzzer;
-  opencr_srf::sim::SimulatedOpenCr opencr({noisy, seed, [&buzzer](int hz, int ms) { buzzer.play(hz, ms); }});
-  lds03_srf::sim::SimulatedLdsOptions lds_options;
+  opencr_srf::simulator::SimulatedBuzzer buzzer;
+  opencr_srf::simulator::SimulatedOpenCrHardware opencr({noisy, seed, [&buzzer](int hz, int ms) { buzzer.play(hz, ms); }});
+  lds03_srf::simulator::SimulatedLdsOptions lds_options;
   lds_options.noisy = noisy;
   lds_options.seed = seed;
-  lds03_srf::sim::SimulatedLds lds(lds_options);
-  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
-  camera_options.model = realsense_srf::sim::DepthModel::d435();
+  lds03_srf::simulator::SimulatedLdsHardware lds(lds_options);
+  realsense_srf::simulator::SimulatedRealSenseOptions camera_options;
+  camera_options.model = realsense_srf::simulator::DepthModel::d435();
   camera_options.urdf_path = SRF_DEFAULT_WS_URDF_PATH;
   camera_options.noisy = noisy;
   camera_options.seed = seed;
   camera_options.width = 160;  // 예전 2.5D 스텁과 같은 크기 (엔진 · 학습이 쓰는 값)
   camera_options.height = 120;
-  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  realsense_srf::simulator::SimulatedRealSenseHardware camera(camera_options);
   simulator.add_plugin(opencr);
   simulator.add_plugin(lds);
   simulator.add_plugin(camera);
@@ -302,7 +302,7 @@ int main(int argc, char** argv) {
   shared_scene.edits.move = [move_object](int id, double x, double y) { move_object(id, x, y, std::nullopt, std::nullopt); };
   shared_scene.edits.lift = [move_object](int id, double z, bool) { move_object(id, std::nullopt, std::nullopt, z, std::nullopt); };
   shared_scene.edits.rotate = [move_object](int id, double yaw) { move_object(id, std::nullopt, std::nullopt, std::nullopt, yaw); };
-  realsense_srf::sim::RealSenseSimUiPlugin camera_tab(&camera);  // 오른쪽 탭: 손목 D435. 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+  realsense_srf::simulator::RealSenseSimulatorUiPlugin camera_tab(&camera);  // 오른쪽 탭: 손목 D435. 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
   srf_default_ws::sim::ArmPanelPlugin arm_tab(*robot_model);    // 오른쪽 탭: 팔 조종
   srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), ui_node, "cmd_vel_teleop");
   window.setWindowTitle("srf default sim (truth)");

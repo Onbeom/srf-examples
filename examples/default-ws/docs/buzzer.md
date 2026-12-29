@@ -12,9 +12,9 @@ English · [한국어](buzzer_KO.md)
 | [robot_status_node.cpp](../engine/nodes/robot_status/robot_status_node.cpp) | `buzzer` and `buzzer/melody` services, melody table, melody timer |
 | [command_rules.cpp](../engine/nodes/llm_input/command_rules.cpp) | Natural-language keywords → `buzzer` intent and melody |
 | [buzzer.hpp](../../../libs/opencr-srf/include/opencr_srf/buzzer.hpp) | Request and response types of the `buzzer` service (`opencr_srf/srv/Buzzer`) |
-| [opencr_serial.cpp](../../../libs/opencr-srf/src/opencr_serial.cpp) | Sends `B,<Hz>,<ms>` |
+| [opencr_hardware.cpp](../../../libs/opencr-srf/src/opencr_hardware.cpp) | Sends `B,<Hz>,<ms>` |
 | [turtlebot_opencr.ino](../firmware/pak/turtlebot_opencr/turtlebot_opencr.ino) | `tone(BDPIN_BUZZER, hz, ms)` |
-| [simulated_buzzer.cpp](../../../libs/opencr-srf/sim/src/simulated_buzzer.cpp) | Simulator sound (Qt `QAudioSink`) |
+| [simulated_buzzer.cpp](../../../libs/opencr-srf/simulator/src/simulated_buzzer.cpp) | Simulator sound (Qt `QAudioSink`) |
 | [ai.js](../viz/web/www/plugins/ai.js) | Mario and success-sound buttons in the AI panel |
 
 ## 2. Services
@@ -24,7 +24,7 @@ buzzer         : opencr_srf/srv/Buzzer {frequency, duration} → success
 buzzer/melody  : String {mario_death|success|party|alarm|beep} → TriggerResponse
 ```
 
-- `buzzer` is a single tone. Before sending, the values are clamped to `B,<Hz>,<ms>` range: 100 – 8000 Hz and 10 – 2000 ms (`opencr_serial.cpp`).
+- `buzzer` is a single tone. Before sending, the values are clamped to `B,<Hz>,<ms>` range: 100 – 8000 Hz and 10 – 2000 ms (`opencr_hardware.cpp`).
 - `buzzer/melody` makes `RobotStatusNode` send the notes one by one from a 20 ms timer.
 - A single `buzzer` call cancels the melody that is playing.
 - An unknown name fails with the message `melody: mario_death|success|party|alarm|beep`.
@@ -78,7 +78,7 @@ Natural language is matched by keywords in `command_rules.cpp`. The first rule t
       → RobotStatusNode::play_melody("success")
         → opencr_.buzzer(523, 100) ...
           → robot: serial "B,523,100" → tone()
-          → simulator: SimulatedOpenCr → SimulatedBuzzer::play()
+          → simulator: SimulatedOpenCrHardware → SimulatedBuzzer::play()
 ```
 
 ## 6. Simulator sound
@@ -88,7 +88,7 @@ Natural language is matched by keywords in `command_rules.cpp`. The first rule t
 - It uses `QAudioSink` and `ToneStream` (a `QIODevice`). The format is 44.1 kHz, mono, Int16.
 - It makes a square wave (amplitude 0.55), to sound closer to a piezo buzzer.
 - A call from the engine thread is passed to the Qt main thread to play (`QueuedConnection`).
-- Without Qt Multimedia, `OPENCR_SRF_SIM_AUDIO` is not defined and the sound is a silent stub ([sim CMakeLists](../../../libs/opencr-srf/sim/CMakeLists.txt)).
+- Without Qt Multimedia, `OPENCR_SRF_SIMULATOR_AUDIO` is not defined and the sound is a silent stub ([sim CMakeLists](../../../libs/opencr-srf/simulator/CMakeLists.txt)).
 - If macOS linking fails with `-framework AGL`, remove the AGL entry from `WrapOpenGL` in `CMakeLists.txt` (`_srf_default_ws_wrap_libs`).
 
 ## 7. Debugging
@@ -98,7 +98,7 @@ Natural language is matched by keywords in `command_rules.cpp`. The first rule t
 | No sound | System volume, audio output device, Qt Multimedia link |
 | Melody stops early | Did a single `buzzer` call cancel the melody? |
 | Wrong pitch or length | OpenCR `B,Hz,ms` range (100 – 8000 Hz, 10 – 2000 ms) |
-| Simulator only is silent | Is `OPENCR_SRF_SIM_AUDIO` defined? (needs Qt Multimedia) |
+| Simulator only is silent | Is `OPENCR_SRF_SIMULATOR_AUDIO` defined? (needs Qt Multimedia) |
 | Command does not reach the buzzer | Keyword order in `command_rules.cpp` (`축하해` vs `축하음`) |
 
 ## 8. Limits

@@ -4,14 +4,14 @@
 #include <thread>
 
 #include "nodes/status/robot_status_node.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_mux/nodes/joint_state_mux_node.hpp"
 #include "test_framework.hpp"
 
 namespace {
-class FakeOpenCr final : public opencr_srf::OpenCrDevice {  // 팔이 joint1 0.3 에 있다
+class FakeOpenCr final : public opencr_srf::OpenCrBaseHardware {  // 팔이 joint1 0.3 에 있다
  public:
   void start() override {}
   void stop() override {}

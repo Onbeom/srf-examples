@@ -239,7 +239,7 @@ mv engine/description/my_app_description "engine/description/${name}_description
 | [srf](https://github.com/dooboostore-robotics/srf) | `srf` 명령 (토픽 · 서비스 · bag · discover)과 프로세스 안에서 녹화하기 | `srf::bag` |
 | [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf) | USB로 꽂은 iPhone을 IMU, 카메라, 깊이 센서로 (SensorStream 앱). 진짜 iPhone에서 IMU와 GPS는 된다. 카메라는 오지 않았다 | `iphone_srf::iphone_srf` · `iphone_srf::viz_web` / `viz_qt` / `viz_tui` |
 | [android-srf](https://github.com/dooboostore-robotics/android-srf) | Android 폰을 IMU로 (SensorServer 앱). 아직 진짜 폰으로 해 보지 않았다 | `android_srf::android_srf` · `android_srf::viz_web` / `viz_qt` / `viz_tui` |
-| [picam-srf](https://github.com/dooboostore-robotics/picam-srf) | Raspberry Pi 카메라 (CSI, libcamera)를 컬러 카메라로. 아직 진짜 Raspberry Pi로 해 보지 않았다 | `picam_srf::picam_srf` · `picam_srf::device` · `picam_srf::viz_web` / `viz_qt` / `viz_tui` |
+| [picam-srf](https://github.com/dooboostore-robotics/picam-srf) | Raspberry Pi 카메라 (CSI, libcamera)를 컬러 카메라로. 아직 진짜 Raspberry Pi로 해 보지 않았다 | `picam_srf::picam_srf` · `picam_srf::hardware` · `picam_srf::viz_web` / `viz_qt` / `viz_tui` |
 | [openarm-srf](https://github.com/dooboostore-robotics/openarm-srf) | OpenArm 두 팔과 그리퍼: E-STOP, 한계, srf-control 하드웨어 인터페이스. 지금은 시뮬레이터에서만, 진짜 팔은 아직 | `openarm_srf::openarm_srf` · `openarm_srf::simulator` |
 | [opencr-srf](https://github.com/dooboostore-robotics/opencr-srf) · [lds03-srf](https://github.com/dooboostore-robotics/lds03-srf) · [realsense-srf](https://github.com/dooboostore-robotics/realsense-srf) | 하드웨어 드라이버: ROBOTIS OpenCR 보드 (바퀴, 팔, IMU), LDS-03 라이다, RealSense D400 카메라 (libjpeg. 진짜 카메라에는 librealsense2) | `opencr_srf::opencr_srf` · `lds03_srf::lds03_srf` · `realsense_srf::realsense_srf` |
 

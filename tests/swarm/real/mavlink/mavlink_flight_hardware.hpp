@@ -1,5 +1,5 @@
 #pragma once
-// PX4 비행 컨트롤러의 드라이버 (srf_drone_swarm/flight_device.hpp). 드론에 실린 컴퓨터에서 UDP 로 말한다 (시리얼이면 mavlink-router 가 잇는다)
+// PX4 비행 컨트롤러의 드라이버 (srf_drone_swarm/flight_base_hardware.hpp). 드론에 실린 컴퓨터에서 UDP 로 말한다 (시리얼이면 mavlink-router 가 잇는다)
 //   자리 = GLOBAL_POSITION_INT, RTK 가 잡혔을 때만. 속도 = SET_POSITION_TARGET_LOCAL_NED, 20 Hz
 //   시동: allow_flight 이고, 오르라는 말이 있을 때만 스스로 건다. 떠 있는 중에 사람이 조종기로 가져가면 (offboard 가 아니게 되면) 되찾지 않는다
 //   이 프로그램이 죽으면 PX4 의 offboard 끊김 대책 (COM_OBL_RC_ACT) 이 맡는다
@@ -9,17 +9,17 @@
 #include <string>
 #include <thread>
 
-#include "srf_drone_swarm/battery_device.hpp"
-#include "srf_drone_swarm/flight_device.hpp"
+#include "srf_drone_swarm/battery_base_hardware.hpp"
+#include "srf_drone_swarm/flight_base_hardware.hpp"
 #include "real/mavlink/mavlink.hpp"
 
 namespace swarm {
-using srf_drone_swarm::FlightDevice;
-using srf_drone_swarm::BatteryDevice;
+using srf_drone_swarm::FlightBaseHardware;
+using srf_drone_swarm::BatteryBaseHardware;
 using srf_drone_swarm::Battery;
 using srf_drone_swarm::Vec3;
 
-class MavlinkFlight final : public FlightDevice {
+class MavlinkFlightHardware final : public FlightBaseHardware {
  public:
   struct Options {
     std::string host = "127.0.0.1";  // 들을 주소. MAVLink 에는 열쇠가 없다: 밖에 열지 않는다
@@ -28,8 +28,8 @@ class MavlinkFlight final : public FlightDevice {
     bool allow_flight = false;
     std::function<void(const std::string&)> say = [](const std::string&) {};
   };
-  explicit MavlinkFlight(Options options);
-  ~MavlinkFlight() override { stop(); }
+  explicit MavlinkFlightHardware(Options options);
+  ~MavlinkFlightHardware() override { stop(); }
   void start() override;
   void stop() override;
   void connect() override { start(); }
@@ -57,9 +57,9 @@ class MavlinkFlight final : public FlightDevice {
 };
 
 // 비행 컨트롤러의 전원 모듈이 잰 배터리
-class MavlinkBattery final : public BatteryDevice {
+class MavlinkBatteryHardware final : public BatteryBaseHardware {
  public:
-  explicit MavlinkBattery(MavlinkFlight& flight) : flight_(flight) {}
+  explicit MavlinkBatteryHardware(MavlinkFlightHardware& flight) : flight_(flight) {}
   void start() override {}  // 줄은 비행 컨트롤러의 것이다
   void stop() override {}
   void connect() override {}
@@ -68,7 +68,7 @@ class MavlinkBattery final : public BatteryDevice {
   [[nodiscard]] std::optional<Battery> battery() const override { return flight_.battery(); }
 
  private:
-  MavlinkFlight& flight_;
+  MavlinkFlightHardware& flight_;
 };
 
 }  // namespace swarm

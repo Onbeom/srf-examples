@@ -16,8 +16,8 @@
 
 #include "engine/app.hpp"
 #include "engine/engine.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
 #include "simulator/world/app_world.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/util/args.hpp"
@@ -59,10 +59,10 @@ int run(int argc, char** argv, const srf_engine::Args& args) {
   options.maps_directory = app.context().artifacts_directory() + "/maps";
 
   // The body (WheeledRobot) already adds the noise of wheels, IMU and lidar: not a second time in the devices
-  opencr_srf::sim::SimulatedOpenCr opencr(opencr_srf::sim::SimulatedOpenCrOptions{false, 42U, {}});
-  lds03_srf::sim::SimulatedLdsOptions lds;
+  opencr_srf::simulator::SimulatedOpenCrHardware opencr(opencr_srf::simulator::SimulatedOpenCrOptions{false, 42U, {}});
+  lds03_srf::simulator::SimulatedLdsOptions lds;
   lds.noisy = false;
-  lds03_srf::sim::SimulatedLds lidar(lds);
+  lds03_srf::simulator::SimulatedLdsHardware lidar(lds);
 
   srf_simulator::Simulator simulator(world);
   auto& slot = simulator.add_robot(body, app);

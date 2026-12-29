@@ -81,7 +81,7 @@
    "resolved": "passes on what the node said; each node is a line of its own"
   }
  },
- "libs/srf-engine/include/srf_engine/plugin.hpp": {
+ "libs/srf-engine/include/srf_engine/plugin/plugin_slot.hpp": {
   "shown": {
    "node_.name() + \"/list_plugins\"": "names of plugins",
    "node_.name() + \"/set_plugin\"": "name of a plugin"

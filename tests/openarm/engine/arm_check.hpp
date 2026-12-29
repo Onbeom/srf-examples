@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "openarm_srf/openarm_device.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_engine/util/json.hpp"
 #include "srf_manipulation/self_collision.hpp"
 
@@ -24,8 +24,8 @@ class ArmCheck {
   // names 의 관절이 now 에서 points 를 차례로 곧게 지나갈 때, 나머지 관절은 now 에 서 있다. 빈 글, 또는 까닭 (영어)
   [[nodiscard]] std::string path(const std::vector<std::string>& names, const std::vector<std::vector<double>>& points, const srf_manipulation::Pose& now) const;
 
-  // OpenArmDevice::set_guard 에 넘긴다. 이것보다 오래 살아야 한다
-  [[nodiscard]] openarm_srf::OpenArmDevice::Guard guard(std::vector<openarm_srf::Joint> joints) const;
+  // OpenArmBaseHardware::set_guard 에 넘긴다. 이것보다 오래 살아야 한다
+  [[nodiscard]] openarm_srf::OpenArmBaseHardware::Guard guard(std::vector<openarm_srf::Joint> joints) const;
 
  private:
   std::vector<std::string> joints_;                                  // 모터가 있는 관절 전부

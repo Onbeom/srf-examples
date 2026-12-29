@@ -14,7 +14,7 @@ target_link_libraries(rgbd_slam_engine PUBLIC srf_engine::srf_engine PRIVATE srf
   srf_point_cloud::srf_point_cloud srf_point_cloud_reconstruction::srf_point_cloud_reconstruction srf_cartographer::srf_cartographer srf_nav::srf_nav realsense_srf::realsense_srf)
 target_compile_options(rgbd_slam_engine PRIVATE -Wall -Wextra -Wpedantic)
 
-# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — 월드 · 몸 · 렌더 · 진실 화면 · 시뮬 카메라는 라이브러리 (srf-simulator · realsense-srf/sim), 여기는 짜 맞추기만 (./run-simulator.sh)
+# 3) 시뮬레이터 (진실 화면 창, --headless 면 창 없이) — 월드 · 몸 · 렌더 · 진실 화면 · 시뮬 카메라는 라이브러리 (srf-simulator · realsense-srf/simulator), 여기는 짜 맞추기만 (./run-simulator.sh)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets)
 # macOS SDK 에는 AGL.framework 가 없다 — Qt 가 WrapOpenGL 에 다시 넣는 것을 걷어낸다 (tests/simulator · recycling-ws 와 같은 처리)
 if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
@@ -24,10 +24,10 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
     set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_wrap_gl_libs}")
   endif()
 endif()
-add_subdirectory(${_libs}/realsense-srf/sim realsense_srf_sim_build)  # srf-simulator · Qt 뒤에 더해야 그 타깃을 본다
+add_subdirectory(${_libs}/realsense-srf/simulator realsense_srf_simulator_build)  # srf-simulator · Qt 뒤에 더해야 그 타깃을 본다
 add_executable(rgbd_slam_simulator simulator/main.cpp simulator/robots/handheld.cpp simulator/robots/handheld_lidar.cpp simulator/robots/turtlebot.cpp)
 target_include_directories(rgbd_slam_simulator PRIVATE simulator)
-target_link_libraries(rgbd_slam_simulator PRIVATE rgbd_slam_engine srf_simulator::assets srf_simulator::scene realsense_srf::sim realsense_srf::sim_qt iphone_srf::sim android_srf::sim srf_tf::srf_tf Qt6::Widgets srf::bag)
+target_link_libraries(rgbd_slam_simulator PRIVATE rgbd_slam_engine srf_simulator::assets srf_simulator::scene realsense_srf::simulator realsense_srf::simulator_qt iphone_srf::simulator android_srf::simulator srf_tf::srf_tf Qt6::Widgets srf::bag)
 target_compile_definitions(rgbd_slam_simulator PRIVATE RGBD_SLAM_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/rgbd_slam_description/urdf"
   RGBD_SLAM_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps"
   RGBD_SLAM_CONFIGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/configs")
@@ -45,13 +45,13 @@ target_link_libraries(rgbd_slam_real_app PUBLIC rgbd_slam_engine realsense_srf::
 target_compile_definitions(rgbd_slam_real_app PRIVATE RGBD_SLAM_DESCRIPTION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engine/description/rgbd_slam_description/urdf" RGBD_SLAM_MAPS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/maps"
   RGBD_SLAM_RECORDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/real")
 target_compile_options(rgbd_slam_real_app PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET realsense_srf::device)
+if(TARGET realsense_srf::hardware)
   add_executable(rgbd_slam_real real/main.cpp)
-  target_link_libraries(rgbd_slam_real PRIVATE rgbd_slam_real_app realsense_srf::device)
+  target_link_libraries(rgbd_slam_real PRIVATE rgbd_slam_real_app realsense_srf::hardware)
   target_compile_options(rgbd_slam_real PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_executable(rgbd_slam_real_test tests/real_app_test.cpp)
-target_include_directories(rgbd_slam_real_test PRIVATE ${_libs}/iphone-srf/sim/include)  # 가짜 usbmuxd (헤더만)
+target_include_directories(rgbd_slam_real_test PRIVATE ${_libs}/iphone-srf/simulator/include)  # 가짜 usbmuxd (헤더만)
 target_link_libraries(rgbd_slam_real_test PRIVATE rgbd_slam_real_app srf::bag srf_map::srf_map)
 target_compile_definitions(rgbd_slam_real_test PRIVATE RGBD_SLAM_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/configs/real.yaml")
 target_compile_options(rgbd_slam_real_test PRIVATE -Wall -Wextra -Wpedantic)

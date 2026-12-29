@@ -63,16 +63,16 @@ class VelocitySmootherNode;
 }
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 class EStopNode;
 class OpenCrNode;
 }  // namespace opencr_srf
 namespace lds03_srf {
-class LdsDevice;
+class LdsBaseHardware;
 class Lds03Node;
 }  // namespace lds03_srf
 namespace realsense_srf {
-class RealSenseCamera;
+class RealSenseBaseHardware;
 class RealSenseNode;
 class DepthProcessorNode;
 }  // namespace realsense_srf
@@ -140,8 +140,8 @@ struct EngineOptions {
 // Control/Sensor/nav2/MoveIt/로봇 상태를 조립한다.
 class Engine {
  public:
-  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar,
-         EngineOptions options, realsense_srf::RealSenseCamera* camera = nullptr);
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar,
+         EngineOptions options, realsense_srf::RealSenseBaseHardware* camera = nullptr);
   ~Engine();
 
   Engine(const Engine&) = delete;
@@ -157,8 +157,8 @@ class Engine {
   void connect_hardware();
   void disconnect_hardware();
 
-  [[nodiscard]] opencr_srf::OpenCrDevice& opencr() { return opencr_; }
-  [[nodiscard]] lds03_srf::LdsDevice* lidar() { return lidar_; }
+  [[nodiscard]] opencr_srf::OpenCrBaseHardware& opencr() { return opencr_; }
+  [[nodiscard]] lds03_srf::LdsBaseHardware* lidar() { return lidar_; }
 
   // 시뮬레이터 속도 governor용: 센서/제어가 주기를 놓친 횟수와 SLAM 스캔 지연(시뮬레이션 초).
   [[nodiscard]] std::uint64_t sensor_missed() const;
@@ -168,9 +168,9 @@ class Engine {
  private:
 
   srf_engine::Context& context_;
-  opencr_srf::OpenCrDevice& opencr_;
-  lds03_srf::LdsDevice* lidar_;
-  realsense_srf::RealSenseCamera* camera_;
+  opencr_srf::OpenCrBaseHardware& opencr_;
+  lds03_srf::LdsBaseHardware* lidar_;
+  realsense_srf::RealSenseBaseHardware* camera_;
   EngineOptions options_;
   std::string urdf_;
 

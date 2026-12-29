@@ -27,8 +27,8 @@
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
-#include "realsense_sim_panel.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "realsense_simulator_panel.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/scene/scene_view.hpp"
 #include "srf_simulator/scene/shared_scene.hpp"
@@ -199,23 +199,23 @@ int main(int argc, char** argv) {
   shared_scene.edits.rotate = [move_object](int id, double yaw) { move_object(id, std::nullopt, std::nullopt, std::nullopt, yaw); };
 
   // 이동 매니퓰레이터의 카메라 셋: realsense-srf 의 시뮬 RealSense (큰 팔 D435 · 작은 팔 둘 D405). 로봇의 카메라 자리마다 하나, 화면 오른쪽 탭
-  std::vector<std::unique_ptr<realsense_srf::sim::SimulatedRealSense>> cameras;
-  std::vector<std::unique_ptr<realsense_srf::sim::RealSenseSimUiPlugin>> camera_tabs;
+  std::vector<std::unique_ptr<realsense_srf::simulator::SimulatedRealSenseHardware>> cameras;
+  std::vector<std::unique_ptr<realsense_srf::simulator::RealSenseSimulatorUiPlugin>> camera_tabs;
   std::unique_ptr<scenario::TeleopPlugin> teleop_tab;  // 오른쪽 탭: 수동 주행 + 팔 셋
   if (auto* m = dynamic_cast<scenario::MobileManipulator*>(robot)) {
     teleop_tab = std::make_unique<scenario::TeleopPlugin>(*m);
     for (const auto cam : {scenario::Camera::Main, scenario::Camera::Left, scenario::Camera::Right}) {
-      realsense_srf::sim::SimulatedRealSenseOptions camera_options;
-      camera_options.model = cam == scenario::Camera::Main ? realsense_srf::sim::DepthModel::d435() : realsense_srf::sim::DepthModel::d405();
+      realsense_srf::simulator::SimulatedRealSenseOptions camera_options;
+      camera_options.model = cam == scenario::Camera::Main ? realsense_srf::simulator::DepthModel::d435() : realsense_srf::simulator::DepthModel::d405();
       camera_options.serial = cam == scenario::Camera::Main ? "main" : cam == scenario::Camera::Left ? "left" : "right";
       camera_options.urdf_path = std::string(SRF_SCENARIO_URDF_DIR) + "/mobile_manipulator.urdf";
       camera_options.color_link = camera_options.depth_link = scenario::MobileManipulator::arm_prefix(cam) + "camera_optical_frame";
       camera_options.seed = 42 + static_cast<std::uint32_t>(cam);
       camera_options.lighting = office_light;
-      auto camera = std::make_unique<realsense_srf::sim::SimulatedRealSense>(camera_options);
+      auto camera = std::make_unique<realsense_srf::simulator::SimulatedRealSenseHardware>(camera_options);
       camera->attach(m->camera_mount(cam), nullptr, &world);
       camera->start();
-      camera_tabs.push_back(std::make_unique<realsense_srf::sim::RealSenseSimUiPlugin>(camera.get()));
+      camera_tabs.push_back(std::make_unique<realsense_srf::simulator::RealSenseSimulatorUiPlugin>(camera.get()));
       cameras.push_back(std::move(camera));
     }
   }

@@ -214,7 +214,7 @@ When they end, the controller goes back to `joint_trajectory_controller`. `정�
 llm_input::play_melody(name)
   → service buzzer/melody {name}
     → RobotStatus: plays the notes in order on a 20 ms timer
-      → OpenCR serial "B,<Hz>,<ms>"  (libs/opencr-srf/src/opencr_serial.cpp)
+      → OpenCR serial "B,<Hz>,<ms>"  (libs/opencr-srf/src/opencr_hardware.cpp)
         → real robot: tone(BDPIN_BUZZER, Hz, ms)  (firmware turtlebot_opencr.ino)
         → simulator: Qt QAudioSink square wave
 ```

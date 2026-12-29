@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 #include "realsense_srf/nodes/realsense_node.hpp"
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
@@ -83,7 +83,7 @@ class MapRestartNode final : public srf_engine::Node {
 };
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, const EngineOptions& o, std::vector<realsense_srf::RealSenseCamera*> cameras) : context_(context), cameras_(std::move(cameras)) {
+Engine::Engine(srf_engine::Context& context, const EngineOptions& o, std::vector<realsense_srf::RealSenseBaseHardware*> cameras) : context_(context), cameras_(std::move(cameras)) {
   if (o.drivers && !o.cameras.empty() && o.cameras.size() != cameras_.size()) throw std::invalid_argument("rgbd_slam::Engine: options.cameras 와 장치 수가 다르다");
   srf_map::register_codecs();  // 지도 서비스를 다른 프로세스 (Viz) 가 부른다
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };

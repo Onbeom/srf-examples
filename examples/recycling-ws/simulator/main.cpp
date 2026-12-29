@@ -42,13 +42,13 @@
 #include "srf_engine/time/time.hpp"
 
 #include "panels/arm_panel.hpp"
-#include "realsense_sim_panel.hpp"
+#include "realsense_simulator_panel.hpp"
 #include "engine.hpp"
 #include "robots/waffle_pi_arm.hpp"
-#include "lds03_srf/sim/simulated_lds.hpp"
-#include "opencr_srf/sim/simulated_buzzer.hpp"
-#include "opencr_srf/sim/simulated_opencr.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "lds03_srf/simulator/simulated_lds_hardware.hpp"
+#include "opencr_srf/simulator/simulated_buzzer.hpp"
+#include "opencr_srf/simulator/simulated_opencr_hardware.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "world/recycling_world.hpp"
 #include "srf_simulator/scene/gpu_scene_view.hpp"
 #include "srf_simulator/scene/scene_view.hpp"
@@ -298,23 +298,23 @@ int main(int argc, char** argv) {
   srf_simulator::Simulator simulator(context, *world, *robot_model);
 
   // OpenCR (바퀴 · IMU · 팔 모터 · 부저): opencr-srf 의 시뮬 장치 (시뮬레이터 플러그인 — 로봇의 DriveMount · ArmMount 에 붙는다)
-  opencr_srf::sim::SimulatedBuzzer buzzer;  // 스피커로 (Qt Multimedia 가 있을 때)
-  opencr_srf::sim::SimulatedOpenCrOptions opencr_options;
+  opencr_srf::simulator::SimulatedBuzzer buzzer;  // 스피커로 (Qt Multimedia 가 있을 때)
+  opencr_srf::simulator::SimulatedOpenCrOptions opencr_options;
   opencr_options.noisy = noisy;
   opencr_options.seed = seed;
   opencr_options.buzzer = [&buzzer](int hz, int ms) { buzzer.play(hz, ms); };
-  opencr_srf::sim::SimulatedOpenCr opencr(opencr_options);
+  opencr_srf::simulator::SimulatedOpenCrHardware opencr(opencr_options);
   simulator.add_plugin(opencr);
   // LDS-03: lds03-srf 의 시뮬 장치 (시뮬레이터 플러그인 — 로봇의 LidarMount 에 붙는다)
-  lds03_srf::sim::SimulatedLdsOptions lds_options;
+  lds03_srf::simulator::SimulatedLdsOptions lds_options;
   lds_options.noisy = noisy;
   lds_options.seed = seed;
   lds_options.blocked_sectors = {{135.0, 204.0}};  // Waffle Pi: 뒤 왼쪽은 몸 뒤 구조물에 가려 늘 비었다 (실기 2026-12-08, 정지 9 구간 모두)
-  lds03_srf::sim::SimulatedLds lds(lds_options);
+  lds03_srf::simulator::SimulatedLdsHardware lds(lds_options);
   simulator.add_plugin(lds);
   // 손목 D435: realsense-srf 의 시뮬 장치 (시뮬레이터 플러그인 — 로봇의 CameraMount · 월드의 SceneSource 를 찾아 붙는다)
-  realsense_srf::sim::SimulatedRealSenseOptions camera_options;
-  camera_options.model = realsense_srf::sim::DepthModel::d435();
+  realsense_srf::simulator::SimulatedRealSenseOptions camera_options;
+  camera_options.model = realsense_srf::simulator::DepthModel::d435();
   camera_options.urdf_path = SRF_RECYCLING_WS_URDF_PATH;
   camera_options.hidden_links = {"end_effector_link"};  // URDF 표시용 빨간 상자 (실물 카메라에는 없다)
   camera_options.noisy = noisy;
@@ -322,7 +322,7 @@ int main(int argc, char** argv) {
   camera_options.width = camera_width;
   camera_options.height = camera_height;
   camera_options.rate_hz = 1.0 / srf_recycling_ws::sim::WafflePiArm::kCameraPeriod;
-  realsense_srf::sim::SimulatedRealSense camera(camera_options);
+  realsense_srf::simulator::SimulatedRealSenseHardware camera(camera_options);
   simulator.add_plugin(camera);
   if (camera_mount_deg != std::array<double, 3>{0.0, 0.0, 0.0}) {
     const double k = 3.14159265358979323846 / 180.0;
@@ -351,7 +351,7 @@ int main(int argc, char** argv) {
   options.slam = slam;
   options.enable_arm = true;
   options.enable_status = true;
-  // 시뮬 카메라 화각: 엔진 기본값 (실기 D435 공장 보정값 color 70.36° · depth 89.90° × 58.63°) 그대로 — 렌더도 같은 값 (realsense-srf/sim DepthModel::d435)
+  // 시뮬 카메라 화각: 엔진 기본값 (실기 D435 공장 보정값 color 70.36° · depth 89.90° × 58.63°) 그대로 — 렌더도 같은 값 (realsense-srf/simulator DepthModel::d435)
   // 물체 검출은 PC 의 object-detector 가 한다 — 시뮬레이터에 붙일 때는 srf_recycling_ws_object_detector --sim (실기 검출에 맞춘 늦춤 · 버림도 거기)
   options.enable_robot_state_publisher = true;
   options.enable_camera = true;
@@ -600,7 +600,7 @@ int main(int argc, char** argv) {
   camera_timer->start();
 
   std::atomic<double> target_speed{sim_speed};
-  realsense_srf::sim::RealSenseSimUiPlugin camera_tab(&camera);  // 오른쪽 탭: 손목 D435 영상 (realsense-srf/sim/qt). 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
+  realsense_srf::simulator::RealSenseSimulatorUiPlugin camera_tab(&camera);  // 오른쪽 탭: 손목 D435 영상 (realsense-srf/simulator/qt). 창보다 먼저 만든다: 창이 사라질 때 탭을 부른다
   srf_simulator::SceneWindow window(shared_scene, simulator.snapshots(), ui_node, "cmd_vel_teleop",
                                                 camera_view,
                                                 [&simulator, &target_speed](double speed) {

@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "realsense_srf/align_depth.hpp"
-#include "realsense_srf/sim/depth_model.hpp"
+#include "realsense_srf/simulator/depth_model.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
 #include "srf_engine/util/args.hpp"
@@ -409,7 +409,7 @@ int main(int argc, char** argv) {
     camera.width = picam ? 400 : 640;
     camera.height = picam ? 300 : 360;
     camera.set_fov(kPiCameraFov);
-    if (!picam) realsense_srf::sim::set_intrinsics(camera, realsense_srf::sim::DepthModel::d435().color);
+    if (!picam) realsense_srf::simulator::set_intrinsics(camera, realsense_srf::simulator::DepthModel::d435().color);
     camera.world_from_optical = robot_mesh.link_pose(picam ? "pi_camera_optical_frame" : "camera_color_optical_frame", robot, joints);
     std::vector<srf_simulator::render::Instance> scene_instances;
     world.add_render_instances(scene_instances);
@@ -477,9 +477,9 @@ int main(int argc, char** argv) {
         save16(frame.depth_mm, frame.width, frame.height, "depth");
         depth_json = ",\"depth\":\"depth/" + stem + ".png\"";
       } else {
-        const srf_simulator::render::Camera depth_cam = realsense_srf::sim::depth_camera(realsense_srf::sim::DepthModel::d435(), robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
+        const srf_simulator::render::Camera depth_cam = realsense_srf::simulator::depth_camera(realsense_srf::simulator::DepthModel::d435(), robot_mesh.link_pose("camera_depth_optical_frame", robot, joints));
         std::mt19937 depth_rng(options.seed);
-        const auto depth_mm = realsense_srf::sim::render_depth(realsense_srf::sim::DepthModel::d435(), depth_cam, scene_instances, lighting, options, &depth_rng);
+        const auto depth_mm = realsense_srf::simulator::render_depth(realsense_srf::simulator::DepthModel::d435(), depth_cam, scene_instances, lighting, options, &depth_rng);
         const srf_simulator::render::Pose color_from_depth = camera.world_from_optical.inverse() * depth_cam.world_from_optical;
         realsense_srf::CameraExtrinsics extrinsics;
         for (int a = 0; a < 3; ++a)

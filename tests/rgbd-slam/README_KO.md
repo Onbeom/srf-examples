@@ -150,7 +150,7 @@ HEIGHT=1.3 IMU_XYZ=0,0,0.08 CALIBRATE=true ./tools/visual-real.sh artifacts/real
 ## 구성
 - engine/: RealSenseNode · 재구성 · cartographer (points 만, delta cost weight 0, `visual_topic`) · 지도 노드. 손에 든 몸의 odom 은 점구름 ICP (srf-localization `icp_odometry`): odom → base_footprint (바닥의 x · y · yaw) → base_link (높이 · 기울기). 바퀴 몸은 바퀴 odom.
   cartographer 가 찾는 창은 몸마다: 손 카메라 0.1 m · 6°, 터틀봇 0.2 m · 20°, 3D 라이다 0.5 m · 29°. 실기는 장마다 지도에 맞추지 않고 loop 에서만 고친다 (`configs/cartographer_real.yaml`).
-- simulator/: 월드 · 렌더 · 진실 화면 (srf-simulator) 과 시뮬 RealSense (realsense-srf/sim) 는 라이브러리 것. 여기 것은 robots/ (몸) · walker.hpp (웨이포인트를 따라 걷는 사람) · routes.hpp (월드마다의 길) · main.cpp (짜 맞추기).
+- simulator/: 월드 · 렌더 · 진실 화면 (srf-simulator) 과 시뮬 RealSense (realsense-srf/simulator) 는 라이브러리 것. 여기 것은 robots/ (몸) · walker.hpp (웨이포인트를 따라 걷는 사람) · routes.hpp (월드마다의 길) · main.cpp (짜 맞추기).
 - real/: 실기 앱 (real_app.cpp) · 바닥 재기 (floor_pose.hpp) · 가짜 카메라 (시험용).
 - tests/walk_check.cpp: 진실 (sim/truth) 과 map → base_footprint 를 비교한다. tests/merge_check.cpp: 카메라 둘을 합친 구름이 서로 맞는지.
 - tests/rgbd_slam.cpp · tests/phone_align_test.cpp: ctest `rgbd_slam` — 걷는 사람, 손 흔들림, 문 · 가구가 길을 막지 않는지, 바닥 재기, 폰의 각도 찾기.

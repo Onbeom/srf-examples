@@ -9,7 +9,7 @@
 
 #include "engine/engine.hpp"
 #include "real/drone_config.hpp"
-#include "real/mavlink/mavlink_flight.hpp"
+#include "real/mavlink/mavlink_flight_hardware.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/util/args.hpp"
@@ -36,8 +36,8 @@ int main(int argc, char** argv) {
     options.network.trust_known_apps = true;  // 내가 붙은 조장 (과 그 조장이 알려 준 예비 조장) 의 말을 듣는다
     srf_engine::AppConfig::load(config).add_network(options.network);
     srf_engine::App app(nullptr, options);
-    swarm::MavlinkFlight flight({.port = static_cast<std::uint16_t>(port), .origin = settings.origin, .allow_flight = fly, .say = [&name](const std::string& text) { std::printf("[%s] %s\n", name.c_str(), text.c_str()), std::fflush(stdout); }});
-    swarm::MavlinkBattery battery(flight);
+    swarm::MavlinkFlightHardware flight({.port = static_cast<std::uint16_t>(port), .origin = settings.origin, .allow_flight = fly, .say = [&name](const std::string& text) { std::printf("[%s] %s\n", name.c_str(), text.c_str()), std::fflush(stdout); }});
+    swarm::MavlinkBatteryHardware battery(flight);
     {
       swarm::Engine engine(app.context(), flight, nullptr, &battery, settings.top_speed, swarm::read_urdf(SWARM_URDF));
       std::printf("[%s] autopilot on udp %d%s\n", name.c_str(), port, fly ? "" : ", will not fly (--fly)");

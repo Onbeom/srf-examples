@@ -12,10 +12,10 @@
 #include "srf_engine/topic.hpp"
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 }  // namespace opencr_srf
 namespace lds03_srf {
-class LdsDevice;
+class LdsBaseHardware;
 }  // namespace lds03_srf
 
 namespace srf_default_ws {
@@ -26,7 +26,7 @@ namespace srf_default_ws {
 // 팔 토크/정지/리셋/부저 서비스를 담당한다.
 class RobotStatusNode final : public srf_engine::Node {
  public:
-  RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar);
+  RobotStatusNode(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar);
   ~RobotStatusNode() override { shutdown(); }  // 타이머·구독 콜백이 멤버를 만지기 전에 멈춘다
 
   void poll();
@@ -41,8 +41,8 @@ class RobotStatusNode final : public srf_engine::Node {
   bool play_melody(const std::string& name);
   void melody_tick();
 
-  opencr_srf::OpenCrDevice& opencr_;
-  lds03_srf::LdsDevice* lidar_;
+  opencr_srf::OpenCrBaseHardware& opencr_;
+  lds03_srf::LdsBaseHardware* lidar_;
   srf_engine::Parameter<bool> arm_torque_on_start_;
   srf_engine::Timer poll_timer_;
   double last_arm_status_ = 0.0;

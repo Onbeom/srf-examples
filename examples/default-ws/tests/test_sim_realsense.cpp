@@ -4,7 +4,7 @@
 #include <optional>
 #include <thread>
 
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "robots/waffle_pi_arm.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_simulator/config/world_config.hpp"
@@ -12,7 +12,7 @@
 #include "test_framework.hpp"
 
 // default-ws 로봇 (WafflePiArm 의 CameraMount) 에 realsense-srf 의 시뮬 D435 를 붙이면 실기와 같은 형식으로 영상이 나온다:
-//   컬러 = JPEG (실기 RealSenseDevice 처럼), 깊이 = 깊이 센서 크기 (D435 640x360) 16UC1, 한 번 가져가면 다음 프레임까지 없다
+//   컬러 = JPEG (실기 RealSenseHardware 처럼), 깊이 = 깊이 센서 크기 (D435 640x360) 16UC1, 한 번 가져가면 다음 프레임까지 없다
 SRF_TEST(sim_realsense_renders_color_and_depth) {
   const auto app = srf_engine::AppConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/app.yaml");
   srf_simulator::World world(srf_simulator::WorldConfig::load(std::string(SRF_DEFAULT_WS_CONFIGS_DIR) + "/worlds/maze.yaml", srf_simulator::with_simulator_package(app.paths())),
@@ -20,12 +20,12 @@ SRF_TEST(sim_realsense_renders_color_and_depth) {
   auto* model = dynamic_cast<srf_default_ws::sim::WafflePiArm*>(world.find("srf_default_ws"));
   CHECK(model != nullptr);
   if (model == nullptr) return;
-  realsense_srf::sim::SimulatedRealSenseOptions options;
+  realsense_srf::simulator::SimulatedRealSenseOptions options;
   options.urdf_path = SRF_DEFAULT_WS_URDF_PATH;
   options.noisy = false;
   options.width = 64;
   options.height = 48;
-  realsense_srf::sim::SimulatedRealSense camera(options);
+  realsense_srf::simulator::SimulatedRealSenseHardware camera(options);
   camera.attach(*model, nullptr, &world);
   camera.start();
   // 렌더는 워커 스레드가 한다: 프레임이 나올 때까지 (최대 3 초) 월드를 돌린다

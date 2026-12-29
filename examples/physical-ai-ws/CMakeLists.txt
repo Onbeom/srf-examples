@@ -31,8 +31,8 @@ target_compile_options(physical_ai_engine PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(physical_ai_robot real/main.cpp)
 target_link_libraries(physical_ai_robot PRIVATE physical_ai_engine lds03_srf::lds03_srf realsense_srf::realsense_srf srf::bag)
 target_compile_options(physical_ai_robot PRIVATE -Wall -Wextra -Wpedantic)
-if(TARGET realsense_srf::device)  # librealsense2 가 있을 때만
-  target_link_libraries(physical_ai_robot PRIVATE realsense_srf::device)
+if(TARGET realsense_srf::hardware)  # librealsense2 가 있을 때만
+  target_link_libraries(physical_ai_robot PRIVATE realsense_srf::hardware)
   target_compile_definitions(physical_ai_robot PRIVATE PHYSICAL_AI_HAS_REALSENSE=1)
 endif()
 
@@ -49,13 +49,13 @@ add_subdirectory(${_libs}/srf-simulator srf_simulator_build)  # 첫 빌드는 Mu
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OPTIONAL_COMPONENTS OpenGLWidgets)
 add_subdirectory(${_libs}/srf-twin srf_twin_build)  # 맞추기 · 따라가기 · 지도로 만든 세상의 엔진 (srf-simulator · Qt 뒤에)
 foreach(lib realsense-srf lds03-srf opencr-srf)  # 시뮬 장치 (srf-simulator · Qt 뒤에)
-  add_subdirectory(${_libs}/${lib}/sim ${lib}_sim_build)
+  add_subdirectory(${_libs}/${lib}/simulator ${lib}_simulator_build)
 endforeach()
 
 add_library(physical_ai_sim STATIC simulator/simulation.cpp simulator/operator.cpp simulator/trial.cpp simulator/motion.cpp simulator/replay.cpp simulator/world/physical_ai_world.cpp
   simulator/robots/robot_physics.cpp simulator/robots/varied_turtlebot.cpp)
 target_include_directories(physical_ai_sim PUBLIC simulator)
-target_link_libraries(physical_ai_sim PUBLIC physical_ai_engine srf_twin::srf_twin srf_simulator::robots srf_simulator::render opencr_srf::sim lds03_srf::sim realsense_srf::sim lds03_srf::lds03_srf
+target_link_libraries(physical_ai_sim PUBLIC physical_ai_engine srf_twin::srf_twin srf_simulator::robots srf_simulator::render opencr_srf::simulator lds03_srf::simulator realsense_srf::simulator lds03_srf::lds03_srf
   PRIVATE srf_manipulation::srf_manipulation srf::bag)
 target_compile_definitions(physical_ai_sim PRIVATE PHYSICAL_AI_CONFIGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/configs")  # 월드 · 로봇 파일
 target_compile_options(physical_ai_sim PRIVATE -Wall -Wextra -Wpedantic)
@@ -95,7 +95,7 @@ target_compile_options(physical_ai_tests PRIVATE -Wall -Wextra -Wpedantic)
 
 # 시뮬레이터 (진실 화면 창, --headless 면 창 없이)
 add_executable(physical_ai_simulator simulator/main.cpp)
-target_link_libraries(physical_ai_simulator PRIVATE physical_ai_sim srf_simulator::scene realsense_srf::sim_qt Qt6::Widgets)
+target_link_libraries(physical_ai_simulator PRIVATE physical_ai_sim srf_simulator::scene realsense_srf::simulator_qt Qt6::Widgets)
 target_compile_definitions(physical_ai_simulator PRIVATE PHYSICAL_AI_ARTIFACTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/artifacts")
 target_compile_options(physical_ai_simulator PRIVATE -Wall -Wextra -Wpedantic)
 

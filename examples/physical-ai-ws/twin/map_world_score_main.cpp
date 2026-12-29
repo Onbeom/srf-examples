@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-#include "realsense_srf/sim/depth_model.hpp"
-#include "realsense_srf/sim/simulated_realsense.hpp"
+#include "realsense_srf/simulator/depth_model.hpp"
+#include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "world/physical_ai_world.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/objects/solid/solid.hpp"
@@ -65,7 +65,7 @@ void probe(srf_simulator::World& world, const std::string& file_in, const std::s
 // 카메라 자리 (광학 프레임, x y z + 회전 행렬 9) 마다 시뮬 D435 의 깊이 (16UC1, mm) 를 이어 쓴다
 //   filled = 채운 (짐작한) 면도 그린다. lens = 폭 높이 fx fy cx cy: 견줄 진짜 카메라의 공장 보정값
 void shoot(const srf_twin::MapWorld& world, const std::string& cameras, const std::vector<double>& lens, const std::string& out, bool noisy, bool filled) {
-  realsense_srf::sim::SimulatedRealSenseOptions options;
+  realsense_srf::simulator::SimulatedRealSenseOptions options;
   options.model.depth_width = static_cast<int>(lens[0]), options.model.depth_height = static_cast<int>(lens[1]);
   const double sx = 640.0 / lens[0], sy = 360.0 / lens[1];  // 모델의 값은 640x360 에서 쓴다
   options.model.depth = {lens[2] * sx, lens[3] * sy, lens[4] * sx, lens[5] * sy};
@@ -78,8 +78,8 @@ void shoot(const srf_twin::MapWorld& world, const std::string& cameras, const st
     srf_simulator::render::Pose pose;
     pose.t = {row[0], row[1], row[2]};
     for (std::size_t i = 0; i < 9; ++i) pose.r[i / 3][i % 3] = row[3 + i];
-    const auto camera = realsense_srf::sim::depth_camera(options.model, pose);
-    const auto depth = realsense_srf::sim::render_depth(options.model, camera, scene, options.lighting, {}, noisy ? &random : nullptr);
+    const auto camera = realsense_srf::simulator::depth_camera(options.model, pose);
+    const auto depth = realsense_srf::simulator::render_depth(options.model, camera, scene, options.lighting, {}, noisy ? &random : nullptr);
     if (std::fwrite(depth.data(), 2, depth.size(), file.get()) != depth.size()) throw std::runtime_error("다 쓰지 못했다: " + out);
   }
 }

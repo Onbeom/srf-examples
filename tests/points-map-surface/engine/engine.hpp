@@ -18,13 +18,13 @@
 #include "srf_engine/node.hpp"
 
 namespace opencr_srf {
-class OpenCrDevice;
+class OpenCrBaseHardware;
 }
 namespace lds03_srf {
-class LdsDevice;
+class LdsBaseHardware;
 }
 namespace realsense_srf {
-class RealSenseCamera;
+class RealSenseBaseHardware;
 }
 
 namespace points_map_surface {
@@ -70,8 +70,8 @@ struct EngineOptions {
 
 class Engine {
  public:
-  Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice* opencr, lds03_srf::LdsDevice* lidar, const EngineOptions& options,
-         realsense_srf::RealSenseCamera* camera = nullptr);
+  Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware* opencr, lds03_srf::LdsBaseHardware* lidar, const EngineOptions& options,
+         realsense_srf::RealSenseBaseHardware* camera = nullptr);
   ~Engine();
 
   bool start();  // 센서 · 제어 매니저를 돌린다 (드라이버 노드가 장치를 읽고 쓰기 시작한다)
@@ -80,9 +80,9 @@ class Engine {
  private:
   srf_engine::Context& context_;
   srf_control::ControlManager controls_;  // 노드보다 먼저 만든다 (노드가 소멸할 때 떼어 낸다)
-  opencr_srf::OpenCrDevice* opencr_;
-  lds03_srf::LdsDevice* lidar_;
-  realsense_srf::RealSenseCamera* camera_;
+  opencr_srf::OpenCrBaseHardware* opencr_;
+  lds03_srf::LdsBaseHardware* lidar_;
+  realsense_srf::RealSenseBaseHardware* camera_;
   std::vector<std::unique_ptr<srf_engine::Node>> nodes_;
   bool started_ = false;
 };

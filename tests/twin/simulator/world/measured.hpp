@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "engine/app.hpp"
-#include "realsense_srf/sim/depth_model.hpp"
+#include "realsense_srf/simulator/depth_model.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/urdf.hpp"
 #include "srf_engine/util/yaml.hpp"
@@ -92,7 +92,7 @@ class MeasuredBody {
   }
 
   // 잰 화각. twin 처럼 렌즈의 가운데를 영상의 가운데로 본다
-  void see(realsense_srf::sim::DepthModel& model) const {
+  void see(realsense_srf::simulator::DepthModel& model) const {
     const auto focal = [](double fov, double pixels) { return 0.5 * pixels / std::tan(0.5 * fov); };
     model.color = {focal(value("fov_h"), 640.0), focal(value("fov_v"), 360.0), 320.0, 180.0};
     if (values_.contains("depth_fov")) model.depth.fx = model.depth.fy = focal(value("depth_fov"), 640.0), model.depth.cx = 320.0, model.depth.cy = 180.0;

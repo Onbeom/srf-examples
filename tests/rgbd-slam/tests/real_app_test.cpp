@@ -26,8 +26,8 @@
 #include "camera_calibration_json.hpp"
 #include "engine/engine_options_json.hpp"
 #include "fake_camera.hpp"
-#include "iphone_srf/sim/fake_usbmuxd.hpp"
-#include "iphone_srf/sim/sensor_stream_messages.hpp"
+#include "iphone_srf/simulator/fake_usbmuxd.hpp"
+#include "iphone_srf/simulator/sensor_stream_messages.hpp"
 #include "phone_align.hpp"
 #include "real_app.hpp"
 #include "srf/bag/mcap.hpp"
@@ -53,8 +53,8 @@ void check(bool ok, const std::string& what) {
 }
 
 constexpr double kPhoneClock = -1234.5;  // s: 폰의 시계 - 이 PC 의 시계
-void phone(const rgbd_slam::FakeCamera& body, const iphone_srf::sim::FakeUsbmuxd::Connection& connection) {  // 50 Hz: 진짜 아이폰에서 잰 것
-  namespace stream = iphone_srf::sim::sensor_stream;
+void phone(const rgbd_slam::FakeCamera& body, const iphone_srf::simulator::FakeUsbmuxd::Connection& connection) {  // 50 Hz: 진짜 아이폰에서 잰 것
+  namespace stream = iphone_srf::simulator::sensor_stream;
   while (!connection.done()) {
     const double time = rgbd_slam::FakeCamera::now();
     if (!connection.send(stream::frame(stream::imu(static_cast<std::uint64_t>((time + kPhoneClock) * 1e9), {0.0, 0.0, 0.1}, body.phone_rate(time), {0.0, 0.0, 0.0, 1.0})))) return;
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
   const std::string encoding = args.get("--color-encoding", std::string(rgbd_slam::kColorEncoding));
   const int quality = args.get("--jpeg-quality", rgbd_slam::kJpegQuality);
   rgbd_slam::FakeCamera camera(encoding == "jpeg" ? quality : 0);
-  iphone_srf::sim::FakeUsbmuxd usbmuxd([&camera](const auto& connection, int) { phone(camera, connection); });
+  iphone_srf::simulator::FakeUsbmuxd usbmuxd([&camera](const auto& connection, int) { phone(camera, connection); });
   app({"--phone", "--label", "B", "--color-encoding", encoding, "--jpeg-quality", std::to_string(quality)}, camera, usbmuxd.path, [&](Viewer& viewer) {
     check(viewer.wait("idle", 20.0).find("[B]") != std::string::npos, "켜면 준비됐다고 한다 (설정 이름 B 와 함께)");
     // 시작 전에 고른 채우기는 다음 SLAM 들에 먹힌다 (설정 파일: 3D full · 2D surface)

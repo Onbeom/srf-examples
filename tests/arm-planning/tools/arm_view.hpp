@@ -2,7 +2,7 @@
 // 재는 도구가 같이 쓰는 것: 로봇 겉면의 점 (Body) · 손목 D435 한 장 (look)
 #include <map>
 
-#include "realsense_srf/sim/depth_model.hpp"
+#include "realsense_srf/simulator/depth_model.hpp"
 #include "scenes.hpp"
 
 namespace arm_planning {
@@ -71,17 +71,17 @@ struct Look {
   std::vector<float> right_of;                // 점마다: 오른쪽의 제 몸 화소까지 (컬러 영상 폭의 비율, 없으면 무한대) — RealSenseNode 의 mask_shadow 보다 작으면 가려진다
   srf_engine::msgs::Transform map_from_camera;
 };
-inline Look look(const render::RobotMesh& robot, const realsense_srf::sim::DepthModel& model, const Scene& scene, const srf_engine::msgs::Pose2D& base, const Joints& q, std::mt19937& noise, realsense_srf::sim::HeldNoise& held) {
+inline Look look(const render::RobotMesh& robot, const realsense_srf::simulator::DepthModel& model, const Scene& scene, const srf_engine::msgs::Pose2D& base, const Joints& q, std::mt19937& noise, realsense_srf::simulator::HeldNoise& held) {
   render::RenderOptions options;
   options.threads = 8;
-  const auto camera = realsense_srf::sim::depth_camera(model, robot.link_pose("camera_depth_optical_frame", base, names(q)));
+  const auto camera = realsense_srf::simulator::depth_camera(model, robot.link_pose("camera_depth_optical_frame", base, names(q)));
   std::vector<render::Instance> self, all = scene.instances;
   robot.add_instances(base, names(q), self);
   all.insert(all.end(), self.begin(), self.end());
-  const auto depth = realsense_srf::sim::render_depth(model, camera, all, {}, options, &noise, &held);
+  const auto depth = realsense_srf::simulator::render_depth(model, camera, all, {}, options, &noise, &held);
   auto clean = model;
   clean.min_z = 0.0, clean.stereo_shadow = false;
-  const auto mine = realsense_srf::sim::render_depth(clean, camera, self, {}, options, nullptr);  // 자기 몸이 보이는 화소는 뺀다 (로봇의 몸 필터)
+  const auto mine = realsense_srf::simulator::render_depth(clean, camera, self, {}, options, nullptr);  // 자기 몸이 보이는 화소는 뺀다 (로봇의 몸 필터)
   Look out;
   const double width = model.depth.fx / model.color.fx * camera.width;  // 컬러 영상 폭만큼의 깊이 화소
   for (int v = 0; v < camera.height; ++v)

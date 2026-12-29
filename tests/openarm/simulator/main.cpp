@@ -9,7 +9,7 @@
 #include <string>
 
 #include "engine/robot.hpp"
-#include "openarm_srf/simulator/simulated_openarm.hpp"
+#include "openarm_srf/simulator/simulated_openarm_hardware.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/time/time.hpp"
@@ -45,7 +45,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
   const openarm::ArmCheck check(*arms, config.packages());
   srf_engine::App app(nullptr, options);
-  openarm_srf::simulator::SimulatedOpenArm device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()));
+  openarm_srf::simulator::SimulatedOpenArmHardware device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()));
   srf_simulator::Simulator simulator(world);
   simulator.add_plugin(device, simulator.add_robot(body, app));
   openarm::Robot robot(app.context(), device, check, openarm::robot_options(*arms, urdf));

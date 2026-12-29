@@ -22,7 +22,7 @@ RobotOptions robot_options(const srf_engine::Json& arms, std::string robot_descr
   return options;
 }
 
-Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmDevice& device, const ArmCheck& check, const RobotOptions& options) : controls_(context) {
+Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmCheck& check, const RobotOptions& options) : controls_(context) {
   using Params = std::map<std::string, srf_engine::ParamValue>;
   using Strings = std::vector<std::string>;
   if (!options.controllers.empty()) device.set_guard(check.guard(device.joints()));  // 장치가 돌기 전에

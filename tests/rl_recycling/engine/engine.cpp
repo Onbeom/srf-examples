@@ -53,8 +53,8 @@
 #include "opencr_srf/opencr_control.hpp"
 #include "opencr_srf/nodes/e_stop_node.hpp"
 #include "opencr_srf/nodes/opencr_node.hpp"
-#include "lds03_srf/lds_device.hpp"
-#include "opencr_srf/opencr_device.hpp"
+#include "lds03_srf/lds_base_hardware.hpp"
+#include "opencr_srf/opencr_base_hardware.hpp"
 #include "cartographer_parameters.hpp"
 #include "nodes/status/robot_status_node.hpp"
 #include "nodes/mission/mission_manager_node.hpp"
@@ -67,7 +67,7 @@
 #include "lds03_srf/nodes/lds03_node.hpp"
 #include "realsense_srf/nodes/realsense_node.hpp"
 
-#include "realsense_srf/realsense_camera.hpp"
+#include "realsense_srf/realsense_base_hardware.hpp"
 
 namespace rl_recycling {
 
@@ -95,8 +95,8 @@ std::vector<bool> ekf_config(std::initializer_list<int> enabled) {
 
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrDevice& opencr, lds03_srf::LdsDevice* lidar,
-               EngineOptions options, realsense_srf::RealSenseCamera* camera)
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar,
+               EngineOptions options, realsense_srf::RealSenseBaseHardware* camera)
     : context_(context), opencr_(opencr), lidar_(lidar), camera_(camera),
       options_(std::move(options)), urdf_(read_text(options_.urdf_path)), controls_(context) {
   if (urdf_.empty()) {
