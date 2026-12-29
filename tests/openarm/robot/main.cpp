@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "engine/arms_config.hpp"
 #include "engine/robot.hpp"
 #include "openarm_srf/openarm_hardware.hpp"
 #include "srf_engine/app_config.hpp"
@@ -33,23 +34,17 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   if (!read_only && (options.network.host != "127.0.0.1" || !options.network.servers.empty()) && !options.network.security_on())
     throw std::runtime_error("not started: this App moves the arms, and --bind or network.servers without network.security lets others on the network do it. Turn network.security on in the app.yaml, or leave them out");
 
-  const auto arms = config.config("arms");
-  if (!arms) throw std::runtime_error("'arms' is not in configs of the app.yaml");
-  if ((*arms)["simulator_only"].as_bool()) throw std::runtime_error("not started: this 'arms' is for the simulator (its speed limits are too high for real arms). Use configs/arms.yaml");
-  const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
-  const openarm::ArmCheck check(*arms, config.packages());
-  const auto& can = (*arms)["can"];
+  const auto arms = openarm::ArmsConfig::load(config);
+  if (arms.simulator_only()) throw std::runtime_error("not started: this 'arms' is for the simulator (its speed limits are too high for real arms). Use configs/arms.yaml");
+  const openarm::ArmCheck check(arms);
   openarm_srf::CanOptions motors;
-  motors.right = can["right"].as_string(), motors.left = can["left"].as_string(), motors.fd = can["fd"].as_bool(), motors.torque = !read_only;
-  auto robot_options = openarm::robot_options(*arms, urdf);
-  robot_options.activate = false;
-  if (read_only) robot_options.controllers.clear();
+  motors.right = arms.can().right, motors.left = arms.can().left, motors.fd = arms.can().fd, motors.torque = !read_only;
 
-  openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()), motors);
+  openarm_srf::OpenArmHardware device(arms.joints(), motors);
   {
     srf_engine::Context context(options);
-    openarm::Robot robot(context, device, check, robot_options);
-    const openarm::PhoneTeleop phones(context, config, urdf, check);
+    openarm::Robot robot(context, device, arms, check, read_only ? openarm::Robot::Start::ReadOnly : openarm::Robot::Start::Inactive);
+    const openarm::PhoneTeleop phones(context, config, arms, check);
     robot.start();
     std::printf("[robot] %s:%d · right arm %s, left arm %s · %s\n", options.network.host.c_str(), args.get("--port", 9000), motors.right.c_str(), motors.left.c_str(),
                 read_only ? "read only: no motor is switched on" : "no torque yet. ./run-lifecycle.sh set openarm activate gives it, at the pose the arms have. After that THEY FALL when this program ends (Ctrl-C): hold them");

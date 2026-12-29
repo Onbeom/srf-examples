@@ -14,9 +14,9 @@ using srf_manipulation::Pose;
 
 struct Setup {
   srf_engine::AppConfig config = srf_engine::AppConfig::load(std::getenv("OPENARM_CONFIG") != nullptr ? std::getenv("OPENARM_CONFIG") : "artifacts/tests.yaml");
-  srf_engine::Json arms = config.config("arms").value();
-  openarm::ArmCheck check{arms, config.packages()};
-  std::vector<openarm_srf::Joint> joints = openarm_srf::openarm_joints(openarm::text_of(arms, "urdf", config.packages()));
+  openarm::ArmsConfig arms = openarm::ArmsConfig::load(config);
+  openarm::ArmCheck check{arms};
+  std::vector<openarm_srf::Joint> joints = arms.joints();
 };
 Setup& robot() {
   static Setup setup;

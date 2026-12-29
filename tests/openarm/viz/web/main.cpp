@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "engine/arms_config.hpp"
 #include "iphone_srf_web_plugin.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
@@ -35,7 +36,7 @@ int main(int argc, char** argv) {
   if (!options.robot_host.empty()) app_options.network.add_server(options.robot_host, options.robot_port, options.server_public_key);
   app_options.packages = config.packages();  // URDF 메시 (/package/…)
   config.add_tool_network(app_options.network, false, options.security);
-  const auto arms = config.config("arms").value_or(srf_engine::Json::object());
+  const auto arms = config.config("arms") ? openarm::ArmsConfig::load(config) : openarm::ArmsConfig();
   app_options.remappings = openarm::ArmTeleop::remappings(arms);
   srf_engine::App app(nullptr, app_options);
   srf_engine::LifecycleServiceClient phone_teleop(app.context(), "iphone_imu_arm_teleop");
@@ -51,7 +52,7 @@ int main(int argc, char** argv) {
 
   std::unique_ptr<const openarm::ArmCheck> check;
   try {
-    check = std::make_unique<const openarm::ArmCheck>(arms, config.packages());
+    check = std::make_unique<const openarm::ArmCheck>(arms);
   } catch (const std::exception& problem) {
     std::fprintf(stderr, "[viz-web] plans are not checked for collisions here, only by the arm when they are executed: %s\n", problem.what());
   }

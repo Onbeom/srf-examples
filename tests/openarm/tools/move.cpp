@@ -11,6 +11,7 @@
 #include <string>
 #include <thread>
 
+#include "engine/arms_config.hpp"
 #include "srf_engine/action/action_client.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
@@ -43,9 +44,7 @@ int run(const srf_engine::Args& args) {
     if (mark + 1 + used != word.size()) throw std::invalid_argument("not a number: " + word);
   }
   if (!args.unknown().empty()) throw std::invalid_argument("unknown argument: " + args.unknown().front());
-  const auto settings = config.config("arms").value();
-  const auto& joints = settings["controllers"][controller].as_array();
-  if (joints.empty()) throw std::invalid_argument("--controller is not in configs/arms.yaml: " + controller);
+  const auto joints = openarm::ArmsConfig::load(config).controller(controller).joints;
 
   srf_engine::Context::Options options;
   options.name = options.network.name = "move";
@@ -71,8 +70,7 @@ int run(const srf_engine::Args& args) {
   JointTrajectoryPoint point;
   {
     std::lock_guard<std::mutex> lock(mutex);
-    for (const auto& joint : joints) {
-      const std::string name = joint.as_string();
+    for (const auto& name : joints) {
       const auto target = targets.find(name);
       goal.trajectory.joint_names.push_back(name);
       point.positions.push_back(target != targets.end() ? target->second : now.at(name));

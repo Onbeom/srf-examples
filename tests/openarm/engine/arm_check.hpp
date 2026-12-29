@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "engine/arm_walk.hpp"
+#include "engine/arms_config.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
-#include "srf_engine/util/json.hpp"
 #include "srf_manipulation/self_collision.hpp"
 
 namespace openarm {
@@ -19,8 +19,7 @@ inline constexpr double kCycle = 0.01;  // s: 제어 루프의 주기. engine/ro
 
 class ArmCheck {
  public:
-  // arms: configs/arms.yaml 의 urdf · srdf. 파일이나 메시가 하나라도 없으면 std::runtime_error
-  ArmCheck(const srf_engine::Json& arms, const std::map<std::string, std::string>& packages);
+  explicit ArmCheck(const ArmsConfig& arms);  // urdf · srdf 의 파일이나 메시가 하나라도 없으면 std::runtime_error
 
   // names 의 관절이 now 에서 points 를 차례로 곧게 지나갈 때, 나머지 관절은 now 에 서 있다. 빈 글, 또는 까닭 (영어)
   [[nodiscard]] std::string path(const std::vector<std::string>& names, const std::vector<std::vector<double>>& points, const srf_manipulation::Pose& now) const;
@@ -38,7 +37,5 @@ class ArmCheck {
   std::vector<std::string> joints_;                                  // 모터가 있는 관절 전부
   std::unique_ptr<const srf_manipulation::SelfCollision> far_, near_;  // 길을 볼 때의 틈, 움직이는 내내의 틈
 };
-
-[[nodiscard]] std::string text_of(const srf_engine::Json& arms, const char* key, const std::map<std::string, std::string>& packages);  // arms 의 key 가 가리키는 파일의 글
 
 }  // namespace openarm

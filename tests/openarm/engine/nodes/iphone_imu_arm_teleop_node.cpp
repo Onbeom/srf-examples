@@ -30,15 +30,15 @@ bool positive(double value) { return value > 0.0; }
 
 }  // namespace
 
-IphoneImuArmTeleopNode::IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const srf_engine::Json& arms, const std::string& urdf, const ArmCheck& check)
-    : LifecycleNode(context, "iphone_imu_arm_teleop", parameters(teleop)), check_(check), root_frame_(arms["root_frame"].as_string()) {
+IphoneImuArmTeleopNode::IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const ArmsConfig& arms, const ArmCheck& check)
+    : LifecycleNode(context, "iphone_imu_arm_teleop", parameters(teleop)), check_(check), root_frame_(arms.root_frame()) {
   input_timeout_ = declare_parameter<double>("input_timeout", 0.3, positive);
   calibration_delay_ = declare_parameter<double>("calibration_delay", 5.0, [](double value) { return value >= 0.0; });
   const double period = declare_parameter<double>("period", 0.05, positive).value();
-  const auto robot = srf_engine::parse_urdf(urdf);
-  const double fastest = arms["limits"]["rad_per_s"].as_double();
+  const auto robot = srf_engine::parse_urdf(arms.urdf());
+  const double fastest = arms.max_speed();
   fastest_ = 0.99 * fastest;  // 팔이 거절하는 빠르기보다 느리게
-  const auto joints = openarm_srf::openarm_joints(urdf, fastest, arms["limits"]["m_per_s"].as_double());
+  const auto joints = arms.joints();
   reach_ = declare_parameter<double>("reach", 0.5, [](double value) { return value >= 0.0 && value <= 1.0; });
   sensitivity_ = declare_parameter<double>("sensitivity", 1.0, [](double value) { return value >= 0.1 && value <= 3.0; });
   max_speed_ = declare_parameter<double>("max_speed", std::min(0.8 * fastest, 2.0), [this](double value) { return value >= 0.05 && value <= fastest_; });

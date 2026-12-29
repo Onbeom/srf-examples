@@ -20,7 +20,7 @@ foreach(lib srf-engine srf-tf srf-viz srf-control srf-manipulation opencr-srf op
 endforeach()
 
 # 로봇의 노드들과 충돌 검사: 진짜 팔과 시뮬레이터가 같이 쓴다
-add_library(openarm_engine STATIC engine/arm_check.cpp engine/arm_walk.cpp engine/arm_controller.cpp engine/arm_goals.cpp engine/robot.cpp)
+add_library(openarm_engine STATIC engine/arms_config.cpp engine/arm_check.cpp engine/arm_walk.cpp engine/arm_controller.cpp engine/arm_goals.cpp engine/robot.cpp)
 target_include_directories(openarm_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 target_compile_options(openarm_engine PRIVATE -Wall -Wextra -Wpedantic)
@@ -36,11 +36,16 @@ if(TARGET openarm_srf::hardware)  # 진짜 팔 (리눅스)
   target_compile_options(robot PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# 화면에서 팔을 움직이는 것 (viz/web/arm_teleop.hpp): 걸음 · 계획 · 멈추기
+add_library(openarm_viz STATIC viz/web/arm_teleop.cpp viz/web/planned_arm.cpp)
+target_link_libraries(openarm_viz PUBLIC openarm_engine srf_viz::web)
+target_compile_options(openarm_viz PRIVATE -Wall -Wextra -Wpedantic)
+
 # 시험: ./run-tests.sh
 get_target_property(SRF_ENGINE_SOURCE_DIR srf_engine SOURCE_DIR)  # 엔진의 시험 틀
 add_executable(openarm_tests tests/test_arm_check.cpp tests/test_arm_controller.cpp tests/test_arm_teleop.cpp tests/test_iphone_imu_arm_teleop.cpp tests/test_phones.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
 target_include_directories(openarm_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
-target_link_libraries(openarm_tests PRIVATE openarm_teleop srf_viz::web)
+target_link_libraries(openarm_tests PRIVATE openarm_teleop openarm_viz)
 target_compile_options(openarm_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_subdirectory(${_libs}/openarm-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_simulator)
 add_executable(simulator simulator/main.cpp simulator/truth_window.cpp)
@@ -52,12 +57,13 @@ foreach(tool move lifecycle)
   target_link_libraries(${tool} PRIVATE srf_engine::srf_engine)
   target_compile_options(${tool} PRIVATE -Wall -Wextra -Wpedantic)
 endforeach()
+target_link_libraries(move PRIVATE openarm_engine)  # configs/arms.yaml (engine/arms_config.hpp)
 
 add_subdirectory(${_libs}/srf-tf/viz ${CMAKE_CURRENT_BINARY_DIR}/srf-tf_viz)
 add_subdirectory(${_libs}/iphone-srf/viz ${CMAKE_CURRENT_BINARY_DIR}/iphone-srf_viz)
 add_executable(viz_web viz/web/main.cpp viz/web/iphone_imu_arm_teleop_web_plugin.cpp)
 target_include_directories(viz_web PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(viz_web PRIVATE srf_viz::web srf_tf::viz_web iphone_srf::viz_web openarm_engine)  # 계획 노드 · 충돌 검사 (arm_teleop.hpp)
+target_link_libraries(viz_web PRIVATE openarm_viz srf_tf::viz_web iphone_srf::viz_web)
 target_compile_definitions(viz_web PRIVATE OPENARM_VIZ_WEB_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/artifacts/viz/web")
 srf_viz_web_library(viz_web "${CMAKE_CURRENT_SOURCE_DIR}")  # viz/web/front/*.ts → artifacts/viz/web/openarm.js
 srf_engine_translations(viz_web)  # artifacts/lang

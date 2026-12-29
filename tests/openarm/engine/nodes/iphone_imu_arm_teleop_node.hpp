@@ -15,14 +15,15 @@
 #include "srf_engine/lifecycle/lifecycle_node.hpp"
 #include "srf_engine/util/json.hpp"
 #include "engine/arm_check.hpp"
+#include "engine/arms_config.hpp"
 #include "engine/teleop/phone_arm.hpp"
 
 namespace openarm {
 
 class IphoneImuArmTeleopNode final : public srf_engine::LifecycleNode {
  public:
-  // teleop: configs/teleop.yaml (arms, 나머지는 파라미터). arms: configs/arms.yaml. urdf: 본문. 팔의 제어기와 같은 App 에 둔다. check 가 이것보다 오래 산다. 설정이 틀렸으면 던진다
-  IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const srf_engine::Json& arms, const std::string& urdf, const ArmCheck& check);
+  // teleop: configs/teleop.yaml (arms, 나머지는 파라미터). 팔의 제어기와 같은 App 에 둔다. check 가 이것보다 오래 산다. 설정이 틀렸으면 던진다
+  IphoneImuArmTeleopNode(srf_engine::Context& context, const srf_engine::Json& teleop, const ArmsConfig& arms, const ArmCheck& check);
   ~IphoneImuArmTeleopNode() override;
 
  protected:

@@ -11,6 +11,7 @@
 
 #include "engine/arm_walk.hpp"
 #include "engine/arm_goals.hpp"
+#include "engine/arms_config.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
@@ -37,8 +38,8 @@ class PhoneArm {
  public:
   using Positions = std::map<std::string, double>;  // 관절 → rad
 
-  // own: configs/teleop.yaml 의 arms 하나. arms: configs/arms.yaml. limits: 팔의 관절 전부. 설정이 틀렸으면 std::runtime_error
-  PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const srf_engine::Json& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits);
+  // own: configs/teleop.yaml 의 arms 하나. limits: 팔의 관절 전부. 설정이 틀렸으면 std::runtime_error
+  PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const ArmsConfig& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits);
 
   void take(const srf_engine::msgs::Imu& imu, double now) { turn_.take(imu, now); }
   [[nodiscard]] const PhoneTurn& turn() const { return turn_; }

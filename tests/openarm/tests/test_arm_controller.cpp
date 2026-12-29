@@ -47,17 +47,15 @@ struct Arms final : openarm_srf::OpenArmBaseHardware {  // 시킨 자리에 바�
 
 SRF_TEST(arm_controller_ends_the_steps_when_a_motor_is_silent) {
   const auto config = srf_engine::AppConfig::load(std::getenv("OPENARM_CONFIG") != nullptr ? std::getenv("OPENARM_CONFIG") : "artifacts/tests.yaml");
-  const auto arms = config.config("arms").value();
-  const auto urdf = openarm::text_of(arms, "urdf", config.packages());
-  const openarm::ArmCheck check(arms, config.packages());
-  Arms device(openarm_srf::openarm_joints(urdf));
+  const auto arms = openarm::ArmsConfig::load(config);
+  const openarm::ArmCheck check(arms);
+  Arms device(arms.joints());
   srf_engine::Context::Options app;
   app.executor_threads = 2;
   srf_engine::Context context(app);
-  openarm::Robot robot(context, device, check, openarm::robot_options(arms, urdf));
+  openarm::Robot robot(context, device, arms, check, openarm::Robot::Start::Active);
   robot.start();
-  std::vector<std::string> names;
-  for (const auto& joint : arms["controllers"]["left_joint_trajectory_controller"].as_array()) names.push_back(joint.as_string());
+  const auto& names = arms.controller("left_joint_trajectory_controller").joints;
   openarm::ArmGoals goals(context, "left_joint_trajectory_controller", names);
   std::vector<double> to(names.size(), 0.0);
   std::this_thread::sleep_for(300ms);

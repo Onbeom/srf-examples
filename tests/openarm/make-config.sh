@@ -15,7 +15,8 @@ mkdir -p "$here/artifacts/openarm_v1_description/urdf"
     if share=$(ros2 pkg prefix --share "$package" 2>/dev/null); then
       echo "  $package: \"$share\""
       if [ "$package" = openarm_description ]; then
-        xacro "$share/assets/robot/openarm_v1.0/urdf/openarm_v10.urdf.xacro" bimanual:=true > "$here/artifacts/openarm_v1_description/urdf/openarm_v1.urdf"
+        urdf="$here/artifacts/openarm_v1_description/urdf/openarm_v1.urdf"
+        xacro "$share/assets/robot/openarm_v1.0/urdf/openarm_v10.urdf.xacro" bimanual:=true > "$urdf.$$" && mv "$urdf.$$" "$urdf"  # 돌고 있는 앱이 반만 쓴 것을 읽지 않게
       fi
     else
       echo "[make-config] ROS 2 package '$package' not found in this shell. The viewer draws its meshes as boxes, robot and simulator do not start without the shape of the arms" >&2

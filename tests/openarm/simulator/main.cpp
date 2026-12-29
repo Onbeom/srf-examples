@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "engine/arms_config.hpp"
 #include "engine/robot.hpp"
 #include "openarm_srf/simulator/simulated_openarm_hardware.hpp"
 #include "simulator/truth_window.hpp"
@@ -51,16 +52,14 @@ int run(int argc, char** argv, const srf_engine::Args& args) {
   auto& body = dynamic_cast<srf_simulator::robots::ArmRobot&>(*world.find(settings.robots.front().name));
   body.set_manual_arm(false);  // 처음부터 제어기의 명령을 듣는다
 
-  const auto arms = config.config("arms");
-  if (!arms) throw std::runtime_error("'arms' is not in configs of the app.yaml");
-  const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
-  const openarm::ArmCheck check(*arms, config.packages());
+  const auto arms = openarm::ArmsConfig::load(config);
+  const openarm::ArmCheck check(arms);
   srf_engine::App app(nullptr, options);
-  openarm_srf::simulator::SimulatedOpenArmHardware device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()));
+  openarm_srf::simulator::SimulatedOpenArmHardware device(arms.joints());
   srf_simulator::Simulator simulator(world);
   simulator.add_plugin(device, simulator.add_robot(body, app));
-  openarm::Robot robot(app.context(), device, check, openarm::robot_options(*arms, urdf));  // 차렷 (모든 관절 0) 자세로, 힘을 준 채 시작한다
-  const openarm::PhoneTeleop phones(app.context(), config, urdf, check);
+  openarm::Robot robot(app.context(), device, arms, check, openarm::Robot::Start::Active);  // 차렷 (모든 관절 0) 자세로, 힘을 준 채 시작한다
+  const openarm::PhoneTeleop phones(app.context(), config, arms, check);
   std::unique_ptr<openarm::simulator::TruthWindow> window;
   if (!headless) window = std::make_unique<openarm::simulator::TruthWindow>(simulator, app.context(), body, settings.robots.front().object);
   simulator.start();

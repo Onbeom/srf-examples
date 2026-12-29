@@ -1,6 +1,7 @@
 #include "engine/teleop/phone_teleop.hpp"
 
 #include <stdexcept>
+#include <string>
 
 namespace openarm {
 namespace {
@@ -13,7 +14,7 @@ srf_engine::Json part(const srf_engine::AppConfig& config, const std::string& na
 
 }  // namespace
 
-PhoneTeleop::PhoneTeleop(srf_engine::Context& context, const srf_engine::AppConfig& config, const std::string& urdf, const ArmCheck& check)
-    : phones_(context, part(config, "phones"), part(config, "sensor_stream")), teleop_(context, part(config, "teleop"), part(config, "arms"), urdf, check) {}
+PhoneTeleop::PhoneTeleop(srf_engine::Context& context, const srf_engine::AppConfig& config, const ArmsConfig& arms, const ArmCheck& check)
+    : phones_(context, part(config, "phones"), part(config, "sensor_stream")), teleop_(context, part(config, "teleop"), arms, check) {}
 
 }  // namespace openarm

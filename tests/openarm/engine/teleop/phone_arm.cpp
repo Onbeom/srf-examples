@@ -35,26 +35,19 @@ std::string name_of(const srf_engine::Json& own, const std::string& phone) {
   return own["controller"].as_string();
 }
 
-std::vector<std::string> names(const srf_engine::Json& list, const std::string& what) {
-  if (!list.is_array() || list.as_array().empty()) throw std::runtime_error(what);
-  std::vector<std::string> out;
-  for (const auto& name : list.as_array()) out.push_back(name.as_string());
-  return out;
-}
-
 }  // namespace
 
-PhoneArm::PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const srf_engine::Json& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits)
-    : phone_(std::move(phone)), goals_(context, name_of(own, phone_), names(arms["controllers"][name_of(own, phone_)], "teleop." + phone_ + ": no such controller in the arms config: " + name_of(own, phone_))) {
+PhoneArm::PhoneArm(srf_engine::Context& context, std::string phone, const srf_engine::Json& own, const ArmsConfig& arms, const srf_engine::UrdfRobot& robot, const std::vector<openarm_srf::Joint>& limits)
+    : phone_(std::move(phone)), goals_(context, name_of(own, phone_), arms.controller(name_of(own, phone_)).joints) {
   const auto& joints = goals_.joints();
   for (const auto& joint : joints) {
     const auto limit = std::find_if(limits.begin(), limits.end(), [&joint](const openarm_srf::Joint& one) { return one.name == joint; });
     if (limit == limits.end()) throw std::runtime_error("teleop." + phone_ + ": " + joint + " is not a joint of the arms");
     limits_.push_back(*limit);
   }
-  const auto& tip = arms["tips"][name_of(own, phone_)];
+  const auto& tip = arms.controller(name_of(own, phone_)).tip;
   std::string error = "it has no tip in the arms config";
-  auto chain = tip.is_string() ? srf_manipulation::ArmChain::from_urdf(robot, arms["root_frame"].as_string(), tip.as_string(), joints, error) : std::nullopt;
+  auto chain = !tip.empty() ? srf_manipulation::ArmChain::from_urdf(robot, arms.root_frame(), tip, joints, error) : std::nullopt;
   if (!chain) throw std::runtime_error("teleop." + phone_ + ": " + error);
   chain_ = std::move(*chain);
 }

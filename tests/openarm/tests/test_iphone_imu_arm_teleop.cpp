@@ -34,9 +34,9 @@ const std::string kController = "left_joint_trajectory_controller";
 
 struct Config {
   srf_engine::AppConfig app = srf_engine::AppConfig::load(std::getenv("OPENARM_CONFIG"));
-  srf_engine::Json arms = app.config("arms").value();
-  std::string urdf = openarm::text_of(arms, "urdf", app.packages());
-  openarm::ArmCheck check{arms, app.packages()};
+  openarm::ArmsConfig arms = openarm::ArmsConfig::load(app);
+  openarm::ArmCheck check{arms};
+  std::vector<openarm_srf::Joint> joints = arms.joints();
 };
 
 Quaternion about(double x, double y, double z, double angle) { return math::from_axis_angle({x, y, z}, angle); }
@@ -64,7 +64,7 @@ struct Bench {
   std::thread world;
 
   Bench() {
-    for (const auto& joint : config.arms["controllers"][kController].as_array()) joints.push_back(joint.as_string());
+    joints = config.arms.controller(kController).joints;
     using Server = std::decay_t<decltype(*arm)>;
     arm = std::make_unique<Server>(context, kController + "/follow_joint_trajectory", [this](auto& goal) {
       std::string refusal;  // 진짜 제어기처럼 닿을 길은 거절한다
@@ -72,7 +72,7 @@ struct Bench {
       {
         std::lock_guard<std::mutex> lock(mutex);
         srf_manipulation::Pose now;
-        for (const auto& joint : openarm_srf::openarm_joints(config.urdf)) now[joint.name] = 0.0;
+        for (const auto& joint : config.joints) now[joint.name] = 0.0;
         for (std::size_t i = 0; i < joints.size(); ++i) now[joints[i]] = at[i];
         refusal = config.check.path(joints, {goal.goal().trajectory.points.back().positions}, now);
         if (picky) refusal = "collision: a and b come within 28 mm";
@@ -103,7 +103,7 @@ struct Bench {
         {
           std::lock_guard<std::mutex> lock(mutex);
           state.name = joints, state.position = at;
-          for (const auto& joint : openarm_srf::openarm_joints(config.urdf))
+          for (const auto& joint : config.joints)
             if (std::find(joints.begin(), joints.end(), joint.name) == joints.end()) state.name.push_back(joint.name), state.position.push_back(0.0);  // 다른 팔 · 그리퍼는 서 있다
           const double part = (context.now() - pushed_at) / 0.8;  // 부드럽게 떠나고 멈춘다 (최소 저크)
           const double pull = part > 0.0 && part < 1.0 ? (60.0 * part - 180.0 * part * part + 120.0 * part * part * part) / 0.64 : 0.0;
@@ -117,7 +117,7 @@ struct Bench {
       }
     });
     const auto teleop = srf_engine::Json::parse(R"({"input_timeout": 0.3, "calibration_delay": 0.0, "max_speed": 0.8, "push": 1.0, "arms": {"iphone_left": {"controller": "left_joint_trajectory_controller"}, "iphone_right": {"controller": "right_joint_trajectory_controller"}}})").value();
-    node = std::make_unique<openarm::IphoneImuArmTeleopNode>(context, teleop, config.arms, config.urdf, config.check);
+    node = std::make_unique<openarm::IphoneImuArmTeleopNode>(context, teleop, config.arms, config.check);
     std::this_thread::sleep_for(200ms);
   }
   ~Bench() {
@@ -159,7 +159,7 @@ struct Bench {
   }
   srf_engine::msgs::Transform gripper() {
     std::string error;
-    const auto chain = srf_manipulation::ArmChain::from_urdf(srf_engine::parse_urdf(config.urdf), config.arms["root_frame"].as_string(), config.arms["tips"][kController].as_string(), joints, error);
+    const auto chain = srf_manipulation::ArmChain::from_urdf(srf_engine::parse_urdf(config.arms.urdf()), config.arms.root_frame(), config.arms.controller(kController).tip, joints, error);
     std::lock_guard<std::mutex> lock(mutex);
     return chain.value().fk({at.begin(), at.end()});
   }

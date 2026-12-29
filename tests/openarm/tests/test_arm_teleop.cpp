@@ -46,7 +46,7 @@ SRF_TEST(arm_teleop_refuses_an_app_without_threads) {
   srf_engine::Context viz(app("viz_web", 0));
   bool refused = false;
   try {
-    openarm::ArmTeleop teleop(viz, Json::parse(R"({"controllers": {}, "tips": {}})").value(), nullptr);
+    openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(), nullptr);
   } catch (const std::invalid_argument&) {
     refused = true;
   }
@@ -68,7 +68,7 @@ SRF_TEST(arm_teleop_reads_the_answer_of_the_arm_while_joint_states_come) {
   auto options = app("viz_web", 2);
   options.network.add_server("127.0.0.1", arm.peer_network()->port());
   srf_engine::Context viz(options);
-  openarm::ArmTeleop teleop(viz, Json::parse(R"({"controllers": {"left": ["joint"]}, "tips": {}})").value(), nullptr);
+  openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
   srf_viz::web::WebRpc rpc(viz);
   teleop.add_rpc(rpc);
   rpc.start();
@@ -100,7 +100,7 @@ SRF_TEST(arm_teleop_stops_the_arm_while_the_page_shows_another_app) {
   options.network.add_server("127.0.0.1", arm.peer_network()->port());
   options.network.add_server("127.0.0.1", phones.peer_network()->port());
   srf_engine::Context viz(options);
-  openarm::ArmTeleop teleop(viz, Json::parse(R"({"controllers": {"left": ["joint"]}, "tips": {}})").value(), nullptr);
+  openarm::ArmTeleop teleop(viz, openarm::ArmsConfig(Json::parse(R"({"controllers": {"left": ["joint"]}})").value()), nullptr);
   srf_viz::web::WebRpc rpc(viz);
   teleop.add_rpc(rpc);
   rpc.start();

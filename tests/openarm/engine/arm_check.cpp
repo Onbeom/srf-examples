@@ -2,12 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <utility>
 
-#include "srf_engine/app_config.hpp"
 #include "srf_engine/urdf.hpp"
 
 namespace openarm {
@@ -47,22 +44,12 @@ void follow(Pose& pose) {
 
 }  // namespace
 
-std::string text_of(const srf_engine::Json& arms, const char* key, const std::map<std::string, std::string>& packages) {
-  if (!arms[key].is_string()) throw std::runtime_error(std::string("arms config: ") + key + " is missing");
-  const auto uri = arms[key].as_string();
-  const auto path = srf_engine::resolve_package_uri(packages, uri);
-  std::ifstream file(path.value_or(uri));
-  std::stringstream text;
-  if (!file || !(text << file.rdbuf())) throw std::runtime_error("cannot read " + uri + " (is its package in packages? ./make-config.sh finds them in a shell with ROS 2)");
-  return text.str();
-}
-
-ArmCheck::ArmCheck(const srf_engine::Json& arms, const std::map<std::string, std::string>& packages) {
-  const auto urdf = text_of(arms, "urdf", packages), srdf = text_of(arms, "srdf", packages);
-  for (const auto& joint : openarm_srf::openarm_joints(urdf)) joints_.push_back(joint.name);
+ArmCheck::ArmCheck(const ArmsConfig& arms) {
+  const auto urdf = arms.urdf(), srdf = arms.srdf();
+  for (const auto& joint : arms.joints()) joints_.push_back(joint.name);
   const auto robot = srf_engine::parse_urdf(urdf);
-  far_ = std::make_unique<const SelfCollision>(urdf, srdf, packages, padding(robot, kPath, kPathShoulder));
-  near_ = std::make_unique<const SelfCollision>(urdf, srdf, packages, padding(robot, kGuard, kGuardShoulder));
+  far_ = std::make_unique<const SelfCollision>(urdf, srdf, arms.packages(), padding(robot, kPath, kPathShoulder));
+  near_ = std::make_unique<const SelfCollision>(urdf, srdf, arms.packages(), padding(robot, kGuard, kGuardShoulder));
 }
 
 std::vector<std::vector<double>> ArmCheck::around(const std::vector<std::string>& names, const std::vector<double>& goal, const srf_manipulation::Pose& now) const {
