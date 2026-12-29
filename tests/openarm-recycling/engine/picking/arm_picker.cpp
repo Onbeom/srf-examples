@@ -12,7 +12,7 @@ constexpr double kLook = 0.1;        // s: 내려가기 이만큼 앞에 물건�
 constexpr double kLead = 0.05;       // s: 목표를 보내고 팔이 따라 움직일 때까지
 constexpr double kPlanning = 0.35;   // s: 길을 찾는 시간. 이보다 늦으면 다시 고른다
 constexpr double kSoon = 1.0;        // s: 떠날 때가 이보다 멀면 아직 정하지 않는다: 그사이 물건은 구르고, 팔은 다른 것을 집을 수 있다. 만날 자리는 4 cm 걸음이라 느린 캔 (0.05 m/s) 의 한 걸음 0.8 s 보다 길어야 한다
-constexpr double kEmpty = 0.003;     // m: 이보다 더 닫혔으면 쥔 것이 없다
+constexpr double kEmpty = 0.0005;    // m: 이보다 더 닫혔으면 쥔 것이 없다. 빈손은 0.0001 안, 찌그러진 병의 접힌 데는 0.0014 부터 (시뮬레이터에서 잰 값)
 constexpr double kPatience = 4.0;    // s: 통으로 가는 길이 막혔을 때 기다리는 시간
 constexpr double kLetGo = 0.35;      // s: 손을 벌리고 물건이 떨어질 때까지
 }  // namespace
@@ -100,6 +100,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   if (!wait_until(pick->grasp_at + pick->grasp.end(), stop)) return;
   if (arm_.finger() < kEmpty) {
     ++count_.empty;
+    arm_.grip(ArmClient::kOpen);
     return;
   }
   arm_.measure_sag();
