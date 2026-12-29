@@ -1,0 +1,13 @@
+# 로봇 곁의 작은 통 (폭 · 깊이 0.42 · 높이 0.60 m): 한 팔이 닿는 데에 둘이 들어간다
+extends: ./open_bin.yaml
+parts:
+  floor: {size: [0.35, 0.35, 0.015]}
+  front: {size: [0.38, 0.015, 0.57], pose: {y: -0.1825}}
+  back: {size: [0.38, 0.015, 0.57], pose: {y: 0.1825}}
+  left: {size: [0.015, 0.35, 0.57], pose: {x: -0.1825}}
+  right: {size: [0.015, 0.35, 0.57], pose: {x: 0.1825}}
+  rim_front: {size: [0.42, 0.035, 0.03], pose: {y: -0.1925}}
+  rim_back: {size: [0.42, 0.035, 0.03], pose: {y: 0.1925}}
+  rim_left: {size: [0.035, 0.35, 0.03], pose: {x: -0.1925}}
+  rim_right: {size: [0.035, 0.35, 0.03], pose: {x: 0.1925}}
+  label: {pose: {y: -0.191}}

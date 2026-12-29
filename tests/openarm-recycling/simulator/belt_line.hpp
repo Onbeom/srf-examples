@@ -63,6 +63,7 @@ class BeltLine {
   srf_simulator::Simulator simulator_;
   std::unique_ptr<const openarm::ArmCheck> check_;
   ItemFeeder feeder_;
+  const std::vector<LineBin> bins_;
   ItemCounter counter_;
   BeltWatch watch_;
   ArmGap gap_;

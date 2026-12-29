@@ -31,23 +31,12 @@ PlanningScene::Map own_half(PlanningScene::Map map, const srf_engine::msgs::Tran
   return map;
 }
 
-// 기다리는 자세: 벨트 위, 제 통 쪽으로 비켜서 물건보다 높이. 지금 자세에서 곧게 갈 수 있는 것 중 가까운 것
-Joints wait_pose(const ArmModel& arm, const openarm::ArmCheck& check, const PlanningScene& scene, const Pose& now, const Belt& belt, const Bin& bin, double middle) {
-  const Joints from = arm.of(now);
-  const double side = bin.x > middle ? 1.0 : -1.0;
-  Joints best;
-  double shortest = 1e9;
-  for (const double tilt : {0.0, 0.35, 0.7}) {
-    for (int k = 0; k < 12; ++k) {
-      Joints q;
-      if (!arm.solve({{middle + side * 0.25, 0.0, belt.top + 0.33}, arm.downward(k * math::kPi / 6, tilt)}, from, q)) continue;
-      const double way = Motion::straight(from, q).end();
-      if (way >= shortest || !scene.why_invalid(q).empty() || !check.path(arm.joints(), {q}, now).empty()) continue;
-      best = std::move(q), shortest = way;
-    }
-  }
-  if (best.empty()) throw std::runtime_error("the " + arm.side() + " arm has no place to wait above the belt");
-  return best;
+// 물건과 만나는 x: 로봇의 가운데를 비우고, 손이 닿는 데까지
+std::array<double, 2> stretch(const std::string& side, const srf_engine::msgs::Transform& world_from_robot) {
+  constexpr double kSide = 0.05, kReach = 0.55;  // m
+  const double middle = world_from_robot.translation.x;
+  const bool onward = math::rotate(world_from_robot.rotation, {0.0, side == "left" ? 1.0 : -1.0, 0.0}).x > 0.0;  // 이 팔의 쪽이 벨트가 가는 쪽
+  return onward ? std::array{middle + kSide, middle + kReach} : std::array{middle - kReach, middle - kSide};
 }
 
 // 모터는 게인 × (시킨 자리 − 선 자리) 로 무게를 받친다. model 이 이것보다 오래 산다
@@ -64,20 +53,16 @@ ArmClient::Sag sag_of(const ArmModel& model, const std::map<std::string, double>
 }  // namespace
 
 RobotPicker::Side::Side(srf_engine::Context& context, const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const Bin& bin, ItemSource& source, const std::map<std::string, double>& gains)
+                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains)
     : model(arms, side, packages, world_from_robot),
       scene(model.scene(map, open_hands(now))),
-      planner(model, check, scene, map, belt, bin, world_from_robot.translation.x, wait_pose(model, check, scene, now, belt, bin, world_from_robot.translation.x), now),
+      planner(model, check, scene, map, belt, bins, stretch(side, world_from_robot), now),
       client(context, side, model.joints(), sag_of(model, gains)),
       picker(context.name() + " " + side, client, planner, source) {}
 
 RobotPicker::RobotPicker(srf_engine::Context& context, const srf_engine::Json& arms, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot, const PlanningScene::Map& map, const Pose& now, const Belt& belt,
-                         const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains) {
-  for (const auto& bin : bins) {
-    const auto at = math::compose(math::inverse(world_from_robot), {{bin.x, bin.y, 0.0}, {}}).translation;
-    const bool left = at.y > 0.0;
-    sides_.push_back(std::make_unique<Side>(context, arms, left ? "left" : "right", packages, check, world_from_robot, own_half(map, world_from_robot, left), now, belt, bin, source, gains));
-  }
+                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains) {
+  for (const auto& [side, own] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, own_half(map, world_from_robot, side == "left"), now, belt, own, source, gains));
 }
 
 void RobotPicker::start() {

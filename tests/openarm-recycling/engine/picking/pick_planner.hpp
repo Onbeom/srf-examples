@@ -1,5 +1,6 @@
 #pragma once
 // 벨트와 함께 가는 물건을 한 팔이 위에서 잡는 길: 어디서 만나 어느 쪽으로 닫나, 쥔 것을 어떻게 통 위로 옮기나. IK · 벨트와 난간과 통 · 두 팔의 충돌 · 빠르기가 되는 첫 자리
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <string>
@@ -21,9 +22,12 @@ struct Belt {
 };
 
 struct Bin {
-  std::string name, kind;  // kind: 담을 종류
+  std::string name;
+  std::vector<std::string> kinds;  // 담을 종류
   double x = 0.0, y = 0.0, top = 0.0;
   std::array<double, 2> inside{};  // m: 안쪽의 크기 (x, y)
+
+  [[nodiscard]] bool takes(const std::string& kind) const { return std::find(kinds.begin(), kinds.end(), kind) != kinds.end(); }
 };
 
 // 손끝과 물건이 만나는 자리. 시각은 만나는 때부터 센다
@@ -47,11 +51,11 @@ struct Pick {
 
 class PickPlanner {
  public:
-  // map: scene 의 지도 (쥔 물건도 여기에 안 닿아야 한다), wait: 기다리는 자세. arm · check · scene 이 이것보다 오래 산다
-  PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, Bin bin, double middle, srf_manipulation::Joints wait, const srf_manipulation::Pose& now);
+  // map: scene 의 지도 (쥔 물건도 여기에 안 닿아야 한다), bins: 이 팔의 통들, along: 만나는 x 의 처음과 끝, now: 지금 자세. arm · check · scene 이 이것보다 오래 산다
+  PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const srf_manipulation::Pose& now);
 
   [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
-  [[nodiscard]] const Bin& bin() const { return bin_; }
+  [[nodiscard]] bool takes(const std::string& kind) const;  // 이 팔이 맡은 종류
   // from 에 선 팔이 earliest 부터 움직여 item 을 집는 길. others: 손가락이 건드리면 안 되는 것들
   [[nodiscard]] bool near(const BeltItem& item) const;  // 곧 손이 닿는 데로 온다: 이보다 멀면 pick 을 부르지 않는다
   [[nodiscard]] std::optional<Pick> pick(const BeltItem& item, const std::vector<BeltItem>& others, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now, double earliest) const;
@@ -73,18 +77,19 @@ class PickPlanner {
   [[nodiscard]] bool clear(const Motion& motion) const;
   [[nodiscard]] bool passes(const Motion& motion, double start, const std::vector<BeltItem>& items) const;  // start 에 떠난 손이 흘러가는 물건들을 안 건드린다
   [[nodiscard]] bool clear(const Motion& motion, const Held& held) const;
-  [[nodiscard]] std::vector<srf_manipulation::Joints> find_drops(const srf_manipulation::Pose& now) const;
+  [[nodiscard]] srf_manipulation::Joints find_wait(const srf_manipulation::Pose& now) const;
+  [[nodiscard]] std::vector<srf_manipulation::Joints> find_drops(const Bin& bin, const srf_manipulation::Pose& now) const;
 
   const ArmModel& arm_;
   const openarm::ArmCheck& check_;
   const srf_manipulation::PlanningScene& scene_;
   const srf_manipulation::PlanningScene::Map map_;
   const Belt belt_;
-  const Bin bin_;
-  const std::array<double, 2> along_;  // m: 만나는 x. 이 팔은 제 통 쪽에서만 집는다: 두 팔이 서로의 자리에 안 든다
+  const std::vector<Bin> bins_;
+  const std::array<double, 2> along_;  // m: 이 팔은 제 쪽에서만 집는다: 두 팔이 서로의 자리에 안 든다
   const srf_manipulation::Joints wait_;
   const GraspSeeds seeds_;
-  const std::vector<srf_manipulation::Joints> drops_;  // 통 위에서 놓는 자세들
+  std::vector<std::vector<srf_manipulation::Joints>> drops_;  // 통마다, 그 위에서 놓는 자세들
 };
 
 }  // namespace openarm_recycling

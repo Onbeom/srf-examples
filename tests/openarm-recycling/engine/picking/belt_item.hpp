@@ -9,7 +9,7 @@ namespace openarm_recycling {
 
 struct BeltItem {
   std::string name;
-  std::string kind;                    // can · pet · other
+  std::string kind;                    // 검출기의 종류 (configs/items.yaml 의 kinds)
   srf_engine::msgs::Transform center;  // 가운데의 월드 자리
   std::array<double, 3> size{};        // 제 축으로 (m)
   bool round = false;                  // 제 z 축 둘레로 둥글다

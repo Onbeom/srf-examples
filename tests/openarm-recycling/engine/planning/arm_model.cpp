@@ -33,8 +33,10 @@ ArmModel::ArmModel(const srf_engine::Json& arms, const std::string& side, const 
     for (std::size_t k = 0; k < joints.size(); ++k) seed.push_back(std::uniform_real_distribution<>(chain_.lower[k], chain_.upper[k])(dice));
     seeds_.push_back(std::move(seed));
   }
-  // 제 몸은 겹치는 것만 본다: 틈까지 보는 것은 openarm::ArmCheck 다 (link5 와 link7 은 늘 4 mm 안에 붙어 있다)
-  body_ = std::make_shared<const srf_manipulation::RobotBody>(robot, packages, openarm::text_of(arms, "srdf", packages), joints, error, srf_manipulation::SelfPadding{.all = 0.0, .pairs = {}});
+  // 제 몸은 겹치는 것만 본다: 틈까지 보는 것은 openarm::ArmCheck 다 (link5 와 link7 은 늘 4 mm 안에 붙어 있다). 다만 접은 팔꿈치의 두 링크는 그 4 mm 보다 넓게:
+  //   팔은 처져서 시킨 자리에 꼭 있지 않아, 여기서 된다고 한 자세를 제어기가 거절하거나 로봇이 스스로 선다
+  const std::string arm = "openarm_" + side;
+  body_ = std::make_shared<const srf_manipulation::RobotBody>(robot, packages, openarm::text_of(arms, "srdf", packages), joints, error, srf_manipulation::SelfPadding{.all = 0.0, .pairs = {{{arm + "_link3", arm + "_link5"}, 0.008}}});
   if (!error.empty()) throw std::runtime_error("the body of the arm is not complete: " + error);
 }
 

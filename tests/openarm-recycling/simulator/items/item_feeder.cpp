@@ -1,5 +1,6 @@
 #include "items/item_feeder.hpp"
 
+#include <stdexcept>
 #include <utility>
 
 #include "items/item_placement.hpp"
@@ -8,13 +9,21 @@
 namespace openarm_recycling {
 
 namespace {
-ItemShop shop(const std::string& items, const srf_simulator::Paths& paths, const std::string& prints) {
-  const auto file = srf_engine::yaml::resolve_path(items, {}, paths);
-  return ItemShop(srf_engine::yaml::load(file), file, paths, prints);
+// 나오는 몫은 벨트 줄의 것 (feed.shares): 물건 설정의 share 는 검출기가 배우는 몫이다. 안 적힌 종류는 안 나온다
+ItemShop shop(const srf_engine::Json& line, const srf_simulator::Paths& paths, const std::string& prints) {
+  const auto file = srf_engine::yaml::resolve_path(line["items"].as_string(), {}, paths);
+  auto items = srf_engine::yaml::load(file);
+  const auto& shares = line["feed"]["shares"];
+  const std::string where = file + ": no kind named ";
+  for (const auto& [kind, share] : shares.as_object()) if (!items["kinds"].contains(kind)) throw std::runtime_error(where + kind);
+  std::vector<std::string> kinds;
+  for (const auto& [kind, values] : items["kinds"].as_object()) kinds.push_back(kind);
+  for (const auto& kind : kinds) items["kinds"][kind]["share"] = shares.contains(kind) ? shares[kind] : srf_engine::Json(0.0);
+  return ItemShop(items, file, paths, prints);
 }
 }  // namespace
 
-ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), top_(line["belt"]["top"].as_double()), shop_(shop(line["items"].as_string(), paths, prints_.path().toStdString())), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
+ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), top_(line["belt"]["top"].as_double()), shop_(shop(line, paths, prints_.path().toStdString())), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
 
 void ItemFeeder::update(srf_simulator::World& world) {
   if (world.time() < next_) return;

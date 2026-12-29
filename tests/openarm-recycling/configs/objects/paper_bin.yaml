@@ -1,0 +1,13 @@
+# 종이류 통 (갈색)
+extends: ./small_bin.yaml
+parts:
+  floor: {color: [0.216, 0.132, 0.072]}
+  front: {color: [0.360, 0.220, 0.120]}
+  back: {color: [0.360, 0.220, 0.120]}
+  left: {color: [0.360, 0.220, 0.120]}
+  right: {color: [0.360, 0.220, 0.120]}
+  rim_front: {color: [0.414, 0.253, 0.138]}
+  rim_back: {color: [0.414, 0.253, 0.138]}
+  rim_left: {color: [0.414, 0.253, 0.138]}
+  rim_right: {color: [0.414, 0.253, 0.138]}
+  label: {texture: package://srf_simulator/textures/label_paper.png}

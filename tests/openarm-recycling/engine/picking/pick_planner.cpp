@@ -36,8 +36,6 @@ constexpr double kClose = 0.6;       // s: 닫는 동안 벨트와 함께 간다
 constexpr double kFollow = 0.9;      // rad/s: 물건을 따라갈 때의 한계. 제어기의 한계는 1.0, 처짐을 고치는 몫이 더 든다
 constexpr double kWidest = 0.080;    // m: 손은 88 mm 벌어진다
 constexpr double kDeep = 0.075;      // m: 물건의 꼭대기가 손끝에서 손바닥 쪽으로 이만큼까지 들어간다 (손바닥은 90 mm)
-constexpr double kSide = 0.05;       // m: 로봇의 가운데에서 이만큼은 비워 둔다
-constexpr double kReach = 0.55;      // m: 로봇의 가운데에서 이보다 먼 데서는 만나지 않는다
 constexpr double kFingerThick = 0.03, kFingerWide = 0.061, kFingerEnd = 0.009;  // m: 벌린 손가락 하나의 발자국과, 손끝 (hand_tcp) 보다 더 나온 길이 (URDF 의 메시로 잰 값)
 
 double smooth(double s) { return s * s * (3.0 - 2.0 * s); }
@@ -64,17 +62,23 @@ Pose with(Pose pose, const std::vector<std::string>& joints, const Joints& q) {
 
 }  // namespace
 
-PickPlanner::PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, Bin bin, double middle, Joints wait, const Pose& now)
+PickPlanner::PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const Pose& now)
     : arm_(arm),
       check_(check),
       scene_(scene),
       map_(std::move(map)),
       belt_(belt),
-      bin_(std::move(bin)),
-      along_(bin_.x > middle ? std::array{middle + kSide, middle + kReach} : std::array{middle - kReach, middle - kSide}),
-      wait_(std::move(wait)),
+      bins_(std::move(bins)),
+      along_(along),
+      wait_(find_wait(now)),
       seeds_(arm, scene, along_, belt.top, wait_),
-      drops_(find_drops(now)) {}
+      drops_() {
+  for (const auto& bin : bins_) drops_.push_back(find_drops(bin, now));
+}
+
+bool PickPlanner::takes(const std::string& kind) const {
+  return std::any_of(bins_.begin(), bins_.end(), [&](const Bin& bin) { return bin.takes(kind); });
+}
 
 std::vector<PickPlanner::Grasp> PickPlanner::grasps(const BeltItem& item) const {
   // 물건의 축에서 15° 마다. 좁은 쪽부터: 넓으면 손가락이 물건을 밀고 내려간다
@@ -281,15 +285,17 @@ std::optional<Motion> PickPlanner::deliver(const Pick& pick, const Joints& from,
     auto motion = go(a, b, now);
     return motion && clear(*motion, held) ? motion : std::nullopt;
   };
+  const auto mine = std::find_if(bins_.begin(), bins_.end(), [&](const Bin& bin) { return bin.takes(pick.item.kind); });
+  if (mine == bins_.end()) return std::nullopt;
   const auto over_bin = [&](const Joints& q) {  // 놓으면 통 안으로 떨어진다
     const auto tip = arm_.tip(q);
     return std::all_of(held.begin(), held.end(), [&](const Vector3& p) {
       const auto at = math::apply(tip, p);
-      return std::abs(at.x - bin_.x) < bin_.inside[0] / 2 && std::abs(at.y - bin_.y) < bin_.inside[1] / 2;
+      return std::abs(at.x - mine->x) < mine->inside[0] / 2 && std::abs(at.y - mine->y) < mine->inside[1] / 2;
     });
   };
   std::vector<std::pair<double, const Joints*>> near;  // 가까운 것부터
-  for (const auto& drop : drops_) if (over_bin(drop)) near.emplace_back(Motion::straight(from, drop).end(), &drop);
+  for (const auto& drop : drops_[static_cast<std::size_t>(mine - bins_.begin())]) if (over_bin(drop)) near.emplace_back(Motion::straight(from, drop).end(), &drop);
   std::sort(near.begin(), near.end());
   for (const auto& [time, drop] : near) if (auto direct = carry(from, *drop)) return direct;
   auto back = carry(from, wait_);
@@ -304,18 +310,32 @@ std::optional<Motion> PickPlanner::deliver(const Pick& pick, const Joints& from,
   return std::nullopt;
 }
 
-std::vector<Joints> PickPlanner::find_drops(const Pose& now) const {
-  // 통은 로봇의 옆 뒤에 있어 손이 똑바로 아래를 못 본다: 통 안의 자리 · 높이 · 손의 방향을 흩어 보고 기다리는 자세에서 곧게 가는 것만
-  constexpr double kInside = 0.12;  // m: 통의 가운데에서 이만큼까지
+// 벨트 위, 제 쪽의 가운데에서 물건보다 높이. 지금 자세에서 갈 수 있는 것 중 가까운 것
+Joints PickPlanner::find_wait(const Pose& now) const {
+  const Joints from = arm_.of(now);
+  std::vector<std::pair<double, Joints>> found;
+  for (const double tilt : {0.0, 0.35, 0.7}) for (int k = 0; k < 12; ++k) {
+    Joints q;
+    if (arm_.solve({{(along_[0] + along_[1]) / 2, 0.0, belt_.top + 0.33}, arm_.downward(k * math::kPi / 6, tilt)}, from, q) && scene_.why_invalid(q).empty()) found.emplace_back(Motion::straight(from, q).end(), std::move(q));
+  }
+  std::sort(found.begin(), found.end());
+  for (auto& [time, q] : found) if (go(from, q, now)) return std::move(q);
+  throw std::runtime_error("the " + arm_.side() + " arm finds no way to a place to wait above the belt");
+}
+
+std::vector<Joints> PickPlanner::find_drops(const Bin& bin, const Pose& now) const {
+  // 통은 로봇의 옆 뒤에 있어 손이 똑바로 아래를 못 본다: 통 안의 자리 · 높이 · 손의 방향을 흩어 보고 기다리는 자세에서 곧게 가는 것만. 많아야 한다: 작은 통에 긴 병이 다 들어가는 것은 몇 안 된다
+  constexpr double kFromWall = 0.10;  // m: 손끝은 통의 안벽에서 이만큼 안쪽에
+  const double wide = bin.inside[0] / 2 - kFromWall, deep = bin.inside[1] / 2 - kFromWall;
   std::mt19937 dice(1);             // 늘 같은 자리들
   const auto between = [&](double low, double high) { return std::uniform_real_distribution<>(low, high)(dice); };
   std::vector<Joints> out;
-  for (int i = 0; i < 4000 && out.size() < 80; ++i) {
+  for (int i = 0; i < 30000 && out.size() < 100; ++i) {
     Joints over;
-    const Transform tip{{bin_.x + between(-kInside, kInside), bin_.y + between(-kInside, kInside), bin_.top + between(0.05, 0.35)}, math::multiply(math::from_yaw(between(-math::kPi, math::kPi)), arm_.downward(between(-math::kPi, math::kPi), between(0.0, 1.2)))};
+    const Transform tip{{bin.x + between(-wide, wide), bin.y + between(-deep, deep), bin.top + between(0.05, 0.35)}, math::multiply(math::from_yaw(between(-math::kPi, math::kPi)), arm_.downward(between(-math::kPi, math::kPi), between(0.0, 1.2)))};
     if (arm_.follow(tip, wait_, over) && go(wait_, over, now)) out.push_back(std::move(over));
   }
-  if (out.empty()) throw std::runtime_error("the " + arm_.side() + " arm cannot reach over " + bin_.name);
+  if (out.empty()) throw std::runtime_error("the " + arm_.side() + " arm cannot reach over " + bin.name);
   return out;
 }
 

@@ -1,0 +1,13 @@
+# 비닐류 통 (초록)
+extends: ./small_bin.yaml
+parts:
+  floor: {color: [0.048, 0.204, 0.102]}
+  front: {color: [0.080, 0.340, 0.170]}
+  back: {color: [0.080, 0.340, 0.170]}
+  left: {color: [0.080, 0.340, 0.170]}
+  right: {color: [0.080, 0.340, 0.170]}
+  rim_front: {color: [0.092, 0.391, 0.196]}
+  rim_back: {color: [0.092, 0.391, 0.196]}
+  rim_left: {color: [0.092, 0.391, 0.196]}
+  rim_right: {color: [0.092, 0.391, 0.196]}
+  label: {texture: package://srf_simulator/textures/label_film.png}
