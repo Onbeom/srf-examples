@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-OpenArm 두 대로 하는 벨트 분리수거. 로봇마다 한 팔은 캔 (노란 통), 다른 팔은 PET 병 (파란 통) 을 맡는다. 첫 로봇이 놓친 것은 둘째 로봇이 집고, 남은 것은 벨트 끝의 회색 통으로 떨어진다.
+벨트를 사이에 두고 마주 선 OpenArm 두 대로 하는 분리수거. 로봇마다 한 팔은 캔 (노란 통), 다른 팔은 PET 병 (파란 통) 을 맡는다. 첫 로봇이 놓친 것은 둘째 로봇이 집고, 남은 것은 벨트 끝의 회색 통으로 떨어진다.
 
 지금 있는 것: 로봇 두 대가 선 벨트의 시뮬레이터, 무작위로 나오는 물건, 어디서 끝났는지 세기. **팔은 자세만 잡고 있고 아직 아무것도 집지 않는다.** 시뮬레이션만 한다.
 
@@ -13,6 +13,8 @@ OpenArm 두 대로 하는 벨트 분리수거. 로봇마다 한 팔은 캔 (노�
 | `configs/` | `line.yaml` (물건 · 통 · 보는 자리), `worlds/line.yaml` (벨트 · 받침대 · 통 · 로봇), `objects/` (위가 뚫린 통) |
 | `data-make/` | 벨트의 학습 그림 |
 | `ml/` | 검출기 학습 |
+
+물건은 4 m 벨트의 한쪽 끝에서 들어온다. 로봇 1 이 한쪽에, 로봇 2 는 1.9 m 뒤의 건너편에, 저마다 노란 통과 파란 통 사이에 선다. 위에서 보면 로봇 2 의 통은 뒤집혀 있다. 마주 서는 까닭: 손은 제 쪽 난간 바로 옆의 것을 못 잡는다. 로봇 1 이 거기서 못 잡는 것은 로봇 2 에게는 먼 쪽이다. `--layout one_side` 는 둘을 한쪽에 세운다.
 
 로봇마다 App 이 따로이고, [tests/openarm](../openarm) 의 노드 (제어기 · 한계 · 충돌 검사 · E-STOP) 를 거기 소스 그대로 빌드해 돌린다.
 
@@ -30,7 +32,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 # 300 초를 되는 대로 빠르게, 끝에 센 것과 그림 세 장. 화면이 없어도 된다
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
 
-# 손이 벨트의 어디에 닿나: 숫자와 벨트 위의 색. --layout opposite | guides
+# 손이 벨트의 어디에 닿나: 숫자와 벨트 위의 색. --layout one_side: 로봇 두 대가 한쪽에
 ./build/reach --config artifacts/app.yaml --world configs/worlds/line.yaml --pictures out
 
 ctest --test-dir build -R item_counter
