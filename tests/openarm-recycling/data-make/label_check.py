@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image
 
-CLASSES = ("can", "pet", "other")
+CLASSES = ("metal", "paper", "carton", "plastic", "film", "glass", "styrofoam", "other")
 
 
 def faults(label, folder):
@@ -30,7 +30,7 @@ def faults(label, folder):
             out.append(f"box {o['bbox']}")
         if not 0 <= o["visible_ratio"] <= 1:  # 한두 화소만 보이면 0 으로 줄어든다
             out.append(f"visible_ratio {o['visible_ratio']}")
-        if o["axis_deg"] is not None and (o["variant"] == "other" or not o["lying"] or not -90 <= o["axis_deg"] <= 90):
+        if o["axis_deg"] is not None and (not o["lying"] or not -90 <= o["axis_deg"] <= 90):
             out.append(f"axis_deg {o['axis_deg']} of {o['variant']}")
     return out
 

@@ -1,23 +1,15 @@
 #pragma once
-// 종이팩 · 상자를 지어낸다 (집지 않는 것)
-#include <string>
-
-#include "items/item_maker.hpp"
-#include "prints/print_source.hpp"
+// 네모난 것을 지어낸다: 우유팩 (지붕) · 멸균팩 · 과자 상자 · 골판지 상자 · 책 · 스티로폼 조각
+#include "items/shapes/made_shape.hpp"
 
 namespace openarm_recycling {
 
-class PackShape : public ItemMaker {
+class PackShape : public MadeShape {
  public:
-  // crushed: 찌그러진 것의 몫 · values: 설정의 items/shapes/pack · crush: items/shapes/crush
-  PackShape(std::string kind, double crushed, const srf_engine::Json& values, const srf_engine::Json& crush, PrintSource& prints);
-  [[nodiscard]] Item make(Dice& dice) const override;
+  using MadeShape::MadeShape;
 
  private:
-  std::string kind_;
-  double crushed_;
-  srf_engine::Json values_, crush_;
-  PrintSource& prints_;
+  bool build(ShapeBuilder& out, Dice& dice) const override;
 };
 
 }  // namespace openarm_recycling

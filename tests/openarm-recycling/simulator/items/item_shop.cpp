@@ -6,8 +6,13 @@
 #include "items/file_items.hpp"
 #include "items/shapes/bottle_shape.hpp"
 #include "items/shapes/can_shape.hpp"
-#include "items/shapes/cup_shape.hpp"
+#include "items/shapes/bracket_shape.hpp"
+#include "items/shapes/crumple_shape.hpp"
+#include "items/shapes/dish_shape.hpp"
+#include "items/shapes/glove_shape.hpp"
 #include "items/shapes/pack_shape.hpp"
+#include "items/shapes/sheet_shape.hpp"
+#include "items/shapes/tube_shape.hpp"
 #include "prints/print_list.hpp"
 #include "prints/print_maker.hpp"
 
@@ -24,13 +29,21 @@ std::unique_ptr<PrintSource> prints_of(const Json& prints, const std::string& fi
   return std::make_unique<PrintList>(std::move(list));
 }
 
-std::unique_ptr<ItemMaker> shape_of(const std::string& name, const std::string& kind, double crushed, const Json& shapes, PrintSource& prints) {
+std::unique_ptr<ItemMaker> shape_of(const std::string& name, const std::string& kind, const Json& shapes, PrintSource& prints) {
+  if (!shapes.contains(name)) throw std::runtime_error("items: no shape named " + name);
   const Json& values = shapes[name];
-  if (name == "can") return std::make_unique<CanShape>(kind, crushed, values, shapes["crush"], prints);
-  if (name == "bottle") return std::make_unique<BottleShape>(kind, crushed, values, shapes["crush"], prints);
-  if (name == "pack") return std::make_unique<PackShape>(kind, crushed, values, shapes["crush"], prints);
-  if (name == "cup") return std::make_unique<CupShape>(kind, crushed, values, shapes["crush"], prints);
-  throw std::runtime_error("items: no shape named " + name);
+  Recipe recipe{kind, name, values, values.contains("crush") ? values["crush"] : shapes["crush"], prints};
+  const std::string form = values["form"].as_string();
+  if (form == "can") return std::make_unique<CanShape>(std::move(recipe));
+  if (form == "bottle") return std::make_unique<BottleShape>(std::move(recipe));
+  if (form == "pack") return std::make_unique<PackShape>(std::move(recipe));
+  if (form == "dish") return std::make_unique<DishShape>(std::move(recipe));
+  if (form == "tube") return std::make_unique<TubeShape>(std::move(recipe));
+  if (form == "crumple") return std::make_unique<CrumpleShape>(std::move(recipe));
+  if (form == "sheet") return std::make_unique<SheetShape>(std::move(recipe));
+  if (form == "bracket") return std::make_unique<BracketShape>(std::move(recipe));
+  if (form == "glove") return std::make_unique<GloveShape>(std::move(recipe));
+  throw std::runtime_error("items: " + name + ": no form named " + form);
 }
 
 template <class List, class Share>
@@ -50,12 +63,26 @@ ItemShop::ItemShop(const Json& items, const std::string& file, const srf_simulat
     Kind kind{values["share"].as_double(), {}};
     double made = 0.0;
     if (values.contains("made")) for (const auto& [shape, share] : values["made"].as_object()) {
-      kind.makers.emplace_back(share.as_double(), shape_of(shape, name, values["crushed"].as_double(), items["shapes"], *prints_));
+      kind.makers.emplace_back(share.as_double(), shape_of(shape, name, items["shapes"], *prints_));
+      shapes_[shape] = kind.makers.back().second.get();
       made += share.as_double();
     }
-    if (made < 1.0) kind.makers.emplace_back(1.0 - made, std::make_unique<FileItems>(name, values, *prints_, file, paths));
+    if (made < 0.999) kind.makers.emplace_back(1.0 - made, std::make_unique<FileItems>(name, values, *prints_, file, paths));
     kinds_.push_back(std::move(kind));
   }
+}
+
+Json ItemShop::only(Json items, const std::string& set) {
+  const Json theirs = items[set];
+  for (const auto& [name, files] : theirs["files"].as_object()) items["kinds"][name]["files"] = files, items["kinds"][name]["made"] = Json::object();
+  items["prints"] = theirs["prints"];
+  return items;
+}
+
+Item ItemShop::make(const std::string& shape, Dice& dice) const {
+  const auto found = shapes_.find(shape);
+  if (found == shapes_.end()) throw std::runtime_error("items: no kind makes " + shape);
+  return found->second->make(dice);
 }
 
 Item ItemShop::make(Dice& dice) const {

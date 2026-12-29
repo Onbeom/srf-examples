@@ -7,7 +7,7 @@
 namespace openarm_recycling {
 
 struct Item {
-  std::string kind;     // can · pet · other: 검출기의 종류
+  std::string kind;     // 검출기의 종류 (설정의 items/kinds)
   std::string variant;  // 물건 파일의 이름
   bool crushed = false;
   double height = 0.0, radius = 0.0;  // 부딪히는 모양의 높이와 반폭 (m)

@@ -1,9 +1,9 @@
 # 학습 그림의 숫자는 모두 여기. 길이 m, 각 rad (deg 라고 적은 것만 도), [작게, 크게] 는 그 사이에서 고르게
-out: ../out/v3
+out: ../out/v4
 count: {train: 40000, val: 1000, test: 2000, test_new: 1000}
 seed: {train: 500000, val: 800000, test: 700000, test_new: 400000}  # 조각마다 +1. 묶음끼리 겹치면 make.py 가 멈춘다
 chunk: 24           # 한 번에 그리는 장수 (views 의 배수: 한 장면은 한 묶음에만 든다)
-jobs: 12            # 나란히 도는 생성기. 하나가 GPU 메모리 0.5 GB 쯤 (12 개면 5 GB): 같은 GPU 로 학습하는 옆에서는 줄인다
+jobs: 6            # 나란히 도는 생성기. 하나가 GPU 메모리 0.5 GB 쯤 (12 개면 5 GB): 같은 GPU 로 학습하는 옆에서는 줄인다
 keep_free_gb: 20    # 디스크가 이보다 줄면 멈춘다
 views: 4            # 장면 하나를 찍는 횟수 (찍을 때마다 카메라 · 팔 자세 · 빛이 다르다)
 world: ../../configs/worlds/line.yaml
@@ -11,15 +11,17 @@ line: ../../configs/line.yaml     # 벨트의 높이 · 카메라의 렌즈: 시
 items: ../../configs/items.yaml   # 물건: 시뮬레이터와 같은 것
 
 drop:               # 벨트 위에 떨어뜨려 물리로 자리 잡게 한다
-  count: [2, 12]
+  count: [3, 13]
   empty: 0.04       # 빈 벨트
   heap: 0.35        # 한곳에 몰린 장면
   x: [-0.65, 0.65]  # 장면을 보는 로봇의 가운데에서
-  y: [-0.13, 0.13]
+  y: [-0.13, 0.13]  # 벨트의 폭이 바뀌면 같은 배로
+  pair: 0.35        # 헷갈리기 쉬운 짝을 나란히 놓는 장면
+  pairs: [[soju, pet_color], [drink, pet_clear], [jar, pet_clear], [foam_tray, container], [foam_cup, paper_cup], [clear_cup, paper_cup], [bag, crumpled], [bag_flat, news], [spray, can], [spray, shampoo], [tin, can], [snack_bag, foil], [packet, foil], [snack_box, aseptic], [core, can], [pet_clear, can], [yogurt, can], [rag_ball, bag], [medicine, receipt]]
   lying: 0.7        # 눕혀 놓기 (캔 · 병은 굴러서 멈춘다)
   tilted: 0.15      # 아무 기울기로 떨어뜨리기. 나머지는 세워서
   settle: 1.5       # s
-belt: {speed: [0.1, 0.4], still: 0.25}   # m/s. still = 멈춘 벨트
+belt: {speed: [0.1, 0.4], still: 0.25, width: [0.3, 0.6]}   # m/s. still = 멈춘 벨트 · width 는 장면마다 (시뮬레이터의 벨트는 0.4)
 
 surfaces:           # 재질 바꾸기: 확률 chance 로 textures 의 하나. shade 밝기 · tint 색의 폭
   - {part: line/belt/mesh_1, chance: 0.8, textures: [rubber.jpg, plastic_1.jpg, plastic_3.jpg, fabric_2.jpg, woven.jpg, carpet_2.jpg, leather_1.jpg], size: [0.2, 1.0], shade: [0.16, 0.7], tint: 0.25}
@@ -35,14 +37,16 @@ backdrop:           # 로봇의 건너편에 놓는 것. y = 벨트의 가운데
   files: [package://srf_simulator/objects/barrel.yaml, package://srf_simulator/objects/crate.yaml, package://srf_simulator/objects/pallet_boxes.yaml, package://srf_simulator/objects/cabinet.yaml, package://srf_simulator/objects/workbench.yaml, package://srf_simulator/objects/bale_can.yaml, package://srf_simulator/objects/worker_sort.yaml, package://srf_simulator/objects/jumbo_bag.yaml]
 
 robot:
-  raise: [0.0, 0.2]     # 받침대를 URDF 의 0.42 m 보다 이만큼 높인다 (0.42 – 0.62 m, 장면마다): 높이가 정해지지 않아 모두 배운다
+  raise: [0.0, 0.4]     # 받침대를 URDF 의 0.42 m 보다 이만큼 높인다 (0.42 – 0.82 m, 장면마다): 로봇의 자리가 정해지지 않아 모두 배운다
+  back: [-0.15, 0.15]   # 벨트의 가운데까지의 거리를 line 의 world (0.39 m) 에서 이만큼 바꾼다 (− 는 가까이)
+  clear: 0.13           # 벨트의 가장자리에서 로봇의 가운데까지는 적어도 이만큼: 넓은 벨트의 틀 속에 서지 않는다
   shade: [0.04, 0.75]   # 몸의 색 (검정 – 흰색): 진짜의 색을 외우지 않게
   working: 0.6      # 팔마다: 손이 벨트 위에서 일한다. 아니면 벨트 밖으로 물러나 있다
   at_item: 0.8      # 손목 카메라가 물건을 겨눈다. 아니면 벨트 아무 데나
   attempts: 20000   # 자세를 고르는 횟수 (못 찾으면 다시 뽑는다)
   hands_apart: 0.2  # 두 손 사이
   touch: 0.03       # 손과 물건의 사이
-  belt: {edge: -0.27, gap: 0.09}   # y 는 로봇이 선 쪽이 −, 건너편이 +. 벨트 쪽 (y > edge) 에서 팔이 지켜야 할 높이
+  belt: {edge: -0.27, gap: 0.09}   # y 는 로봇이 선 쪽이 −, 건너편이 + (폭 0.4 m 의 벨트에서. 폭이 바뀌면 같은 배로). 벨트 쪽 (y > edge) 에서 팔이 지켜야 할 높이
   work: {x: [-0.45, 0.45], y: [-0.18, 0.18], z: [0.9, 1.15]}   # 손끝의 자리 (로봇 가운데에서)
   look: {down: 0.6, distance: [0.12, 0.45], x: [-0.5, 0.5], y: [-0.17, 0.17], near: 0.08}   # 손목 카메라: 아래로 · 벨트까지 · 보는 자리
 

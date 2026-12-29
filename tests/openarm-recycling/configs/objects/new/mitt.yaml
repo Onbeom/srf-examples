@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.03
+parts:
+  rubber: {shape: mesh, mesh: ./meshes/mitt_rubber.obj, color: [0.85, 0.45, 0.5], gloss: 0.5, roughness: 0.45}
+  solid: {shape: box, size: [0.1000, 0.2400, 0.0300], visible: false}

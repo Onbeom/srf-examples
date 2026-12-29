@@ -34,7 +34,7 @@ class MakeTest(unittest.TestCase):
                 text = text.replace(f"{one}: ./", f"{one}: {HERE}/config/").replace(f"{one}: ../", f"{one}: {HERE}/config/../")
             wrong = folder / "data.yaml"
             wrong.write_text(text.replace("items: ../../configs/items.yaml", "items: ./items.yaml"), encoding="utf-8")
-            for i, (old, new) in enumerate((("./objects/new/tray.yaml", "./objects/paper_cup.yaml"), ("[0.066, 0.122], ", ""))):  # 학습의 물건 · 피하지 않는 크기
+            for i, (old, new) in enumerate((("./objects/new/tray.yaml", "./objects/wrapper.yaml"), ("[0.066, 0.122], ", ""))):  # 학습의 물건 · 피하지 않는 크기
                 self.assertIn(old, items)
                 (folder / "items.yaml").write_text(items.replace(old, new), encoding="utf-8")
                 with self.assertRaises(SystemExit) as stopped:
@@ -46,10 +46,10 @@ class MakeTest(unittest.TestCase):
     def test_broken_labels_are_found(self):
         with tempfile.TemporaryDirectory() as folder:
             Image.new("RGB", (640, 360)).save(Path(folder) / "a.jpg")
-            good = {"variant": "can", "bbox": [0, 0, 640, 360], "visible_ratio": 1, "axis_deg": 30.0, "lying": True}
+            good = {"variant": "metal", "bbox": [0, 0, 640, 360], "visible_ratio": 1, "axis_deg": 30.0, "lying": True}
             label = {"image": "a.jpg", "width": 640, "height": 360}
             self.assertEqual(faults(label | {"objects": [good]}, Path(folder)), [])
-            for wrong in ({"bbox": [10, 10, 10, 20]}, {"bbox": [0, 0, 641, 10]}, {"variant": "paper"}, {"visible_ratio": 1.2}, {"variant": "other"}):
+            for wrong in ({"bbox": [10, 10, 10, 20]}, {"bbox": [0, 0, 641, 10]}, {"variant": "can"}, {"visible_ratio": 1.2}, {"lying": False}):
                 self.assertEqual(len(faults(label | {"objects": [good | wrong]}, Path(folder))), 1, wrong)
             self.assertEqual(len(faults(label | {"image": "b.jpg", "objects": []}, Path(folder))), 1)
             mask = Image.new("L", (640, 360))

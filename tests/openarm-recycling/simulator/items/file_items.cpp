@@ -36,11 +36,11 @@ std::shared_ptr<const srf_simulator::Mesh> baked(const SolidPart& part, double x
 FileItems::FileItems(std::string kind, const Json& values, PrintSource& prints, const std::string& file, const srf_simulator::Paths& paths)
     : kind_(std::move(kind)), textures_(paths.packages.at("srf_simulator") + "/textures/"), values_(values), prints_(prints) {
   for (const auto& one : values["files"].as_array()) (one.as_string().find("crushed") == std::string::npos ? whole_ : crushed_).push_back(srf_simulator::ObjectConfig::load(srf_engine::yaml::resolve_path(one.as_string(), file, paths), paths));
-  if (whole_.empty() || crushed_.empty()) throw std::runtime_error("items: " + kind_ + " needs a whole and a crushed file");
+  if (whole_.empty()) throw std::runtime_error("items: " + kind_ + " needs a whole file");
 }
 
 Item FileItems::make(Dice& dice) const {
-  const bool crushed = dice.chance(values_["crushed"]);
+  const bool crushed = !crushed_.empty() && dice.chance(values_["crushed"]);
   const auto& objects = crushed ? crushed_ : whole_;
   Item item{kind_, {}, crushed, 0.0, 0.0, objects[dice.index(objects.size())]};
   item.variant = std::filesystem::path(item.config.files.empty() ? item.config.name : item.config.files.back()).stem().string();

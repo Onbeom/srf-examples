@@ -19,7 +19,7 @@ const std::vector<std::string> kArm{"link3", "link4", "link5", "link6", "link7",
 
 }  // namespace
 
-std::optional<ArmPoses::Joints> ArmPoses::pose(const Pose& stands, const std::vector<Thing>& around, const std::string& looking, Dice& dice) const {
+std::optional<ArmPoses::Joints> ArmPoses::pose(const Pose& stands, const std::vector<Thing>& around, const std::string& looking, double wide, Dice& dice) const {
   // 벨트의 어느 쪽에 섰든 같은 숫자로 보게 +y 를 보고 선 자리로 돌린다
   const Pose facing = Pose::yaw(std::atan2(1.0, 0.0) - std::atan2(stands.r[1][0], stands.r[0][0]));
   const Pose base = facing * stands;
@@ -35,8 +35,8 @@ std::optional<ArmPoses::Joints> ArmPoses::pose(const Pose& stands, const std::ve
         if (joint.movable() && joint.name.starts_with(link_of(side, ""))) arm[joint.name] = dice.range(joint.lower, joint.upper);
       arm[link_of(side, "finger_joint2")] = arm[link_of(side, "finger_joint1")];  // 두 손가락은 같이 움직인다
       const Poses poses = robot_.links(base, arm);
-      if (!clear(poses, side, things)) continue;
-      found = eye ? looks(poses, side, base.t.x, things, at_item) : work ? working(poses, side, base.t.x) : resting(poses, side);
+      if (!clear(poses, side, things, wide)) continue;
+      found = eye ? looks(poses, side, base.t.x, things, at_item, wide) : work ? working(poses, side, base.t.x, wide) : resting(poses, side, wide);
       if (found && !out.empty()) {  // 두 손이 겹치지 않는다
         const Vec3 a = poses.at(link_of("left", "hand")).t, b = poses.at(link_of("right", "hand")).t;
         found = std::hypot(a.x - b.x, a.y - b.y, a.z - b.z) > config_["hands_apart"].as_double();
@@ -48,9 +48,9 @@ std::optional<ArmPoses::Joints> ArmPoses::pose(const Pose& stands, const std::ve
   return out;
 }
 
-bool ArmPoses::clear(const Poses& poses, const std::string& side, const std::vector<Thing>& things) const {
+bool ArmPoses::clear(const Poses& poses, const std::string& side, const std::vector<Thing>& things, double wide) const {
   const Json& belt = config_["belt"];
-  const double edge = belt["edge"].as_double(), gap = belt["gap"].as_double(), touch = config_["touch"].as_double();
+  const double edge = wide * belt["edge"].as_double(), gap = belt["gap"].as_double(), touch = config_["touch"].as_double();
   for (const auto& name : kArm) {
     const Vec3 p = poses.at(link_of(side, name)).t;
     if (p.y > edge && p.z < top_ + (name == "hand_tcp" ? 0.02 : gap)) return false;
@@ -64,25 +64,25 @@ bool ArmPoses::clear(const Poses& poses, const std::string& side, const std::vec
   return true;
 }
 
-bool ArmPoses::working(const Poses& poses, const std::string& side, double x) const {
+bool ArmPoses::working(const Poses& poses, const std::string& side, double x, double wide) const {
   const Vec3 tip = poses.at(link_of(side, "hand_tcp")).t;
   const Json& work = config_["work"];
-  return within(tip.x - x, work["x"]) && within(tip.y, work["y"]) && within(tip.z, work["z"]);
+  return within(tip.x - x, work["x"]) && within(tip.y / wide, work["y"]) && within(tip.z, work["z"]);
 }
 
-bool ArmPoses::resting(const Poses& poses, const std::string& side) const {
-  return std::all_of(kArm.begin(), kArm.end(), [&](const std::string& name) { return poses.at(link_of(side, name)).t.y < config_["belt"]["edge"].as_double(); });
+bool ArmPoses::resting(const Poses& poses, const std::string& side, double wide) const {
+  return std::all_of(kArm.begin(), kArm.end(), [&](const std::string& name) { return poses.at(link_of(side, name)).t.y < wide * config_["belt"]["edge"].as_double(); });
 }
 
-bool ArmPoses::looks(const Poses& poses, const std::string& side, double x, const std::vector<Thing>& things, bool at_item) const {
+bool ArmPoses::looks(const Poses& poses, const std::string& side, double x, const std::vector<Thing>& things, bool at_item, double wide) const {
   const Pose& camera = poses.at(link_of(side, "camera_link"));
   const Vec3 ahead = camera.rotate({1, 0, 0});
   const Json& look = config_["look"];
   if (ahead.z > -look["down"].as_double()) return false;
   const double distance = (camera.t.z - top_) / -ahead.z;
   const Vec3 seen{camera.t.x + ahead.x * distance, camera.t.y + ahead.y * distance, 0.0};
-  if (!within(distance, look["distance"]) || !within(seen.x - x, look["x"]) || !within(seen.y, look["y"])) return false;
-  const auto reachable = [&](const Thing& t) { return within(t.center.x - x, look["x"]) && within(t.center.y, look["y"]); };
+  if (!within(distance, look["distance"]) || !within(seen.x - x, look["x"]) || !within(seen.y / wide, look["y"])) return false;
+  const auto reachable = [&](const Thing& t) { return within(t.center.x - x, look["x"]) && within(t.center.y / wide, look["y"]); };
   return !at_item || std::none_of(things.begin(), things.end(), reachable) || std::any_of(things.begin(), things.end(), [&](const Thing& t) { return std::hypot(t.center.x - seen.x, t.center.y - seen.y) < look["near"].as_double(); });
 }
 

@@ -9,11 +9,12 @@ from pathlib import Path
 import cv2
 
 from cfg import BeltDetectorCfg
+from belt_score import PICKED
 from srf_gym.report import SCRIPT, STYLE, Report, chart, table
 
-CURVES = {"val/mAP50-95": "can + pet mAP50-95", "val/mAP50": "can + pet mAP50", "val/precision": "정밀도 (문턱 0.4)", "val/recall": "재현율 (문턱 0.4)", "val/angle_median": "긴 축 오차 가운데 (도)", "loss/total": "손실"}
+CURVES = {"val/mAP50-95": "집는 것 mAP50-95", "val/mAP50": "집는 것 mAP50", "val/precision": "정밀도 (문턱 0.4)", "val/recall": "재현율 (문턱 0.4)", "val/angle_median": "긴 축 오차 가운데 (도)", "loss/total": "손실"}
 SETS = {"test_new": "처음 보는 물건", "test_v2": "지어낸 물건의 새 장면", "test_v1": "v1 물건의 새 장면", "test": "새 장면", "real": "진짜 사진 (다른 로봇의 손목)"}
-PLACES = {"chest": "가슴", "wrists": "손목", "chest, stand 0.42-0.49 m": "가슴, 받침 0.42 – 0.49 m", "chest, stand 0.49-0.55 m": "가슴, 받침 0.49 – 0.55 m", "chest, stand 0.55-0.62 m": "가슴, 받침 0.55 – 0.62 m"}
+PLACES = {"chest": "가슴", "wrists": "손목", "chest, stand 0.42-0.55 m": "가슴, 받침 0.42 – 0.55 m", "chest, stand 0.55-0.69 m": "가슴, 받침 0.55 – 0.69 m", "chest, stand 0.69-0.82 m": "가슴, 받침 0.69 – 0.82 m"}
 
 
 class ScoredRun:
@@ -28,8 +29,8 @@ class ScoredRun:
 class BeltReport:
     def __init__(self, run, beside=None):
         self.run, self.runs = run, [run] + ([beside] if beside else [])
-        if beside and beside.scores.keys() != run.scores.keys():
-            raise SystemExit("the two runs were not scored on the same sets")
+        if beside and (beside.scores.keys() != run.scores.keys() or beside.cfg.classes != run.cfg.classes):
+            raise SystemExit("the two runs were not scored on the same sets and classes")
 
     def rows(self, head, lines):
         """lines: [(이름, 점수 → 칸들)]. 이름마다 run 하나에 한 줄"""
@@ -46,13 +47,20 @@ class BeltReport:
             return cells
         return self.rows(["장수", "장면", "mAP50", "mAP50-95", *[f"{k} 정밀도 · 재현율" for k in kinds]], [(name, line(split, part)) for name, split, part in places])
 
-    def poses(self, kind):
-        def line(pose):
+    def kinds(self):
+        """처음 보는 물건: 종류마다 한 줄"""
+        def line(kind):
             def cells(scores):
-                said = scores["test_new"]["taken_for_in_full_view"][pose][kind]
-                return [sum(said.values()), *[f"{n / max(sum(said.values()), 1):.0%}" for n in said.values()]]
+                parts = scores["test_new"]
+                each, said = parts["all"]["each"][kind], parts["taken_for"][kind]
+                return [sum(said.values()), *[parts[place]["classes"].get(kind, {}).get("AP50", "–") for place in ("all", "chest", "wrists")], f"{each['precision']:.0%}", f"{each['recall'] or 0:.0%}"]
             return cells
-        return self.rows(["정답", *[f"{k} 라 함" for k in self.run.cfg.classes], "못 찾음"], [("선 것", line("standing")), ("누운 것", line("lying")), ("찌그러진 것", line("crushed"))])
+        return self.rows(["정답", "AP50", "가슴 AP50", "손목 AP50", "정밀도", "재현율"], [(kind, line(kind)) for kind in self.run.cfg.classes])
+
+    def taken_for(self):
+        """처음 보는 물건: 가로 = 무엇이라 했나, 세로 = 정답. 물건의 수"""
+        said = self.run.scores["test_new"]["taken_for"]
+        return table([["정답", *[f"{k} 라 함" for k in self.run.cfg.classes], "못 찾음"], *[[kind, *said[kind].values()] for kind in self.run.cfg.classes]])
 
     @staticmethod
     def picture(path, words):
@@ -64,12 +72,12 @@ class BeltReport:
     def write(self):
         run, series = self.run, Report(self.run.folder).series()
         new = [one.scores["test_new"]["all"]["each"] for one in self.runs]
-        tiles = [(f"{new[0][k][what]:.0%}", f"처음 보는 {k} {name}" + (f" ({self.runs[1].cfg.name} {new[1][k][what]:.0%})" if len(new) > 1 else "")) for k in ("can", "pet") for what, name in (("recall", "재현율"), ("precision", "정밀도"))]
-        parts = [f"<h1>{html.escape(run.cfg.name)}: 벨트 위 캔 · 페트병 검출기</h1><div class='tiles'>" + "".join(f"<div><b>{v}</b><span>{k}</span></div>" for v, k in tiles) + "</div>",
-                 "<p>재현율 = 있는 것 가운데 찾은 몫, 정밀도 = 찾았다고 한 것 가운데 맞은 몫. 문턱 0.4 · IoU 0.5 · 종류까지 맞아야. mAP 는 집는 것 (can · pet) 의 평균. 진짜 사진 말고는 모두 시뮬레이터 그림이다</p>",
+        tiles = [(f"{new[0][k][what]:.0%}", f"처음 보는 {k} {name}" + (f" ({self.runs[1].cfg.name} {new[1][k][what]:.0%})" if len(new) > 1 else "")) for k in PICKED for what, name in (("recall", "재현율"), ("precision", "정밀도"))]
+        parts = [f"<h1>{html.escape(run.cfg.name)}: 벨트 위 분리수거 검출기</h1><div class='tiles'>" + "".join(f"<div><b>{v}</b><span>{k}</span></div>" for v, k in tiles) + "</div>",
+                 "<p>재현율 = 있는 것 가운데 찾은 몫, 정밀도 = 찾았다고 한 것 가운데 맞은 몫. 문턱 0.4 · IoU 0.5 · 종류까지 맞아야. mAP 는 집는 것 (통이 있는 종류) 의 평균. 진짜 사진 말고는 모두 시뮬레이터 그림이다</p>",
                  "<h2>묶음마다</h2>" + self.parts([(SETS.get(split, split), split, "all") for split in run.scores]),
                  "<h2>처음 보는 물건, 카메라마다</h2>" + self.parts([(PLACES[name], "test_new", name) for name in run.scores["test_new"] if name in PLACES]),
-                 *[f"<h2>처음 보는 {kind}, 가리지 않고 다 보이는 것</h2>" + self.poses(kind) for kind in ("can", "pet")]]
+                 "<h2>처음 보는 물건, 종류마다</h2>" + self.kinds(), "<h2>무엇을 무엇이라 했나 (처음 보는 물건, 문턱 0.4)</h2>" + self.taken_for()]
         parts.append("<h2>문턱을 바꾸면 (처음 보는 물건)</h2>" + table([["문턱", "정밀도", "재현율", "헛것"], *[[t, v["precision"], v["recall"], v["false"]] for t, v in run.scores["test_new"]["thresholds"].items()]]))
         parts.append("<h2>학습 곡선</h2><p>가로는 에폭, 채점은 val 로</p><div class='grid'>" + "".join(chart(tag, series[tag], name) for tag, name in CURVES.items() if tag in series) + "</div>")
         parts += [f"<h2>가장 나쁘게 틀린 것: {html.escape(SETS.get(split, split))}</h2><p>빨강 = 놓친 것 · 자주 = 헛것 · 녹색 = 정답</p>" + self.picture(run.model / f"misses_{split}.jpg", f"{split} 에서 틀린 것") for split in run.scores]

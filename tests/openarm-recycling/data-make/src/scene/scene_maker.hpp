@@ -5,6 +5,7 @@
 
 #include "items/item_shop.hpp"
 #include "scene/settled_belt.hpp"
+#include "scene/stance.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "world/line_world.hpp"
 
@@ -14,12 +15,12 @@ class SceneMaker {
  public:
   SceneMaker(const srf_engine::Json& config, const std::string& file, LineWorld line, const ItemShop& shop, const srf_simulator::Paths& paths, double top);  // config: file (data.yaml) 의 값 · top: 벨트의 윗면 (m). shop 이 이것보다 오래 산다
 
-  [[nodiscard]] SettledBelt make(const srf_simulator::render::Pose& robot, double raise, Dice& dice) const;  // robot: 이 장면을 보는 로봇이 선 자리 · raise: 받침대를 이만큼 높인다
+  [[nodiscard]] SettledBelt make(const srf_simulator::render::Pose& robot, const Stance& stance, Dice& dice) const;  // robot: 이 장면을 보는 로봇이 선 자리
 
  private:
   void repaint(srf_simulator::WorldConfig& world, const srf_engine::Json& surfaces, const std::string& textures, Dice& dice) const;
   void furnish(srf_simulator::WorldConfig& world, double far, Dice& dice) const;  // far: 로봇의 건너편이 +y (1) 인가 −y (−1) 인가
-  std::map<std::string, Item> drop(srf_simulator::WorldConfig& world, double center, Dice& dice) const;  // center: 떨어뜨릴 자리의 가운데 (벨트를 따라)
+  std::map<std::string, Item> drop(srf_simulator::WorldConfig& world, double center, double wide, Dice& dice) const;  // center: 떨어뜨릴 자리의 가운데 (벨트를 따라) · wide: 벨트의 폭의 배율
 
   srf_engine::Json config_;
   std::string file_;

@@ -33,15 +33,15 @@ srf_simulator::SolidPart& part_at(std::vector<ObjectConfig>& objects, const std:
 
 SceneMaker::SceneMaker(const Json& config, const std::string& file, LineWorld line, const ItemShop& shop, const srf_simulator::Paths& paths, double top) : config_(config), file_(file), line_(std::move(line)), shop_(shop), paths_(paths), top_(top) { line_.stop_belt(); }
 
-SettledBelt SceneMaker::make(const srf_simulator::render::Pose& robot, double raise, Dice& dice) const {
+SettledBelt SceneMaker::make(const srf_simulator::render::Pose& robot, const Stance& stance, Dice& dice) const {
   LineWorld line = line_;
-  line.raise_robots(raise);
+  line.raise_robots(stance.raise), line.move_back_robots(stance.back), line.widen_belt(stance.wide);
   WorldConfig& world = line.config();
   world.robots.clear();
   SettledBelt out;
   furnish(world, robot.t.y < 0.0 ? 1.0 : -1.0, dice);
   repaint(world, config_["surfaces"], paths_.packages.at("srf_simulator") + "/textures/", dice);
-  out.items = drop(world, robot.t.x, dice);
+  out.items = drop(world, robot.t.x, stance.wide, dice);
   out.speed = dice.chance(config_["belt"]["still"]) ? 0.0 : dice.range(config_["belt"]["speed"]);
   out.world = std::make_unique<srf_simulator::World>(world);
   for (int i = 0; i < static_cast<int>(config_["drop"]["settle"].as_double() / 0.01); ++i) out.world->step(0.01);
@@ -80,20 +80,28 @@ void SceneMaker::furnish(WorldConfig& world, double far, Dice& dice) const {
 }
 
 // 벨트 위 공중에 겹치지 않게 띄운다: 겹친 채 시작하면 물리가 튕겨 낸다
-std::map<std::string, Item> SceneMaker::drop(WorldConfig& world, double center, Dice& dice) const {
+std::map<std::string, Item> SceneMaker::drop(WorldConfig& world, double center, double wide, Dice& dice) const {
   const Json& config = config_["drop"];
   std::map<std::string, Item> items;
   std::vector<std::pair<Vec3, double>> balls;
   const int count = dice.chance(config["empty"]) ? 0 : dice.count(config["count"]);
   const bool heap = dice.chance(config["heap"]);  // 한곳에 몰린 장면
   const double heap_x = center + dice.range(config["x"]);
+  std::vector<std::string> twins;  // 헷갈리기 쉬운 짝: 한 장면에서 나란히 배운다
+  if (count > 1 && dice.chance(config["pair"])) {
+    const auto& pairs = config["pairs"].as_array();
+    for (const auto& name : pairs[dice.index(pairs.size())].as_array()) twins.push_back(name.as_string());
+  }
+  const double twins_x = center + dice.range(config["x"]);
   for (int i = 0; i < count; ++i) {
-    Item item = shop_.make(dice);
+    const bool twin = static_cast<std::size_t>(i) < twins.size();
+    Item item = twin ? shop_.make(twins[static_cast<std::size_t>(i)], dice) : shop_.make(dice);
     double x = center + dice.range(config["x"]);
     if (heap) x = heap_x + (x - heap_x) * 0.25;
-    const double y = dice.range(config["y"]), ball = std::hypot(item.height / 2, item.radius), drawn = dice.range(0.0, 1.0), lying = config["lying"].as_double(), tilted = config["tilted"].as_double();
+    if (twin) x = twins_x + dice.range(-0.12, 0.12);
+    const double y = wide * dice.range(config["y"]), ball = std::hypot(item.height / 2, item.radius), drawn = dice.range(0.0, 1.0), lying = config["lying"].as_double(), tilted = config["tilted"].as_double();
     ItemPlacement placement;
-    placement.tip = drawn < lying ? ItemPlacement::kLying : drawn < lying + tilted ? dice.range(0.0, 3.1416) : ItemPlacement::kStanding;
+    placement.tip = drawn < lying ? ItemPlacement::lying(item) : drawn < lying + tilted ? dice.range(0.0, 3.1416) : ItemPlacement::kStanding;
     placement.roll = dice.angle(), placement.yaw = dice.angle();
     double z = top_ + 0.01 + placement.middle_height(item);
     const auto hit = [&](const auto& other) { return std::hypot(other.first.x - x, other.first.y - y, other.first.z - z) < other.second + ball; };

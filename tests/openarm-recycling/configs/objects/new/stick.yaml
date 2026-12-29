@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.015
+parts:
+  wood: {shape: mesh, mesh: ./meshes/stick_wood.obj, color: [0.75, 0.6, 0.4], gloss: 0.1, roughness: 0.8}
+  solid: {shape: cylinder, radius: 0.0035, height: 0.19, visible: false}
