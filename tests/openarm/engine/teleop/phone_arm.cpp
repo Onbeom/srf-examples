@@ -22,6 +22,8 @@ constexpr double kStuck = 0.15;     // s: 목표가 남았는데 이만큼 서 �
 constexpr double kStep = 1e-4;     // rad: 이보다 작으면 간 것이 아니다
 constexpr double kThere = 0.002;    // m: 다 왔다
 constexpr double kOff = 0.01;       // m: IK 의 답이 목표에서 이보다 멀면 팔이 거기 못 닿는다
+constexpr double kPushed = 0.04;     // m: 이보다 짧은 것은 민 것이 아니라 손이 떨린 것이다
+constexpr double kPushMost = 0.4;   // m: 사람은 1 초에 이보다 멀리 못 민다. 잘못 안 것이다
 constexpr double kSilentArm = 1.0;  // s: 제어기가 답하지 않는 것을 이만큼은 기다린다
 constexpr double kTurnWeight = 0.08;  // m/rad: 위치가 먼저다. 방향을 먼저 맞추면 손목이 금방 한계에 닿아 팔이 선다
 
@@ -113,6 +115,7 @@ std::string PhoneArm::step(const Positions& measured, double now, double timeout
   if (missing) {
     goal_ = chain_.fk(here);
   } else {
+    if (const double pushed = turn_.take_push(how.reach); std::abs(pushed) > kPushed && std::abs(pushed) < kPushMost) begin_.translation.x += how.push * pushed;  // 한 번에 옮겨도 팔은 제 빠르기로 간다
     const auto turn = turned(how.sensitivity);
     const auto arm = srf_engine::math::rotate(turn, {how.reach, 0.0, 0.0});  // 팔꿈치에서 손까지
     auto& from = begin_.translation;

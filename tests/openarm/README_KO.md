@@ -29,7 +29,7 @@ flowchart LR
 | `./run-move.sh` | 명령줄에서 관절 몇 개를 옮긴다. `SERVER=127.0.0.1:9000` |
 | `./run-tests.sh` | 진짜 로봇의 모양으로 하는 충돌 검사, 화면의 팔 명령, 폰으로 움직이기, 화면의 IK 시험 (`node` 가 있어야 한다). 팔은 필요 없다 |
 
-`configs/arms.yaml`: 로봇의 몸 · CAN 인터페이스 · 제어기 · 빠르기 한계 · 손끝. `configs/arms_simulator.yaml`: 같은 것에 빠르기만 큰, 시뮬레이터 전용. `configs/robots/openarm_v1.yaml`: 시뮬레이터의 모터. `configs/worlds/stand.yaml`: 둘레에 있는 것. `configs/phones.yaml` · `sensor_stream.yaml` · `teleop.yaml`: [아이폰](#아이폰).
+`configs/arms.yaml`: 로봇의 몸 · CAN 인터페이스 · 제어기 · 빠르기 한계 · 손끝. `configs/arms_simulator.yaml` · `teleop_simulator.yaml`: 시뮬레이터에서만 다른 것 (더 빠르고, 폰을 밀면 손이 간다). `configs/robots/openarm_v1.yaml`: 시뮬레이터의 모터. `configs/worlds/stand.yaml`: 둘레에 있는 것. `configs/phones.yaml` · `sensor_stream.yaml` · `teleop.yaml`: [아이폰](#아이폰).
 
 ## 시뮬레이터에서 돌리기
 
@@ -140,7 +140,8 @@ OpenArm 패널에는 관절마다 각도와 부하 (모터가 내는 힘, 한계
 | 앞을 들고 내린다 | 위 · 아래로 간다 |
 | 왼쪽 · 오른쪽으로 돌린다 | 왼쪽 · 오른쪽으로 간다 |
 | 어느 쪽으로든 돌린다 | 같이 돈다 |
-| 돌리지 않고 앞으로 밀거나 옮긴다 | **안 움직인다**: 폰의 움직임 센서는 어떻게 돌았는지만 알고 어디 있는지는 모른다 |
+| 앞으로 밀거나 뒤로 당기고 (1 초 안) 가만히 있는다 | 그만큼 간다. **폰이 멈춘 뒤에** 간다 (`push`: 시뮬레이터에서는 켜져 있고, 진짜 팔에서는 진짜 손으로 재 볼 때까지 꺼 둔다) |
+| 천천히, 옆으로, 또는 더 오래 옮긴다 | **안 움직인다**: 폰의 움직임 센서는 어떻게 돌았는지만 알고 어디 있는지는 모른다 |
 
 손은 길이 `reach` (0.5 m) 인 아래팔의 끝에 있는 것처럼 움직인다.
 

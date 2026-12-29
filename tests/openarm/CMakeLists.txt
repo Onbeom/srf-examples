@@ -26,7 +26,7 @@ target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control
 target_compile_options(openarm_engine PRIVATE -Wall -Wextra -Wpedantic)
 
 # 아이폰: 받는 것 (engine/teleop/phones.hpp) 과 그것으로 팔을 움직이는 것 (engine/nodes/iphone_imu_arm_teleop_node.hpp). robot 과 simulator 의 App 안에서 돈다
-add_library(openarm_teleop STATIC engine/teleop/phones.cpp engine/teleop/phone_calibration.cpp engine/teleop/phone_turn.cpp engine/teleop/phone_arm.cpp engine/nodes/iphone_imu_arm_teleop_node.cpp engine/teleop/phone_teleop.cpp)
+add_library(openarm_teleop STATIC engine/teleop/phones.cpp engine/teleop/phone_calibration.cpp engine/teleop/phone_push.cpp engine/teleop/phone_turn.cpp engine/teleop/phone_arm.cpp engine/nodes/iphone_imu_arm_teleop_node.cpp engine/teleop/phone_teleop.cpp)
 target_link_libraries(openarm_teleop PUBLIC openarm_engine iphone_srf::iphone_srf)
 target_compile_options(openarm_teleop PRIVATE -Wall -Wextra -Wpedantic)
 

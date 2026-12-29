@@ -1,7 +1,7 @@
 #pragma once
 // 폰 하나 → 팔 하나: 폰을 사람의 아래팔 끝에 달린 것으로 본다. 켠 때부터 폰이 돈 만큼, 손끝이 그 뒤 reach 에 있는 팔꿈치를 중심으로 돈다: 폰의 앞을 들면 손이 올라가고, 왼쪽으로 돌리면 왼쪽으로 간다. 폰이 제자리로 오면 손도 제자리다
 //   팔이 목표로 다가가고, 더 못 가면 (못 닿는다 · 막혔다) 목표가 손끝으로 온다. 화면 끝에 닿은 마우스처럼, 폰을 되돌리면 거기서 바로 떠난다
-//   켜면 폰마다 어디가 앞인지부터 배운다 (PhoneCalibration): 그때까지 팔은 서 있다. 폰을 기울이지 않고 옮긴 것은 모른다. 관절 값은 srf-manipulation 의 IK (ArmChain::nearest): 위치가 먼저이고 방향은 되는 만큼
+//   켜면 폰마다 어디가 앞인지부터 배운다 (PhoneCalibration): 그때까지 팔은 서 있다. 폰을 옮긴 것은 앞뒤로 짧게 밀고 멈춘 것만 안다 (PhonePush). 관절 값은 srf-manipulation 의 IK (ArmChain::nearest): 위치가 먼저이고 방향은 되는 만큼
 //   폰이 아직 없거나, 끊기거나, 방향이 튀거나, 150° 넘게 돌리면 팔은 서 있고, 그다음부터는 그때의 폰과 팔을 새 기준으로 이어 간다: 그 사이에 폰을 돌린 것은 팔에 가지 않는다
 //   몸이나 다른 팔에 닿을 자리면 (ArmWalk) 그 직전까지 가서 서 있고, 갈 수 있는 쪽으로 폰을 돌리면 다시 따라간다
 #include <deque>
@@ -29,6 +29,7 @@ struct Following {
   double max_speed = 0.8;         // rad/s
   double max_acceleration = 3.0;  // rad/s²: 부드럽게 떠나고 선다
   double near_speed = 0.4;        // rad/s: 몸이나 다른 팔이 앞에 있을 때. 빠르면 팔이 스스로 E-STOP 을 건다 (ArmCheck::guard 는 0.05 s 앞을 본다)
+  double push = 1.0;              // 폰을 앞뒤로 짧게 민 거리의 몇 배로 손이 가나. 0: 안 간다
   double look_ahead = 0.12;       // s: 멈추는 거리에 더해 이만큼 앞까지 본다
 };
 

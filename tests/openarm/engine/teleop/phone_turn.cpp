@@ -9,6 +9,7 @@ namespace openarm {
 namespace {
 
 constexpr double kJump = 0.7;     // rad: 메시지 하나 (50 Hz) 사이에 사람은 이만큼 못 돌린다. 폰이 방향을 새로 잡았다
+constexpr double kAside = 0.5;    // 옆이나 위아래로 간 것이 앞뒤로 간 것의 이만큼보다 크면 민 것이 아니다: 폰을 내려놓았거나 떨어뜨렸다
 constexpr double kFarthest = 2.6;  // rad (150°): 180° 를 넘으면 팔이 반대쪽으로 돌아간다
 
 // from 에서 to 까지, 폰의 세상의 축으로 (z 위)
@@ -26,17 +27,20 @@ void PhoneTurn::take(const srf_engine::msgs::Imu& imu, double now) {
   if (!known) {
     if (now_) jumped_ = true;  // 다음 방향이 이어진 것인지 알 수 없다
     now_.reset();
+    push_.clear();
     if (!calibration_.done()) calibration_.restart();
     return;
   }
   const auto unit = srf_engine::math::normalize(q);
   if (now_ && size(between(*now_, unit)) > kJump) {
     jumped_ = true;
+    push_.clear();
     if (!calibration_.done()) calibration_.restart();
   }
   now_ = unit;
   at_ = std::min(now, imu.header.stamp);  // 와이파이에서 밀려 늦게 온 방향은 새것이 아니다
   calibration_.take(unit, at_);
+  if (const auto moved = push_.take(unit, imu, imu.header.stamp); moved && start_ && !jumped_) pushed_.push_back(*moved);
 }
 
 void PhoneTurn::latch() {
@@ -50,11 +54,13 @@ void PhoneTurn::latch() {
 void PhoneTurn::forget(double delay) {
   std::lock_guard<std::mutex> lock(mutex_);
   start_.reset();
+  push_.clear(), pushed_.clear();
   calibration_.start(delay);
 }
 
 void PhoneTurn::resume() {
   std::lock_guard<std::mutex> lock(mutex_);
+  push_.clear(), pushed_.clear();  // 폰이 없던 동안 움직이던 것까지
   if (jumped_ || !start_) latch();
   else start_ = now_;
 }
@@ -97,6 +103,19 @@ srf_engine::msgs::Quaternion PhoneTurn::turn() const {
   const auto turned = between(*start_, *now_);
   const auto axis = srf_engine::math::rotate(srf_engine::math::from_yaw(-ahead_), {turned.x, turned.y, turned.z});
   return {axis.x, axis.y, axis.z, turned.w};
+}
+
+double PhoneTurn::take_push(double reach) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  double sum = 0.0;
+  for (const auto& [way, from, to] : pushed_) {
+    const auto arm = srf_engine::math::rotate(srf_engine::math::conjugate(*start_), srf_engine::math::rotate(srf_engine::math::from_yaw(ahead_), {reach, 0.0, 0.0}));  // 기준일 때 앞을 보던 아래팔, 폰의 축으로
+    const auto a = srf_engine::math::rotate(from, arm), b = srf_engine::math::rotate(to, arm);
+    const auto went = srf_engine::math::rotate(srf_engine::math::from_yaw(-ahead_), {way.x - b.x + a.x, way.y - b.y + a.y, way.z - b.z + a.z});  // x 앞, y 왼쪽, z 위
+    if (std::hypot(went.y, went.z) < kAside * std::abs(went.x)) sum += went.x;
+  }
+  pushed_.clear();
+  return sum;
 }
 
 double PhoneTurn::angle() const { return size(turn()); }

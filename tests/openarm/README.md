@@ -29,7 +29,7 @@ No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the
 | `./run-move.sh` | Moves some joints from the command line. `SERVER=127.0.0.1:9000` |
 | `./run-tests.sh` | The collision check with the shape of the real robot, the arm commands of the page, steering by phone, and the IK of the page (needs `node`). No arms |
 
-`configs/arms.yaml`: body, CAN interfaces, controllers, speed limits, tips. `configs/arms_simulator.yaml`: the same, faster, for the simulator only. `configs/robots/openarm_v1.yaml`: motors of the simulator. `configs/worlds/stand.yaml`: what stands around it. `configs/phones.yaml`, `sensor_stream.yaml`, `teleop.yaml`: [the iPhones](#iphones).
+`configs/arms.yaml`: body, CAN interfaces, controllers, speed limits, tips. `configs/arms_simulator.yaml`, `teleop_simulator.yaml`: what differs in the simulator (faster; a push of the phone moves the hand). `configs/robots/openarm_v1.yaml`: motors of the simulator. `configs/worlds/stand.yaml`: what stands around it. `configs/phones.yaml`, `sensor_stream.yaml`, `teleop.yaml`: [the iPhones](#iphones).
 
 ## Run it in the simulator
 
@@ -140,7 +140,8 @@ From the command line: `./run-lifecycle.sh set iphone_imu_arm_teleop activate` (
 | front up, down | goes up, down |
 | turned left, right | goes left, right |
 | any turn | turns with it |
-| pushed ahead or carried without turning | **does not move**: the motion sensor of a phone tells how it is turned, not where it is |
+| pushed ahead or pulled back, within 1 s, then held still | goes as far, **after the phone stands still** (`push`: on in the simulator, off on the real arms until it was measured with real hands) |
+| carried slowly, sideways, or for longer | **does not move**: the motion sensor of a phone tells how it is turned, not where it is |
 
 The hand moves as if it were at the end of a forearm of `reach` (0.5 m).
 

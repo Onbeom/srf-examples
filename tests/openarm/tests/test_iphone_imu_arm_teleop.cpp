@@ -55,6 +55,7 @@ struct Bench {
   bool picky = false;    // 팔이 길을 모두 거절한다: 노드와 팔은 몇 ms 다른 자리로 본다
   bool stopped = false;  // E-STOP
   double late = 0.0;  // s: 이만큼 밀려 온다
+  double pushed_at = -1e9, push = 0.0, drop = 0.0;  // s, m, m: 이때부터 0.8 초 동안 폰의 위쪽으로 밀며 내린다
   std::vector<std::string> joints;
   std::unique_ptr<srf_engine::ActionServer<control::FollowJointTrajectoryGoal, control::FollowJointTrajectoryFeedback, control::FollowJointTrajectoryResult>> arm;
   decltype(arm) other;  // 오른팔: 서 있기만 한다
@@ -104,6 +105,10 @@ struct Bench {
           state.name = joints, state.position = at;
           for (const auto& joint : openarm_srf::openarm_joints(config.urdf))
             if (std::find(joints.begin(), joints.end(), joint.name) == joints.end()) state.name.push_back(joint.name), state.position.push_back(0.0);  // 다른 팔 · 그리퍼는 서 있다
+          const double part = (context.now() - pushed_at) / 0.8;  // 부드럽게 떠나고 멈춘다 (최소 저크)
+          const double pull = part > 0.0 && part < 1.0 ? (60.0 * part - 180.0 * part * part + 120.0 * part * part * part) / 0.64 : 0.0;
+          const auto up = math::rotate(math::conjugate(held), {0.0, 0.0, 9.80665 - drop * pull});
+          imu.linear_acceleration = {up.x + 0.1, up.y + push * pull - 0.1, up.z};  // 진짜 폰처럼 조금 치우쳤다
           imu.orientation = held, imu.header.stamp = context.now() - late, on = phone_on;
         }
         context.topics().publish("joint_states", state);
@@ -111,7 +116,7 @@ struct Bench {
         std::this_thread::sleep_for(10ms);
       }
     });
-    const auto teleop = srf_engine::Json::parse(R"({"input_timeout": 0.3, "calibration_delay": 0.0, "max_speed": 0.8, "arms": {"iphone_left": {"controller": "left_joint_trajectory_controller"}, "iphone_right": {"controller": "right_joint_trajectory_controller"}}})").value();
+    const auto teleop = srf_engine::Json::parse(R"({"input_timeout": 0.3, "calibration_delay": 0.0, "max_speed": 0.8, "push": 1.0, "arms": {"iphone_left": {"controller": "left_joint_trajectory_controller"}, "iphone_right": {"controller": "right_joint_trajectory_controller"}}})").value();
     node = std::make_unique<openarm::IphoneImuArmTeleopNode>(context, teleop, config.arms, config.urdf, config.check);
     std::this_thread::sleep_for(200ms);
   }
@@ -437,4 +442,31 @@ SRF_TEST(iphone_teleop_lets_go_when_somebody_stops_the_arm) {
   const auto sent = bench.sent();
   std::this_thread::sleep_for(300ms);
   CHECK_EQ(sent, bench.sent());
+}
+
+SRF_TEST(iphone_teleop_goes_ahead_and_back_when_the_phone_is_pushed) {
+  Bench bench;
+  const auto before = bench.gripper().translation;
+  CHECK(bench.follow());
+  std::this_thread::sleep_for(500ms);
+  double was = before.x;
+  for (const double way : {0.15, -0.1}) {
+    {
+      std::lock_guard<std::mutex> lock(bench.mutex);
+      bench.push = way, bench.pushed_at = bench.context.now();
+    }
+    std::this_thread::sleep_for(3s);
+    const auto now = bench.gripper().translation;
+    std::printf("  pushed %.2f m, went %.3f\n", way, now.x - was);
+    CHECK_NEAR(way, now.x - was, 0.02);
+    CHECK_NEAR(0.0, std::hypot(now.y - before.y, now.z - before.z), 0.02);
+    was = now.x;
+  }
+  {  // 책상에 내려놓는 폰
+    std::lock_guard<std::mutex> lock(bench.mutex);
+    bench.push = 0.15, bench.drop = 0.15, bench.pushed_at = bench.context.now();
+  }
+  std::this_thread::sleep_for(3s);
+  CHECK_NEAR(was, bench.gripper().translation.x, 0.005);
+  CHECK(bench.active());
 }
