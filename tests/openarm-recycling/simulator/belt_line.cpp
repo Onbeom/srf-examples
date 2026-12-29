@@ -7,6 +7,7 @@
 #include "obstacle_map.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/time/simulated_time_source.hpp"
+#include "srf_simulator/physics.hpp"
 #include "srf_simulator/runner.hpp"
 
 namespace openarm_recycling {
@@ -77,6 +78,11 @@ Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top
 
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
+  std::vector<std::string> fingers;  // 물건의 grip_stiffness 가 듣는 몸
+  const auto* model = world_.physics()->model();
+  for (int body = 1; body < model->nbody; ++body)
+    if (const char* name = mj_id2name(model, mjOBJ_BODY, body); name != nullptr && std::string(name).ends_with("_finger")) fingers.emplace_back(name);
+  for (const auto& finger : fingers) world_.physics()->add_grip_body(finger);
   std::map<std::string, std::map<std::string, std::vector<Bin>>> bins;  // 로봇 → 팔 → 통
   for (const auto& bin : bins_) {
     const auto* body = world_.find(bin.name);

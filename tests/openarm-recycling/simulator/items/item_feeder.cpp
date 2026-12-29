@@ -40,6 +40,7 @@ void ItemFeeder::update(srf_simulator::World& world) {
   if (dice_.chance(feed_["lying"])) placement.tip = ItemPlacement::lying(one.item);
   one.item.config.pose = placement.pose(one.item, {feed_["x"].as_double(), y, top_ + 0.02 + placement.middle_height(one.item)});
   one.item.config.name = one.name;
+  one.item.config.physics.grip_stiffness = feed_["grip_stiffness"].as_double();
   world.add(one.item.config);
   items_.push_back(std::move(one));
 }
