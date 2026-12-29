@@ -1,7 +1,9 @@
 // 학습 그림 생성기: 장면을 만들고, 로봇의 카메라로 찍어, 그림 (PNG) 과 정답 (labels.jsonl, 한 줄에 한 장) 을 쓴다.
 //   data_make <data.yaml> --urdf arm.urdf --package openarm_description=DIR --out DIR --count 24 --seed 1
-//   --items test_new: 설정의 items 에서 files · prints 를 그 이름의 것으로 바꾼다
+//   --items test_new: 설정의 items 에서 files · prints 를 그 이름의 것으로 바꾸고, 지어낸 모양은 쓰지 않는다
 // 렌즈 · 센서 · JPEG 는 make.py 가 입힌다. 값은 모두 data.yaml 에
+#include <QGuiApplication>
+
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -46,10 +48,10 @@ int run(const srf_engine::Args& args) {
   Json items = config["items"];
   if (!other_items.empty()) {
     const Json& other = config["items"][other_items];
-    for (const auto& [name, list] : other["files"].as_object()) items["kinds"][name]["files"] = list;
+    for (const auto& [name, list] : other["files"].as_object()) items["kinds"][name]["files"] = list, items["kinds"][name]["made"] = Json::object();
     items["prints"] = other["prints"];
   }
-  const ItemShop shop(items, file, paths);
+  const ItemShop shop(items, file, paths, std::filesystem::path(out) / "prints");
   const OpenArm robot(urdf, packages, config["robot"]);
   const CameraRig rig(config["cameras"], config["light"]);
   const auto& stands = config["robot"]["stands"].as_array();
@@ -94,6 +96,8 @@ int run(const srf_engine::Args& args) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  qputenv("QT_QPA_PLATFORM", "offscreen");
+  const QGuiApplication application(argc, argv);  // 겉그림의 글꼴
   try {
     return run(srf_engine::Args(argc, argv));
   } catch (const std::exception& error) {

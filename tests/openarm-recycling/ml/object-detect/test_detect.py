@@ -15,13 +15,13 @@ CLASSES = BeltDetectorCfg().classes
 
 
 def thing(kind, box, **over):
-    return {"variant": kind, "visible": True, "visible_ratio": 1.0, "bbox": box, "axis_deg": None, "distance": 0.4, "truncated": False, "crushed": False} | over
+    return {"variant": kind, "visible": True, "visible_ratio": 1.0, "bbox": box, "axis_deg": None, "distance": 0.4, "truncated": False, "crushed": False, "lying": False} | over
 
 
 class BeltTest(unittest.TestCase):
     def rows(self, *things):
         with tempfile.TemporaryDirectory() as folder:
-            label = {"image": "images/a.jpg", "width": 640, "height": 360, "camera": {"name": "chest"}, "scene": {"raised": 0.1}, "objects": things}
+            label = {"image": "images/a.jpg", "width": 640, "height": 360, "camera": {"name": "chest"}, "scene": {"raised": 0.1, "seed": 1}, "objects": things}
             (Path(folder) / "labels.jsonl").write_text(json.dumps(label) + "\n", encoding="utf-8")
             return load(folder, CLASSES)
 
@@ -45,6 +45,11 @@ class BeltTest(unittest.TestCase):
         self.assertEqual(score.at(0.4).at_threshold(), {"precision": 0.5, "recall": 1.0, "false": 1})
         self.assertEqual(score.at(0.6).at_threshold(), {"precision": 1.0, "recall": 1.0, "false": 0})
         self.assertEqual(score.ap()["picked"]["mAP50"], 1.0)
+
+    def test_answers_for_lying_things_only(self):
+        rows = self.rows(thing("can", [10, 10, 50, 50]), thing("can", [100, 10, 150, 60], lying=True))
+        said = {"cls": np.array([0, 1]), "score": np.array([0.9, 0.9]), "box": rows[0]["box"], "angle": np.zeros(2), "confidence": np.zeros(2)}
+        self.assertEqual(BeltScore(rows, [said], [said], CLASSES).taken_for(0.4, lambda row: row["lying"])["can"], {"can": 0, "pet": 1, "other": 0, "missed": 0})
 
 
 if __name__ == "__main__":

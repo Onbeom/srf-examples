@@ -13,29 +13,33 @@ ctest --test-dir build && python -m unittest discover -s tests
 
 The URDF and the meshes of the arm are not in this repository: they come from the ROS 2 package `openarm_description`. The URDF is one arm robot with both hands and its cameras. Python needs numpy, opencv, pillow and PyYAML.
 
-What comes out: `out/v1/<set>/{images/*.jpg, labels.jsonl}` and `sample_<set>.jpg` with the answers drawn in. It is not put in git.
+What comes out: `out/v2/<set>/{images/*.jpg, labels.jsonl}` and `sample_<set>.jpg` with the answers drawn in. It is not put in git.
 
 | Set | Pictures | What it asks |
 |---|---|---|
 | `train` · `val` | 40 000 · 2 000 | to learn from · to pick the best epoch |
-| `test` | 3 000 | new scenes with the same kinds of things |
-| `test_new` | 1 000 | shapes and prints that are in no other set ([config/objects/new](config/objects/new)) |
+| `test` | 2 000 | new scenes, items drawn by the same rules |
+| `test_new` | 1 000 | an item never seen, of a kind of shape that was seen ([config/objects/new](config/objects/new)) |
 
-The sets have different seeds, and `make.py` stops if they overlap or if an item file or print of `test_new` is also used in `train`. The cans of `test_new` are new in print, lid and dents; their sizes are within what `train` covers. The bottles and the other things are new in shape too.
+The sets have different seeds, and `make.py` stops if they overlap or if an item file of `test_new` is also used in `train`. `train` draws cans, bottles and cartons of any size within a range, so `test_new` does not ask about an unknown kind of shape: its cans are cans of another size, print, lid and dents. Sizes within 3 mm of an item of `test_new` are drawn again (`avoid` in the config; `make.py` stops if one is missing there). The only check that owes nothing to this generator is real photos.
 
 | File | What it does |
 |---|---|
 | `config/data.yaml` | All numbers: how many, items, belt, light, cameras, robot, lens, JPEG |
-| `src/items` · `src/scene` | Makes one item (size, print, color, crushed) · drops the items on the belt with physics |
+| `src/items` | `ItemShop` picks the class and who makes the item: `FileItems` (an object file, stretched and repainted) or a shape made up from numbers in `src/items/shapes` (can, bottle, pack, cup). `Crusher` steps on it, squeezes it, folds it |
+| `src/prints` | `PrintMaker` draws a new print for every item |
+| `src/scene` | Drops the items on the belt with physics |
 | `src/robot` · `src/camera` | Poses the two arms · aims one of the three cameras and draws |
 | `src/output` | Writes the picture and its line in `labels.jsonl` |
 | `belt_pictures.py` · `label_check.py` · `sheet.py` | Calls the generator for each piece · checks every label · draws the sample sheet. Splitting the work and the camera look are in `srf_gym.synthetic` |
 
 - **Cameras**: 60 % chest (D455), 20 % each wrist (D405). The stand height is drawn between 0.42 and 0.62 m for every scene, and the chest camera tilts with it. The height is in the label (`scene.raised`, m above 0.42).
-- **A third of the items are crushed.** That is not a class, only a field of the label.
+- **Shapes and prints are made up** for 70 % of the cans and bottles and half of the rest. The first network learned from 9 can and bottle files and 13 prints and found 99 % of the cans it knew but only 64 % of new ones in full view; most of the others it called PET. New shapes cost more than new prints.
+- **All classes get their prints from the same place**, so a print says nothing about the class. No brands.
+- **42 % of the cans and bottles are crushed, and most lie.** Crushed is not a class, only a field of the label.
 - **A class for the rest (`other`)**: cartons, boxes, paper, cups. Without it the network would have to call them can or PET or be punished for seeing them.
 - **The same seed does not give the same bytes twice.** The random choices are the same, but a tumbling item can come to rest elsewhere: most did not move, the largest difference seen was 33 mm. The cause is not known. Each label is right for its own picture, since both come from the same moment. To compare two networks, keep the test set, do not make it again.
 
-Speed on a laptop (RTX 5060 Laptop, 24 threads): 38 pictures a second with 12 generators, 1.3 GB of GPU memory.
+Speed on a laptop (RTX 5060 Laptop, 24 threads): 25 pictures a second with 8 generators beside a training that uses the same GPU.
 
 Not there: people's hands, liquid in bottles, wet or dirty belts, glass, items larger than about 25 cm.

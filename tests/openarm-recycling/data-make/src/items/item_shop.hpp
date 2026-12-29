@@ -1,30 +1,28 @@
 #pragma once
-// 벨트에 놓을 물건을 만든다: 시뮬레이터의 물건 파일 하나를 골라 모양 · 크기 · 겉그림을 흔든다. 값은 설정의 items
+// 벨트에 놓을 물건을 고른다: 종류를 뽑고, 그 종류를 만드는 것들 (물건 파일 · 지어낸 모양) 가운데 하나에게 시킨다. 값은 설정의 items
+#include <filesystem>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "dice.hpp"
-#include "items/item.hpp"
+#include "items/item_maker.hpp"
+#include "prints/print_source.hpp"
 
 namespace openarm_recycling::data_make {
 
 class ItemShop {
  public:
-  ItemShop(const srf_engine::Json& items, const std::string& file, const srf_simulator::Paths& paths);  // file: items 를 적은 설정 파일 (./ 의 기준)
+  ItemShop(const srf_engine::Json& items, const std::string& file, const srf_simulator::Paths& paths, const std::filesystem::path& folder);  // file: items 를 적은 설정 파일 (./ 의 기준) · folder: 그린 겉그림을 둘 곳
   [[nodiscard]] Item make(Dice& dice) const;
 
  private:
   struct Kind {
-    std::string name;
     double share = 0.0;
-    srf_engine::Json values;
-    std::vector<srf_simulator::ObjectConfig> whole, crushed;  // 파일 이름의 crushed 로 나눈다
+    std::vector<std::pair<double, std::unique_ptr<ItemMaker>>> makers;  // 몫과 만드는 것
   };
-  void paint(const Kind& kind, Item& item, Dice& dice) const;
-  static void reshape(Item& item, double x, double y, double z);
 
-  std::string textures_;
-  std::vector<std::string> prints_;
+  std::unique_ptr<PrintSource> prints_;
   std::vector<Kind> kinds_;
 };
 
