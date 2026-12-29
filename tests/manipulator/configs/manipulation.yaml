@@ -36,9 +36,9 @@ arm:                           # move_group · moveit_planner 가 같이 쓴다
     look: [0.0, -0.7636, -0.0893, 1.3569]            # 작업대를 내려다본다
 move_group:
   look_around:                 # 사람이 move_group/look_around 를 부를 때만 돈다
-    joint1: [-1.571, -1.047, -0.524, 0.0, 0.524, 1.047, 1.571]
-    joint2_joint3: [-0.7636, -0.0893]
-    joint4: [1.359, 0.853, 0.329, -0.194]
+    pan: [-1.571, -1.047, -0.524, 0.0, 0.524, 1.047, 1.571]   # 첫 관절 (rad)
+    tilt: [1.359, 0.853, 0.329, -0.194]   # 마지막 관절
+    pose: [0.0, -0.7636, -0.0893, 0.0]   # 나머지 관절은 이대로
     settle_time: 0.5
 rl_reach:                      # 강화학습 제어기 (engine/controllers). 꺼진 채로 뜬다
   target_topic: rl_reach_controller/target_pose
