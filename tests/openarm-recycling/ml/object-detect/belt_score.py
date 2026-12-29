@@ -44,13 +44,14 @@ class BeltScore:
             return things | {k: v[keep] for k, v in things.items() if isinstance(v, np.ndarray) and k != "hidden"}
         return Answers([only(r) for r in self.rows], [only(f) for f in self.served], overlap)
 
-    def taken_for(self, threshold):
-        """정답의 종류마다, 무엇이라 했나의 수 → {종류: {종류 …, "missed"}}"""
+    def taken_for(self, threshold, keep=lambda row: np.ones(len(row["cls"]), bool)):
+        """정답의 종류마다, 무엇이라 했나의 수 → {종류: {종류 …, "missed"}}. keep(row): 셀 정답"""
         out = {name: dict.fromkeys([*self.classes, "missed"], 0) for name in self.classes}
         for row, f in zip(self.rows, self.served):
             sure = f["score"] >= threshold
             got = match(overlap(row, f)[sure], 0.5)
-            for j, c in enumerate(row["cls"]):
+            for j in np.flatnonzero(keep(row)):
+                c = row["cls"][j]
                 said = np.flatnonzero(got == j)
                 out[self.classes[c]][self.classes[f["cls"][sure][said[0]]] if len(said) else "missed"] += 1
         return out

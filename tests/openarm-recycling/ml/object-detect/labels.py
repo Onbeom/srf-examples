@@ -9,18 +9,18 @@ MIN_RATIO = 0.3  # 이보다 많이 가려진 것은 정답에서 뺀다. 그래
 
 
 def load(folder, classes, limit=0):
-    """→ 영상마다 srf_gym.detect.pictures 가 읽는 꼴 + 채점이 나눠 볼 값 (camera · raised · visible · truncated · crushed · distance · hidden)"""
+    """→ 영상마다 srf_gym.detect.pictures 가 읽는 꼴 + 채점이 나눠 볼 값 (camera · raised · scene · visible · truncated · crushed · lying · distance · hidden)"""
     rows = []
     with (Path(folder) / "labels.jsonl").open(encoding="utf-8") as lines:
         for line in lines:
             label = json.loads(line)
             seen = [o for o in label["objects"] if o["visible"]]
             things, hidden = [o for o in seen if o["visible_ratio"] >= MIN_RATIO], [o for o in seen if o["visible_ratio"] < MIN_RATIO]
-            rows.append({"image": str(Path(folder) / label["image"]), "size": (label["width"], label["height"]), "camera": label["camera"]["name"], "raised": label["scene"]["raised"],
+            rows.append({"image": str(Path(folder) / label["image"]), "size": (label["width"], label["height"]), "camera": label["camera"]["name"], "raised": label["scene"]["raised"], "scene": label["scene"]["seed"],
                          "cls": np.array([classes.index(o["variant"]) for o in things], int), "box": np.array([o["bbox"] for o in things], np.float32).reshape(-1, 4),
                          "angle": np.array([math.nan if o["axis_deg"] is None else math.radians(o["axis_deg"]) for o in things], np.float32),
                          "visible": np.array([o["visible_ratio"] for o in things], np.float32), "distance": np.array([o["distance"] for o in things], np.float32),
-                         "truncated": np.array([o["truncated"] for o in things], bool), "crushed": np.array([o["crushed"] for o in things], bool),
+                         "truncated": np.array([o["truncated"] for o in things], bool), "crushed": np.array([o["crushed"] for o in things], bool), "lying": np.array([o["lying"] for o in things], bool),
                          "hidden": np.array([o["bbox"] for o in hidden], np.float32).reshape(-1, 4)})
             if limit and len(rows) == limit:
                 break

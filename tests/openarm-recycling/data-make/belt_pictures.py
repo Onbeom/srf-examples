@@ -2,6 +2,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import yaml
+
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parents[2] / "libs/srf-gym"))
 from srf_gym.synthetic.picture_set import PictureSet  # noqa: E402
@@ -17,11 +19,27 @@ class BeltPictures(PictureSet):
         super().__init__(config_path, out, count)
         items = self.config["items"]
         for split in self.apart():
-            known = {one for kind in items["kinds"].values() for one in kind["files"]} | set(items["prints"])
-            seen = known & ({one for files in items[split]["files"].values() for one in files} | set(items[split]["prints"]))
+            theirs = {one for files in items[split]["files"].values() for one in files}
+            seen = {one for kind in items["kinds"].values() for one in kind["files"]} & theirs
+            if isinstance(items["prints"], list):
+                seen |= set(items["prints"]) & set(items[split]["prints"])
+            seen |= self.not_avoided(theirs)
             if seen:
                 sys.exit(f"items/{split}: also used in train: {', '.join(sorted(seen))}")
         self.robot = robot
+
+    def not_avoided(self, files):
+        """지어낸 모양이 똑같이 나올 수 있는 물건 파일: 멀쩡한 캔 · 병 · 네모 팩인데 그 크기가 shapes 의 avoid 에 없다"""
+        shapes, out = self.config["items"].get("shapes", {}), set()
+        for one in files:
+            shape = next((s for s, start in (("can", "can_"), ("bottle", "bottle_"), ("pack", "brick_")) if Path(one).name.startswith(start)), None)
+            if shape not in shapes or "crushed" in one:
+                continue
+            solid = yaml.safe_load((self.path.parent / one).read_text(encoding="utf-8"))["parts"]["solid"]
+            size = [2 * solid["radius"], solid["height"]] if solid["shape"] == "cylinder" else [solid["size"][0], solid["size"][2]]
+            if not any(max(abs(a - b) for a, b in zip(size, known)) < 1e-6 for known in shapes[shape]["avoid"]):
+                out.add(one)
+        return out
 
     def apart(self):
         """제 물건을 따로 가진 묶음들 (설정의 items 에 그 이름의 칸이 있다)"""
