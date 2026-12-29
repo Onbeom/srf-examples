@@ -4,9 +4,7 @@
 #include <csignal>
 #include <cstdio>
 #include <exception>
-#include <fstream>
 #include <memory>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -22,13 +20,6 @@
 #include "srf_simulator/simulator.hpp"
 
 namespace {
-
-std::string text_of(const std::string& path) {
-  std::ifstream file(path);
-  std::stringstream text;
-  if (!(text << file.rdbuf())) throw std::runtime_error("cannot read " + path);
-  return text.str();
-}
 
 int run(const srf_engine::Args& args, const sigset_t& stop) {
   const auto config = srf_engine::AppConfig::load(args.get("--config"));
@@ -51,12 +42,13 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
 
   const auto arms = config.config("arms");
   if (!arms) throw std::runtime_error("'arms' is not in configs of the app.yaml");
-  const std::string urdf = text_of(settings.robots.front().object.urdf);
+  const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
+  const openarm::ArmCheck check(*arms, config.packages());
   srf_engine::App app(nullptr, options);
   openarm_srf::simulator::SimulatedOpenArm device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()));
   srf_simulator::Simulator simulator(world);
   simulator.add_plugin(device, simulator.add_robot(body, app));
-  openarm::Robot robot(app.context(), device, openarm::robot_options(*arms, urdf));
+  openarm::Robot robot(app.context(), device, check, openarm::robot_options(*arms, urdf));
   simulator.start();
   robot.start();
   std::printf("[simulator] %s:%d · %zu motors · %s\n", options.network.host.c_str(), args.get("--port", 9000), device.joints().size(), world_file.c_str());

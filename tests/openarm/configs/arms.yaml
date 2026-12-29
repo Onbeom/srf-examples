@@ -1,4 +1,10 @@
-# 두 팔: 제어기 · 한계 · 손끝. ROS 의 팔 (ros2.yaml) 과 우리 장치로 도는 팔 (simulator) 이 같이 쓴다
+# 두 팔: 로봇의 몸 · CAN · 제어기 · 한계 · 손끝. 진짜 팔 (robot) 과 시뮬레이터 (simulator) 가 같이 쓴다
+urdf: package://openarm_v1_description/urdf/openarm_v1.urdf
+srdf: package://openarm_bimanual_moveit_config/config/openarm_v1.0/openarm_bimanual.srdf  # 충돌을 볼 때 늘 붙어 있어 안 봐도 되는 쌍
+can:                         # 진짜 팔만. 팔마다: sudo ip link set can0 txqueuelen 1000 up type can bitrate 1000000 dbitrate 5000000 fd on restart-ms 100
+  right: can0
+  left: can1
+  fd: true
 root_frame: world            # 로봇의 뿌리. 화면의 고정 좌표 map 을 여기에 둔다
 limits:                      # 넘지 않는 것. URDF 의 속도 한계는 너무 커서 (5–21 rad/s) 쓰지 않는다
   rad_per_s: 1.0

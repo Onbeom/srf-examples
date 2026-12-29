@@ -8,16 +8,15 @@ mkdir -p "$here/artifacts/openarm_v1_description/urdf"
   echo "extends: ../configs/app.yaml"
   echo "configs:"  # 경로는 이 파일 기준으로 읽힌다
   echo "  arms: ../configs/arms.yaml"
-  echo "  ros2: ../configs/ros2.yaml"
   echo "packages:"
-  for package in openarm_description realsense2_description; do
+  for package in openarm_description openarm_bimanual_moveit_config realsense2_description; do
     if share=$(ros2 pkg prefix --share "$package" 2>/dev/null); then
       echo "  $package: \"$share\""
       if [ "$package" = openarm_description ]; then
         xacro "$share/assets/robot/openarm_v1.0/urdf/openarm_v10.urdf.xacro" bimanual:=true > "$here/artifacts/openarm_v1_description/urdf/openarm_v1.urdf"
       fi
     else
-      echo "[make-config] ROS 2 package '$package' not found in this shell: its meshes are drawn as boxes" >&2
+      echo "[make-config] ROS 2 package '$package' not found in this shell. The viewer draws its meshes as boxes, robot and simulator do not start without the shape of the arms" >&2
       echo "  $package: \"\""
     fi
   done

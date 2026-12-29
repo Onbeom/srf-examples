@@ -2,102 +2,142 @@ English · [한국어](README_KO.md)
 
 # openarm — the two arms of OpenArm, in srf
 
-An OpenArm (two arms of seven joints, each with a gripper) in srf, to look at and to move by hand: [in the simulator](#run-it-in-the-simulator), or one that runs on ROS 2. With ROS 2 nothing changes on the side of the arm: this app joins the running nodes through [ros2-bridge-srf](https://github.com/dooboostore-robotics/ros2-bridge-srf). Not run on the real arms yet (fake hardware only).
+An OpenArm v1.0 (two arms of seven joints, each with a gripper) in srf, to look at and to move by hand: [in the simulator](#run-it-in-the-simulator), or [the real arms over CAN](#run-the-real-arms). Both run the same nodes and the same checks; only the device below them is another one.
+
+**The real arms have not been run yet.** What was run: the simulator, and tests with made-up motors.
 
 ```mermaid
 flowchart LR
-  R["ROS 2: OpenArm<br/>robot_state_publisher ·<br/>joint_state_broadcaster"] -- "joint_states · tf · tf_static<br/>robot_description" --> B["bridge<br/>(srf App)"]
-  B --> V["viz-web"]
-  M["move"] -- "goals (commands: true)" --> B
-  B -- "follow_joint_trajectory" --> R
+  S["simulator<br/>(physics)"] --- N["nodes and checks<br/>(engine/)"]
+  C["robot<br/>(motors on CAN)"] --- N
+  N -- "joint_states · tf · diagnostics" --> V["viz-web"]
+  V -- "goals · E-STOP" --> N
+  M["move"] -- "goals" --> N
 ```
 
-## Run it in the simulator
+## What it needs
 
-No arm and no ROS nodes: the OpenArm v1.0 stands in the physics of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator), driven by [openarm-srf](https://github.com/dooboostore-robotics/openarm-srf). Its body is read from the `openarm_description` that is installed in ROS 2, so use a shell with `source <OpenArm workspace>/install/setup.bash`.
-
-```bash
-./run-simulator.sh   # PORT=9000. When the bridge has that port: PORT=9010, and SERVER=127.0.0.1:9010 for the viewer
-./run-viz-web.sh     # http://localhost:8080/
-./stop-simulator.sh
-```
-
-The viewer is the same as with ROS 2 ([Move the arms](#move-the-arms)). The simulator also takes the E-STOP: **E-PAUSE** and **E-STOP** are in the target menu at the top right, hold the lit button for 1 s to reset. After an E-STOP the arms fall.
-
-- The motors have the gains of the maker's driver and no gravity compensation: the arms stand a few degrees under their target, and the hand a few centimeters.
-- `configs/arms.yaml`: controllers, speed limits, tips. `configs/robots/openarm_v1.yaml`: motors. `configs/worlds/stand.yaml`: what stands around it.
-
-## Run it with ROS 2
-
-The launch file of the OpenArm has to be running. Both commands in the same kind of shell as that one (`source <OpenArm workspace>/install/setup.bash`).
+No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the body of the robot with `ros2 pkg` and `xacro` in the packages `openarm_description` (URDF, meshes), `openarm_bimanual_moveit_config` (SRDF) and `realsense2_description` (meshes of the cameras). Call every script except `run-move.sh` and the `stop-` ones in a shell with `source <OpenArm workspace>/install/setup.bash`. Without the shape of the arms, `robot` and `simulator` do not start.
 
 | Command | What it does |
 |---|---|
-| `./run-bridge.sh` | The App that joins ROS 2. Where: `configs/ros2.yaml` (domain 99, on this computer) |
-| `./run-viz-web.sh` | The viewer, http://localhost:8080/ |
-| `./stop-bridge.sh` · `./stop-viz-web.sh` | Stop them |
+| `./run-simulator.sh` · `./stop-simulator.sh` | The arms in the physics of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator). `PORT=9000` |
+| `./run-robot.sh` · `./stop-robot.sh` | The real arms. `PORT=9000`. `--read-only`: only read the joints |
+| `./run-viz-web.sh` · `./stop-viz-web.sh` | The viewer, http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
+| `./run-move.sh` | Moves some joints from the command line. `SERVER=127.0.0.1:9000` |
+| `./run-tests.sh` | The collision check with the shape of the real robot, the arm commands of the page, and its IK (needs `node`). No arms |
 
-The settings file decides the domain, not `ROS_DOMAIN_ID` of the shell: a value left in a shell never joins another robot.
+`configs/arms.yaml`: body, CAN interfaces, controllers, speed limits, tips. `configs/robots/openarm_v1.yaml`: motors of the simulator. `configs/worlds/stand.yaml`: what stands around it.
 
-## Good to know
+## Run it in the simulator
 
-- The OpenArm panel shows the joints of both arms between their limits, says when they stop coming, and moves them when commands are on. Its source is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
-- It does not publish topics into ROS. Topics only come in.
-- This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
-- The meshes are not in this repository. The viewer reads them from `openarm_description` and `realsense2_description` as installed in ROS 2. The visual meshes (`.dae`) are large: the arms are complete a few seconds after the page opens.
-- When the OpenArm is stopped and started again, nothing has to be connected again. While no `joint_states` come, the viewer shows `ros2` as an error in Diagnostics; the arms on the screen stay in their last pose.
+```bash
+./run-simulator.sh
+./run-viz-web.sh     # in another terminal
+```
+
+The motors have the gains of the maker's driver. As on the real arms there is no gravity compensation: the arms stand a few degrees under their target, and the hand a few centimeters.
+
+## Run the real arms
+
+Read this first:
+
+- **Never run on real arms yet.**
+- **Ctrl-C lets the arms FALL.** So do `./stop-robot.sh` and closing the terminal. Hold them first.
+- **`kill -9` leaves the motors holding their last target.** Then hold the arms and switch their power off.
+- **It does not know about people, tables or anything the hands hold.** It only sees that the arms would touch each other or the body.
+- **No gravity compensation.** The arms stand under their target because of their weight.
+- **A motor that went off comes on again by itself**, at the place it has when it answers again. Nobody presses anything. So do not switch the power off and on with a hand in the arm while the program runs.
+
+1. **Bring CAN up**, one interface for each arm (`can` in `configs/arms.yaml`: right `can0`, left `can1`). `restart-ms` matters: without it an adapter that left the bus after errors stays off, and no order to let go reaches the arm.
+
+   ```bash
+   sudo ip link set can0 txqueuelen 1000 up type can bitrate 1000000 dbitrate 5000000 fd on restart-ms 100
+   sudo ip link set can1 txqueuelen 1000 up type can bitrate 1000000 dbitrate 5000000 fd on restart-ms 100
+   ```
+
+   No other program may command the motors at the same time, the ROS 2 driver of the OpenArm neither.
+
+2. **Only read.** No motor is switched on or told a target, and the arms take no goals. (An E-STOP still tells the motors to go off.)
+
+   ```bash
+   ./run-robot.sh --read-only
+   ./run-viz-web.sh     # in another terminal
+   ```
+
+   First look at **Diagnostics**: a motor that has never answered is shown at 0, as if all were well. Then move each joint by hand and compare it with the screen: the same joint, the same direction, about the same angle. With the arm hanging straight down each of its seven joints is at about 0.
+   **Check that the right arm on the screen is the right arm.** While both arms hang down the program cannot notice that they are swapped. It only notices a joint that is more than 0.2 rad (a finger 10 mm) outside its limits, and it looks only when a joint comes in (at the start), not while you move it. **Diagnostics** names that joint, and no arm gets torque then. **Move it inside its limits by hand, and the arms get their torque by themselves**, at the place they have then.
+
+3. **With torque.** Somebody stands next to the arms with a hand on the power switch, and nothing is in their reach.
+
+   ```bash
+   ./run-robot.sh
+   ```
+
+   The arms hold the pose they have at that moment. Then move one joint a little ([below](#move-the-arms)).
+
+4. **To end:** hold the arms, then Ctrl-C. The last line names the motors that did not say that they let go. They may still hold.
+
+The app listens on 127.0.0.1 only. With `--bind` to another address, or with `network.servers`, it does not start unless `network.security` is on: anyone on the network could move the arms. (`--read-only` starts.)
 
 ## Move the arms
 
-Only fake arms move: unless every `ros2_control` of `robot_description` is `mock_components/GenericSystem`, the bridge refuses all goals, and once it has seen another one it refuses until it is started again.
-
-```bash
-./run-bridge.sh --ros2 ros2_fake   # commands on, for the OpenArm that is running (domain 99)
-./run-viz-web.sh
-```
-
-In the OpenArm panel of http://localhost:8080/ turn on **Move the arms** and drag a slider. The arm goes there at 0.5 rad/s (fingers 0.05 m/s). **Stop the arms** cancels every goal that went through this bridge. One page moves the arms at a time, the last one that turned it on. When the page is closed or dies, the arm stops within 0.5 s.
+In the OpenArm panel turn on **Move the arms** and drag a slider: the arm goes there in short steps. **Stop the arms** cancels every goal, also one of `run-move.sh`. One page moves the arms at a time, the last one that turned it on.
 
 The **OpenArm** tab does the same by the hand: each arm has a handle at its TCP. Drag the ball to move it, an arrow to move it along one axis, a ring to turn it. The see-through arm shows where the joints would go, red = out of reach. Letting go moves nothing: [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) plans the trajectory there and the bar below shows it. The yellow line is the way of the TCP, and the see-through arm goes along it. The arm goes when you press **Execute** (with **Move the arms** on). **Path** is straight (a joint path when that does not work) or a joint path.
 
-- The viewer plans: one planner node for each arm named under `tips` in `configs/arms.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
-- While the arm goes, the page keeps saying that it is there. After 0.5 s without that word the trajectory is canceled. Browsers slow down hidden tabs, so **the arm also stops when you switch to another tab**.
-- Time until the arm stood still, measured on the fake arm: **Stop the arms** 0.02 s, page closed 0.5 s, viewer killed with `kill -9` 0.1 s.
-- **Nothing checks collisions**, not with the other arm either.
-
-Plain `./run-bridge.sh` only receives (`commands: false` in `configs/ros2.yaml`). With `commands: true` it opens one action for each controller, `<controller>/follow_joint_trajectory`, and passes goals, cancels and results on. From the command line:
+From the command line:
 
 ```bash
 ./run-move.sh --controller left_joint_trajectory_controller --time 3 openarm_left_joint4=1.0
 ```
 
-With commands on, the bridge does not start when it is joined to the network (`--bind` other than 127.0.0.1, or `network.servers`) and `network.security` is off: anyone could move the arms.
+rad, fingers in m. The other joints of that controller are told to stay where they are measured. The arm hangs under its target by its weight, so with every goal those that carry weight sink a little more: in the simulator the bent elbow about 5° each time. Name them too if they must not. A plan of the page starts at the measured place too, so the arm sinks a little when it starts. Ctrl-C stops the arm.
 
-The other joints of the arm stay where they are. Ctrl-C stops the arm.
+- The arm takes `--time` for the way, and its joints arrive together, on the straight way of the joints that was checked for collisions.
+- `--time` has to be long enough: at least 1.5 s for each rad, or the goal is refused as too fast.
+- A new goal of the same controller takes the place of the one before, from where the arm is. The one before ends as canceled.
 
-Before a goal goes to ROS the bridge looks at it (`engine/arm_guard`) and refuses it with the reason when
+**E-PAUSE** and **E-STOP** are in the target menu at the top right. Hold the lit button for 1 s to reset. They are software and need the network and the app: the power switch is the real one.
 
-- the joints are not the ones of that controller, or a value is not a number,
-- a joint goes outside its limits (URDF), or faster than `limits` (1 rad/s, gripper 0.1 m/s),
-- it does not start from the pose the arm is in, or the arm has not reported its pose for a second.
+## What is refused
 
-It does **not** look for collisions: with the body, the table or the other arm.
+A goal is looked at before it starts, and refused with the reason. The viewer looks at a plan for collisions already before it shows it.
 
-| What happens | The arm |
+- The joints are not exactly the ones of that controller, a value is not a number, the times do not grow or go beyond 600 s.
+- A joint goes outside its limits (URDF), or faster than `limits` (1 rad/s, finger 0.1 m/s). A point at 0 s is not where the arm is. The last point does not stand still.
+- It is not known where a joint is.
+- **Collision**: on the straight way of the joints through the points, the two arms come closer than 30 mm to each other or to the body (shoulder and upper arm to the body: 8 mm), or an arm touches itself. The other joints are taken to stand where they are.
+
+While the arms move, the same is looked at in every cycle, for what the motors would be told and for where they are, with a gap of 12 mm (shoulder and upper arm to the body: 4 mm). It also looks 0.05 s ahead at the present speed, because the arms do not stand still at once. When something comes closer, **the arms stop by themselves: E-STOP level 1**. This also catches two arms that go at the same time. Diagnostics shows the reason.
+
+Known are only the collision shapes of the URDF: **arm against arm, and arm against body**. Parts that are too close already may move apart, not closer (by the 4 mm the shapes are measured in, and again after each reset). Parts that touch have to come apart within about 2 cm of way. So an arm that leans on the other one can still push it that far, and close to a shoulder or an elbow that is strong: **no hand between the arms**. If no way is taken, move the arm by hand with level 0 on.
+
+## What happens when
+
+| What happens | The arms |
 |---|---|
-| `run-move.sh` is stopped with Ctrl-C, killed, or its connection is cut | stops |
-| The bridge is closed (Ctrl-C, `./stop-bridge.sh`) | stops, only what was sent from here; a goal of another program goes on |
-| The bridge is killed (`kill -9`) or the computer hangs | **goes on to the end of its trajectory** |
+| **E-PAUSE** (level 1), or they stopped by themselves | stand still with torque, the grippers keep their grip |
+| **E-STOP** (level 0) | **fall**, the grippers let go |
+| A step of a slider is refused, or the arms stop while a slider moves them | the slider is over and the page says why: nothing goes on by itself after a reset |
+| Reset | stay where they are until a new goal. After level 0 the torque comes back where they fell, and that reset is refused while a motor is silent |
+| `robot` ends: Ctrl-C, `./stop-robot.sh`, its terminal is closed | **fall** |
+| `robot` is killed (`kill -9`), or the computer hangs | **the motors hold their last target**, and no E-STOP reaches them: power switch |
+| A CAN cable or adapter is out | nothing reaches the motors of that arm, **not the E-STOP either**: power switch |
+| A motor does not answer for 0.1 s, reports a fault, or another program commands it | the trajectories of both arms end, and no goal is taken until all motors answer. The other motors hold |
+| A motor that was off answers again | **gets its torque again by itself**, at the place it has then. Not while level 0 is on |
+| **Stop the arms**, Ctrl-C in `run-move.sh` | stop |
+| The page is closed, or you switch to another tab, while a planned trajectory goes | stop after about 0.5 s without a word from the page |
+| The page is closed while a slider moves the arm | finish the step that was sent last, at most 0.5 s of way: in the simulator they stood after 0.8 s |
+| The viewer program (`run-viz-web.sh`) or `run-move.sh` ends or is killed while the arm goes | stop, in the simulator within 0.3 s |
+| The network between them and the arms breaks without a word (a cable is pulled) | **go on until the connection counts as lost, up to about 10 s**: mostly to the end of the goal. The E-STOP of that page does not reach them either: power switch |
 
-A cut network without a closed connection is noticed only when the connection times out. This is not an emergency stop.
+The rows about the real arms are what the code does and what the tests with made-up motors show, not what was seen on an arm.
 
-## Fake arms for tests
+## Good to know
 
-`tests/rig.launch.py` is the launch file of the OpenArm without RViz and MoveIt. It starts only in domain 77, and always with fake hardware.
-
-```bash
-ros2 launch tests/rig.launch.py
-./run-bridge.sh --ros2 ros2_rig   # commands are on here
-```
-
-`./run-tests.sh` runs the tests of the guard. It needs no arms.
+- This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
+- The meshes are not in this repository. The visual ones (`.dae`) are large: the arms are complete a few seconds after the page opens.
+- The viewer plans: one planner node for each arm named under `tips` in `configs/arms.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
+- The source of the panel is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
+- `robot` and `simulator` have the same port. For both at once: `PORT=9010 ./run-simulator.sh` and `SERVER=127.0.0.1:9010 ./run-viz-web.sh`.

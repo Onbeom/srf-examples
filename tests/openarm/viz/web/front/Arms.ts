@@ -1,4 +1,4 @@
-// <openarm-arms>: the joints of each arm, where they are between their limits, and whether ROS 2 still sends them.
+// <openarm-arms>: the joints of each arm, where they are between their limits, and whether the arms still send them.
 // With "Move the arms" on, a slider under each joint moves it. The arm goes to the slider in short steps, sent again and again: when this page dies, it stops within a step
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, onDisconnected } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
@@ -8,7 +8,7 @@ import { element } from 'srf-viz/util';
 interface Limits { linear: boolean; lower: number; upper: number }
 interface Row { name: string; index: number; limits?: Limits; meter: HTMLMeterElement; value: HTMLElement; slider: HTMLInputElement; goal: HTMLElement }
 
-/** the way to the arms (viz/web/arm_teleop.hpp). controllers: name → its joints, none = the bridge takes no commands */
+/** the way to the arms (viz/web/arm_teleop.hpp). controllers: name → its joints, none = the arms take no commands */
 export interface Drive {
   start(): Promise<{ token: number; controllers: Record<string, string[]> }>;
   move(goal: { token: number; controller: string; positions: number[]; seconds: number }): Promise<{ taken?: boolean; error?: string }>;
@@ -40,7 +40,8 @@ export interface Arms extends HTMLElement {
 const SILENT_MS = 1000, DRAW_MS = 100;
 const SEND_MS = 200, STEP_S = 0.5;  // a step is longer than the time to the next one, so the arm does not stop between them
 const ALIVE_MS = 150;    // while a trajectory goes: without this word for 0.5 s the viewer stops the arm (viz/web/arm_teleop.hpp)
-const speedOf = (linear?: boolean) => (linear ? 0.05 : 0.5);  // m/s, rad/s: half of what the bridge allows (configs/ros2.yaml)
+const SETTLE_MS = 1500;  // the last step is the slider itself: after this the arm stands, a little under it by its weight
+const speedOf = (linear?: boolean) => (linear ? 0.05 : 0.5);  // m/s, rad/s: half of what the arms allow (configs/arms.yaml)
 const nearOf = (linear?: boolean) => (linear ? 0.0005 : 0.005);
 
 /** the joints that move by themselves: the second finger follows the first (mimic) */
@@ -74,6 +75,7 @@ export default (w: Window) => {
     private controllers: Record<string, string[]> = {};
     private goals = new Map<string, number>();  // joint → where the slider wants it, for every joint of a controller that is on its way
     private sending = new Set<string>();  // controllers whose last step is not answered yet
+    private last = new Map<string, number>();  // controller → when its last step, the slider itself, was first sent
     private sender = 0;
     private runs = new Map<string, { plan: Plan; since: number }>();  // controller → the trajectory it is on
     private word = 0;
@@ -151,6 +153,7 @@ export default (w: Window) => {
     private driving(token: number) {
       this.token = token;
       this.goals.clear();
+      this.last.clear();
       this.runs.clear();
       this.classList.toggle('driving', !!token);
       this.querySelector('.move')!.setAttribute('aria-pressed', String(!!token));
@@ -164,6 +167,7 @@ export default (w: Window) => {
       for (const [controller, joints] of Object.entries(this.controllers)) {
         if (!joints.includes(moved)) continue;
         this.runs.delete(controller);  // the first step takes the place of the trajectory
+        this.last.delete(controller);
         for (const name of joints) this.goals.set(name, name === moved ? to : this.goals.get(name) ?? this.positions[this.names.indexOf(name)]);
       }
     }
@@ -225,7 +229,7 @@ export default (w: Window) => {
     /** one step toward the goals for each controller that is not there yet. Its joints arrive together */
     private send() {
       if (!this.token) return;
-      if (Date.now() - this.at > SILENT_MS) {  // ROS 2 went away: when it is back the arm must not go on by itself
+      if (Date.now() - this.at > SILENT_MS) {  // the arms went away: when they are back the arm must not go on by itself
         if (this.goals.size || this.runs.size) void this.halt(), this.tell(t('openarm.lost'));
         return;
       }
@@ -236,18 +240,24 @@ export default (w: Window) => {
           const row = rows.get(name)!, linear = row.limits?.linear, now = this.positions[row.index], left = this.goals.get(name)! - now;
           return { now, left, seconds: Math.abs(left) / speedOf(linear), there: Math.abs(left) < nearOf(linear) };
         });
-        if (steps.every((step) => step.there)) {
+        if (steps.every((step) => step.there) || performance.now() - (this.last.get(controller) ?? Infinity) > SETTLE_MS) {
+          this.last.delete(controller);
           for (const name of joints) this.goals.delete(name);  // the sliders follow the arm again
-          this.tell('');
           continue;
         }
         const token = this.token, whole = Math.max(...steps.map((step) => step.seconds)), part = Math.min(1, STEP_S / whole), seconds = Math.max(0.1, whole * part);
+        if (part < 1) this.last.delete(controller);
+        else if (!this.last.has(controller)) this.last.set(controller, performance.now());
         this.sending.add(controller);
         this.drive.move({ token, controller, positions: steps.map((step) => step.now + step.left * part), seconds })
           .then(({ taken, error }) => {
             if (token !== this.token) return;
             if (taken) this.driving(0), this.tell(t('openarm.taken'));
-            else this.tell(error ? t('openarm.refused', error) : '');
+            else if (error) {  // the slider is over: under an E-STOP the arm must not go on by itself after the reset
+              for (const name of joints) this.goals.delete(name);
+              this.last.delete(controller);
+              this.tell(t('openarm.refused', error));
+            } else this.tell('');
           }, (error) => { if (token === this.token) this.driving(0), this.tell(t('openarm.refused', String(error))); })
           .finally(() => this.sending.delete(controller));
       }

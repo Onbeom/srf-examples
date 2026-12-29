@@ -21,7 +21,7 @@ translation:
   "openarm.planned_straight": "계획됨 · 직선"
   "openarm.planning": "계획 중…"
   "openarm.preview": "▶ 미리보기"
-  "openarm.read_only": "bridge 가 명령을 받지 않습니다. 이렇게 띄우세요: ./run-bridge.sh --ros2 ros2_fake"
+  "openarm.read_only": "팔이 명령을 받지 않습니다: 연결이 안 됐거나, 읽기만 하도록 (--read-only) 떠 있습니다"
   "openarm.refused": "움직이지 않았습니다: %s"
   "openarm.right": "오른팔"
   "openarm.silent": "%s초째 관절 값이 안 옵니다: 팔과 끊겼습니다"

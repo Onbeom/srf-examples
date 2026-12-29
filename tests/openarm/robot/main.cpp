@@ -1,0 +1,85 @@
+// 진짜 OpenArm 을 CAN 으로 움직이는 app (openarm-srf 의 OpenArmCanDevice). 노드는 시뮬레이터와 같다 (engine/robot). 화면은 run-viz-web.sh
+//   켜면 두 팔이 지금 자세 그대로 힘을 준다. --read-only 는 관절만 읽는다: 모터를 켜지 않고 목표도 안 보낸다 (E-STOP 0 만은 그때도 모터에 꺼지라고 보낸다). 새 팔 · 새 배선이면 이것부터
+//   끄면 (Ctrl-C) 힘이 풀려 팔이 떨어진다
+#include <pthread.h>
+
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <stdexcept>
+#include <string>
+
+#include "engine/robot.hpp"
+#include "openarm_srf/openarm_can_device.hpp"
+#include "srf_engine/app_config.hpp"
+#include "srf_engine/context.hpp"
+#include "srf_engine/util/args.hpp"
+
+namespace {
+
+int run(const srf_engine::Args& args, const sigset_t& stop) {
+  const auto config = srf_engine::AppConfig::load(args.get("--config"));
+  srf_engine::Context::Options options;
+  options.name = options.network.name = args.get("--name", "openarm");
+  options.network.host = args.get("--bind", "127.0.0.1");
+  options.network.port = static_cast<std::uint16_t>(args.get("--port", 9000));
+  options.network.announce = options.network.host != "127.0.0.1";  // 밖에서 못 붙는 문은 밖에 알리지 않는다
+  options.packages = config.packages();
+  config.add_network(options.network);
+  const bool read_only = args.flag("--read-only");
+  if (!args.unknown().empty()) throw std::runtime_error("unknown argument: " + args.unknown().front());
+  if (!read_only && (options.network.host != "127.0.0.1" || !options.network.servers.empty()) && !options.network.security_on())
+    throw std::runtime_error("not started: this App moves the arms, and --bind or network.servers without network.security lets others on the network do it. Turn network.security on in the app.yaml, or leave them out");
+
+  const auto arms = config.config("arms");
+  if (!arms) throw std::runtime_error("'arms' is not in configs of the app.yaml");
+  const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
+  const openarm::ArmCheck check(*arms, config.packages());
+  const auto& can = (*arms)["can"];
+  openarm_srf::CanOptions motors;
+  motors.right = can["right"].as_string(), motors.left = can["left"].as_string(), motors.fd = can["fd"].as_bool(), motors.torque = !read_only;
+  auto robot_options = openarm::robot_options(*arms, urdf);
+  if (read_only) robot_options.controllers.clear();
+
+  openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf, (*arms)["limits"]["rad_per_s"].as_double(), (*arms)["limits"]["m_per_s"].as_double()), motors);
+  {
+    srf_engine::Context context(options);
+    openarm::Robot robot(context, device, check, robot_options);
+    robot.start();
+    std::printf("[robot] %s:%d · right arm %s, left arm %s · %s\n", options.network.host.c_str(), args.get("--port", 9000), motors.right.c_str(), motors.left.c_str(),
+                read_only ? "read only: no motor is switched on" : "THE ARMS GET TORQUE as soon as their motors answer. When this program ends (Ctrl-C) THEY FALL: hold them");
+    std::fflush(stdout);
+    std::string told;
+    constexpr timespec kEvery{1, 0};
+    while (sigtimedwait(&stop, nullptr, &kEvery) < 0) {  // 빠진 케이블 · 답 없는 모터를 여기서도 말한다 (diagnostics 와 같은 글)
+      const auto trouble = device.trouble();
+      if (trouble == told) continue;
+      std::printf("[robot] %s\n", trouble.empty() ? "all motors answer" : trouble.c_str());
+      std::fflush(stdout);
+      told = trouble;
+    }
+  }
+  if (const auto left = device.trouble(); !left.empty()) std::printf("[robot] %s\n", left.c_str());
+  return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const srf_engine::Args args(argc, argv, {"--read-only"});
+  if (args.help() || !args.value("--config")) {
+    std::fprintf(stderr, "usage: robot --config configs/app.yaml [--read-only] [--name openarm] [--port 9000] [--bind 127.0.0.1]\n");
+    return args.help() ? 0 : 2;
+  }
+  sigset_t stop;
+  sigemptyset(&stop), sigaddset(&stop, SIGINT), sigaddset(&stop, SIGTERM), sigaddset(&stop, SIGHUP), sigaddset(&stop, SIGQUIT);  // HUP: 터미널이 닫혔다. 그냥 죽으면 모터가 마지막 목표를 쥔 채 남는다
+  pthread_sigmask(SIG_BLOCK, &stop, nullptr);  // 스레드를 만들기 전에: sigtimedwait 가 받는다
+  std::signal(SIGPIPE, SIG_IGN);  // "| tee" 가 먼저 끝나도 살아서 토크를 푼다
+  try {
+    return run(args, stop);
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "[robot] %s\n", error.what());
+    return 1;
+  }
+}
