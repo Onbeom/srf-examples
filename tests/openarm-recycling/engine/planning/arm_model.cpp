@@ -25,6 +25,7 @@ ArmModel::ArmModel(const srf_engine::Json& arms, const std::string& side, const 
   auto chain = srf_manipulation::ArmChain::from_urdf(robot, arms["root_frame"].as_string(), arms["tips"][controller].as_string(), joints, error);
   if (!chain) throw std::runtime_error("no chain for the " + side + " arm: " + error);
   chain_ = std::move(*chain);
+  for (std::size_t k = 0; k < joints.size(); ++k) chain_.lower[k] += kMargin, chain_.upper[k] -= kMargin;
   std::mt19937 dice(1);  // 늘 같은 자세들
   for (int i = 0; i < 10; ++i) {
     Joints seed;
@@ -48,6 +49,11 @@ bool ArmModel::solve(const srf_engine::msgs::Transform& world_tip, const Joints&
   std::string error;
   const auto target = math::compose(math::inverse(world_from_robot_), world_tip);
   return chain_.ik(target, seed, q, error, true) || std::any_of(seeds_.begin(), seeds_.end(), [&](const Joints& other) { return chain_.ik(target, other, q, error, true); });
+}
+
+bool ArmModel::follow(const srf_engine::msgs::Transform& world_tip, const Joints& seed, Joints& q) const {
+  std::string error;
+  return chain_.ik(math::compose(math::inverse(world_from_robot_), world_tip), seed, q, error, true);
 }
 
 srf_engine::msgs::Quaternion ArmModel::downward(double closing, double tilt) const {

@@ -26,6 +26,7 @@ class ArmModel {
   [[nodiscard]] srf_engine::msgs::Transform tip(const srf_manipulation::Joints& q) const;
   // seed 에서, 안 되면 정해 둔 다른 자세들에서 시작해 찾는다
   [[nodiscard]] bool solve(const srf_engine::msgs::Transform& world_tip, const srf_manipulation::Joints& seed, srf_manipulation::Joints& q) const;
+  [[nodiscard]] bool follow(const srf_engine::msgs::Transform& world_tip, const srf_manipulation::Joints& seed, srf_manipulation::Joints& q) const;  // seed 에서 이어지는 해만
   // 위에서 잡는 손의 방향. closing: 손가락이 닫히는 쪽 (월드의 각, rad), tilt: 손끝이 로봇에서 먼 쪽으로 기우는 각 (0 = 똑바로 아래)
   [[nodiscard]] srf_engine::msgs::Quaternion downward(double closing, double tilt) const;
 
@@ -33,6 +34,7 @@ class ArmModel {
   [[nodiscard]] srf_manipulation::PlanningScene scene(const srf_manipulation::PlanningScene::Map& map, srf_manipulation::Pose now, const std::vector<srf_manipulation::PlanningScene::Box>& allowed = {}) const;
 
  private:
+  static constexpr double kMargin = 0.1;  // rad: 관절의 끝까지 쓰지 않는다. 처짐을 고치느라 더 시키는 몫 (무게에 0.09 까지 쟀다)
   static constexpr double kClear = 0.01;  // m: 벨트 · 난간 · 통에 두는 틈
   std::string side_;
   srf_engine::msgs::Transform world_from_robot_;

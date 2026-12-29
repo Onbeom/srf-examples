@@ -1,0 +1,250 @@
+#include "engine/picking/pick_planner.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+#include <stdexcept>
+#include <utility>
+
+#include "srf_engine/math.hpp"
+
+namespace openarm_recycling {
+
+namespace math = srf_engine::math;
+using srf_engine::msgs::Transform;
+using srf_engine::msgs::Vector3;
+using srf_manipulation::Joints;
+using srf_manipulation::PlanningScene;
+using srf_manipulation::Pose;
+
+namespace {
+
+constexpr double kStep = 0.05;       // s: 길의 점 사이
+constexpr double kAbove = 0.06;      // m: 물건의 꼭대기보다 이만큼 위에 와서 따라가다 내려간다
+constexpr double kSettle = 0.6;      // s: 위에서 따라가며 처짐을 재는 시간
+constexpr double kSpare = 0.2;       // s: 다음 길이 늦게 와도 멈추지 않게 더 따라간다
+constexpr double kDescend = 0.9;     // s
+constexpr double kClose = 0.6;       // s: 닫는 동안 벨트와 함께 간다
+constexpr double kWidest = 0.080;    // m: 손은 88 mm 벌어진다
+constexpr double kDeep = 0.075;      // m: 물건의 꼭대기가 손끝에서 손바닥 쪽으로 이만큼까지 들어간다 (손바닥은 90 mm)
+constexpr double kSide = 0.05;       // m: 로봇의 가운데에서 이만큼은 비워 둔다
+constexpr double kReach = 0.55;      // m: 로봇의 가운데에서 이보다 먼 데서는 만나지 않는다
+constexpr double kFingerThick = 0.02, kFingerWide = 0.03;  // m: 벌린 손가락 하나의 발자국 (어림)
+
+double smooth(double s) { return s * s * (3.0 - 2.0 * s); }
+
+Vector3 along(const Vector3& from, const Vector3& velocity, double t) { return {from.x + velocity.x * t, from.y + velocity.y * t, from.z + velocity.z * t}; }
+
+// 물건이 d 쪽으로 차지하는 반폭
+double half_extent(const BeltItem& item, const Vector3& d) {
+  const Vector3 own = math::rotate(math::conjugate(item.center.rotation), d);
+  if (item.round) return item.size[0] / 2 * std::hypot(own.x, own.y) + item.size[2] / 2 * std::abs(own.z);
+  return item.size[0] / 2 * std::abs(own.x) + item.size[1] / 2 * std::abs(own.y) + item.size[2] / 2 * std::abs(own.z);
+}
+
+Pose with(Pose pose, const std::vector<std::string>& joints, const Joints& q) {
+  for (std::size_t j = 0; j < q.size(); ++j) pose[joints[j]] = q[j];
+  return pose;
+}
+
+}  // namespace
+
+PickPlanner::PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, Bin bin, double middle, Joints wait, const Pose& now)
+    : arm_(arm),
+      check_(check),
+      scene_(scene),
+      map_(std::move(map)),
+      belt_(belt),
+      bin_(std::move(bin)),
+      along_(bin_.x > middle ? std::array{middle + kSide, middle + kReach} : std::array{middle - kReach, middle - kSide}),
+      wait_(std::move(wait)),
+      seeds_(arm, scene, along_, belt.top, wait_),
+      drops_(find_drops(now)) {}
+
+std::vector<PickPlanner::Grasp> PickPlanner::grasps(const BeltItem& item) const {
+  // 물건의 축에서 15° 마다. 좁은 쪽부터: 넓으면 손가락이 물건을 밀고 내려간다
+  const Vector3 axis = math::rotate(item.center.rotation, {0.0, 0.0, 1.0}), side = math::rotate(item.center.rotation, {1.0, 0.0, 0.0});
+  const double main = std::hypot(axis.x, axis.y) > 0.5 ? std::atan2(axis.y, axis.x) : std::atan2(side.y, side.x);
+  std::vector<Grasp> out;
+  for (int k = 0; k < 12; ++k) {
+    const double closing = main + k * math::kPi / 12;
+    const double width = 2 * half_extent(item, {std::cos(closing), std::sin(closing), 0.0});
+    if (width > kWidest) continue;
+    for (std::size_t tilt = 0; tilt < GraspSeeds::kTilts.size(); ++tilt) for (const double turn : {0.0, math::kPi}) out.push_back({closing + turn, width, tilt});
+  }
+  std::stable_sort(out.begin(), out.end(), [](const Grasp& a, const Grasp& b) { return a.width + 0.007 * static_cast<double>(a.tilt) < b.width + 0.007 * static_cast<double>(b.tilt); });
+  return out;
+}
+
+bool PickPlanner::fingers_clear(const BeltItem& item, const Grasp& grasp, double z, const std::vector<BeltItem>& others) const {
+  const Vector3 d{std::cos(grasp.closing), std::sin(grasp.closing), 0.0}, across{-d.y, d.x, 0.0};
+  for (const auto& other : others) {
+    if (other.name == item.name || other.center.translation.z + half_extent(other, {0.0, 0.0, 1.0}) < z - 0.02) continue;
+    // 같이 흘러가니 서로의 자리는 그대로다
+    const auto there = along(other.center.translation, other.velocity, item.time - other.time);
+    const double dx = there.x - item.center.translation.x, dy = there.y - item.center.translation.y;
+    const double off = std::abs(dx * d.x + dy * d.y), beside = std::abs(dx * across.x + dy * across.y);
+    if (beside < half_extent(other, across) + kFingerWide / 2 && off < half_extent(other, d) + 0.044 + kFingerThick) return false;
+  }
+  return true;
+}
+
+bool PickPlanner::clear(const Motion& motion) const {
+  return std::all_of(motion.points.begin(), motion.points.end(), [&](const Joints& q) { return scene_.why_invalid(q).empty(); });
+}
+
+bool PickPlanner::clear(const Motion& motion, const Held& held) const {
+  const auto blocked = [&](const Vector3& p) {
+    std::size_t cell = 0;
+    const double at[3] = {p.x, p.y, p.z};
+    for (int a = 2; a >= 0; --a) {
+      const int i = static_cast<int>(std::floor(at[a] / map_.voxel_size)) - map_.low[static_cast<std::size_t>(a)];
+      if (i < 0 || i >= map_.size[static_cast<std::size_t>(a)]) return false;
+      cell = cell * static_cast<std::size_t>(map_.size[static_cast<std::size_t>(a)]) + static_cast<std::size_t>(i);
+    }
+    return map_.cells[cell] == PlanningScene::Cell::kOccupied;
+  };
+  return std::none_of(motion.points.begin(), motion.points.end(), [&](const Joints& q) {
+    const auto tip = arm_.tip(q);
+    return std::any_of(held.begin(), held.end(), [&](const Vector3& p) { return blocked(math::apply(tip, p)); });
+  });
+}
+
+std::optional<Motion> PickPlanner::go(const Joints& from, const Joints& to, const Pose& now) const {
+  auto motion = Motion::straight(from, to);
+  if (!clear(motion) || !check_.path(arm_.joints(), {to}, with(now, arm_.joints(), from)).empty()) return std::nullopt;
+  return motion;
+}
+
+std::optional<Motion> PickPlanner::descend(const Meeting& meeting, const Vector3& shift, const Joints& over, const Pose& now) const {
+  const double lift_time = 0.5 + (meeting.lift - meeting.at.z) * 2.0;
+  Motion motion;
+  Joints q = over;
+  std::vector<std::vector<double>> points;
+  const int steps = static_cast<int>(std::lround((kDescend + kClose + lift_time) / kStep));
+  for (int k = 0; k <= steps; ++k) {
+    const double t = k * kStep - kDescend, up = std::clamp((t - kClose) / lift_time, 0.0, 1.0);
+    auto at = along(meeting.at, meeting.velocity, std::min(t, kClose) + lift_time * (up - up * up / 2));  // 들면서 벨트의 빠르기에서 천천히 선다
+    const double away = 1.0 - smooth(std::clamp(2.0 * (t + kDescend) / kDescend, 0.0, 1.0));              // 옛 자리에서 고친 자리로, 반쯤 내려갈 때까지
+    at.x += shift.x * away, at.y += shift.y * away;
+    at.z = t < 0.0 ? meeting.over + (meeting.at.z - meeting.over) * smooth(1.0 + t / kDescend) : meeting.at.z + (meeting.lift - meeting.at.z) * smooth(up);
+    Joints next;
+    if (!arm_.follow({at, meeting.turn}, q, next)) return std::nullopt;
+    points.emplace_back(next.begin(), next.end());
+    motion.add(k * kStep, next), q = std::move(next);
+  }
+  if (motion.fastest() > Motion::kSpeed || !clear(motion) || !check_.path(arm_.joints(), points, with(now, arm_.joints(), over)).empty()) return std::nullopt;
+  return motion;
+}
+
+std::optional<Pick> PickPlanner::pick(const BeltItem& item, const std::vector<BeltItem>& others, const Joints& from, const Pose& now, double earliest) const {
+  const auto& c = item.center.translation;
+  const auto& v = item.velocity;  // 둥근 것은 굴러서 벨트보다 느리다
+  if (std::abs(v.z) > 0.02 || v.x < 0.02 || std::hypot(v.x, v.y) > 0.15) return std::nullopt;  // 아직 떨어지거나 튀거나 걸려 있다
+  const double tall = half_extent(item, {0.0, 0.0, 1.0}), top = c.z + tall, bottom = c.z - tall, z = std::max(bottom + 0.025, top - kDeep);
+  Pick pick;
+  pick.item = item;
+  auto& meeting = pick.meeting;
+  meeting.velocity = {v.x, v.y, 0.0}, meeting.over = top + kAbove, meeting.lift = std::max(z + 0.12, belt_.rail + z - bottom + 0.04);
+  const auto all = grasps(item);
+  for (double x = std::max(along_[0], c.x + v.x * (earliest + kSettle + kDescend + 0.3 - item.time)); x <= along_[1]; x += 0.04) {
+    const double meet = item.time + (x - c.x) / v.x;
+    meeting.at = {x, c.y + v.y * (meet - item.time), z};
+    for (const auto& grasp : all) {
+      const Joints* seed = seeds_.near(x, meeting.at.y, z, grasp.closing, grasp.tilt);
+      if (seed == nullptr || !fingers_clear(item, grasp, z, others)) continue;
+      meeting.turn = arm_.downward(grasp.closing, GraspSeeds::kTilts[grasp.tilt]);
+      const auto above = [&](double t) {
+        auto at = along(meeting.at, meeting.velocity, t);
+        at.z = meeting.over;
+        return Transform{at, meeting.turn};
+      };
+      Joints reach, over, q;
+      if (!arm_.follow({meeting.at, meeting.turn}, *seed, reach) || !arm_.follow(above(-kDescend), reach, q) || !arm_.follow(above(-kDescend - kSettle), q, over)) continue;
+      std::optional<Motion> approach = Motion::straight(from, over);
+      const double arrived = approach->end();
+      if (earliest + arrived + kSettle + kDescend > meet) continue;
+      bool ok = true;
+      Joints before = over;
+      for (int k = 1; ok && k <= static_cast<int>(std::lround((kSettle + kSpare) / kStep)); ++k) {
+        Joints next;
+        if (ok = arm_.follow(above(-kDescend - kSettle + k * kStep), before, next); ok) approach->add(arrived + k * kStep, next), before = std::move(next);
+      }
+      if (!ok || approach->fastest() > Motion::kSpeed + 1e-6) continue;
+      if (!clear(*approach)) continue;
+      if (!check_.path(arm_.joints(), {over}, with(now, arm_.joints(), from)).empty()) continue;
+      auto grasp_motion = descend(meeting, {}, q, now);
+      if (!grasp_motion) continue;
+      pick.approach = std::move(*approach), pick.grasp = std::move(*grasp_motion);
+      pick.close_at = meet, pick.grasp_at = meet - kDescend, pick.start = pick.grasp_at - kSettle - arrived;
+      return pick;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<Pick> PickPlanner::again(const Pick& pick, const BeltItem& item, const Pose& now) const {
+  const auto meet = [&](const BeltItem& one) { return along(one.center.translation, one.velocity, pick.close_at - one.time); };
+  const auto before = meet(pick.item), after = meet(item);
+  const Vector3 moved{after.x - before.x, after.y - before.y, after.z - before.z};
+  if (std::hypot(moved.x, moved.y) > 0.08 || std::abs(item.center.translation.z - pick.item.center.translation.z) > 0.015 || std::abs(item.velocity.z) > 0.05) return std::nullopt;
+  Pick out = pick;
+  out.item = item;
+  out.meeting.at.x += moved.x, out.meeting.at.y += moved.y;
+  auto grasp = descend(out.meeting, {-moved.x, -moved.y, 0.0}, pick.grasp.points.front(), now);
+  if (!grasp) return std::nullopt;
+  out.grasp = std::move(*grasp);
+  return out;
+}
+
+std::optional<Motion> PickPlanner::deliver(const Pick& pick, const Joints& from, const Pose& now) const {
+  constexpr double kMargin = 0.01;  // m: 쥔 물건의 둘레
+  auto center = pick.item.center;   // 손끝과 만날 때의 자리
+  center.translation = along(center.translation, pick.item.velocity, pick.close_at - pick.item.time);
+  const auto in_hand = math::compose(math::inverse(Transform{pick.meeting.at, pick.meeting.turn}), center);
+  Held held;
+  for (int x = -2; x <= 2; ++x) for (int y = -2; y <= 2; ++y) for (int z = -4; z <= 4; ++z)
+    held.push_back(math::apply(in_hand, Vector3{(pick.item.size[0] / 2 + kMargin) * x / 2, (pick.item.size[1] / 2 + kMargin) * y / 2, (pick.item.size[2] / 2 + kMargin) * z / 4}));
+  const auto carry = [&](const Joints& a, const Joints& b) {
+    auto motion = go(a, b, now);
+    return motion && clear(*motion, held) ? motion : std::nullopt;
+  };
+  const auto over_bin = [&](const Joints& q) {  // 놓으면 통 안으로 떨어진다
+    const auto tip = arm_.tip(q);
+    return std::all_of(held.begin(), held.end(), [&](const Vector3& p) {
+      const auto at = math::apply(tip, p);
+      return std::abs(at.x - bin_.x) < bin_.inside[0] / 2 && std::abs(at.y - bin_.y) < bin_.inside[1] / 2;
+    });
+  };
+  std::vector<std::pair<double, const Joints*>> near;  // 가까운 것부터
+  for (const auto& drop : drops_) if (over_bin(drop)) near.emplace_back(Motion::straight(from, drop).end(), &drop);
+  std::sort(near.begin(), near.end());
+  for (const auto& [time, drop] : near) if (auto direct = carry(from, *drop)) return direct;
+  auto back = carry(from, wait_);
+  if (!back) return std::nullopt;
+  for (const auto& [time, drop] : near) {
+    const auto out = carry(wait_, *drop);
+    if (!out) continue;
+    const double turned = back->end();
+    for (std::size_t i = 1; i < out->points.size(); ++i) back->add(turned + out->times[i], out->points[i]);
+    return back;
+  }
+  return std::nullopt;
+}
+
+std::vector<Joints> PickPlanner::find_drops(const Pose& now) const {
+  // 통은 로봇의 옆 뒤에 있어 손이 똑바로 아래를 못 본다: 통 안의 자리 · 높이 · 손의 방향을 흩어 보고 기다리는 자세에서 곧게 가는 것만
+  constexpr double kInside = 0.12;  // m: 통의 가운데에서 이만큼까지
+  std::mt19937 dice(1);             // 늘 같은 자리들
+  const auto between = [&](double low, double high) { return std::uniform_real_distribution<>(low, high)(dice); };
+  std::vector<Joints> out;
+  for (int i = 0; i < 4000 && out.size() < 80; ++i) {
+    Joints over;
+    const Transform tip{{bin_.x + between(-kInside, kInside), bin_.y + between(-kInside, kInside), bin_.top + between(0.05, 0.35)}, math::multiply(math::from_yaw(between(-math::kPi, math::kPi)), arm_.downward(between(-math::kPi, math::kPi), between(0.0, 1.2)))};
+    if (arm_.follow(tip, wait_, over) && go(wait_, over, now)) out.push_back(std::move(over));
+  }
+  if (out.empty()) throw std::runtime_error("the " + arm_.side() + " arm cannot reach over " + bin_.name);
+  return out;
+}
+
+}  // namespace openarm_recycling

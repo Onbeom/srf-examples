@@ -1,0 +1,112 @@
+#include "engine/picking/arm_picker.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <utility>
+
+namespace openarm_recycling {
+
+namespace {
+constexpr double kLook = 0.1;        // s: 내려가기 이만큼 앞에 물건을 다시 본다
+constexpr double kPlanning = 0.35;   // s: 길을 찾는 시간. 이보다 늦으면 다시 고른다
+constexpr double kEmpty = 0.003;     // m: 이보다 더 닫혔으면 쥔 것이 없다
+constexpr double kPatience = 4.0;    // s: 통으로 가는 길이 막혔을 때 기다리는 시간
+constexpr double kLetGo = 0.35;      // s: 손을 벌리고 물건이 떨어질 때까지
+}  // namespace
+
+ArmPicker::ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, const ItemSource& source) : name_(std::move(name)), arm_(arm), planner_(planner), source_(source) {}
+
+void ArmPicker::start() {
+  thread_ = std::jthread([this](const std::stop_token& stop) { run(stop); });
+}
+
+void ArmPicker::stop() {
+  thread_.request_stop();
+  if (thread_.joinable()) thread_.join();
+}
+
+bool ArmPicker::wait_until(double time, const std::stop_token& stop) const {
+  while (!stop.stop_requested() && arm_.now() < time) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  return !stop.stop_requested();
+}
+
+bool ArmPicker::move(const Motion& motion) {
+  const auto why = arm_.move(motion);
+  if (why.empty()) {
+    at_ = motion.points.back();
+    return true;
+  }
+  ++count_.refused;
+  std::printf("[%s] refused: %s\n", name_.c_str(), why.c_str()), std::fflush(stdout);
+  return false;
+}
+
+void ArmPicker::run(const std::stop_token& stop) {
+  while (!arm_.ready()) if (!wait_until(arm_.now() + 0.05, stop)) return;
+  arm_.measure_sag();
+  at_ = arm_.commanded();
+  arm_.grip(ArmClient::kOpen);
+  while (!stop.stop_requested()) {
+    if (const auto pick = choose()) {
+      carry_out(*pick, stop);
+      continue;
+    }
+    if (at_ != planner_.wait()) {
+      const auto back = planner_.go(at_, planner_.wait(), arm_.pose());
+      if (back && move(*back)) wait_until(arm_.now() + back->end(), stop);
+    }
+    wait_until(arm_.now() + 0.1, stop);
+  }
+}
+
+std::optional<Pick> ArmPicker::choose() const {
+  auto items = source_.items();
+  std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { return a.center.translation.x > b.center.translation.x; });  // 먼저 지나가 버릴 것부터
+  const auto pose = arm_.pose();
+  for (const auto& item : items) {
+    if (item.kind != planner_.bin().kind || item.name == last_) continue;
+    const double earliest = arm_.now() + kPlanning;
+    auto pick = planner_.pick(item, items, at_, pose, earliest);
+    if (pick && arm_.now() < pick->start) return pick;
+  }
+  return std::nullopt;
+}
+
+void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
+  if (!wait_until(planned.start, stop)) return;
+  arm_.grip(ArmClient::kOpen);
+  if (!move(planned.approach) || !wait_until(planned.grasp_at - kLook, stop)) return;
+  // 그새 구르거나 밀렸으면 고쳐 내려간다
+  const auto items = source_.items();
+  const auto seen = std::find_if(items.begin(), items.end(), [&](const auto& item) { return item.name == planned.item.name; });
+  const auto pick = seen != items.end() ? planner_.again(planned, *seen, arm_.pose()) : std::nullopt;
+  if (!pick) {
+    ++count_.gone;
+    return;
+  }
+  if (!wait_until(pick->grasp_at, stop)) return;
+  last_ = pick->item.name;
+  ++count_.tried;
+  arm_.measure_sag();
+  if (!move(pick->grasp) || !wait_until(pick->close_at, stop)) return;
+  arm_.grip(0.0);
+  auto bring = planner_.deliver(*pick, at_, arm_.pose());
+  if (!wait_until(pick->grasp_at + pick->grasp.end(), stop)) return;
+  if (arm_.finger() < kEmpty) {
+    ++count_.empty;
+    return;
+  }
+  arm_.measure_sag();
+  for (const double until = arm_.now() + kPatience; !bring && arm_.now() < until && wait_until(arm_.now() + 0.2, stop);) bring = planner_.deliver(*pick, at_, arm_.pose());  // 다른 팔이 비킬 때까지
+  if (bring && move(*bring)) {
+    if (!wait_until(arm_.now() + bring->end(), stop)) return;
+    arm_.finger() < kEmpty ? ++count_.lost : ++count_.brought;
+  } else {
+    ++count_.stuck;
+  }
+  arm_.grip(ArmClient::kOpen);  // 길이 없으면 벨트 위에서 놓는다: 다음 로봇이 집는다
+  wait_until(arm_.now() + kLetGo, stop);
+}
+
+}  // namespace openarm_recycling

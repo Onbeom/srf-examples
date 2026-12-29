@@ -6,8 +6,10 @@
 #include <vector>
 
 #include "engine/arm_check.hpp"
+#include "engine/picking/robot_picker.hpp"
 #include "items/item_counter.hpp"
 #include "items/item_feeder.hpp"
+#include "items/known_items.hpp"
 #include "robot_station.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_simulator/config/world_config.hpp"
@@ -29,8 +31,13 @@ class BeltLine {
   ~BeltLine();
 
   void start() { simulator_.start(); }  // 실시간으로, 제 스레드에서
-  void stop() { simulator_.stop(); }
+  void stop();
+  void set_speed(double speed);         // 실시간의 몇 배로
   void run(double seconds);             // 이 스레드에서 되는 대로 빠르게
+
+  // 로봇마다 줍기를 시작한다 (start 앞에). 물건의 자리는 시뮬레이터가 아는 것
+  void pick();
+  [[nodiscard]] const std::vector<std::unique_ptr<RobotPicker>>& pickers() const { return pickers_; }
 
   [[nodiscard]] srf_simulator::World& world() { return world_; }
   [[nodiscard]] const srf_simulator::WorldConfig& settings() const { return settings_; }
@@ -41,6 +48,8 @@ class BeltLine {
  private:
   static srf_simulator::WorldConfig load(const std::string& file, const std::string& layout, const srf_simulator::Paths& paths);
 
+  const srf_engine::AppConfig config_;
+  const srf_engine::Json line_, arms_;
   srf_simulator::Paths paths_;
   srf_simulator::WorldConfig settings_;
   srf_simulator::World world_;
@@ -48,7 +57,9 @@ class BeltLine {
   std::unique_ptr<const openarm::ArmCheck> check_;
   ItemFeeder feeder_;
   ItemCounter counter_;
+  KnownItems known_;
   std::vector<std::unique_ptr<RobotStation>> robots_;
+  std::vector<std::unique_ptr<RobotPicker>> pickers_;  // 로봇의 App 보다 먼저 없어진다
 };
 
 }  // namespace openarm_recycling

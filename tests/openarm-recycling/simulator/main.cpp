@@ -8,8 +8,10 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 #include "belt_line.hpp"
 #include "srf_engine/app_config.hpp"
@@ -30,9 +32,15 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   options.port = args.get("--port", options.port);
   const double seconds = args.get("--seconds", 0.0);
   const std::string pictures = args.get("--pictures");
+  const std::string film = args.get("--film");
+  const double film_from = args.get("--film-from", 0.0), film_every = args.get("--film-every", 0.5);
+  const bool pick = args.flag("--pick");
+  const double speed = args.get("--speed", 1.0);
   if (!args.unknown().empty()) throw std::runtime_error("unknown argument: " + args.unknown().front());
 
   BeltLine line(config, options);
+  if (pick) line.pick();
+  line.set_speed(speed);
   if (seconds <= 0.0) {
     line.start();
     std::printf("[simulator] %zu robots from %s:%d on, belt running. Ctrl-C ends it\n", line.robots().size(), options.host.c_str(), options.port), std::fflush(stdout);
@@ -41,11 +49,36 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
     line.stop();
   } else {
     const auto began = std::chrono::steady_clock::now();
-    line.run(seconds);
+    if (pick) {  // 제어기와 손은 제 스레드에서 돈다: 시계가 그 곁을 앞질러 가지 않게 실시간으로
+      const auto now = [&] { return line.robots().front()->context().now(); };
+      std::unique_ptr<LineCamera> camera;
+      if (!film.empty()) std::filesystem::create_directories(pictures), camera = std::make_unique<LineCamera>(line, config.config("line").value()["views"]);
+      double next = film_from;
+      line.start();
+      while (now() < seconds) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (!camera || now() < next) continue;
+        line.set_speed(0.0), std::this_thread::sleep_for(std::chrono::milliseconds(30));  // 찍는 동안 세운다
+        char name[32];
+        std::snprintf(name, sizeof(name), "/film_%06.2f.png", now());
+        camera->take(film, pictures + name);
+        line.set_speed(speed), next += film_every;
+      }
+      line.stop();
+    } else {
+      line.run(seconds);
+    }
     std::printf("[simulator] %.0f s of the line in %.1f s\n", seconds, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
   }
   std::fputs(line.report().c_str(), stdout);
   for (const auto& robot : line.robots()) if (const auto why = robot->device().stopped_by(); !why.empty()) std::printf("[simulator] %s stopped by itself: %s\n", robot->body().name.c_str(), why.c_str());
+  for (const auto& robot : line.pickers()) {
+    for (std::size_t i = 0; i < robot->arms(); ++i) {
+      const auto& arm = robot->arm(i);
+      const auto& n = arm.count();
+      std::printf("[simulator] %s: tried %d, brought %d, empty hand %d, lost %d, stuck %d, gone %d, refused %d\n", arm.name().c_str(), n.tried, n.brought, n.empty, n.lost, n.stuck, n.gone, n.refused);
+    }
+  }
   if (pictures.empty()) return 0;
   std::filesystem::create_directories(pictures);
   const LineCamera camera(line, config.config("line").value()["views"]);
@@ -58,7 +91,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
 int main(int argc, char** argv) {
   const srf_engine::Args args(argc, argv);
   if (args.help() || !args.value("--config") || !args.value("--world")) {
-    std::fprintf(stderr, "usage: simulator --config artifacts/app.yaml --world configs/worlds/line.yaml [--layout NAME] [--seed 1] [--seconds 60 [--pictures DIR]] [--port 9000] [--bind 127.0.0.1]\n");
+    std::fprintf(stderr, "usage: simulator --config artifacts/app.yaml --world configs/worlds/line.yaml [--layout NAME] [--seed 1] [--pick [--speed 1]] [--seconds 60 [--pictures DIR [--film VIEW] [--film-from 0] [--film-every 0.5]]] [--port 9000] [--bind 127.0.0.1]\n");
     return args.help() ? 0 : 2;
   }
   sigset_t stop;
