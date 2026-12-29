@@ -1,5 +1,5 @@
 #pragma once
-// 벨트 앞 끝에 물건을 하나씩 떨어뜨린다: 무엇을 · 어디에 · 언제가 모두 씨에서 나온다
+// 벨트 앞 끝에 물건을 하나씩 떨어뜨리고, 끝난 지 오랜 것은 치운다: 무엇을 · 어디에 · 언제가 모두 씨에서 나온다
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -18,9 +18,12 @@ class ItemFeeder {
   [[nodiscard]] std::vector<LineItem>& items() { return items_; }  // 나온 차례로
 
  private:
+  void clear(srf_simulator::World& world);
+
   srf_engine::Json feed_;
   data_make::ItemShop shop_;
   data_make::Dice dice_;
+  std::size_t keep_;
   double next_ = 0.0;  // s
   std::vector<LineItem> items_;
 };

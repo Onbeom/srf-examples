@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
   }
   sigset_t stop;
   sigemptyset(&stop), sigaddset(&stop, SIGINT), sigaddset(&stop, SIGTERM);
-  pthread_sigmask(SIG_BLOCK, &stop, nullptr);  // 스레드를 만들기 전에: sigwait 가 받는다
+  if (!args.value("--seconds")) pthread_sigmask(SIG_BLOCK, &stop, nullptr);  // 스레드를 만들기 전에: sigwait 가 받는다. --seconds 는 기다리지 않으니 신호가 그대로 끝낸다
   try {
     return run(args, stop);
   } catch (const std::exception& error) {

@@ -5,6 +5,7 @@ feed:                      # 벨트 앞 끝에 하나씩 떨어뜨린다
   top: 0.86                # 벨트 윗면
   every: [2.5, 4.5]
   lying: 0.6               # 눕혀 놓는 몫. 나머지는 세워서
+  keep: 8                  # 끝난 물건은 새것부터 이만큼만 남기고 치운다 (세기는 남는다): 통에 쌓인 것은 서로 닿아 물리가 점점 느려진다
 bins: {can_bin_1: can, pet_bin_1: pet, can_bin_2: can, pet_bin_2: pet, rest_bin: other}   # 통 → 담을 종류
 bin_inside: [0.47, 0.41, 0.57]
 items:                     # data-make 의 ItemShop 이 읽는다. 상표 없는 것만

@@ -1,0 +1,35 @@
+# openarm-recycling
+
+[English](README.md)
+
+OpenArm 두 대로 하는 벨트 분리수거. 로봇마다 한 팔은 캔 (노란 통), 다른 팔은 PET 병 (파란 통) 을 맡는다. 첫 로봇이 놓친 것은 둘째 로봇이 집고, 남은 것은 벨트 끝의 회색 통으로 떨어진다.
+
+지금 있는 것: 로봇 두 대가 선 벨트의 시뮬레이터, 무작위로 나오는 물건, 어디서 끝났는지 세기. **팔은 자세만 잡고 있고 아직 아무것도 집지 않는다.** 시뮬레이션만 한다.
+
+| 폴더 | 무엇 |
+|---|---|
+| `simulator/` | 벨트 줄: 월드, 로봇 두 대, 물건, 세기, 그림 |
+| `configs/` | `line.yaml` (물건 · 통 · 보는 자리), `worlds/line.yaml` (벨트 · 받침대 · 통 · 로봇), `objects/` (위가 뚫린 통) |
+| `data-make/` | 벨트의 학습 그림 |
+| `ml/` | 검출기 학습 |
+
+로봇마다 App 이 따로이고, [tests/openarm](../openarm) 의 노드 (제어기 · 한계 · 충돌 검사 · E-STOP) 를 거기 소스 그대로 빌드해 돌린다.
+
+## 빌드와 실행
+
+팔 모델 v1.0 은 이 저장소에 없다. `make-config.sh` 가 가지고 있는 곳의 URDF 와 패키지를 받아 `artifacts/` (git 에 안 들어간다) 를 만든다: 패키지의 자리와, 0.52 m 받침대 위에 세운 URDF 사본.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+./make-config.sh --urdf arm.urdf --package openarm_description=DIR --package openarm_bimanual_moveit_config=DIR --package realsense2_description=DIR
+
+# 실시간으로 Ctrl-C 까지. 로봇의 문은 9000 · 9001
+./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml
+
+# 300 초를 되는 대로 빠르게, 끝에 센 것과 그림 세 장. 화면이 없어도 된다
+QT_QPA_PLATFORM=offscreen ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
+
+ctest --test-dir build -R item_counter
+```
+
+씨가 같으면 나오는 물건도 같다. 끝난 물건은 계속 세지만 월드에는 새것 8 개만 남긴다 (`feed.keep`): 통에 쌓이면 하나마다 물리가 느려진다.
