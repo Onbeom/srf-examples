@@ -13,11 +13,12 @@ flowchart LR
   N -- "joint_states · tf · diagnostics" --> V["viz-web"]
   V -- "goals · E-STOP" --> N
   M["move"] -- "goals" --> N
+  P["two iPhones"] -- "Wi-Fi" --> N
 ```
 
 ## What it needs
 
-No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the body of the robot with `ros2 pkg` and `xacro` in the packages `openarm_description` (URDF, meshes), `openarm_bimanual_moveit_config` (SRDF) and `realsense2_description` (meshes of the cameras). Call every script except `run-move.sh`, `run-phones.sh` and the `stop-` ones in a shell with `source <OpenArm workspace>/install/setup.bash`. Without the shape of the arms, `robot` and `simulator` do not start.
+No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the body of the robot with `ros2 pkg` and `xacro` in the packages `openarm_description` (URDF, meshes), `openarm_bimanual_moveit_config` (SRDF) and `realsense2_description` (meshes of the cameras). Call every script except `run-move.sh`, `run-lifecycle.sh` and the `stop-` ones in a shell with `source <OpenArm workspace>/install/setup.bash`. Without the shape of the arms, `robot` and `simulator` do not start.
 
 | Command | What it does |
 |---|---|
@@ -25,11 +26,10 @@ No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the
 | `./run-robot.sh` · `./stop-robot.sh` | The real arms, without torque until a person activates them. `PORT=9000`. `--read-only`: they cannot be activated either |
 | `./run-lifecycle.sh` | The state of a node, as `ros2 lifecycle`: `get openarm`, `set openarm activate`, `set openarm deactivate`. `SERVER=127.0.0.1:9000` |
 | `./run-viz-web.sh` · `./stop-viz-web.sh` | The viewer, http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
-| `./run-phones.sh` · `./stop-phones.sh` | [Two iPhones over Wi-Fi](#iphones). `PORT=9020` |
 | `./run-move.sh` | Moves some joints from the command line. `SERVER=127.0.0.1:9000` |
-| `./run-tests.sh` | The collision check with the shape of the real robot, the arm commands of the page, and its IK (needs `node`). No arms |
+| `./run-tests.sh` | The collision check with the shape of the real robot, the arm commands of the page, steering by phone, and the IK of the page (needs `node`). No arms |
 
-`configs/arms.yaml`: body, CAN interfaces, controllers, speed limits, tips. `configs/robots/openarm_v1.yaml`: motors of the simulator. `configs/worlds/stand.yaml`: what stands around it.
+`configs/arms.yaml`: body, CAN interfaces, controllers, speed limits, tips. `configs/arms_simulator.yaml`: the same, faster, for the simulator only. `configs/robots/openarm_v1.yaml`: motors of the simulator. `configs/worlds/stand.yaml`: what stands around it. `configs/phones.yaml`, `sensor_stream.yaml`, `teleop.yaml`: [the iPhones](#iphones).
 
 ## Run it in the simulator
 
@@ -37,6 +37,8 @@ No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the
 ./run-simulator.sh
 ./run-viz-web.sh     # in another terminal
 ```
+
+A window shows the simulation itself (`--headless`: none). The arms begin hanging straight down, with torque: the real arms begin without.
 
 The motors have the gains of the maker's driver. As on the real arms there is no gravity compensation: the arms stand a few degrees under their target, and the hand a few centimeters.
 
@@ -85,7 +87,9 @@ The app listens on 127.0.0.1 only. With `--bind` to another address, or with `ne
 
 ## Move the arms
 
-In the OpenArm panel turn on **Move the arms** and drag a slider: the arm goes there in short steps. **Stop the arms** cancels every goal, also one of `run-move.sh`. One page moves the arms at a time, the last one that turned it on.
+The OpenArm panel shows for each joint its angle, its load (what the motor gives; yellow above 60% of its limit, red above 90%) and what is wrong with its motor (**E**). Turn on **Move the arms** and drag a slider or type an angle: the arm goes there in short steps. **Home pose** sends both arms to 0° (hanging down) and leaves the grippers as they are. When the straight way would touch the body, the arm first opens to the side and comes down from there. The see-through arm goes ahead on the way, in the tab for the phones too; red for some seconds = there is no way, and the page says what is in it. **Stop the arms** cancels every goal, also one of `run-move.sh`. One page moves the arms at a time, the last one that turned it on.
+
+The switch **Torque** for both arms, and **on / off** at each joint, let the torque go and give it back. Letting go takes two presses: **they fall**. With one joint off only that one gives way, the others hold. Meanwhile that arm refuses goals, and an E-STOP and its reset leave the joint off. When it gets its torque again it holds the place where it is. From the command line: the service `<joint>/set_torque`, and `run-lifecycle.sh`.
 
 The **OpenArm** tab does the same by the hand: each arm has a handle at its TCP. Drag the ball to move it, an arrow to move it along one axis, a ring to turn it. The see-through arm shows where the joints would go, red = out of reach. Letting go moves nothing: [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) plans the trajectory there and the bar below shows it. The yellow line is the way of the TCP, and the see-through arm goes along it. The arm goes when you press **Execute** (with **Move the arms** on). **Path** is straight (a joint path when that does not work) or a joint path.
 
@@ -105,12 +109,7 @@ rad, fingers in m. The other joints of that controller are told to stay where th
 
 ## iPhones
 
-Two iPhones with the [SensorStream](https://github.com/martijnhabers/sensorstream_driver) app (driver: [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf)) send their camera, depth and motion over Wi-Fi. They only show: nothing here moves the arms by a phone.
-
-```bash
-./run-phones.sh      # its first lines show the addresses of this computer
-./run-viz-web.sh     # in another terminal
-```
+Two iPhones with the [SensorStream](https://github.com/martijnhabers/sensorstream_driver) app (driver: [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf)) send their camera, depth and motion over Wi-Fi to `robot` or `simulator`, and [steer the two arms](#steer-the-arms-with-the-phones) once a person says so.
 
 A phone does not say which one it is, so each has a port of its own (`configs/phones.yaml`):
 
@@ -119,18 +118,48 @@ A phone does not say which one it is, so each has a port of its own (`configs/ph
 | left | 5678 | `iphone_left/…` |
 | right | 5679 | `iphone_right/…` |
 
-In the app: **Settings › Network** → Wi-Fi, the address of this computer in the same Wi-Fi, the port of that phone. Turn on IMU, RGB and Depth, then **Start Streaming**. In the viewer choose `phones` as the target (★) at the top right and open the **iPhone** tab; choose `openarm` again for the arms.
+In the app: **Settings › Network** → Wi-Fi, the address of this computer in the same Wi-Fi (the log of the program says it), the port of that phone. Turn on IMU, and RGB and Depth to see them, then **Start Streaming**. The **iPhone** tab of the viewer shows what comes.
 
 - "waiting for the iPhone" stays: a firewall on this computer may block the port. With ufw: `sudo ufw allow from <your network, such as 192.168.0.0/24> to any port 5678:5679 proto tcp`.
-- **Only in a Wi-Fi you trust.** What the phones send is not encrypted, and any device there can connect in place of a phone. That is why this is a program of its own and not a part of `robot`.
-- Tried with two made-up phones, not yet with real ones.
+- **Only in a Wi-Fi you trust.** What the phones send is not encrypted, and any device there can connect in place of a phone. While the phones steer, it would steer the arms.
+
+### Steer the arms with the phones
+
+The node `iphone_imu_arm_teleop` moves the hand of an arm as its phone is **turned**. It begins switched off. Press **Start** in the tab **Move the arms by phone** and do what the page shows, step by step:
+
+1. Take the phone in the hand, any way round, and hold the elbow at a right angle. The page counts 5 s.
+2. Raise the phone by 30°. From this the node learns where ahead is.
+3. Lower it again. From now on the arm follows.
+
+Lowering instead of raising turns front and back round: stop and start again.
+
+From the command line: `./run-lifecycle.sh set iphone_imu_arm_teleop activate` (`deactivate`: the arms stop).
+
+| The phone | The hand of the arm |
+|---|---|
+| front up, down | goes up, down |
+| turned left, right | goes left, right |
+| any turn | turns with it |
+| pushed ahead or carried without turning | **does not move**: the motion sensor of a phone tells how it is turned, not where it is |
+
+The hand moves as if it were at the end of a forearm of `reach` (0.5 m).
+
+- Once started the arms follow until they are stopped. One phone is enough, and a phone may be connected later: an arm without a phone stands and waits.
+- **What you see:** the point is where the phone wants the hand, the see-through arm is where the joints go, the line is the way of the hand. Blue: it goes there. **Red: it cannot go further**, because of its length, a joint limit, the body or the other arm.
+- **The point never goes past what the arm can reach.** Turn the phone back and the arm comes back at once. The turn beyond the end is forgotten, so phone and arm no longer match as they did at the start: stop and start again to match them anew.
+- **Close to the body or the other arm** it slows down (0.4 rad/s), then stands 30 mm before it. Where it is nearer already, it may only move away. When the arm refuses a step, it goes back to where it was 0.25 s before.
+- **Sensitivity** (how many times the turn of the phone) and **top speed** are sliders in the tab, also while the arms move: the service `iphone_imu_arm_teleop/set_parameters`. Top speed begins at 0.8 rad/s on the real arms and at 2 rad/s in the simulator, and goes up to 0.99 of `limits`. Only up to 2 rad/s was tried, in the simulator.
+- The grippers are not moved by the phones.
+- **When a phone is lost** (silent for 0.3 s, or its orientation jumps) only its arm stands and waits, and goes on by itself when the phone is back, from where the phone and the arm are then: what was turned meanwhile does not reach it. After a turn of more than 150° it counts anew from there.
+- **It is off, both arms stand, and only a person switches it on again** after **Stop** in the tab, **Stop the arms**, switching **Move the arms** off, E-PAUSE, E-STOP or a joint without torque; when the slider or `run-move.sh` takes an arm; and when the arms say nothing for more than 1 s. The reason is in the tab, in the log and in Diagnostics.
+- An arm sags under its weight a little further each time it is switched on, as with `run-move.sh`.
 
 ## What is refused
 
 A goal is looked at before it starts, and refused with the reason. The viewer looks at a plan for collisions already before it shows it.
 
 - The joints are not exactly the ones of that controller, a value is not a number, the times do not grow or go beyond 600 s.
-- A joint goes outside its limits (URDF), or faster than `limits` (1 rad/s, finger 0.1 m/s). A point at 0 s is not where the arm is. The last point does not stand still.
+- A joint goes outside its limits (URDF), or faster than `limits` (1 rad/s, finger 0.1 m/s; joints in the simulator 5.4 rad/s, `configs/arms_simulator.yaml`). A point at 0 s is not where the arm is. The last point does not stand still.
 - It is not known where a joint is.
 - **Collision**: on the straight way of the joints through the points, the two arms come closer than 30 mm to each other or to the body (shoulder and upper arm to the body: 8 mm), or an arm touches itself. The other joints are taken to stand where they are.
 

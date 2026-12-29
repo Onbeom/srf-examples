@@ -1,4 +1,4 @@
-// 웹 화면: 두 팔의 모양과 좌표, 관절 값과 관절 움직이기 (front/), 붙은 아이폰들. robot (진짜 팔) 이나 simulator 에, 그리고 설정의 network.servers (phones) 에 붙는다
+// 웹 화면: 두 팔의 모양과 좌표, 관절 값과 관절 움직이기 (front/), 붙은 아이폰들과 그것으로 팔 움직이기 (front/teleop). robot (진짜 팔) 이나 simulator 에 붙는다
 #include <cstdio>
 #include <exception>
 #include <memory>
@@ -13,6 +13,7 @@
 #include "srf_viz/web/viz_web_cli.hpp"
 #include "srf_viz/web/viz_web_plugins.hpp"
 #include "viz/web/arm_teleop.hpp"
+#include "viz/web/iphone_imu_arm_teleop_web_plugin.hpp"
 
 int main(int argc, char** argv) {
   srf_viz::web::VizWebOptions options;
@@ -27,14 +28,6 @@ int main(int argc, char** argv) {
 
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
 
-  srf_viz::web::VizWebPluginRegistry registry;
-  registry.add("openarm", "OpenArm", "/openarm.js");
-  srf_tf::viz::register_web_plugins(registry, {"tf"});
-  iphone_srf::viz::Iphones phones;
-  if (const auto listed = config.config("phones")) for (const auto& [prefix, own] : listed->as_object()) phones.push_back({.prefix = prefix});
-  if (!phones.empty()) iphone_srf::viz::register_web_plugin(registry, std::move(phones));
-  srf_viz::web::register_web_plugins(registry, {"diagnostics"});
-
   srf_engine::Context::Options app_options;
   app_options.network.name = "viz_web";
   app_options.network.trust_known_apps = true;  // 붙은 App 에 팔 명령을 보낸다
@@ -45,13 +38,24 @@ int main(int argc, char** argv) {
   const auto arms = config.config("arms").value_or(srf_engine::Json::object());
   app_options.remappings = openarm::ArmTeleop::remappings(arms);
   srf_engine::App app(nullptr, app_options);
+  srf_engine::LifecycleServiceClient phone_teleop(app.context(), "iphone_imu_arm_teleop");
+
+  srf_viz::web::VizWebPluginRegistry registry;
+  registry.add("openarm", "OpenArm", "/openarm.js");
+  if (const auto teleop = config.config("teleop")) registry.add("iphone_imu_arm_teleop", [own = *teleop, &phone_teleop] { return std::make_unique<openarm::IphoneImuArmTeleopWebPlugin>(own, phone_teleop); });
+  srf_tf::viz::register_web_plugins(registry, {"tf"});
+  iphone_srf::viz::Iphones phones;
+  if (const auto listed = config.config("phones")) for (const auto& [prefix, own] : listed->as_object()) phones.push_back({.prefix = prefix});
+  if (!phones.empty()) iphone_srf::viz::register_web_plugin(registry, std::move(phones));
+  srf_viz::web::register_web_plugins(registry, {"diagnostics"});
+
   std::unique_ptr<const openarm::ArmCheck> check;
   try {
     check = std::make_unique<const openarm::ArmCheck>(arms, config.packages());
   } catch (const std::exception& problem) {
     std::fprintf(stderr, "[viz-web] plans are not checked for collisions here, only by the arm when they are executed: %s\n", problem.what());
   }
-  openarm::ArmTeleop teleop(app.context(), arms, check.get());
+  openarm::ArmTeleop teleop(app.context(), arms, check.get(), &phone_teleop);
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   teleop.add_rpc(web.rpc());
   if (!web.initialize(error)) {

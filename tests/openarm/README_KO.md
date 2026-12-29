@@ -13,11 +13,12 @@ flowchart LR
   N -- "joint_states · tf · diagnostics" --> V["viz-web"]
   V -- "목표 · E-STOP" --> N
   M["move"] -- "목표" --> N
+  P["아이폰 두 대"] -- "와이파이" --> N
 ```
 
 ## 필요한 것
 
-여기서 ROS 노드는 돌지 않지만 ROS 2 는 깔려 있어야 한다: `make-config.sh` 가 로봇의 몸을 `ros2 pkg` 와 `xacro` 로 찾는다. 패키지는 `openarm_description` (URDF, 메시), `openarm_bimanual_moveit_config` (SRDF), `realsense2_description` (카메라 메시) 이다. `run-move.sh` · `run-phones.sh` 와 `stop-` 스크립트를 뺀 나머지는 `source <OpenArm 작업공간>/install/setup.bash` 한 셸에서 부른다. 팔의 모양이 없으면 `robot` 과 `simulator` 는 켜지지 않는다.
+여기서 ROS 노드는 돌지 않지만 ROS 2 는 깔려 있어야 한다: `make-config.sh` 가 로봇의 몸을 `ros2 pkg` 와 `xacro` 로 찾는다. 패키지는 `openarm_description` (URDF, 메시), `openarm_bimanual_moveit_config` (SRDF), `realsense2_description` (카메라 메시) 이다. `run-move.sh` · `run-lifecycle.sh` 와 `stop-` 스크립트를 뺀 나머지는 `source <OpenArm 작업공간>/install/setup.bash` 한 셸에서 부른다. 팔의 모양이 없으면 `robot` 과 `simulator` 는 켜지지 않는다.
 
 | 명령 | 하는 일 |
 |---|---|
@@ -25,11 +26,10 @@ flowchart LR
 | `./run-robot.sh` · `./stop-robot.sh` | 진짜 팔. 사람이 켤 때까지 힘이 없다. `PORT=9000`. `--read-only`: 켜 달라고 해도 거절한다 |
 | `./run-lifecycle.sh` | 노드의 상태, `ros2 lifecycle` 처럼: `get openarm`, `set openarm activate`, `set openarm deactivate`. `SERVER=127.0.0.1:9000` |
 | `./run-viz-web.sh` · `./stop-viz-web.sh` | 화면 http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
-| `./run-phones.sh` · `./stop-phones.sh` | [와이파이로 붙는 아이폰 두 대](#아이폰). `PORT=9020` |
 | `./run-move.sh` | 명령줄에서 관절 몇 개를 옮긴다. `SERVER=127.0.0.1:9000` |
-| `./run-tests.sh` | 진짜 로봇의 모양으로 하는 충돌 검사, 화면의 팔 명령, 화면의 IK 시험 (`node` 가 있어야 한다). 팔은 필요 없다 |
+| `./run-tests.sh` | 진짜 로봇의 모양으로 하는 충돌 검사, 화면의 팔 명령, 폰으로 움직이기, 화면의 IK 시험 (`node` 가 있어야 한다). 팔은 필요 없다 |
 
-`configs/arms.yaml`: 로봇의 몸 · CAN 인터페이스 · 제어기 · 빠르기 한계 · 손끝. `configs/robots/openarm_v1.yaml`: 시뮬레이터의 모터. `configs/worlds/stand.yaml`: 둘레에 있는 것.
+`configs/arms.yaml`: 로봇의 몸 · CAN 인터페이스 · 제어기 · 빠르기 한계 · 손끝. `configs/arms_simulator.yaml`: 같은 것에 빠르기만 큰, 시뮬레이터 전용. `configs/robots/openarm_v1.yaml`: 시뮬레이터의 모터. `configs/worlds/stand.yaml`: 둘레에 있는 것. `configs/phones.yaml` · `sensor_stream.yaml` · `teleop.yaml`: [아이폰](#아이폰).
 
 ## 시뮬레이터에서 돌리기
 
@@ -37,6 +37,8 @@ flowchart LR
 ./run-simulator.sh
 ./run-viz-web.sh     # 다른 터미널에서
 ```
+
+시뮬레이션 자체를 보는 창이 뜬다 (`--headless`: 안 뜬다). 팔은 곧게 늘어뜨린 채 토크를 쥐고 시작한다. 진짜 팔은 토크 없이 시작한다.
 
 모터의 세기는 제조사 드라이버의 값이다. 진짜 팔처럼 중력 보상이 없다: 팔이 목표보다 몇 도, 손끝은 몇 cm 아래에 선다.
 
@@ -85,7 +87,9 @@ flowchart LR
 
 ## 팔 움직이기
 
-OpenArm 패널에서 **팔 움직이기**를 켜고 슬라이더를 끈다: 팔이 짧은 걸음으로 거기까지 간다. **팔 멈추기**는 모든 목표를 취소한다. `run-move.sh` 가 보낸 것도 취소한다. 움직이는 화면은 하나이고, 새로 켠 화면이 가져간다.
+OpenArm 패널에는 관절마다 각도와 부하 (모터가 내는 힘, 한계의 60% 를 넘으면 노랑, 90% 를 넘으면 빨강), 모터의 오류 (**E**) 가 나온다. **팔 움직이기**를 켜고 슬라이더를 끌거나 각도를 적는다: 팔이 짧은 걸음으로 거기까지 간다. **기본자세로**는 두 팔을 모두 0° (늘어뜨린 자세) 로 보내고 그리퍼는 그대로 둔다. 곧게 가면 몸통에 닿을 때는 팔을 옆으로 벌렸다가 내려온다. 비쳐 보이는 팔이 그 길을 먼저 가고, 폰 탭에서도 보인다. 몇 초 동안 빨갛게 보이면 갈 길이 없는 것이고, 무엇에 걸리는지 화면이 말한다. **팔 멈추기**는 모든 목표를 취소한다. `run-move.sh` 가 보낸 것도 취소한다. 움직이는 화면은 하나이고, 새로 켠 화면이 가져간다.
+
+**전체 토크**와 관절마다 있는 **켜짐 / 꺼짐**은 토크를 풀고 준다. 풀 때는 두 번 누른다: **떨어진다**. 관절 하나만 풀면 그 관절만 처지고 나머지는 버틴다. 그동안 그 팔은 목표를 거절하고, E-STOP 을 걸었다 풀어도 그 관절은 풀린 채다. 다시 주면 그때 있는 자리를 지킨다. 명령줄에서는 서비스 `<관절>/set_torque` 와 `run-lifecycle.sh` 다.
 
 가운데 **OpenArm** 탭에서는 손끝을 끌어서 움직인다. 팔마다 TCP 에 손잡이가 있다. 공을 끌면 옮기고, 화살표는 한 축으로만, 고리는 돌린다. 비쳐 보이는 팔이 관절이 갈 자리이고, 빨간색이면 닿지 않는 곳이다. 놓아도 팔은 안 움직인다. [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) 이 거기까지의 궤적을 세우고, 아래 칸이 그것을 보여 준다: 노란 선이 손끝의 길이고 비쳐 보이는 팔이 그 길을 간다. **실행**을 눌러야 (**팔 움직이기**가 켜져 있어야 한다) 팔이 간다. **방법**은 직선 (안 되면 관절 길) 이나 관절 길이다.
 
@@ -105,12 +109,7 @@ OpenArm 패널에서 **팔 움직이기**를 켜고 슬라이더를 끈다: 팔�
 
 ## 아이폰
 
-[SensorStream](https://github.com/martijnhabers/sensorstream_driver) 앱을 켠 아이폰 두 대 (드라이버: [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf)) 가 카메라 · 깊이 · 움직임을 와이파이로 보낸다. 보기만 한다: 폰으로 팔을 움직이는 것은 여기 없다.
-
-```bash
-./run-phones.sh      # 처음 줄에 이 컴퓨터의 주소가 나온다
-./run-viz-web.sh     # 다른 터미널에서
-```
+[SensorStream](https://github.com/martijnhabers/sensorstream_driver) 앱을 켠 아이폰 두 대 (드라이버: [iphone-srf](https://github.com/dooboostore-robotics/iphone-srf)) 가 카메라 · 깊이 · 움직임을 와이파이로 `robot` 이나 `simulator` 에 보내고, 사람이 켜면 [두 팔을 움직인다](#폰으로-팔-움직이기).
 
 폰은 자기가 누구인지 말하지 않는다. 그래서 폰마다 포트가 다르다 (`configs/phones.yaml`):
 
@@ -119,18 +118,48 @@ OpenArm 패널에서 **팔 움직이기**를 켜고 슬라이더를 끈다: 팔�
 | 왼쪽 | 5678 | `iphone_left/…` |
 | 오른쪽 | 5679 | `iphone_right/…` |
 
-앱에서: **Settings › Network** → Wi-Fi, 같은 와이파이에 있는 이 컴퓨터의 주소, 그 폰의 포트. IMU · RGB · Depth 를 켜고 **Start Streaming**. 화면에서는 오른쪽 위 대상을 `phones` 로 고르고 (★) **iPhone** 탭을 연다. 팔을 보려면 다시 `openarm` 을 고른다.
+앱에서: **Settings › Network** → Wi-Fi, 같은 와이파이에 있는 이 컴퓨터의 주소 (프로그램의 로그에 나온다), 그 폰의 포트. IMU 를, 보려면 RGB · Depth 도 켜고 **Start Streaming**. 화면의 **iPhone** 탭에 들어오는 것이 보인다.
 
 - "waiting for the iPhone" 이 그대로면 이 컴퓨터의 방화벽이 포트를 막았을 수 있다. ufw 라면: `sudo ufw allow from <내 네트워크, 예: 192.168.0.0/24> to any port 5678:5679 proto tcp`.
-- **믿는 와이파이에서만.** 폰이 보내는 것은 암호화되지 않고, 그 안의 어느 기기든 폰 대신 붙을 수 있다. 그래서 `robot` 의 일부가 아니라 따로 도는 프로그램이다.
-- 지어낸 폰 두 대로만 돌려 봤다. 진짜 폰으로는 아직이다.
+- **믿는 와이파이에서만.** 폰이 보내는 것은 암호화되지 않고, 그 안의 어느 기기든 폰 대신 붙을 수 있다. 폰으로 움직이는 동안이면 그 기기가 팔을 움직인다.
+
+### 폰으로 팔 움직이기
+
+노드 `iphone_imu_arm_teleop` 은 폰을 **돌리면** 그 팔의 손을 움직인다. 꺼진 채로 시작한다. 화면의 **폰으로 팔 움직이기** 탭에서 **제어 시작**을 누르고, 화면이 보여 주는 대로 한 단계씩 한다:
+
+1. 폰을 손에 쥐고 (어느 쪽으로 쥐어도 된다) 팔꿈치를 직각으로 둔다. 화면이 5 초를 센다.
+2. 폰을 위로 30° 든다. 이것으로 어디가 앞인지 배운다.
+3. 다시 내린다. 이때부터 팔이 따라간다.
+
+들지 않고 내리면 앞뒤가 뒤집힌다: 중지하고 다시 시작한다.
+
+명령줄에서는 `./run-lifecycle.sh set iphone_imu_arm_teleop activate` (`deactivate`: 팔이 선다).
+
+| 폰 | 팔의 손 |
+|---|---|
+| 앞을 들고 내린다 | 위 · 아래로 간다 |
+| 왼쪽 · 오른쪽으로 돌린다 | 왼쪽 · 오른쪽으로 간다 |
+| 어느 쪽으로든 돌린다 | 같이 돈다 |
+| 돌리지 않고 앞으로 밀거나 옮긴다 | **안 움직인다**: 폰의 움직임 센서는 어떻게 돌았는지만 알고 어디 있는지는 모른다 |
+
+손은 길이 `reach` (0.5 m) 인 아래팔의 끝에 있는 것처럼 움직인다.
+
+- 시작하면 끌 때까지 따라간다. 폰은 하나만 있어도 되고 나중에 붙여도 된다: 폰이 없는 팔은 서서 기다린다.
+- **화면에 보이는 것:** 점은 폰이 가리키는 손의 자리, 비쳐 보이는 팔은 관절이 갈 자리, 선은 손이 갈 길이다. 파랑이면 간다. **빨강이면 더 못 간다**: 팔의 길이, 관절의 한계, 몸통이나 다른 팔 때문이다.
+- **점은 팔이 갈 수 있는 끝을 넘지 않는다.** 폰을 되돌리면 팔도 바로 돌아온다. 끝을 넘어 돌린 만큼은 잊으므로 폰과 팔이 처음처럼 맞지 않게 된다: 중지하고 다시 시작하면 새로 맞는다.
+- **몸통이나 다른 팔에 가까워지면** 느려지고 (0.4 rad/s) 30 mm 앞에서 선다. 이미 더 가까운 곳에서는 멀어지기만 한다. 팔이 걸음을 거절하면 0.25 초 전의 자리로 물러난다.
+- **민감도** (폰을 돌린 각도의 몇 배로 도나) 와 **최고 빠르기**는 탭의 슬라이더로 움직이는 중에도 바꾼다: 서비스 `iphone_imu_arm_teleop/set_parameters`. 최고 빠르기는 진짜 팔에서 0.8 rad/s, 시뮬레이터에서 2 rad/s 로 시작하고 `limits` 의 0.99 배까지 올라간다. 해 본 것은 시뮬레이터에서 2 rad/s 까지다.
+- 그리퍼는 폰으로 움직이지 않는다.
+- **폰이 끊기면** (0.3 초 조용하거나 방향이 튀면) 그 팔만 서서 기다리고, 돌아오면 저절로 이어 간다. 그때의 폰과 팔이 새 기준이라 끊긴 동안 돌린 것은 팔에 가지 않는다. 150° 넘게 돌려도 거기서부터 새로 센다.
+- **다음이면 꺼지고 두 팔이 선다. 다시 켜는 것은 사람이다**: **제어 중지** · **팔 멈추기** · **팔 움직이기** 끄기 · E-PAUSE · E-STOP · 관절의 토크를 풀었을 때. 슬라이더나 `run-move.sh` 가 팔을 가져갔을 때. 팔이 1 초 넘게 아무 말이 없을 때. 까닭은 탭과 로그와 Diagnostics 에 나온다.
+- 켤 때마다 팔이 무게로 조금 더 처진다. `run-move.sh` 와 같다.
 
 ## 거절하는 것
 
 목표가 시작하기 전에 보고, 까닭과 함께 거절한다. 화면은 계획을 보여 주기 전에 충돌을 먼저 본다.
 
 - 그 제어기의 관절과 꼭 맞지 않는다, 숫자가 아닌 값이 있다, 시간이 늘지 않거나 600 초를 넘는다.
-- 관절이 한계 (URDF) 를 벗어나거나 `limits` 보다 빠르다 (1 rad/s, 손가락 0.1 m/s). 0 초의 점이 팔이 있는 자리가 아니다. 마지막 점이 서 있지 않다.
+- 관절이 한계 (URDF) 를 벗어나거나 `limits` 보다 빠르다 (1 rad/s, 손가락 0.1 m/s. 시뮬레이터의 관절은 5.4 rad/s, `configs/arms_simulator.yaml`). 0 초의 점이 팔이 있는 자리가 아니다. 마지막 점이 서 있지 않다.
 - 어느 관절이 어디 있는지 모른다.
 - **충돌**: 점들을 관절값으로 곧게 이은 길에서, 두 팔이 서로 또는 몸통에 30 mm 안으로 들어온다 (어깨 · 위팔과 몸통은 8 mm), 또는 팔이 제 몸에 닿는다. 나머지 관절은 있는 자리에 서 있다고 본다.
 

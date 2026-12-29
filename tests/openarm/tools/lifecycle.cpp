@@ -2,18 +2,16 @@
 #include <chrono>
 #include <cstdio>
 #include <exception>
-#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
-#include "srf_engine/msgs/lifecycle_msgs.hpp"
+#include "srf_engine/lifecycle/lifecycle_service_client.hpp"
 #include "srf_engine/util/args.hpp"
 
 namespace {
-using namespace srf_engine::msgs::lifecycle_msgs;
 using namespace std::chrono_literals;
 
 int run(const srf_engine::Args& args) {
@@ -30,28 +28,16 @@ int run(const srf_engine::Args& args) {
   options.network.trust_known_apps = true;
   config.add_tool_network(options.network, false);
   srf_engine::Context context(options);
-  auto& services = context.services();
-  std::mutex mutex;
-  std::string reason;
-  const auto events = context.topics().subscribe<TransitionEvent>(node + "/transition_event", [&](const TransitionEvent& event) {
-    std::lock_guard<std::mutex> lock(mutex);
-    reason = event.reason;
-  });
+  srf_engine::LifecycleServiceClient client(context, node);
   const auto until = std::chrono::steady_clock::now() + 5s;
-  while (services.owners(node + "/get_state").empty()) {
+  while (context.services().owners(node + "/get_state").empty()) {
     if (std::chrono::steady_clock::now() > until) throw std::runtime_error("no node " + node + " with states at " + server);
     std::this_thread::sleep_for(20ms);
   }
-  {
-    std::lock_guard<std::mutex> lock(mutex);
-    reason.clear();  // of an earlier transition
-  }
-  const bool done = !set || services.call<ChangeStateRequest, ChangeStateResponse>(node + "/change_state", ChangeStateRequest{{0, words[2]}}).success;
-  const auto state = services.call<GetStateRequest, GetStateResponse>(node + "/get_state", {}).current_state;
-  if (!done) std::this_thread::sleep_for(300ms);  // the event with the reason comes on a way of its own
-  std::lock_guard<std::mutex> lock(mutex);
-  std::printf("%s [%d]%s%s\n", state.label.c_str(), static_cast<int>(state.id), done ? "" : (": " + words[2] + " did not succeed").c_str(), done ? "" : (": " + (reason.empty() ? "not possible in this state" : reason)).c_str());
-  return done ? 0 : 1;
+  const auto why = set ? client.change_state(words[2]) : std::string();
+  const auto state = client.get_state();
+  std::printf("%s [%d]%s\n", state.label.c_str(), static_cast<int>(state.id), why.empty() ? "" : (": " + words[2] + " did not succeed: " + why).c_str());
+  return why.empty() ? 0 : 1;
 }
 }  // namespace
 

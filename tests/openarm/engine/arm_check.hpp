@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/arm_walk.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_engine/util/json.hpp"
 #include "srf_manipulation/self_collision.hpp"
@@ -23,6 +24,12 @@ class ArmCheck {
 
   // names 의 관절이 now 에서 points 를 차례로 곧게 지나갈 때, 나머지 관절은 now 에 서 있다. 빈 글, 또는 까닭 (영어)
   [[nodiscard]] std::string path(const std::vector<std::string>& names, const std::vector<std::vector<double>>& points, const srf_manipulation::Pose& now) const;
+
+  // now 에서 goal 까지 닿지 않고 가는 길: 곧게, 안 되면 팔을 옆으로 벌리고 돌아서. path() 가 받는 점들 (마지막이 goal). 비면 못 찾았다
+  [[nodiscard]] std::vector<std::vector<double>> around(const std::vector<std::string>& names, const std::vector<double>& goal, const srf_manipulation::Pose& now) const;
+
+  // now 에서 시작해 한 걸음씩 이어 갈 길. 없으면 error 가 까닭. 이것보다 오래 살아야 한다
+  [[nodiscard]] std::optional<ArmWalk> walk(const srf_manipulation::Pose& now, std::string& error, double nearer = srf_manipulation::SelfCollision::Watch::kCell) const;
 
   // OpenArmBaseHardware::set_guard 에 넘긴다. 이것보다 오래 살아야 한다
   [[nodiscard]] openarm_srf::OpenArmBaseHardware::Guard guard(std::vector<openarm_srf::Joint> joints) const;
