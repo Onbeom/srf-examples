@@ -35,8 +35,9 @@ std::shared_ptr<const srf_simulator::Mesh> baked(const SolidPart& part, double x
 
 ItemShop::ItemShop(const Json& items, const std::string& file, const srf_simulator::Paths& paths) : textures_(paths.packages.at("srf_simulator") + "/textures/"), prints_(items["prints"]) {
   for (const auto& [name, values] : items["kinds"].as_object()) {
-    Kind kind{name, values["share"].as_double(), values, {}};
-    for (const auto& one : values["files"].as_array()) kind.objects.push_back(srf_simulator::ObjectConfig::load(srf_engine::yaml::resolve_path(one.as_string(), file, paths), paths));
+    Kind kind{name, values["share"].as_double(), values, {}, {}};
+    for (const auto& one : values["files"].as_array()) (one.as_string().find("crushed") == std::string::npos ? kind.whole : kind.crushed).push_back(srf_simulator::ObjectConfig::load(srf_engine::yaml::resolve_path(one.as_string(), file, paths), paths));
+    if (kind.whole.empty() || kind.crushed.empty()) throw std::runtime_error("items: " + name + " needs a whole and a crushed file");
     kinds_.push_back(std::move(kind));
   }
 }
@@ -48,9 +49,10 @@ Item ItemShop::make(Dice& dice) const {
   const auto kind = std::find_if(kinds_.begin(), kinds_.end(), [&](const Kind& one) { return drawn < (at += one.share); });
   if (kind == kinds_.end()) throw std::runtime_error("items: no kind has a share");
 
-  Item item{kind->name, {}, false, 0.0, 0.0, kind->objects[dice.index(kind->objects.size())]};
+  const bool crushed = dice.chance(kind->values["crushed"]);
+  const auto& objects = crushed ? kind->crushed : kind->whole;
+  Item item{kind->name, {}, crushed, 0.0, 0.0, objects[dice.index(objects.size())]};
   item.variant = std::filesystem::path(item.config.files.empty() ? item.config.name : item.config.files.back()).stem().string();
-  item.crushed = item.variant.find("crushed") != std::string::npos;
   if (const auto shape = dice.index(1 + item.config.one_of.size()); shape > 0) item.config.parts = item.config.one_of[shape - 1].parts;
   item.config.one_of.clear();
   paint(*kind, item, dice);

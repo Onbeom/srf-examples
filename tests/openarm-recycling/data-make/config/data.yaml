@@ -1,9 +1,9 @@
 # 학습 그림의 숫자는 모두 여기. 길이 m, 각 rad (deg 라고 적은 것만 도), [작게, 크게] 는 그 사이에서 고르게
 out: ../out/v1
-count: {train: 30000, val: 1500, test: 3000}
+count: {train: 40000, val: 2000, test: 3000}
 seed: {train: 100000, val: 200000, test: 300000}  # 조각마다 +1. 묶음끼리 겹치면 make.py 가 멈춘다
 chunk: 24           # 한 번에 그리는 장수 (views 의 배수: 한 장면은 한 묶음에만 든다)
-jobs: 6             # 나란히 도는 생성기
+jobs: 12            # 나란히 도는 생성기 (24 스레드에서 1 초에 30 장쯤, GPU 메모리 1.1 GB)
 keep_free_gb: 20    # 디스크가 이보다 줄면 멈춘다
 views: 4            # 장면 하나를 찍는 횟수 (찍을 때마다 카메라 · 팔 자세 · 빛이 다르다)
 world: ./world.yaml
@@ -12,6 +12,7 @@ items:
   kinds:            # 검출기의 종류. share = 나오는 몫
     can:
       share: 0.35
+      crushed: 0.33         # 찌그러진 것 (파일 이름의 crushed) 의 몫
       files: [package://srf_simulator/objects/plain_can.yaml, package://srf_simulator/objects/coca_cola_can.yaml, package://srf_simulator/objects/plain_can_crushed.yaml, package://srf_simulator/objects/coca_cola_can_crushed.yaml]
       across: [0.95, 1.25]  # 굵기 배율 (물건 파일은 250 ml: 지름 53 mm → 50 – 66 mm)
       along: [0.85, 1.3]    # 길이 배율
@@ -19,6 +20,7 @@ items:
       look: {skin: [body], print: 0.35, tint: 0.4, bare: 0.08}   # print 다른 그림 · tint 색 · bare 그림 없는 알루미늄
     pet:
       share: 0.35
+      crushed: 0.33
       files: [package://srf_simulator/objects/plain_bottle.yaml, package://srf_simulator/objects/pokemon_soda_bottle.yaml, package://srf_simulator/objects/pokemon_soda_bottle_bare.yaml, package://srf_simulator/objects/plain_bottle_crushed.yaml, package://srf_simulator/objects/pokemon_soda_bottle_crushed.yaml]
       across: [0.95, 1.2]
       along: [0.95, 1.4]
@@ -26,6 +28,7 @@ items:
       look: {shell: [mesh_1, mesh_3], label: [mesh_2], cap: [mesh_4, mesh_5, mesh_6, mesh_7], print: 0.35, tint: 0.4, bare: 0.25, clear: [0.15, 0.5]}  # clear 몸통의 불투명도
     other:          # 집지 않는 것
       share: 0.30
+      crushed: 0.33
       files: [package://srf_simulator/objects/plain_carton.yaml, package://srf_simulator/objects/plain_carton_crushed.yaml, package://srf_simulator/objects/emong_carton_choco.yaml, package://srf_simulator/objects/emong_carton_matcha_crushed.yaml, package://srf_simulator/objects/cardboard_box.yaml, package://srf_simulator/objects/cardboard_box_crushed.yaml, ./objects/paper_ball.yaml, ./objects/wrapper.yaml, ./objects/paper_cup.yaml, ./objects/paper_strip.yaml]
       across: [0.7, 1.1]
       along: [0.7, 1.1]
@@ -34,7 +37,7 @@ items:
   prints: [plain_can_1.jpg, plain_can_2.jpg, plain_can_3.jpg, plain_bottle_1.png, plain_bottle_2.png, plain_bottle_3.png, poster.png, fabric_1.jpg, fabric_3.jpg, plastic_2.jpg, stripes_red.png, bag_print.jpg, rug.png]
 
 drop:               # 벨트 위에 떨어뜨려 물리로 자리 잡게 한다
-  count: [1, 12]
+  count: [2, 12]
   empty: 0.04       # 빈 벨트
   heap: 0.35        # 한곳에 몰린 장면
   x: [-0.65, 0.65]  # 장면을 보는 로봇의 가운데에서
@@ -55,7 +58,8 @@ backdrop:           # 벨트 건너편에 놓는 것
   files: [package://srf_simulator/objects/barrel.yaml, package://srf_simulator/objects/crate.yaml, package://srf_simulator/objects/pallet_boxes.yaml, package://srf_simulator/objects/cabinet.yaml, package://srf_simulator/objects/workbench.yaml, package://srf_simulator/objects/bale_can.yaml, package://srf_simulator/objects/worker_sort.yaml, package://srf_simulator/objects/jumbo_bag.yaml]
 
 robot:
-  stands: [[-0.95, -0.44, 0.0, 1.5708], [0.95, -0.44, 0.0, 1.5708]]  # x, y, z, yaw. z 는 URDF 의 world 에서 (받침대 0.42 m 는 URDF 에 들어 있다)
+  stands: [[-0.95, -0.44, 1.5708], [0.95, -0.44, 1.5708]]  # x, y, yaw
+  raise: [0.0, 0.2]     # 받침대를 URDF 의 0.42 m 보다 이만큼 높인다 (0.42 – 0.62 m, 장면마다): 높이가 정해지지 않아 모두 배운다
   shade: [0.04, 0.75]   # 몸의 색 (검정 – 흰색): 진짜의 색을 외우지 않게
   working: 0.6      # 팔마다: 손이 벨트 위에서 일한다. 아니면 벨트 밖으로 물러나 있다
   at_item: 0.8      # 손목 카메라가 물건을 겨눈다. 아니면 벨트 아무 데나
@@ -66,10 +70,10 @@ robot:
   work: {x: [-0.45, 0.45], y: [-0.18, 0.18], z: [0.9, 1.15]}   # 손끝의 자리 (로봇 가운데에서)
   look: {down: 0.6, distance: [0.12, 0.45], x: [-0.5, 0.5], y: [-0.17, 0.17], near: 0.08}   # 손목 카메라: 아래로 · 벨트까지 · 보는 자리
 
-cameras:            # 렌즈 값은 640x360 (px). color_y = 링크에서 색 센서까지 (왼쪽 +). tilt_deg = URDF 의 숙임에 더하는 각 (- 는 덜 숙인다). cover = 로봇이 이보다 많이 가린 그림은 버린다
-  chest: {share: 0.6, link: openarm_chest_camera_link, color_y: -0.059, tilt_deg: -21, width: 640, height: 360, fx: 323.2, fy: 322.6, cx: 317.1, cy: 184.9, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.03, deg: 3}}
-  left_wrist: {share: 0.2, link: openarm_left_camera_link, color_y: 0.0, width: 640, height: 360, fx: 325, fy: 325, cx: 320, cy: 180, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
-  right_wrist: {share: 0.2, link: openarm_right_camera_link, color_y: 0.0, width: 640, height: 360, fx: 325, fy: 325, cx: 320, cy: 180, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
+cameras:            # 렌즈 값은 640x360 (px). color_y = 링크에서 색 센서까지 (왼쪽 +). tilt_deg = URDF 의 숙임에 더하는 각 (- 는 덜 숙인다), 받침대가 가장 낮을 때와 가장 높을 때. cover = 로봇이 이보다 많이 가린 그림은 버린다
+  chest: {share: 0.6, link: openarm_chest_camera_link, color_y: -0.059, tilt_deg: [-21, 0], width: 640, height: 360, fx: 323.2, fy: 322.6, cx: 317.1, cy: 184.9, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.03, deg: 3}}
+  left_wrist: {share: 0.2, link: openarm_left_camera_link, color_y: 0.0, tilt_deg: [0, 0], width: 640, height: 360, fx: 325, fy: 325, cx: 320, cy: 180, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
+  right_wrist: {share: 0.2, link: openarm_right_camera_link, color_y: 0.0, tilt_deg: [0, 0], width: 640, height: 360, fx: 325, fy: 325, cx: 320, cy: 180, exposure: [0.002, 0.012], cover: 0.35, pose_error: {m: 0.003, deg: 1.5}}
 light:              # key 큰 빛 · ambient 둘레 빛의 배율 · dim 전체 밝기 (자연로그) · warm 색온도
   key: [0.3, 0.9]
   ambient: [0.6, 1.4]

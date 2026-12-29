@@ -26,7 +26,7 @@ class ItemShop {
     std::string name;
     double share = 0.0;
     srf_engine::Json values;
-    std::vector<srf_simulator::ObjectConfig> objects;
+    std::vector<srf_simulator::ObjectConfig> whole, crushed;  // 파일 이름의 crushed 로 나눈다
   };
   void paint(const Kind& kind, Item& item, Dice& dice) const;
   static void reshape(Item& item, double x, double y, double z);

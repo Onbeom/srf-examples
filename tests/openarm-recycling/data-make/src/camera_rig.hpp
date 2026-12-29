@@ -36,7 +36,7 @@ constexpr int kRobot = 0;  // 번호 버퍼에서 로봇 (세상의 물건은 1 
 class CameraRig {
  public:
   CameraRig(const srf_engine::Json& cameras, const srf_engine::Json& light) : cameras_(cameras), light_(light) {}
-  [[nodiscard]] Shot aim(const std::string& camera, const OpenArm& robot, const srf_simulator::render::Pose& base, const OpenArm::Joints& joints, Dice& dice) const;
+  [[nodiscard]] Shot aim(const std::string& camera, const OpenArm& robot, const srf_simulator::render::Pose& base, const OpenArm::Joints& joints, double raised, Dice& dice) const;  // raised: 받침대의 높이가 범위의 어디인가 (0 … 1)
   // robots: 로봇들의 조각 (벨트와 같이 흐르지 않는다). 그 번호는 kRobot
   [[nodiscard]] Picture take(const Shot& shot, const BeltScene& scene, const std::vector<srf_simulator::render::Instance>& robots) const;
   [[nodiscard]] const std::string& backend() const { return backend_; }  // 무엇으로 그렸나 ("cuda: …")

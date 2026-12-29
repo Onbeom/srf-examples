@@ -31,8 +31,9 @@ srf_simulator::SolidPart& part_at(std::vector<ObjectConfig>& objects, const std:
 
 }  // namespace
 
-BeltScene::BeltScene(const Json& config, const WorldConfig& base, const ItemShop& shop, const srf_simulator::Paths& paths, double center, Dice& dice) {
+BeltScene::BeltScene(const Json& config, const WorldConfig& base, const ItemShop& shop, const srf_simulator::Paths& paths, double center, double raise, Dice& dice) {
   WorldConfig world = base;
+  for (auto& object : world.objects) if (object.name.starts_with("stand_")) for (auto& [name, part] : object.parts) part.height += raise;
   repaint(world, config["surfaces"], paths.packages.at("srf_simulator") + "/textures/", dice);
   furnish(world, config["backdrop"], paths, dice);
   const auto items = drop(world, config["drop"], shop, center, dice);

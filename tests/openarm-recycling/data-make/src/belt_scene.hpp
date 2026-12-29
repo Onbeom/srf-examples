@@ -22,7 +22,7 @@ struct Thing {  // 자리 잡은 물건의 정답
 
 class BeltScene {
  public:
-  BeltScene(const srf_engine::Json& config, const srf_simulator::WorldConfig& base, const ItemShop& shop, const srf_simulator::Paths& paths, double center, Dice& dice);  // center: 물건을 떨어뜨릴 자리의 가운데 (벨트를 따라)
+  BeltScene(const srf_engine::Json& config, const srf_simulator::WorldConfig& base, const ItemShop& shop, const srf_simulator::Paths& paths, double center, double raise, Dice& dice);  // center: 물건을 떨어뜨릴 자리의 가운데 (벨트를 따라) · raise: 받침대를 이만큼 높인다
 
   [[nodiscard]] const std::vector<Thing>& things() const { return things_; }
   [[nodiscard]] const std::vector<srf_simulator::render::Instance>& instances() const { return instances_; }
