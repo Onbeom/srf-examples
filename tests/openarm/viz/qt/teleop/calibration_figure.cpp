@@ -3,6 +3,7 @@
 #include <QEasingCurve>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStyle>
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +28,7 @@ void CalibrationFigure::show_step(const std::string& step, double left) {
 
 double CalibrationFigure::lifted() const {
   if (step_ == "still") return 0.0;
+  if (style()->styleHint(QStyle::SH_Widget_Animation_Duration, nullptr, this) == 0) return step_ == "raise" ? kLift : 0.0;  // the desktop is set to less motion
   const double part = std::fmod(time_.elapsed() / 1000.0, kRound) / kRound;
   const double up = kLift * QEasingCurve(QEasingCurve::InOutSine).valueForProgress(std::clamp(((step_ == "lower" ? 1.0 - part : part) - 0.15) / 0.6, 0.0, 1.0));
   return up;

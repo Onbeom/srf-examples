@@ -52,6 +52,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   if (help) return 0;
+  options.builtin_views = false;  // 웹처럼: Apps 탭 다음에 "2D 지도" · "3D 지도"
 
   srf_viz::qt::VizPluginRegistry registry;
   srf_viz::qt::register_qt_plugins(registry, options.plugins);
