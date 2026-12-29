@@ -69,6 +69,7 @@ class PickPlanner {
   [[nodiscard]] bool fingers_clear(const BeltItem& item, const Grasp& grasp, double z, const std::vector<BeltItem>& others) const;
   [[nodiscard]] std::optional<Motion> descend(const Meeting& meeting, const srf_engine::msgs::Vector3& shift, const srf_manipulation::Joints& over, const srf_manipulation::Pose& now) const;
   [[nodiscard]] bool clear(const Motion& motion) const;
+  [[nodiscard]] bool passes(const Motion& motion, double start, const std::vector<BeltItem>& items) const;  // start 에 떠난 손이 흘러가는 물건들을 안 건드린다
   [[nodiscard]] bool clear(const Motion& motion, const Held& held) const;
   [[nodiscard]] std::vector<srf_manipulation::Joints> find_drops(const srf_manipulation::Pose& now) const;
 

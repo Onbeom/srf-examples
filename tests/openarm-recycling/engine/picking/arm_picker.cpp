@@ -9,6 +9,7 @@ namespace openarm_recycling {
 
 namespace {
 constexpr double kLook = 0.1;        // s: 내려가기 이만큼 앞에 물건을 다시 본다
+constexpr double kLead = 0.05;       // s: 목표를 보내고 팔이 따라 움직일 때까지
 constexpr double kPlanning = 0.35;   // s: 길을 찾는 시간. 이보다 늦으면 다시 고른다
 constexpr double kSoon = 1.0;        // s: 떠날 때가 이보다 멀면 아직 정하지 않는다: 그사이 물건은 구르고, 팔은 다른 것을 집을 수 있다. 만날 자리는 4 cm 걸음이라 느린 캔 (0.05 m/s) 의 한 걸음 0.8 s 보다 길어야 한다
 constexpr double kEmpty = 0.003;     // m: 이보다 더 닫혔으면 쥔 것이 없다
@@ -89,7 +90,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     ++count_.gone;
     return;
   }
-  if (!wait_until(pick->grasp_at, stop)) return;
+  if (!wait_until(pick->grasp_at - kLead, stop)) return;
   last_ = pick->item.name;
   ++count_.tried;
   arm_.measure_sag();
