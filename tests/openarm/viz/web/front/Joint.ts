@@ -2,9 +2,7 @@
 import { elementDefine, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
-
-/** what robot_description says of a joint: rad and N·m, a finger m and N. effort: the most its motor may give, 0 = not told */
-export interface Limits { linear: boolean; lower: number; upper: number; effort: number }
+import type { Limits } from './limits.ts';
 
 export interface Joint extends HTMLElement {
   /** set before the element is on the page. label: how it is called here */
@@ -22,7 +20,6 @@ export interface Joint extends HTMLElement {
 }
 
 const DEGREES = 180 / Math.PI, CONFIRM_MS = 3000;
-export const nearOf = (linear?: boolean) => (linear ? 0.0005 : 0.005);
 
 export default (w: Window) => {
   const tagName = 'openarm-joint';

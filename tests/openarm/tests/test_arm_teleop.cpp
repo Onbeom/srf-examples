@@ -82,6 +82,8 @@ SRF_TEST(arm_teleop_reads_the_answer_of_the_arm_while_joint_states_come) {
   std::printf("  answered in %.2f s: %s\n", seconds, reply.dump().c_str());
   CHECK(!reply.contains("error") && !reply["result"].contains("error"));
   CHECK(seconds < 1.0);
+  const auto unknown = call(rpc, "openarm/move", R"({"token":)" + std::to_string(token) + R"(,"controller":"left","positions":[null],"seconds":0.5})");  // 자리를 모르는 관절을 0 으로 보내지 않는다
+  CHECK(unknown["result"].contains("error"));
   rpc.shutdown();
 }
 

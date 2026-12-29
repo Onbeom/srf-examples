@@ -1,6 +1,7 @@
 import { t } from 'srf-viz/i18n';
-import { armView, type ArmViewHost } from './arm_view.ts';
-import defineArms, { type Arms, type Drive } from './Arms.ts';
+import { ArmMover, type Drive } from './ArmMover.ts';
+import { ArmView, type ArmViewHost } from './ArmView.ts';
+import defineArms, { type Arms } from './Arms.ts';
 import { teleopTab } from './teleop/index.ts';
 
 type ArmsHost = {
@@ -16,13 +17,12 @@ type ArmsHost = {
   rpc(method: 'openarm/alive', params: Parameters<Drive['alive']>[0], timeoutMs: number): ReturnType<Drive['alive']>;
 } & ArmViewHost;
 
-let panel: Arms | null = null;  // the other tab shows its moves too
+let mover: ArmMover | null = null;  // the other tab shows its moves too
 
 export const plugins = {
   /** 두 팔의 관절마다 각도 · 부하 · 오류 · 토크, 그리고 움직이기. 관절의 이름은 joint_states 에서, 종류와 한계는 robot_description 에서 */
   openarm(host: ArmsHost) {
-    const arms = panel = document.createElement(defineArms(window)) as Arms;
-    arms.drive = {
+    const own = mover = new ArmMover({
       start: () => host.rpc('openarm/start'),
       move: (goal) => host.rpc('openarm/move', goal),
       stop: () => host.rpc('openarm/stop'),
@@ -30,15 +30,17 @@ export const plugins = {
       plan: (ask) => host.rpc('openarm/plan', ask, 15000),
       execute: (ask) => host.rpc('openarm/execute', ask),
       alive: (ask) => host.rpc('openarm/alive', ask, 2000),
-    };
+    });
+    const arms = document.createElement(defineArms(window)) as Arms;
+    arms.mover = own;
     host.addPanel(t('openarm.panel')).append(arms);
     host.onTopic('joint_states', (state) => arms.show(state, host.latest('robot_description')?.data ?? ''));
     host.onTopic('diagnostics', ({ status }) => {
-      const own = status.find(({ name }) => name === 'OpenArm');  // diagnostics_name of the node openarm
-      if (own) arms.status(own);
+      const said = status.find(({ name }) => name === 'OpenArm');  // diagnostics_name of the node openarm
+      if (said) arms.status(said);
     });
-    armView(host, arms);
+    new ArmView(host, own);
     window.addEventListener('app-reference', () => arms.clear());  // 다른 App 의 값을 남겨 두지 않는다
   },
-  iphone_imu_arm_teleop(host: Parameters<typeof teleopTab>[0], entry: Parameters<typeof teleopTab>[1]) { teleopTab(host, entry, () => panel); },
+  iphone_imu_arm_teleop(host: Parameters<typeof teleopTab>[0], entry: Parameters<typeof teleopTab>[1]) { teleopTab(host, entry, () => mover); },
 };

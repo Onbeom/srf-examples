@@ -1,6 +1,6 @@
-// Where the arms are going by the panel (Arms.ts), for every tab that draws them: a see-through arm runs ahead along the way and waits at its end. Red: there is no way to that pose
+// Where this page sends the arms (ArmMover.ts), for every tab that draws them: a see-through arm runs ahead along the way and waits at its end. Red: there is no way to that pose
 import type { ArmScene, Point } from './ArmScene.ts';
-import type { Arms, Plan } from './Arms.ts';
+import type { ArmMover, Plan } from './ArmMover.ts';
 
 type Links = NonNullable<ReturnType<SrfViz.Host['urdfTransforms']>>;
 type WaysHost = { latest(name: 'joint_states'): SrfViz.Messages[7] | undefined } & SrfViz.Host;
@@ -17,17 +17,16 @@ export function poseAt({ times, points, seconds }: Plan, time: number) {
 }
 
 export class ArmWays {
-  arms: Arms | null = null;
   private paths = new WeakMap<Plan, Point[]>();
 
-  constructor(private scene: ArmScene, private host: WaysHost) {}
+  constructor(private scene: ArmScene, private host: WaysHost, public mover: ArmMover | null = null) {}
 
   draw(links: Links) {
-    for (const { plan, gone } of this.arms?.running() ?? []) {
+    for (const { plan, gone } of this.mover?.running() ?? []) {
       this.ghost(new Map(plan.joints.map((name, i) => [name, poseAt(plan, gone * AHEAD)[i]])), links, GHOST);
       this.scene.line(this.path(plan).map((point) => this.scene.project(point)), `rgb(${GHOST})`, 3);
     }
-    for (const pose of this.arms?.unreachable() ?? []) this.ghost(pose, links, NO_WAY);
+    for (const pose of this.mover?.unreachable() ?? []) this.ghost(pose, links, NO_WAY);
   }
 
   /** the links that would stand somewhere else with these joints */

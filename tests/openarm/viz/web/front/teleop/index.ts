@@ -2,7 +2,7 @@
 import { t, tr } from 'srf-viz/i18n';
 import { ArmScene } from '../ArmScene.ts';
 import { ArmWays, GHOST, NO_WAY } from '../ArmWays.ts';
-import type { Arms } from '../Arms.ts';
+import type { ArmMover } from '../ArmMover.ts';
 import definePhoneMotion, { type PhoneMotion } from './PhoneMotion.ts';
 import defineTeleop, { DIALS, type Teleop } from './Teleop.ts';
 
@@ -21,8 +21,8 @@ const SILENT_MS = 3000, GOAL_MS = 500;
 const WAY_POINTS = 24;
 const GOAL_COLORS = { left: '#ffb347', right: '#4fc3f7' }, AXES = ['#ff6b6b', '#54d18c', '#6aa9ff'];
 
-/** entry.options: phone → the controller of its arm (configs/teleop.yaml). panel: the arms of the OpenArm panel, whose moves are shown here too */
-export function teleopTab(host: TeleopHost, entry: { options: Record<string, string> }, panel: () => Arms | null) {
+/** entry.options: phone → the controller of its arm (configs/teleop.yaml). mover: that of the OpenArm panel, whose moves are shown here too */
+export function teleopTab(host: TeleopHost, entry: { options: Record<string, string> }, mover: () => ArmMover | null) {
   const view = host.addView({ id: 'iphone_imu_arm_teleop', title: t('teleop.title') });
   const teleop = document.createElement(defineTeleop(window)) as Teleop;
   const scene = new ArmScene({ yaw: -1.57, pitch: 1.2, distance: 1.45, tx: 0, ty: 0, tz: 0.42 });  // from behind the arms: left is left
@@ -117,7 +117,7 @@ export function teleopTab(host: TeleopHost, entry: { options: Record<string, str
     if (!scene.begin()) return;
     scene.parts(host.urdfVisuals());
     const links = host.urdfTransforms();
-    ways.arms = panel();
+    ways.mover = mover();
     if (links) ways.draw(links);
     if (links) for (const [side, { joints, at }] of targets) if (performance.now() - at < GOAL_MS) drawWay(side, joints, links);
     for (const [side, { pose, at }] of goals) {

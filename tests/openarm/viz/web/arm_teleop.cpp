@@ -83,7 +83,10 @@ Json ArmTeleop::move(const Json& params) {
   if (params["token"].as_int() != token_) return taken();
   auto& goals = arms_.at(params["controller"].as_string())->goals();
   std::vector<double> positions;
-  for (const auto& position : params["positions"].as_array()) positions.push_back(position.as_double());
+  for (const auto& position : params["positions"].as_array()) {
+    if (!position.is_number()) return refused("a joint has no position");  // null 은 0 으로 읽힌다: 그 관절이 0 으로 간다
+    positions.push_back(position.as_double());
+  }
   auto why = goals.refused();
   if (why.empty()) why = goals.step(std::move(positions), params["seconds"].as_double());
   if (!why.empty()) return refused(why);
