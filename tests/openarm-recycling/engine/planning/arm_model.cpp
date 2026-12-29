@@ -1,6 +1,7 @@
 #include "engine/planning/arm_model.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <random>
 #include <stdexcept>
 #include <utility>
@@ -27,6 +28,8 @@ ArmModel::ArmModel(const srf_engine::Json& arms, const std::string& side, const 
   chain_ = std::move(*chain);
   gravity_.emplace(robot, chain_);
   for (std::size_t k = 0; k < joints.size(); ++k) chain_.lower[k] += kMargin, chain_.upper[k] -= kMargin;
+  auto& bent = side == "left" ? chain_.upper[5] : chain_.lower[5];  // joint6 은 한쪽 끝에서만 link5 와 link7 이 닿는다 (joint7 이 어디에 있든 0.76 부터)
+  bent -= std::copysign(kWrist - kMargin, bent);
   std::mt19937 dice(1);  // 늘 같은 자세들
   for (int i = 0; i < 10; ++i) {
     Joints seed;

@@ -38,6 +38,7 @@ class ArmModel {
 
  private:
   static constexpr double kMargin = 0.1;  // rad: 관절의 끝까지 쓰지 않는다. 처짐을 고치느라 더 시키는 몫 (무게에 0.09 까지 쟀다)
+  static constexpr double kWrist = 0.23;  // rad: 손목이 제 팔에 닿는 쪽에서는 더. 물건에 막힌 손은 시킨 자리에서 0.22 rad 까지 밀리고 (씨 41 – 52 의 길 1922 개. 열에 아홉은 0.02), 끝의 0.025 rad 앞에서 닿아 로봇이 스스로 선다
   static constexpr double kClear = 0.01;  // m: 벨트 · 난간 · 통에 두는 틈
   std::string side_;
   srf_engine::msgs::Transform world_from_robot_;
