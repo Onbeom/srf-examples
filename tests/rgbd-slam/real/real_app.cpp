@@ -47,6 +47,7 @@
 #include "srf_engine/node.hpp"
 #include "srf_engine/util/json.hpp"
 #include "srf_engine/util/args.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_localization/nodes/icp_odometry_node.hpp"
 #include "srf_point_cloud_reconstruction/nodes/point_cloud_reconstruction_node.hpp"

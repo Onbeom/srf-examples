@@ -35,7 +35,7 @@
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/net/keys.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/render/scene_source.hpp"
 #include <random>

@@ -21,6 +21,7 @@
 #include "simulator/world/app_world.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/util/args.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/scene/scene_view.hpp"

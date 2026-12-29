@@ -9,7 +9,6 @@
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/parameter.hpp"
 
 namespace opencr_srf {
 class OpenCrBaseHardware;

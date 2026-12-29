@@ -36,7 +36,7 @@
 #include "srf_simulator/render/scene_source.hpp"
 #include "srf_simulator/scene/scene_view.hpp"
 #include "srf_simulator/scene/shared_scene.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 
 #include "panels/arm_panel.hpp"
 #include "engine.hpp"

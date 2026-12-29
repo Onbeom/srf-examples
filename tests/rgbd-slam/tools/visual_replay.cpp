@@ -21,7 +21,7 @@
 #include "srf_engine/context.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/net/topic_codec.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_localization/nodes/icp_odometry_node.hpp"
 #include "srf_localization/nodes/visual_odometry_node.hpp"

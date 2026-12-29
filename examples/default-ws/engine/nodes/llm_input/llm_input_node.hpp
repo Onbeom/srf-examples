@@ -10,7 +10,7 @@
 #include <string>
 #include <thread>
 
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_client.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_manipulation/msgs.hpp"
 #include "srf_engine/node.hpp"

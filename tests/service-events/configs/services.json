@@ -70,7 +70,7 @@
    "this->name() + \"/switch_controller\"": "names and states of controllers"
   }
  },
- "libs/srf-engine/include/srf_engine/action.hpp": {
+ "libs/srf-engine/include/srf_engine/action/action_server.hpp": {
   "shown": {
    "name_ + \"/cancel_goal\"": "id of the goal",
    "name_ + \"/send_goal\"": "passes on what the server of the action said; each action is a line of its own"

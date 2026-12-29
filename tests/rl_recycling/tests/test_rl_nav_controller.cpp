@@ -11,6 +11,7 @@
 #include "srf_engine/msgs/rcl_interfaces.hpp"
 #include "srf_engine/parameter_rpc.hpp"
 #include "srf_engine/util/json.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "test_framework.hpp"
 
 namespace {

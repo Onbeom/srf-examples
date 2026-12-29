@@ -5,7 +5,7 @@
 #include <string>
 #include <thread>
 
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_server.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs/control_msgs.hpp"
 #include "srf_viz/web/web_rpc.hpp"

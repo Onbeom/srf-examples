@@ -5,7 +5,7 @@
 #include <string>
 
 #include "srf_engine/msgs.hpp"
-#include "srf_engine/topic.hpp"
+#include "srf_engine/topic/subscription.hpp"
 #include "srf_viz/qt/viz_plugin.hpp"
 
 class QDockWidget;

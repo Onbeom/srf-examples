@@ -34,7 +34,6 @@
 #include "srf_viz/web/viz_web.hpp"
 #include "srf_viz/web/viz_web_cli.hpp"
 #include "srf_viz/web/viz_web_plugins.hpp"
-#include "srf_engine/util/i18n.hpp"
 
 // 미션 패널 (Fleet.ts): 배차 (DispatcherNode) 의 계획 · 시작 · 정지 · 진행 — 로봇마다 준비 (공유 지도) · 교통 (정점 · 기다림)
 class FleetWebPlugin final : public srf_viz::web::VizWebPlugin {

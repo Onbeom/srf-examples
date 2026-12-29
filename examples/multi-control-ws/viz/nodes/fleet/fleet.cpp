@@ -8,7 +8,6 @@
 #include <stdexcept>
 
 #include "srf_engine/util/yaml.hpp"
-#include "srf_engine/util/i18n.hpp"
 
 namespace multi_control::fleet {
 
