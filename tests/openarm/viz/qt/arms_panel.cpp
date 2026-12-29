@@ -17,7 +17,7 @@ namespace {
 
 const char* color_of(srf_viz::core::Tone tone) {
   using srf_viz::core::Tone;
-  return tone == Tone::Good ? "color: #46c37b;" : tone == Tone::Warn ? "color: #e0a030;" : "color: #ff7070;";
+  return tone == Tone::Good ? "color: #54d18c;" : tone == Tone::Warn ? "color: #ffb36b;" : "color: #ff6b6b;";
 }
 
 void show_said(QLabel* label, const ArmsModel::Said& said) {
@@ -42,7 +42,7 @@ ArmsPanel::ArmsPanel(ArmsModel& model, QWidget* parent) : QWidget(parent), model
   move_->setCheckable(true);
   auto* stop = say(new QPushButton(this), "openarm.stop");
   stop->setObjectName("openarmStop");
-  stop->setStyleSheet("background: #7a2529; color: #ffffff; font-weight: 600;");
+  stop->setStyleSheet("background: #7a2a2a; border-color: #9c3a3a;");
   auto* home = say(new QPushButton(this), "openarm.home");
   home->setObjectName("openarmHome");
   auto& mover = model_.mover();
@@ -108,7 +108,7 @@ void ArmsPanel::refresh() {
   show_said(note_, {model_.note(), srf_viz::core::Tone::Error});
   const bool driving = model_.mover().driving();
   move_->setChecked(driving);
-  move_->setStyleSheet(driving ? "background: #1f6b43; color: #ffffff; font-weight: 600;" : "");
+  move_->setStyleSheet(driving ? "background: #1f6f4a; border-color: #54d18c;" : "");
   torque_->show_torque(model_.torque());
 
   const auto& joints = model_.joints();

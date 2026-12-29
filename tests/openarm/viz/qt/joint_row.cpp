@@ -21,15 +21,15 @@ constexpr double kTicks = 10.0;  // 막대 한 칸 = 0.1° · 0.1 mm
 
 const char* color_of(srf_viz::core::Tone tone) {
   using srf_viz::core::Tone;
-  return tone == Tone::Error ? "color: #ff7070;" : tone == Tone::Warn ? "color: #e0a030;" : "color: #8e9bb0;";
+  return tone == Tone::Error ? "color: #ff6b6b;" : tone == Tone::Warn ? "color: #ffb36b;" : "color: #7f8ea3;";
 }
 
 }  // namespace
 
 JointRow::JointRow(const ArmsModel::Joint& joint, Do act, QWidget* parent) : QWidget(parent), name_(joint.name), limits_(joint.limits.value_or(JointLimits{})), do_(std::move(act)) {
   auto* rows = new QVBoxLayout(this);
-  rows->setContentsMargins(0, 2, 0, 2);
-  rows->setSpacing(1);
+  rows->setContentsMargins(0, 0, 0, 2);
+  rows->setSpacing(0);
   auto* line = new QHBoxLayout();
   line->setSpacing(6);
   label_ = new QLabel(this);
@@ -42,11 +42,13 @@ JointRow::JointRow(const ArmsModel::Joint& joint, Do act, QWidget* parent) : QWi
   value_->setDecimals(1);
   value_->setKeyboardTracking(false);  // Enter 를 눌러야 간다
   value_->setFocusPolicy(Qt::StrongFocus);
-  value_->setFixedWidth(84);
+  value_->setFixedWidth(64);
+  value_->setStyleSheet("QAbstractSpinBox { padding: 1px 4px; } QAbstractSpinBox[readOnly=\"true\"] { background: transparent; border-color: transparent; }");
   value_->setSuffix(QString::fromUtf8(limits_.linear ? " mm" : "°"));
   value_->setRange(limits_.lower * limits_.scale(), limits_.upper * limits_.scale());
   torque_ = new TorqueButton({"openarm.torque_on", "openarm.torque_off", "openarm.torque_sure", "openarm.torque_unknown"}, [this](bool on) { do_.torque(name_, on); }, this);
-  torque_->setFixedWidth(62);
+  torque_->setProperty("small", true);
+  torque_->setFixedWidth(42);
   line->addWidget(label_);
   line->addWidget(load_, 1);
   line->addWidget(value_);
@@ -59,7 +61,7 @@ JointRow::JointRow(const ArmsModel::Joint& joint, Do act, QWidget* parent) : QWi
   rows->addWidget(slider_);
   error_ = new QLabel(this);
   error_->setWordWrap(true);
-  error_->setStyleSheet("color: #ff7070;");
+  error_->setStyleSheet("color: #ff6b6b;");
   rows->addWidget(error_);
   value_->installEventFilter(this);
   slider_->installEventFilter(this);

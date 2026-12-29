@@ -1,5 +1,7 @@
 #include "viz/qt/torque_button.hpp"
 
+#include <QString>
+
 #include <utility>
 
 namespace openarm::qt {
@@ -14,8 +16,9 @@ void TorqueButton::show_torque(std::optional<bool> on) {
   on_ = on;
   setEnabled(on.has_value());
   setText(QObject::tr(!on ? words_.unknown : !*on ? words_.off : asking() ? words_.sure : words_.on));
-  const QString look = !on ? "" : !*on ? "color: #e0a030;" : asking() ? "background: #a02a2e; color: #ffffff; font-weight: 600;" : "background: #1f6b43; color: #ffffff;";
-  if (styleSheet() != look) setStyleSheet(look);
+  const QString look = !on ? "" : !*on ? "color: #ffb36b;" : asking() ? "background: #7a4a12; border-color: #ffb36b;" : "background: #1f6f4a; border-color: #54d18c;";
+  const QString whole = "QPushButton { " + look + (property("small").toBool() ? " padding: 0 4px; font-size: 11px; }" : " }");
+  if (styleSheet() != whole) setStyleSheet(whole);
 }
 
 void TorqueButton::press() {
