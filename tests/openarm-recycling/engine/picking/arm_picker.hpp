@@ -18,7 +18,6 @@ struct PickCount {
   int empty = 0;    // 닫았는데 손이 비었다
   int lost = 0;     // 옮기다 놓쳤다
   int stuck = 0;    // 쥐었는데 통으로 가는 길이 없었다
-  int beside = 0;   // 손가락이 물건에 닿을 때 손이 옆으로 벗어나 있었다 (내려간 것 가운데)
   int gone = 0;     // 위에 와 보니 물건이 거기 없다 (내려가지 않았다)
 };
 
@@ -32,7 +31,6 @@ class ArmPicker {
   [[nodiscard]] const std::string& name() const { return name_; }
   // 멈춘 뒤에
   [[nodiscard]] const std::map<std::string, PickCount>& counts() const { return counts_; }  // 종류마다
-  [[nodiscard]] double lag() const { return arm_.measured_lag(); }  // s: 잰 늦음
   [[nodiscard]] int refused() const { return refused_; }  // 제어기가 거절한 길
   [[nodiscard]] int stopped() const { return stopped_; }  // 가던 길이 끊겼다 (E-STOP · 스스로 선 것): 이 팔은 거기서 그만둔다. 풀어 주는 것은 사람이다
 
@@ -40,10 +38,9 @@ class ArmPicker {
   void run(const std::stop_token& stop);
   [[nodiscard]] std::optional<Pick> choose() const;
   void carry_out(const Pick& pick, const std::stop_token& stop);
-  [[nodiscard]] std::optional<BeltItem> look(const std::string& name) const;
   bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
   void refuse(const std::string& why, const std::stop_token& stop);
-  bool move(const Motion& motion, double begin, const std::stop_token& stop);  // 팔이 begin 에 떠나게. 거절되면 세고 1 초 쉰다
+  bool move(const Motion& motion, const std::stop_token& stop);  // 거절되면 세고 1 초 쉰다
 
   const std::string name_;
   ArmClient& arm_;

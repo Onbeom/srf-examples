@@ -32,13 +32,12 @@ int main() {
   std::atomic<bool> stop{false}, done{false};
   using Server = srf_engine::ActionServer<FollowJointTrajectoryGoal, FollowJointTrajectoryFeedback, FollowJointTrajectoryResult>;
   std::atomic<int> sent{0};
-  std::atomic<double> last{0.0}, second{0.0};  // 끝 점의 자리 · 둘째 점의 때
+  std::atomic<double> last{0.0};
   Server controller(context, "left_joint_trajectory_controller/follow_joint_trajectory", [&](auto& handle) {
     FollowJointTrajectoryResult result;
     const int mine = ++sent;  // 새 목표가 앞의 것을 밀어낸다 (진짜 제어기처럼)
     const double told = handle.goal().trajectory.points.back().positions[0];
     last = told;
-    if (const auto& points = handle.goal().trajectory.points; points.size() > 1) second = points[1].time_from_start;
     if (told > 11.0) std::this_thread::sleep_for(std::chrono::milliseconds(150));  // 바쁜 컴퓨터: move() 가 기다리는 것보다 늦은 거절
     if (told > 9.0) std::this_thread::sleep_for(std::chrono::milliseconds(20));  // 진짜 제어기는 새 길을 보기 전에 앞의 것을 끝낸다
     if (told > 9.0) return result.error_code = FollowJointTrajectoryResult::INVALID_TRAJECTORY, result.error_string = "too far", handle.abort(), result;
@@ -78,31 +77,16 @@ int main() {
   check(arm.trouble().empty(), "a path that arrived is no trouble");
 
   // 무게의 처짐을 미리 더 시킨다: 처음에는 지금 시키는 자리에서, 끝에서는 다
-  ArmClient heavy(context, "left", {"joint"}, 0.0, [](const auto&) { return srf_manipulation::Joints{0.1}; });
+  ArmClient heavy(context, "left", {"joint"}, [](const auto&) { return srf_manipulation::Joints{0.1}; });
   wait("the second client hears the arm", [&] { return context.topics().publish("joint_states", measured), context.topics().publish("left_joint_trajectory_controller/state", now), heavy.ready(); });
   const auto begin = heavy.begin();
   check(heavy.move(Motion::straight(begin, begin)).empty() && std::abs(last) < 1e-6, "the extra command grows from nothing");
   check(heavy.move(Motion::straight(begin, {0.8})).empty() && std::abs(last - 0.9) < 1e-6, "a longer path ends with all of it");
   // 늦게 거절된 길의 처짐은 시킨 적이 없다: 이어 가는 자리는 앞의 길의 끝
-  std::this_thread::sleep_for(std::chrono::milliseconds(700));  // 처짐이 다 들어갈 때까지
   now.desired.positions = {0.9};
   wait("the arm stands at the end of the path", [&] { return context.topics().publish("left_joint_trajectory_controller/state", now), std::abs(heavy.resume()[0] - 0.8) < 1e-6; });
   check(heavy.move(Motion::straight({0.8}, {12.0})).empty(), "a path that is refused late");
   wait("the refusal comes", [&] { return !heavy.trouble().empty(); });
   check(std::abs(heavy.resume()[0] - 0.8) < 1e-6, "the next plan starts at the end of the path before");
-
-  // 늦은 팔: 앞서 시키고, 시킨 길과 잰 자리를 견주면 늦음이 나온다
-  constexpr double kLag = 0.2;
-  Motion ramp;
-  for (int k = 0; k <= 40; ++k) ramp.add(k * 0.05, {k * 0.02});  // 0.4 rad/s
-  ArmClient late(context, "left", {"joint"}, 0.1);  // 0.1 s 로 알고 있다
-  now.desired.positions = {0.0};
-  wait("the third client hears the arm", [&] { return context.topics().publish("joint_states", measured), context.topics().publish("left_joint_trajectory_controller/state", now), late.ready(); });
-  static_cast<void>(late.begin());
-  const double start = late.now() + 0.3;
-  check(late.move(ramp, start).empty(), "a path with its start ahead is taken");
-  check(second > 0.2 && second < 0.255, "the path is told ahead by the lag, counted from the sending");
-  while (late.now() < start + 1.5) measured.position[0] = std::max(0.0, 0.4 * (late.now() - start - (kLag - 0.1))), context.topics().publish("joint_states", measured), std::this_thread::sleep_for(std::chrono::milliseconds(5));
-  check(std::abs(late.measured_lag() - kLag) < 0.02, "the lag is measured from the path and the joint states");
   std::puts("ok");
 }

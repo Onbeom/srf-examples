@@ -13,9 +13,9 @@ namespace openarm_recycling {
 
 class RobotPicker {
  public:
-  // bins: 팔 (left · right) → 그 팔의 통들, map: 둘레의 안 움직이는 것, now: 지금 자세, gains: 관절 → 모터의 게인 (N·m/rad), lag: 길을 보내고 팔이 그 자리에 올 때까지 (s). context · check · source 가 이것보다 오래 산다
+  // bins: 팔 (left · right) → 그 팔의 통들, map: 둘레의 안 움직이는 것, now: 지금 자세, gains: 관절 → 모터의 게인 (N·m/rad). context · check · source 가 이것보다 오래 산다
   RobotPicker(srf_engine::Context& context, const srf_engine::Json& arms, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-              const srf_manipulation::PlanningScene::Map& map, const srf_manipulation::Pose& now, const Belt& belt, const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains, double lag);
+              const srf_manipulation::PlanningScene::Map& map, const srf_manipulation::Pose& now, const Belt& belt, const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains);
   void start();
   void stop();
   [[nodiscard]] const ArmPicker& arm(std::size_t i) const { return sides_.at(i)->picker; }
@@ -29,7 +29,7 @@ class RobotPicker {
     ArmClient client;
     ArmPicker picker;
     Side(srf_engine::Context& context, const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-         const srf_manipulation::PlanningScene::Map& map, const srf_manipulation::Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains, double lag);
+         const srf_manipulation::PlanningScene::Map& map, const srf_manipulation::Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains);
   };
   std::vector<std::unique_ptr<Side>> sides_;
 };
