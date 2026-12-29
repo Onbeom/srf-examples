@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "srf_control/control_manager.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"
 
@@ -33,7 +32,6 @@ class Engine {
 
  private:
   srf_engine::Context& context_;
-  srf_control::ControlManager controls_;  // before the nodes: they detach from it when they go
   std::vector<std::unique_ptr<srf_engine::Node>> nodes_;
   bool started_ = false;
 };

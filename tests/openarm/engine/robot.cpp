@@ -8,6 +8,7 @@
 #include "opencr_srf/nodes/e_stop_node.hpp"
 #include "srf_control/controllers/joint_state_broadcaster.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_tf/nodes/robot_state_publisher_node.hpp"
 #include "srf_tf/tf_topics.hpp"
 
@@ -22,11 +23,11 @@ RobotOptions robot_options(const srf_engine::Json& arms, std::string robot_descr
   return options;
 }
 
-Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmCheck& check, const RobotOptions& options) : controls_(context) {
+Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& device, const ArmCheck& check, const RobotOptions& options) : context_(context) {
   using Params = std::map<std::string, srf_engine::ParamValue>;
   using Strings = std::vector<std::string>;
   if (!options.controllers.empty()) device.set_guard(check.guard(device.joints()));  // 장치가 돌기 전에
-  auto arms = std::make_unique<openarm_srf::OpenArmNode>(context, controls_, device);
+  auto arms = std::make_unique<openarm_srf::OpenArmNode>(context, device);
   Strings joints, plugins{"joint_state_broadcaster"};
   for (const auto& joint : device.joints()) joints.push_back(joint.name);
   Params parameters{{"update_rate", 1.0 / kCycle}, {"joint_state_broadcaster.type", std::string("joint_state_broadcaster/JointStateBroadcaster")}, {"joint_state_broadcaster.joints", joints}};
@@ -40,7 +41,7 @@ Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& dev
   types.add("joint_state_broadcaster/JointStateBroadcaster", [] { return std::make_unique<srf_control::JointStateBroadcaster>(); });
   types.add("joint_trajectory_controller/JointTrajectoryController", [&device, &check] { return std::make_unique<ArmController>(device, check); });
   auto manager = std::make_unique<srf_control::ControllerManagerNode>(context, "controller_manager", std::move(parameters), arms->control(), std::move(types));
-  controls_.set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, kCycle);
+  context.devices().set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, kCycle);
   nodes_.push_back(std::move(manager));
   nodes_.push_back(std::move(arms));
   nodes_.push_back(std::make_unique<opencr_srf::EStopNode>(context, device));
@@ -54,12 +55,12 @@ Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& dev
 }
 
 Robot::~Robot() {
-  controls_.stop();
+  context_.devices().stop();
   while (!nodes_.empty()) nodes_.pop_back();  // 만든 차례의 반대로
 }
 
 void Robot::start() {
-  if (!controls_.start()) throw std::runtime_error("the control loop did not start");
+  if (!context_.devices().start()) throw std::runtime_error("the control loop did not start");
 }
 
 }  // namespace openarm

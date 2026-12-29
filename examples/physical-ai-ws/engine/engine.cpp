@@ -17,7 +17,7 @@
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_mux/nodes/twist_mux_node.hpp"
 #include "srf_nav/nodes/collision_monitor_node.hpp"
 #include "srf_teleop/nodes/leader_follower_node.hpp"
@@ -59,11 +59,11 @@ std::vector<std::string> recorded_topics() {
 
 Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware* lidar, realsense_srf::RealSenseBaseHardware* camera, realsense_srf::RealSenseBaseHardware* desk_camera,
                srf_engine::Context* leader, const EngineOptions& o)
-    : context_(context), controls_(context) {
+    : context_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
 
   // OpenCR (바퀴 · 팔 · IMU) + 컨트롤러 (recycling-ws · multi-control-ws 와 같은 이름 · 값)
-  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, controls_, opencr, "opencr", Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}});
+  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, opencr, "opencr", Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}});
   auto controller_manager = std::make_unique<srf_control::ControllerManagerNode>(
       context, "controller_manager",
       Params{{"update_rate", 100.0},
@@ -78,7 +78,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& ope
              {"arm_command_controller.joints", Strings{"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"}},
              {"arm_command_controller.command_topic", std::string("arm_joint_command")}},
       opencr_node->control());
-  controls_.set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
+  context_.devices().set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(controller_manager));
   add(std::move(opencr_node));
   add(std::make_unique<opencr_srf::TorqueNode>(context, opencr));
@@ -122,15 +122,14 @@ Engine::~Engine() {
 }
 
 bool Engine::start() {
-  started_ = context_.sensors().start() && controls_.start();
+  started_ = context_.devices().start();
   return started_;
 }
 
 void Engine::stop() {
   if (!started_) return;
   started_ = false;
-  controls_.stop();
-  context_.sensors().stop();
+  context_.devices().stop();
 }
 
 }  // namespace physical_ai

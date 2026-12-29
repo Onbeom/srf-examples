@@ -20,8 +20,8 @@ flowchart TB
     RS["손목 RealSense D435"]
   end
   subgraph IO["Sensor / 제어 층"]
-    SM["SensorManager<br/>imu · scan · camera"]
-    CM["ControlManager + controller_manager"]
+    SM["DeviceManager<br/>imu · scan · camera"]
+    CM["DeviceManager (제어) + controller_manager"]
   end
   subgraph EST["자기 위치 · 지도"]
     EKF["ekf_filter_node"]
@@ -225,8 +225,8 @@ Pi (`pak`, Ubuntu 26.04 arm64) 에서 바로 빌드하면 느려서, PC (x86) �
 
 | 노드 | 어디 것 | 켜는 것 | 하는 일 |
 |---|---|---|---|
-| (SensorManager) | srf | 항상 | IMU 50 Hz · 라이다 10 Hz · 카메라 60 Hz 로 읽는다 → `imu` · `scan` · `camera/*` |
-| (ControlManager) | srf | 항상 | 장치 읽기 / 쓰기 50 Hz + `controller_manager.update` 100 Hz |
+| (DeviceManager, 센서) | srf | 항상 | IMU 50 Hz · 라이다 10 Hz · 카메라 60 Hz 로 읽는다 → `imu` · `scan` · `camera/*` |
+| (DeviceManager, 제어) | srf | 항상 | 장치 읽기 / 쓰기 50 Hz + `controller_manager.update` 100 Hz |
 | `controller_manager` | srf | 항상 | `joint_state_broadcaster` · `diff_drive_controller` (+ 팔: `joint_trajectory_controller` · `arm_command_controller`) |
 | `opencr` · `lds03` · `realsense` | 드라이버 저장소 | 항상 · SLAM 센서에 라이다 · `camera` | 장치: 센서, 제어, `diagnostics` |
 | `depth_processor` | realsense-srf | `camera` | 손목 깊이를 다듬는다 → `camera/depth/image_rect_raw/process` |

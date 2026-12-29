@@ -8,7 +8,6 @@
 
 #include "engine/arm_check.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
-#include "srf_control/control_manager.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/util/json.hpp"
@@ -29,7 +28,7 @@ class Robot {
   void start();  // 제어 루프. 못 하면 std::runtime_error
 
  private:
-  srf_control::ControlManager controls_;  // 노드보다 먼저: 노드가 갈 때 여기서 떨어진다
+  srf_engine::Context& context_;
   std::vector<std::unique_ptr<srf_engine::Node>> nodes_;
 };
 

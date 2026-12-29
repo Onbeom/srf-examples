@@ -20,8 +20,8 @@ flowchart TB
     RS["Wrist RealSense D435"]
   end
   subgraph IO["Sensor / Control layer"]
-    SM["SensorManager<br/>imu · scan · camera"]
-    CM["ControlManager + controller_manager"]
+    SM["DeviceManager<br/>imu · scan · camera"]
+    CM["DeviceManager (control) + controller_manager"]
   end
   subgraph EST["Localization · map"]
     EKF["ekf_filter_node"]
@@ -225,8 +225,8 @@ Names without parentheses are SRF node names. They are toggled by the `enable_*`
 
 | Node | Source | Enabled by | What it does |
 |---|---|---|---|
-| (SensorManager) | srf | always | Polls IMU 50 Hz · lidar 10 Hz · camera 60 Hz → `imu` · `scan` · `camera/*` |
-| (ControlManager) | srf | always | Device read/write 50 Hz + `controller_manager.update` 100 Hz |
+| (DeviceManager, sensors) | srf | always | Polls IMU 50 Hz · lidar 10 Hz · camera 60 Hz → `imu` · `scan` · `camera/*` |
+| (DeviceManager, control) | srf | always | Device read/write 50 Hz + `controller_manager.update` 100 Hz |
 | `controller_manager` | srf | always | `joint_state_broadcaster` · `diff_drive_controller` (+ arm: `joint_trajectory_controller` · `arm_command_controller`) |
 | `opencr` · `lds03` · `realsense` | driver repos | always · lidar in the SLAM sensors · `camera` | The devices: their sensors, controls and `diagnostics` |
 | `depth_processor` | realsense-srf | `camera` | Wrist depth cleaned up → `camera/depth/image_rect_raw/process` |

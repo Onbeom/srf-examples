@@ -17,7 +17,7 @@
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_manipulation/nodes/move_group_node.hpp"
 #include "srf_manipulation/nodes/moveit_executor_node.hpp"
 #include "srf_manipulation/nodes/moveit_planner_node.hpp"
@@ -46,7 +46,7 @@ class FixedBaseNode final : public srf_engine::Node {  // map = odom = 팔의 �
 };
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& o) : context_(context), controls_(context) {
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& o) : context_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
   const auto section = [&o](const char* name, Params more = {}) {
     auto out = srf_engine::to_parameters(o.manipulation[name]);
@@ -56,7 +56,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& ope
 
   // 모터 보드와 제어기. 팔의 명령은 한 번에 한 제어기만 쥔다
   const Strings joints{"joint1", "joint2", "joint3", "joint4", "gripper_left_joint"};
-  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, controls_, opencr, "opencr");
+  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, opencr, "opencr");
   Params controllers{{"update_rate", 100.0},
                      {"controller_plugins", Strings{"joint_state_broadcaster", "joint_trajectory_controller", "arm_command_controller", "rl_reach_controller"}},
                      {"joint_state_broadcaster.type", std::string("joint_state_broadcaster/JointStateBroadcaster")},
@@ -79,7 +79,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& ope
   auto registry = srf_control::builtin_controllers();
   registry.add(RlReachController::kType, [] { return std::make_unique<RlReachController>(); });
   auto manager = std::make_unique<srf_control::ControllerManagerNode>(context, "controller_manager", std::move(controllers), opencr_node->control(), std::move(registry));
-  controls_.set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
+  context_.devices().set_control_hook([manager = manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(manager));
   add(std::move(opencr_node));
   add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
@@ -114,16 +114,14 @@ Engine::~Engine() {
 }
 
 void Engine::start() {
-  (void)context_.sensors().start();  // 장치 하나가 없어도 (카메라를 뺐다) 나머지는 돈다: diagnostics 가 말한다
-  if (!controls_.start()) throw std::runtime_error("제어 루프를 시작하지 못했다");
+  if (!context_.devices().start()) throw std::runtime_error("제어 루프를 시작하지 못했다");
   started_ = true;
 }
 
 void Engine::stop() {
   if (!started_) return;
   started_ = false;
-  controls_.stop();
-  context_.sensors().stop();
+  context_.devices().stop();
 }
 
 }  // namespace manipulator

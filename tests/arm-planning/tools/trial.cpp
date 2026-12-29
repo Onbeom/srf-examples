@@ -1115,14 +1115,14 @@ void Trial::run(unsigned seed, int goals, const std::string& shots) {
 }
 
 // 노드 그대로 (서비스 · 액션 · TF · 실제 시간): 다가온다 → 둘러보기를 시작하고 멈춰 본다 → 다시 시작해 끝까지 → 목표마다 move_action
-class WorldControl final : public srf_control::Control {
+class WorldControl final : public srf_engine::device::Control {
  public:
   WorldControl(std::function<std::map<std::string, double>()> read, std::function<void(const Joints&, double)> write, const Joints& start) : read_(std::move(read)), write_(std::move(write)) {
-    for (const char* j : kNames) state_.push_back(std::make_shared<srf_control::StateInterface>(std::string(j) + "/position"));
-    for (std::size_t k = 0; k < 5; ++k) command_.push_back(std::make_shared<srf_control::CommandInterface>(std::string(kNames[k]) + "/position", k < 4 ? start[k] : kGrip));
+    for (const char* j : kNames) state_.push_back(std::make_shared<srf_engine::device::StateInterface>(std::string(j) + "/position"));
+    for (std::size_t k = 0; k < 5; ++k) command_.push_back(std::make_shared<srf_engine::device::CommandInterface>(std::string(kNames[k]) + "/position", k < 4 ? start[k] : kGrip));
   }
-  std::vector<std::shared_ptr<srf_control::StateInterface>> export_state_interfaces() override { return state_; }
-  std::vector<std::shared_ptr<srf_control::CommandInterface>> export_command_interfaces() override { return command_; }
+  std::vector<std::shared_ptr<srf_engine::device::StateInterface>> export_state_interfaces() override { return state_; }
+  std::vector<std::shared_ptr<srf_engine::device::CommandInterface>> export_command_interfaces() override { return command_; }
   bool read(double, double) override {
     const auto j = read_();
     for (std::size_t k = 0; k < state_.size(); ++k) state_[k]->set(j.at(kNames[k]));
@@ -1134,8 +1134,8 @@ class WorldControl final : public srf_control::Control {
   static constexpr std::array<const char*, 6> kNames{"joint1", "joint2", "joint3", "joint4", "gripper_left_joint", "gripper_right_joint"};
   std::function<std::map<std::string, double>()> read_;
   std::function<void(const Joints&, double)> write_;
-  std::vector<std::shared_ptr<srf_control::StateInterface>> state_;
-  std::vector<std::shared_ptr<srf_control::CommandInterface>> command_;
+  std::vector<std::shared_ptr<srf_engine::device::StateInterface>> state_;
+  std::vector<std::shared_ptr<srf_engine::device::CommandInterface>> command_;
 };
 
 bool Trial::run_nodes(unsigned seed, int goals, const std::string& config) {
@@ -1156,7 +1156,7 @@ bool Trial::run_nodes(unsigned seed, int goals, const std::string& config) {
   double base_x = -1.2;
   std::atomic<bool> stop{false};
   const auto before = self_pairs(joints_of(*s));
-  srf_control::ControlRegistry hardware;
+  srf_engine::device::ControlRegistry hardware;
   hardware.add("trial/World", [&] {
     return std::make_unique<WorldControl>([&] { std::lock_guard<std::mutex> lock(mutex); return s->robot->joint_positions(); },
         [&](const Joints& q, double) { std::lock_guard<std::mutex> lock(mutex); command(*s, q); }, joints_of(*s));

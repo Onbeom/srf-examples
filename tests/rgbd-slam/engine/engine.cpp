@@ -12,7 +12,7 @@
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_cartographer/nodes/map_merge_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_map/codecs.hpp"
 #include "srf_map/nodes/map_catalog_node.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
@@ -181,7 +181,7 @@ Engine::~Engine() {
 
 bool Engine::start() {
   if (started_) return false;
-  (void)context_.sensors().start();
+  if (!context_.devices().start()) return false;
   started_ = true;
   for (std::size_t i = 0; i < cameras_.size(); ++i) std::fprintf(stderr, "[rgbd_slam] hardware: camera %zu=%s\n", i, cameras_[i]->is_connected() ? "yes" : "no");
   if (cameras_.empty()) std::fprintf(stderr, "[rgbd_slam] hardware: camera=off\n");
@@ -190,7 +190,7 @@ bool Engine::start() {
 
 void Engine::stop() {
   if (!started_) return;
-  context_.sensors().stop();
+  context_.devices().stop();
   for (auto* camera : cameras_) camera->stop();
   started_ = false;
 }

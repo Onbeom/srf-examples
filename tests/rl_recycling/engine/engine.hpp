@@ -7,14 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "srf_control/control_manager.hpp"
 #include "srf_engine/context.hpp"
 
 namespace srf_control {
 class ControllerManagerNode;
-}
-namespace srf_engine::sensor {
-class SensorManager;
 }
 namespace srf_point_cloud_reconstruction {
 class EsdfNode;
@@ -180,7 +176,6 @@ class Engine {
   std::string urdf_;
   std::vector<srf_engine::msgs::Point> robot_footprint_;  // 로봇 모델에서 (robot_body.hpp)
 
-  srf_control::ControlManager controls_;  // 노드보다 먼저 만든다 (노드가 소멸할 때 떼어 낸다)
   std::unique_ptr<opencr_srf::EStopNode> e_stop_;
   std::unique_ptr<opencr_srf::OpenCrNode> opencr_node_;  // 하드웨어 드라이버 노드 (장치 + Sensor · Control 을 매니저에 붙인다)
   std::unique_ptr<lds03_srf::Lds03Node> lds_node_;

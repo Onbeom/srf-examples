@@ -38,19 +38,19 @@ const std::vector<std::string>& arm_joints() {
   return joints;
 }
 
-class MockArmSystem final : public srf_control::Control {
+class MockArmSystem final : public srf_engine::device::Control {
  public:
   MockArmSystem() {
     for (const auto& joint : arm_joints()) {
-      state_[joint] = std::make_shared<srf_control::StateInterface>(joint + "/position");
-      command_[joint] = std::make_shared<srf_control::CommandInterface>(joint + "/position");
+      state_[joint] = std::make_shared<srf_engine::device::StateInterface>(joint + "/position");
+      command_[joint] = std::make_shared<srf_engine::device::CommandInterface>(joint + "/position");
     }
-    wheel_left_ = std::make_shared<srf_control::StateInterface>("wheel_left_joint/position");
-    wheel_right_ = std::make_shared<srf_control::StateInterface>("wheel_right_joint/position");
+    wheel_left_ = std::make_shared<srf_engine::device::StateInterface>("wheel_left_joint/position");
+    wheel_right_ = std::make_shared<srf_engine::device::StateInterface>("wheel_right_joint/position");
   }
 
-  std::vector<std::shared_ptr<srf_control::StateInterface>> export_state_interfaces() override {
-    std::vector<std::shared_ptr<srf_control::StateInterface>> result;
+  std::vector<std::shared_ptr<srf_engine::device::StateInterface>> export_state_interfaces() override {
+    std::vector<std::shared_ptr<srf_engine::device::StateInterface>> result;
     for (const auto& [joint, state] : state_) {
       (void)joint;
       result.push_back(state);
@@ -60,8 +60,8 @@ class MockArmSystem final : public srf_control::Control {
     return result;
   }
 
-  std::vector<std::shared_ptr<srf_control::CommandInterface>> export_command_interfaces() override {
-    std::vector<std::shared_ptr<srf_control::CommandInterface>> result;
+  std::vector<std::shared_ptr<srf_engine::device::CommandInterface>> export_command_interfaces() override {
+    std::vector<std::shared_ptr<srf_engine::device::CommandInterface>> result;
     for (const auto& [joint, command] : command_) {
       (void)joint;
       result.push_back(command);
@@ -90,10 +90,10 @@ class MockArmSystem final : public srf_control::Control {
   }
 
  private:
-  std::map<std::string, std::shared_ptr<srf_control::StateInterface>> state_;
-  std::map<std::string, std::shared_ptr<srf_control::CommandInterface>> command_;
-  std::shared_ptr<srf_control::StateInterface> wheel_left_;
-  std::shared_ptr<srf_control::StateInterface> wheel_right_;
+  std::map<std::string, std::shared_ptr<srf_engine::device::StateInterface>> state_;
+  std::map<std::string, std::shared_ptr<srf_engine::device::CommandInterface>> command_;
+  std::shared_ptr<srf_engine::device::StateInterface> wheel_left_;
+  std::shared_ptr<srf_engine::device::StateInterface> wheel_right_;
 };
 
 std::string read_text(const std::string& path) {
@@ -141,7 +141,7 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
 
   srf_engine::Context context;
   MockArmSystem* hardware = nullptr;
-  srf_control::ControlRegistry hardware_registry;
+  srf_engine::device::ControlRegistry hardware_registry;
   hardware_registry.add("test/MockArmSystem", [&hardware] {
     auto system = std::make_unique<MockArmSystem>();
     hardware = system.get();

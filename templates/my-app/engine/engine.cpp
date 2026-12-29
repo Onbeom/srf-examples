@@ -14,7 +14,7 @@
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_localization/nodes/ekf_node.hpp"
 #include "srf_map/nodes/map_catalog_node.hpp"
 #include "srf_map/nodes/map_saver_node.hpp"
@@ -35,10 +35,10 @@ std::vector<bool> ekf_config(std::initializer_list<std::size_t> enabled) {
 }
 }  // namespace
 
-Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware& lidar, const EngineOptions& o) : context_(context), controls_(context) {
+Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware& lidar, const EngineOptions& o) : context_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
   // Wheels and IMU: the driver, and the controllers that turn cmd_vel into wheel speeds and wheel turns into odom
-  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, controls_, opencr, "opencr",
+  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, opencr, "opencr",
       Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}, {"imu_topic", std::string("imu")}, {"imu_frame", std::string("imu_link")}});
   auto controllers = std::make_unique<srf_control::ControllerManagerNode>(context, "controller_manager",
       Params{{"update_rate", 100.0},
@@ -51,7 +51,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& ope
              {"diff_drive_controller.command_timeout", 0.5},
              {"diff_drive_controller.odom_publish_rate", 50.0}},
       opencr_node->control());
-  controls_.set_control_hook([manager = controllers.get()](double time, double period) { manager->update(time, period); }, 0.01);
+  context_.devices().set_control_hook([manager = controllers.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(controllers));
   add(std::move(opencr_node));
   add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
@@ -78,16 +78,14 @@ Engine::~Engine() {
 }
 
 void Engine::start() {
-  (void)context_.sensors().start();  // the rest runs even when one device is missing: diagnostics says so
-  if (!controls_.start()) throw std::runtime_error("the control loop did not start");
+  if (!context_.devices().start()) throw std::runtime_error("the control loop did not start");
   started_ = true;
 }
 
 void Engine::stop() {
   if (!started_) return;
   started_ = false;
-  controls_.stop();
-  context_.sensors().stop();
+  context_.devices().stop();
 }
 
 }  // namespace my_app

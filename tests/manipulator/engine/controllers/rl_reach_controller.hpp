@@ -44,8 +44,8 @@ class RlReachController final : public srf_control::Controller {
   [[nodiscard]] Joints measured() const;
   void load(const std::string& folder);  // 못 읽으면 쓰던 것을 쓴다 (까닭은 로그에)
 
-  std::vector<std::shared_ptr<srf_control::StateInterface>> states_;
-  std::vector<std::shared_ptr<srf_control::CommandInterface>> commands_;
+  std::vector<std::shared_ptr<srf_engine::device::StateInterface>> states_;
+  std::vector<std::shared_ptr<srf_engine::device::CommandInterface>> commands_;
   srf_manipulation::ArmChain chain_;
   double max_lead_ = 0.0, min_tip_z_ = 0.0;  // 켤 때 한 번 읽는다: 도는 중에 파라미터를 읽으면 정책을 싣는 동안 (파라미터 저장소가 잠긴다) 제어가 멈춘다
   srf_engine::Subscription<srf_engine::msgs::PoseStamped> subscription_;

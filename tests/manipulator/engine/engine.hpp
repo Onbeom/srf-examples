@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "srf_control/control_manager.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_engine/util/json.hpp"
@@ -38,7 +37,6 @@ class Engine {
 
  private:
   srf_engine::Context& context_;
-  srf_control::ControlManager controls_;  // 노드보다 먼저: 노드가 갈 때 여기서 떨어진다
   std::vector<std::unique_ptr<srf_engine::Node>> nodes_;
   bool started_ = false;
 };

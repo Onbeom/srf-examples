@@ -15,7 +15,7 @@
 #include "srf_cartographer/nodes/cartographer_node.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_localization/nodes/ekf_node.hpp"
 #include "srf_map/nodes/map_catalog_node.hpp"
 #include "srf_map/nodes/map_marker_node.hpp"
@@ -48,9 +48,9 @@ std::vector<bool> ekf_config(std::initializer_list<std::size_t> enabled) {
 
 // 이름 · 값은 multi-control-ws 의 엔진과 같다. 다른 것 하나: 속도를 깎고 막는 것 (velocity_smoother · collision_monitor) 은 스스로 가는 속도에만 건다. 사람과 twin 이 모는 속도 (teleop) 까지 깎으면 twin 이 로봇의 한계와 늦음을 못 잰다
 Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& opencr, lds03_srf::LdsBaseHardware& lidar, realsense_srf::RealSenseBaseHardware* camera, const EngineOptions& o)
-    : context_(context), controls_(context) {
+    : context_(context) {
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
-  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, controls_, opencr, "opencr", Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}, {"imu_topic", std::string("imu")}, {"imu_frame", std::string("imu_link")}});
+  auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(context, opencr, "opencr", Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}, {"imu_topic", std::string("imu")}, {"imu_frame", std::string("imu_link")}});
   auto controller_manager = std::make_unique<srf_control::ControllerManagerNode>(
       context, "controller_manager",
       Params{{"update_rate", 100.0},
@@ -63,7 +63,7 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& ope
              {"diff_drive_controller.command_timeout", 0.5},
              {"diff_drive_controller.odom_publish_rate", 50.0}},
       opencr_node->control());
-  controls_.set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
+  context_.devices().set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
   add(std::move(controller_manager));
   add(std::move(opencr_node));
   add(std::make_unique<opencr_srf::EStopNode>(context, opencr));
@@ -141,16 +141,14 @@ Engine::~Engine() {
 }
 
 void Engine::start() {
-  (void)context_.sensors().start();  // 장치 하나가 없어도 (카메라를 뺐다) 나머지는 돈다: diagnostics 가 말한다
-  if (!controls_.start()) throw std::runtime_error("제어 루프를 시작하지 못했다");
+  if (!context_.devices().start()) throw std::runtime_error("제어 루프를 시작하지 못했다");
   started_ = true;
 }
 
 void Engine::stop() {
   if (!started_) return;
   started_ = false;
-  controls_.stop();
-  context_.sensors().stop();
+  context_.devices().stop();
 }
 
 }  // namespace twin_test

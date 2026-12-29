@@ -22,7 +22,7 @@
 #include "srf_control/nodes/controller_manager_node.hpp"
 #include "srf_engine/nodes/diagnostic_aggregator_node.hpp"
 #include "srf_engine/math.hpp"
-#include "srf_engine/sensor/sensor_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_localization/nodes/ekf_node.hpp"
 #include "srf_map/codecs.hpp"
 #include "srf_map/nodes/map_catalog_node.hpp"
@@ -71,14 +71,14 @@ class PhoneMountNode final : public srf_engine::Node {
 
 Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware* opencr, lds03_srf::LdsBaseHardware* lidar, const EngineOptions& o,
                realsense_srf::RealSenseBaseHardware* camera, picam_srf::PicamBaseHardware* picam)
-    : context_(context), controls_(context), opencr_(opencr), lidar_(lidar), camera_(camera) {
+    : context_(context), opencr_(opencr), lidar_(lidar), camera_(camera) {
   srf_map::register_codecs();  // 지도 서비스를 다른 프로세스 (Viz) 가 부른다
   const auto add = [this](std::unique_ptr<srf_engine::Node> node) { nodes_.push_back(std::move(node)); };
 
-  // 하드웨어 드라이버 노드: 만들면 장치를 켜고 자기 Sensor 는 context 의, Control 은 controls_ 의 매니저에 붙인다 (실기 · 시뮬 대역 같은 노드)
+  // 하드웨어 드라이버 노드: 만들면 장치를 켜고 자기 Sensor 와 Control 을 context.devices() 에 붙인다 (실기 · 시뮬 대역 같은 노드)
   if (opencr_ != nullptr) {
     auto opencr_node = std::make_unique<opencr_srf::OpenCrNode>(
-        context, controls_, *opencr_, "opencr",
+        context, *opencr_, "opencr",
         Params{{"wheel_radius", o.wheel_radius}, {"wheel_separation", o.wheel_separation}, {"imu_topic", o.imu_topic}, {"imu_frame", o.imu_frame}});
     // 바퀴: cmd_vel → diff_drive_controller → OpenCR, 엔코더 → odom · joint_states. 팔 컨트롤러는 아직 없다 (팔은 시뮬레이터 패널이 직접 움직인다)
     auto controller_manager = std::make_unique<srf_control::ControllerManagerNode>(
@@ -99,8 +99,8 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware* ope
                {"diff_drive_controller.command_timeout", 0.5},
                {"diff_drive_controller.odom_publish_rate", 50.0}},
         opencr_node->control());
-    // 컨트롤러는 제어 루프 (ControlManager: 읽기 → 이 훅 → 쓰기) 안에서 돈다 — recycling-ws 와 같다 (control_period 0.01 s)
-    controls_.set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
+    // 컨트롤러는 제어 루프 (DeviceManager: 읽기 → 이 훅 → 쓰기) 안에서 돈다 — recycling-ws 와 같다 (control_period 0.01 s)
+    context_.devices().set_control_hook([manager = controller_manager.get()](double time, double period) { manager->update(time, period); }, 0.01);
     add(std::move(controller_manager));
     add(std::move(opencr_node));
     add(std::make_unique<opencr_srf::EStopNode>(context, *opencr_));
@@ -261,9 +261,7 @@ Engine::~Engine() {
 
 bool Engine::start() {
   if (started_) return false;
-  (void)context_.sensors().start();
-  if (!controls_.start()) {
-    context_.sensors().stop();
+  if (!context_.devices().start()) {
     return false;
   }
   started_ = true;
@@ -274,8 +272,7 @@ bool Engine::start() {
 
 void Engine::stop() {
   if (!started_) return;
-  controls_.stop();
-  context_.sensors().stop();
+  context_.devices().stop();
   if (lidar_ != nullptr) lidar_->stop();
   if (camera_ != nullptr) camera_->stop();
   if (opencr_ != nullptr) opencr_->stop();
