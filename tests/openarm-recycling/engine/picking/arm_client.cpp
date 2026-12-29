@@ -16,7 +16,8 @@ ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std:
       gripper_(context, side + "_gripper_controller", {finger_}),
       weight_(sag ? std::move(sag) : [n = joints_.size()](const Joints&) { return Joints(n, 0.0); }),
       sag_(joints_.size(), 0.0),
-      sent_sag_(joints_.size(), 0.0) {
+      sent_sag_(joints_.size(), 0.0),
+      last_sag_(sent_sag_) {
   joint_states_ = context.topics().subscribe<srf_engine::msgs::JointState>("joint_states", [this](const srf_engine::msgs::JointState& state) {
     const std::lock_guard lock(mutex_);
     for (std::size_t i = 0; i < state.name.size() && i < state.position.size(); ++i) pose_[state.name[i]] = state.position[i];
@@ -85,7 +86,8 @@ std::string ArmClient::move(const Motion& motion) {
   arm_.add(handle);
   auto why = arm_.refused();
   if (why.empty()) why = arm_.trouble();  // 로봇이 서 있다
-  if (why.empty()) trouble_.clear();
+  if (why.empty()) trouble_.clear(), refused_late_ = false;
+  if (why.empty()) last_sag_ = sent_sag_;
   if (why.empty()) for (std::size_t j = 0; j < joints_.size(); ++j) sent_sag_[j] += (sag_[j] - sent_sag_[j]) * std::min(1.0, motion.end() / kBlend);
   return why;
 }
@@ -98,8 +100,18 @@ std::string ArmClient::grip(double opening) {
 
 const std::string& ArmClient::trouble() {
   if (trouble_.empty()) trouble_ = arm_.trouble();
-  if (trouble_.empty()) trouble_ = arm_.refused();  // 늦게 온 거절
+  if (trouble_.empty()) trouble_ = arm_.refused(), refused_late_ = !trouble_.empty();
   return trouble_;
+}
+
+Joints ArmClient::resume() {
+  if (refused_late_) sent_sag_ = last_sag_;
+  trouble_.clear(), refused_late_ = false;
+  const std::lock_guard lock(mutex_);
+  Joints out{state_.desired.positions.begin(), state_.desired.positions.end()};
+  const auto known = weight_(out);
+  for (std::size_t j = 0; j < out.size(); ++j) out[j] -= known[j] + sent_sag_[j];
+  return out;
 }
 
 }  // namespace openarm_recycling

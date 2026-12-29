@@ -38,6 +38,7 @@ int main() {
     const int mine = ++sent;  // 새 목표가 앞의 것을 밀어낸다 (진짜 제어기처럼)
     const double told = handle.goal().trajectory.points.back().positions[0];
     last = told;
+    if (told > 11.0) std::this_thread::sleep_for(std::chrono::milliseconds(150));  // 바쁜 컴퓨터: move() 가 기다리는 것보다 늦은 거절
     if (told > 9.0) std::this_thread::sleep_for(std::chrono::milliseconds(20));  // 진짜 제어기는 새 길을 보기 전에 앞의 것을 끝낸다
     if (told > 9.0) return result.error_code = FollowJointTrajectoryResult::INVALID_TRAJECTORY, result.error_string = "too far", handle.abort(), result;
     while (!done && !stop && sent == mine) std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -61,9 +62,14 @@ int main() {
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   check(arm.trouble().empty(), "a path that my own next one pushed out is not a stopped one");
   check(arm.move(Motion::straight({0.0}, {0.4})).empty(), "the arm goes on after a refusal");
+  check(arm.move(Motion::straight({0.0}, {12.0})).empty(), "a refusal can come after the client stopped waiting for it");
+  wait("a late refusal is told", [&] { return arm.trouble() == "too far"; });
+  check(arm.refused_late() && arm.resume() == srf_manipulation::Joints{0.0} && arm.trouble().empty() && !arm.refused_late(), "after a late refusal the arm goes on from where it is told to be");
+  check(arm.move(Motion::straight({0.0}, {0.4})).empty(), "the arm goes on after a late refusal");
   stop = true;
   wait("a path that is stopped on its way says why", [&] { return arm.trouble() == "the E-STOP is on"; });
   stop = false;
+  check(!arm.refused_late(), "a stopped path is not a refused one");
   check(arm.trouble() == "the E-STOP is on", "the reason stays");
   check(arm.move(Motion::straight({0.0}, {0.3})).empty() && arm.trouble().empty(), "the next path starts clean");
   done = true;
@@ -76,5 +82,11 @@ int main() {
   const auto begin = heavy.begin();
   check(heavy.move(Motion::straight(begin, begin)).empty() && std::abs(last) < 1e-6, "the extra command grows from nothing");
   check(heavy.move(Motion::straight(begin, {0.8})).empty() && std::abs(last - 0.9) < 1e-6, "a longer path ends with all of it");
+  // 늦게 거절된 길의 처짐은 시킨 적이 없다: 이어 가는 자리는 앞의 길의 끝
+  now.desired.positions = {0.9};
+  wait("the arm stands at the end of the path", [&] { return context.topics().publish("left_joint_trajectory_controller/state", now), std::abs(heavy.resume()[0] - 0.8) < 1e-6; });
+  check(heavy.move(Motion::straight({0.8}, {12.0})).empty(), "a path that is refused late");
+  wait("the refusal comes", [&] { return !heavy.trouble().empty(); });
+  check(std::abs(heavy.resume()[0] - 0.8) < 1e-6, "the next plan starts at the end of the path before");
   std::puts("ok");
 }

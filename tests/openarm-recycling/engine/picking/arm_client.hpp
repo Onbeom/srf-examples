@@ -34,6 +34,10 @@ class ArmClient {
   std::string move(const Motion& motion);
   // 가던 길이 도중에 끊긴 까닭 (E-STOP · 스스로 선 것). 다음 길이 받아들여질 때까지 그대로다
   [[nodiscard]] const std::string& trouble();
+  // trouble() 이 멈춤이 아니라 늦게 온 거절이다: 그 길은 가지 않았다
+  [[nodiscard]] bool refused_late() const { return refused_late_; }
+  // 까닭을 잊고 다시 계획할 자리: 제어기가 지금 시키는 자리에서 처짐의 몫을 뺀 곳. 무엇 때문에 끊겼든 팔은 거기서 잇는다
+  srf_manipulation::Joints resume();
   std::string grip(double opening);
 
  private:
@@ -44,11 +48,12 @@ class ArmClient {
   const std::string finger_;
   openarm::ArmGoals arm_, gripper_;
   std::string trouble_;
+  bool refused_late_ = false;  // trouble_ 이 거절이다
   mutable std::mutex mutex_;
   std::map<std::string, double> pose_;
   State state_;
   const Sag weight_;
-  srf_manipulation::Joints sag_, sent_sag_;  // 잰 나머지 · 마지막에 보낸 점에 든 나머지
+  srf_manipulation::Joints sag_, sent_sag_, last_sag_;  // 잰 나머지 · 마지막에 보낸 점에 든 나머지 · 그 앞의 길의 것
   srf_engine::Subscription<srf_engine::msgs::JointState> joint_states_;  // 마지막에: 콜백이 위의 것을 만진다
   srf_engine::Subscription<State> arm_state_;
 };

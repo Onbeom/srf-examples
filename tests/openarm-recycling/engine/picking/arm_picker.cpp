@@ -40,10 +40,15 @@ bool ArmPicker::move(const Motion& motion, const std::stop_token& stop) {
     at_ = motion.points.back();
     return true;
   }
+  refuse(why, stop);
+  return false;
+}
+
+void ArmPicker::refuse(const std::string& why, const std::stop_token& stop) {
   ++refused_;
   std::printf("[%s] refused: %s\n", name_.c_str(), why.c_str()), std::fflush(stdout);
-  wait_until(arm_.now() + 1.0, stop);  // 로봇이 섰으면 모든 길이 거절된다: 사람이 풀 때까지 천천히 묻는다
-  return false;
+  for (const double end = arm_.now() + 1.0; !stop.stop_requested() && arm_.now() < end;) std::this_thread::sleep_for(std::chrono::milliseconds(2));  // 로봇이 섰으면 모든 길이 거절된다: 사람이 풀 때까지 천천히 묻는다
+  at_ = arm_.resume();
 }
 
 void ArmPicker::run(const std::stop_token& stop) {
@@ -51,7 +56,11 @@ void ArmPicker::run(const std::stop_token& stop) {
   arm_.measure_sag();
   at_ = arm_.begin();
   arm_.grip(ArmClient::kOpen);
-  while (!stop.stop_requested() && arm_.trouble().empty()) {
+  while (!stop.stop_requested()) {
+    if (const auto why = arm_.trouble(); !why.empty()) {
+      if (!arm_.refused_late()) break;  // 로봇이 섰다 (E-STOP …): 풀리는 순간 팔이 저절로 가면 안 된다
+      refuse(why, stop);
+    }
     if (const auto pick = choose()) {
       carry_out(*pick, stop);
       continue;
