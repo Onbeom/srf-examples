@@ -17,6 +17,13 @@ std::string ArmController::refusal(const srf_engine::msgs::control::FollowJointT
   return check_.path(goal.trajectory.joint_names, points, at);
 }
 
+std::string ArmController::stopped() const {
+  if (!device_.is_active()) return "the arms have no torque: the node openarm is not active";
+  if (!device_.e_stop_level()) return {};
+  const auto why = device_.stopped_by();
+  return why.empty() ? "the E-STOP is on" : "the arms stopped by themselves: " + why;
+}
+
 std::vector<double> ArmController::held(const std::vector<double>& measured) const {
   auto out = measured;
   const auto told = device_.held();

@@ -22,7 +22,8 @@ No ROS node runs here, but ROS 2 has to be installed: `make-config.sh` finds the
 | Command | What it does |
 |---|---|
 | `./run-simulator.sh` · `./stop-simulator.sh` | The arms in the physics of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator). `PORT=9000` |
-| `./run-robot.sh` · `./stop-robot.sh` | The real arms. `PORT=9000`. `--read-only`: only read the joints |
+| `./run-robot.sh` · `./stop-robot.sh` | The real arms, without torque until a person activates them. `PORT=9000`. `--read-only`: they cannot be activated either |
+| `./run-lifecycle.sh` | The state of a node, as `ros2 lifecycle`: `get openarm`, `set openarm activate`, `set openarm deactivate`. `SERVER=127.0.0.1:9000` |
 | `./run-viz-web.sh` · `./stop-viz-web.sh` | The viewer, http://localhost:8080/. `SERVER=127.0.0.1:9000` `WEB_PORT=8080` |
 | `./run-phones.sh` · `./stop-phones.sh` | [Two iPhones over Wi-Fi](#iphones). `PORT=9020` |
 | `./run-move.sh` | Moves some joints from the command line. `SERVER=127.0.0.1:9000` |
@@ -44,8 +45,8 @@ The motors have the gains of the maker's driver. As on the real arms there is no
 Read this first:
 
 - **Never run on real arms yet.**
-- **Ctrl-C lets the arms FALL.** So do `./stop-robot.sh` and closing the terminal. Hold them first.
-- **`kill -9` leaves the motors holding their last target.** Then hold the arms and switch their power off.
+- **Ctrl-C lets the arms FALL.** So do `./run-lifecycle.sh set openarm deactivate`, `./stop-robot.sh` and closing the terminal. Hold them first.
+- **`kill -9` leaves the motors holding their last target.** Then hold the arms and switch their power off. A `robot` that is started again does not take the torque from them: **Diagnostics** names the motors that are still on, E-STOP lets them go.
 - **It does not know about people, tables or anything the hands hold.** It only sees that the arms would touch each other or the body.
 - **No gravity compensation.** The arms stand under their target because of their weight.
 - **A motor that went off comes on again by itself**, at the place it has when it answers again. Nobody presses anything. So do not switch the power off and on with a hand in the arm while the program runs.
@@ -57,7 +58,7 @@ Read this first:
    sudo ip link set can1 txqueuelen 1000 up type can bitrate 1000000 dbitrate 5000000 fd on restart-ms 100
    ```
 
-   No other program may command the motors at the same time, the ROS 2 driver of the OpenArm neither.
+   No other program may command the motors at the same time, the ROS 2 driver of the OpenArm neither. End `robot` before you start that one: after a `deactivate` it goes on telling the motors to stay off.
 
 2. **Only read.** No motor is switched on or told a target, and the arms take no goals. (An E-STOP still tells the motors to go off.)
 
@@ -67,15 +68,16 @@ Read this first:
    ```
 
    First look at **Diagnostics**: a motor that has never answered is shown at 0, as if all were well. Then move each joint by hand and compare it with the screen: the same joint, the same direction, about the same angle. With the arm hanging straight down each of its seven joints is at about 0.
-   **Check that the right arm on the screen is the right arm.** While both arms hang down the program cannot notice that they are swapped. It only notices a joint that is more than 0.2 rad (a finger 10 mm) outside its limits, and it looks only when a joint comes in (at the start), not while you move it. **Diagnostics** names that joint, and no arm gets torque then. **Move it inside its limits by hand, and the arms get their torque by themselves**, at the place they have then.
+   **Check that the right arm on the screen is the right arm.** While both arms hang down the program cannot notice that they are swapped. It only notices a joint that is more than 0.2 rad (a finger 10 mm) outside its limits, and it looks only when a joint comes in (at the start), not while you move it. **Diagnostics** names that joint, and no arm gets torque then. At `activate` such a joint is the reason of the refusal: move it inside its limits by hand and activate again. For a joint that comes back later the rest gets its torque by itself as soon as it is inside.
 
 3. **With torque.** Somebody stands next to the arms with a hand on the power switch, and nothing is in their reach.
 
    ```bash
-   ./run-robot.sh
+   ./run-robot.sh                            # reads the joints and waits
+   ./run-lifecycle.sh set openarm activate   # in another terminal
    ```
 
-   The arms hold the pose they have at that moment. Then move one joint a little ([below](#move-the-arms)).
+   The arms hold the pose they have at that moment. When a motor does not answer, or the E-STOP is on, they get no torque and the command says why. Then move one joint a little ([below](#move-the-arms)).
 
 4. **To end:** hold the arms, then Ctrl-C. The last line names the motors that did not say that they let go. They may still hold.
 
@@ -140,15 +142,16 @@ Known are only the collision shapes of the URDF: **arm against arm, and arm agai
 
 | What happens | The arms |
 |---|---|
-| **E-PAUSE** (level 1), or they stopped by themselves | stand still with torque, the grippers keep their grip |
+| **E-PAUSE** (level 1), or they stopped by themselves | stand still with torque, the grippers keep their grip. Goals end with the reason, and new ones are refused until the reset |
 | **E-STOP** (level 0) | **fall**, the grippers let go |
 | A step of a slider is refused, or the arms stop while a slider moves them | the slider is over and the page says why: nothing goes on by itself after a reset |
-| Reset | stay where they are until a new goal. After level 0 the torque comes back where they fell, and that reset is refused while a motor is silent |
+| Reset | stay where they are until a new goal. After level 0 the torque comes back where they fell, and that reset is refused while a motor is silent. Arms that are not active get none |
+| `./run-lifecycle.sh set openarm deactivate` | **fall**. Goals end with the reason, and new ones are refused until `activate` |
 | `robot` ends: Ctrl-C, `./stop-robot.sh`, its terminal is closed | **fall** |
 | `robot` is killed (`kill -9`), or the computer hangs | **the motors hold their last target**, and no E-STOP reaches them: power switch |
 | A CAN cable or adapter is out | nothing reaches the motors of that arm, **not the E-STOP either**: power switch |
 | A motor does not answer for 0.1 s, reports a fault, or another program commands it | the trajectories of both arms end, and no goal is taken until all motors answer. The other motors hold |
-| A motor that was off answers again | **gets its torque again by itself**, at the place it has then. Not while level 0 is on |
+| A motor that was off answers again | **gets its torque again by itself**, at the place it has then. Not while level 0 is on or the arms are not active |
 | **Stop the arms**, Ctrl-C in `run-move.sh` | stop |
 | The page is closed, or you switch to another tab, while a planned trajectory goes | stop after about 0.5 s without a word from the page |
 | The page is closed while a slider moves the arm | finish the step that was sent last, at most 0.5 s of way: in the simulator they stood after 0.8 s |

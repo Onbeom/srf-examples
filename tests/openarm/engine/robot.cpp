@@ -27,7 +27,10 @@ Robot::Robot(srf_engine::Context& context, openarm_srf::OpenArmBaseHardware& dev
   using Params = std::map<std::string, srf_engine::ParamValue>;
   using Strings = std::vector<std::string>;
   if (!options.controllers.empty()) device.set_guard(check.guard(device.joints()));  // 장치가 돌기 전에
-  auto arms = std::make_unique<openarm_srf::OpenArmNode>(context, device);
+  auto arms = std::make_unique<openarm_srf::OpenArmNode>(context, device, "openarm", Params{{"autostart_node", options.activate}});
+  using State = srf_engine::msgs::lifecycle_msgs::State;
+  if (!options.activate && !arms->configure()) throw std::runtime_error("the arms cannot be read: " + arms->state_reason());
+  if (options.activate && arms->get_current_state().id != State::PRIMARY_STATE_ACTIVE) throw std::runtime_error("the arms got no torque: " + arms->state_reason());
   Strings joints, plugins{"joint_state_broadcaster"};
   for (const auto& joint : device.joints()) joints.push_back(joint.name);
   Params parameters{{"update_rate", 1.0 / kCycle}, {"joint_state_broadcaster.type", std::string("joint_state_broadcaster/JointStateBroadcaster")}, {"joint_state_broadcaster.joints", joints}};
