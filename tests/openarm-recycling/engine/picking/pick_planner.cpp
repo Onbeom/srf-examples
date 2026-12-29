@@ -55,6 +55,27 @@ double half_extent(const BeltItem& item, const Vector3& d) {
   return item.size[0] / 2 * std::abs(own.x) + item.size[1] / 2 * std::abs(own.y) + item.size[2] / 2 * std::abs(own.z);
 }
 
+bool lies(const BeltItem& item) { return std::abs(math::rotate(item.center.rotation, {0.0, 0.0, 1.0}).z) < 0.5; }
+
+// 병의 목만, 물건인 것처럼. 누운 병의 짧은 목은 뚜껑 너머까지 늘린다: 손가락이 몸통을 비켜야 한다
+BeltItem neck_of(const BeltItem& item) {
+  auto neck = *item.neck;
+  constexpr double kRoom = kFingerWide + 0.006;
+  if (lies(item) && neck.size[2] < kRoom) neck.at.z += (kRoom - neck.size[2]) / 2, neck.size[2] = kRoom;
+  BeltItem out = item;
+  out.center = math::compose(item.center, {neck.at, {}}), out.size = neck.size;
+  return out;
+}
+
+// 목의 아래: 목을 쥐는 손이 비킬 것
+BeltItem body_of(const BeltItem& item) {
+  const double tall = item.neck->at.z - item.neck->size[2] / 2 + item.size[2] / 2;
+  BeltItem out = item;
+  out.name += " body", out.size[2] = tall;
+  out.center = math::compose(item.center, {{0.0, 0.0, (tall - item.size[2]) / 2}, {}});
+  return out;
+}
+
 Pose with(Pose pose, const std::vector<std::string>& joints, const Joints& q) {
   for (std::size_t j = 0; j < q.size(); ++j) pose[joints[j]] = q[j];
   return pose;
@@ -192,16 +213,19 @@ std::optional<Motion> PickPlanner::descend(const Meeting& meeting, const Vector3
 
 bool PickPlanner::near(const BeltItem& item) const { return item.center.translation.x + item.velocity.x * kAhead > along_[0]; }
 
-std::optional<Pick> PickPlanner::pick(const BeltItem& item, const std::vector<BeltItem>& others, const Joints& from, const Pose& now, double earliest) const {
+std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<BeltItem>& all_items, const Joints& from, const Pose& now, double earliest) const {
+  auto item = whole;  // 쥐는 데: 물건, 또는 그 목
+  auto others = all_items;  // 목을 쥐면 제 몸통도. 서 있는 병의 몸통은 손가락보다 아래에 있다
+  auto all = grasps(item);
+  if (all.empty() && whole.neck) item = neck_of(whole), all = grasps(item), others.push_back(body_of(whole));
   const auto& c = item.center.translation;
   const auto& v = item.velocity;  // 둥근 것은 굴러서 벨트보다 느리다
   if (std::abs(v.z) > 0.02 || v.x < 0.02 || std::hypot(v.x, v.y) > 0.15) return std::nullopt;  // 아직 떨어지거나 튀거나 걸려 있다
   const double tall = half_extent(item, {0.0, 0.0, 1.0}), top = c.z + tall, bottom = c.z - tall;
   Pick pick;
-  pick.item = item;
+  pick.item = whole;
   auto& meeting = pick.meeting;
   meeting.velocity = {v.x, v.y, 0.0};
-  const auto all = grasps(item);
   std::vector<BeltItem> near_by{item};
   std::copy_if(others.begin(), others.end(), std::back_inserter(near_by), [&](const BeltItem& other) { return other.name != item.name && std::abs(other.center.translation.x - c.x) < 0.5; });
   for (double x = std::max(along_[0], c.x + v.x * (earliest + kSettle + kDescend + 0.3 - item.time)); x <= along_[1]; x += 0.04) {
@@ -216,11 +240,11 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& item, const std::vector<Be
       const double z = std::max({top - kDeep / std::cos(tilt), std::min(bottom + 0.025, c.z - 0.005), bottom + below + 0.003});
       if (z > c.z + 0.003 && top - z < kDeep / 2) continue;
       const Joints* seed = seeds_.near(x, y, z, grasp.closing, grasp.lean);
-      if (seed == nullptr || !fingers_clear(item, grasp, z, others)) continue;
+      if (seed == nullptr || !fingers_clear(item, grasp, z, lies(whole) ? others : all_items)) continue;
       meeting.at = {x + facing.x * kBeyond, y + facing.y * kBeyond, z};
-      const double wide = half_extent(item, {0.0, 1.0, 0.0}) + 0.01;
-      meeting.across = {std::min(0.0, wide - belt_.half - y), std::max(0.0, belt_.half - wide - y)};
-      meeting.lift = std::max(z + 0.12, belt_.rail + z - bottom + 0.04);
+      const double wide = half_extent(whole, {0.0, 1.0, 0.0}) + 0.01, at = y + whole.center.translation.y - c.y;
+      meeting.across = {std::min(0.0, wide - belt_.half - at), std::max(0.0, belt_.half - wide - at)};
+      meeting.lift = std::max(z + 0.12, belt_.rail + z - (whole.center.translation.z - half_extent(whole, {0.0, 0.0, 1.0})) + 0.04);
       meeting.back = top - z + kAbove;
       if (tilt > 0.0) meeting.back = std::min(meeting.back, (half_extent(item, {facing.x / std::sin(tilt), facing.y / std::sin(tilt), 0.0}) + kAbove) / std::sin(tilt));  // 옆으로 빠지는 것이 더 가깝다
       const auto waiting = [&](double t) { return Transform{above(meeting, along(meeting.at, meeting.velocity, t), meeting.back), meeting.turn}; };

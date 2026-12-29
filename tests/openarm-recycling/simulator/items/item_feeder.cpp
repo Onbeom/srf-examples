@@ -1,9 +1,11 @@
 #include "items/item_feeder.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
 #include "items/item_placement.hpp"
+#include "items/neck_fit.hpp"
 #include "srf_engine/util/yaml.hpp"
 
 namespace openarm_recycling {
@@ -30,6 +32,8 @@ void ItemFeeder::update(srf_simulator::World& world) {
   clear(world);
   next_ = world.time() + dice_.range(feed_["every"]);
   LineItem one{"item_" + std::to_string(items_.size()), shop_.make(dice_), {}};
+  const auto& necks = feed_["necks"].as_array();
+  if (std::any_of(necks.begin(), necks.end(), [&](const auto& kind) { return kind.as_string() == one.item.kind; })) NeckFit::add(one.item);
   const double y = dice_.range(feed_["y"]);
   ItemPlacement placement;
   placement.yaw = dice_.angle();
