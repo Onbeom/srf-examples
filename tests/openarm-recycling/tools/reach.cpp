@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
     std::vector<render::Instance> tiles;
     for (const auto& robot : line.robots()) {
       const auto& at = robot->body().pose;
-      const srf_engine::msgs::Transform stands{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)};
+      const srf_engine::msgs::Transform stands{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)};
       const auto map = obstacle_map(line.world(), at);
       std::map<std::pair<double, double>, int> best;
       for (const char* side : {"left", "right"}) {

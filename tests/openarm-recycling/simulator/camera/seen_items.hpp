@@ -23,7 +23,7 @@ class SeenItems {
   [[nodiscard]] std::string report() const;                         // 진짜 종류 → 들은 종류마다 몇 개 (영어)
 
  private:
-  static constexpr double kInView = 0.3;   // m: 로봇의 가운데에서 이만큼 앞이면 제 카메라가 봤어야 한다 (처음 보는 자리의 가운뎃값 0.36)
+  static constexpr double kInView = 0.2;   // m: 로봇의 가운데에서 이만큼 앞이면 제 카메라가 봤어야 한다 (여기부터 벨트의 폭이 다 그림에 든다)
   static constexpr double kSame = 0.1;     // m: 앞 로봇이 말한 자리에서 이 안에 있으면 그 물건이다
   static constexpr double kWatched = 1.0;  // s: 이보다 짧게 본 것은 빠르기를 모른다
   struct Seen {
