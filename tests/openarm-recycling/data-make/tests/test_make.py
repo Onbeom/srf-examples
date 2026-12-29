@@ -28,7 +28,7 @@ class MakeTest(unittest.TestCase):
         text, items = (HERE / "config/data.yaml").read_text(encoding="utf-8"), (configs / "items.yaml").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
-            BeltPictures(HERE / "config/data.yaml", [], folder / "good")
+            BeltPictures(HERE / "config/data.yaml", None, folder / "good")
             shutil.copytree(configs / "objects/new", folder / "objects/new")
             for one in ("line", "world"):
                 text = text.replace(f"{one}: ./", f"{one}: {HERE}/config/").replace(f"{one}: ../", f"{one}: {HERE}/config/../")
@@ -38,10 +38,10 @@ class MakeTest(unittest.TestCase):
                 self.assertIn(old, items)
                 (folder / "items.yaml").write_text(items.replace(old, new), encoding="utf-8")
                 with self.assertRaises(SystemExit) as stopped:
-                    BeltPictures(wrong, [], folder / f"wrong{i}")
+                    BeltPictures(wrong, None, folder / f"wrong{i}")
                 self.assertIn("also used in train", str(stopped.exception))
             with self.assertRaises(SystemExit):
-                BeltPictures(wrong, [], folder / "good")  # 다른 물건으로 만든 폴더에는 이어 만들지 않는다
+                BeltPictures(wrong, None, folder / "good")  # 다른 물건으로 만든 폴더에는 이어 만들지 않는다
 
     def test_broken_labels_are_found(self):
         with tempfile.TemporaryDirectory() as folder:

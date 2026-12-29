@@ -31,7 +31,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 # 실시간으로 Ctrl-C 까지. 로봇의 문은 9000 · 9001
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml
 
-# 300 초를 되는 대로 빠르게, 끝에 센 것과 그림 세 장. 화면이 없어도 된다
+# 300 초를 되는 대로 빠르게, 끝에 센 것과 그림: `line.yaml` 의 자리들과 로봇마다 카메라 셋. 화면이 없어도 된다
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
 
 # 손이 벨트의 어디에 닿나: 숫자와 벨트 위의 색. --layout one_side: 로봇 두 대가 한쪽에
@@ -39,5 +39,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 
 ctest --test-dir build -R item_counter
 ```
+
+로봇마다 가슴에 하나, 손목에 하나씩 카메라가 있다 (`configs/line.yaml` 의 `cameras`: 링크 · 렌즈 · 숙임). 가슴 카메라는 URDF 보다 21° 덜 숙인다: 그래야 벨트의 폭이 양쪽 난간까지 다 보인다.
 
 물건은 검출기가 배우는 것과 같다 (`configs/items.yaml`). `ItemShop` 이 종류와 만드는 이를 고른다: `FileItems` (물건 파일을 늘이고 다시 칠한다) 또는 `simulator/items/shapes` 의 숫자로 지어낸 모양 (캔 · 병 · 종이팩 · 컵). `Crusher` 가 밟고 쥐고 꺾고, `PrintMaker` 가 물건마다 겉그림을 새로 그린다. 씨가 같으면 나오는 물건도 같다. 끝난 물건은 계속 세지만 월드에는 새것 8 개만 남긴다 (`feed.keep`): 통에 쌓이면 하나마다 물리가 느려진다.

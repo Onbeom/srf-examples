@@ -3,10 +3,10 @@ out: ../out/v3
 count: {train: 40000, val: 1000, test: 2000, test_new: 1000}
 seed: {train: 500000, val: 800000, test: 700000, test_new: 400000}  # 조각마다 +1. 묶음끼리 겹치면 make.py 가 멈춘다
 chunk: 24           # 한 번에 그리는 장수 (views 의 배수: 한 장면은 한 묶음에만 든다)
-jobs: 12            # 나란히 도는 생성기 (24 스레드에서 1 초에 30 장쯤, GPU 메모리 1.1 GB)
+jobs: 12            # 나란히 도는 생성기. 하나가 GPU 메모리 0.5 GB 쯤 (12 개면 5 GB): 같은 GPU 로 학습하는 옆에서는 줄인다
 keep_free_gb: 20    # 디스크가 이보다 줄면 멈춘다
 views: 4            # 장면 하나를 찍는 횟수 (찍을 때마다 카메라 · 팔 자세 · 빛이 다르다)
-world: ./world.yaml
+world: ../../configs/worlds/line.yaml
 line: ../../configs/line.yaml     # 벨트의 높이 · 카메라의 렌즈: 시뮬레이터와 같은 값
 items: ../../configs/items.yaml   # 물건: 시뮬레이터와 같은 것
 
@@ -27,14 +27,14 @@ surfaces:           # 재질 바꾸기: 확률 chance 로 textures 의 하나. s
   - {part: line/mesh_4, chance: 0.9, textures: [metal_1.jpg, metal_2.jpg, metal_3.jpg, metal_4.jpg, brushed_metal.jpg, plastic_1.jpg, plastic_4.jpg], size: [0.3, 1.5], shade: [0.25, 1.0], tint: 0.85}
   - {part: floor/, chance: 0.9, textures: [concrete_1.jpg, concrete_2.jpg, concrete_3.jpg, floor_1.jpg, floor_2.jpg, floor_3.jpg, floor_4.jpg, tile_floor.png, plastic_4.jpg, terracotta.jpg, carpet_1.jpg], size: [0.8, 3.0], shade: [0.35, 1.0], tint: 0.5}
   - {part: wall/, chance: 0.9, textures: [plaster_1.jpg, plaster_3.jpg, plaster_wall.jpg, brick.png, metal_1.jpg, wall_panel.png, concrete_2.jpg, wood_2.jpg, plastic_1.jpg], size: [0.6, 3.0], shade: [0.4, 1.0], tint: 0.5}
-backdrop:           # 벨트 건너편에 놓는 것
+backdrop:           # 로봇의 건너편에 놓는 것. y = 벨트의 가운데에서 건너편으로 (통의 뒤)
+  wall: {file: ./wall.yaml, y: 2.95}
   count: [0, 4]
   x: [-2.5, 2.5]
-  y: [0.9, 2.6]
+  y: [1.5, 2.4]
   files: [package://srf_simulator/objects/barrel.yaml, package://srf_simulator/objects/crate.yaml, package://srf_simulator/objects/pallet_boxes.yaml, package://srf_simulator/objects/cabinet.yaml, package://srf_simulator/objects/workbench.yaml, package://srf_simulator/objects/bale_can.yaml, package://srf_simulator/objects/worker_sort.yaml, package://srf_simulator/objects/jumbo_bag.yaml]
 
 robot:
-  stands: [[-0.95, -0.44, 1.5708], [0.95, -0.44, 1.5708]]  # x, y, yaw
   raise: [0.0, 0.2]     # 받침대를 URDF 의 0.42 m 보다 이만큼 높인다 (0.42 – 0.62 m, 장면마다): 높이가 정해지지 않아 모두 배운다
   shade: [0.04, 0.75]   # 몸의 색 (검정 – 흰색): 진짜의 색을 외우지 않게
   working: 0.6      # 팔마다: 손이 벨트 위에서 일한다. 아니면 벨트 밖으로 물러나 있다
@@ -42,7 +42,7 @@ robot:
   attempts: 20000   # 자세를 고르는 횟수 (못 찾으면 다시 뽑는다)
   hands_apart: 0.2  # 두 손 사이
   touch: 0.03       # 손과 물건의 사이
-  belt: {edge: -0.27, gap: 0.09}   # 벨트 쪽 (y > edge) 에서 팔이 지켜야 할 높이
+  belt: {edge: -0.27, gap: 0.09}   # y 는 로봇이 선 쪽이 −, 건너편이 +. 벨트 쪽 (y > edge) 에서 팔이 지켜야 할 높이
   work: {x: [-0.45, 0.45], y: [-0.18, 0.18], z: [0.9, 1.15]}   # 손끝의 자리 (로봇 가운데에서)
   look: {down: 0.6, distance: [0.12, 0.45], x: [-0.5, 0.5], y: [-0.17, 0.17], near: 0.08}   # 손목 카메라: 아래로 · 벨트까지 · 보는 자리
 

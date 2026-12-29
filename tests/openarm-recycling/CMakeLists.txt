@@ -1,5 +1,5 @@
 # openarm-recycling: 벨트 옆의 OpenArm 두 대가 캔과 PET 를 골라낸다. 시뮬레이터만 있다 (진짜 팔은 아직 아니다)
-#   simulator/ 벨트 줄 · 물건 · 통 세기 · 그림   data-make/ · ml/ 검출기의 그림과 학습 (따로 빌드한다)
+#   simulator/ 벨트 줄 · 물건 · 통 세기 · 그림   data-make/ 검출기의 그림 (혼자서도 빌드한다)   ml/ 학습
 #   독립 프로젝트: tests/CMakeLists.txt 에 넣지 않고 이 폴더만으로 빌드한다 (./build.sh)
 cmake_minimum_required(VERSION 3.25)
 project(openarm_recycling LANGUAGES C CXX)  # C: 물리 (MuJoCo)
@@ -30,6 +30,10 @@ target_compile_options(belt_line PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(reach tools/reach.cpp)
 target_link_libraries(reach PRIVATE belt_line)
 target_compile_options(reach PRIVATE -Wall -Wextra -Wpedantic)
+add_subdirectory(data-make)
+add_executable(same_view tools/same_view.cpp)  # 두 카메라가 같은 순간을 같게 보나
+target_link_libraries(same_view PRIVATE belt_line data_make_parts)
+target_compile_options(same_view PRIVATE -Wall -Wextra -Wpedantic)
 enable_testing()
 add_executable(test_item_counter tests/test_item_counter.cpp)
 target_link_libraries(test_item_counter PRIVATE belt_line)

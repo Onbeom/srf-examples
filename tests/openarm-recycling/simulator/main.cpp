@@ -52,7 +52,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
     if (pick) {  // 제어기와 손은 제 스레드에서 돈다: 시계가 그 곁을 앞질러 가지 않게 실시간으로
       const auto now = [&] { return line.robots().front()->context().now(); };
       std::unique_ptr<LineCamera> camera;
-      if (!film.empty()) std::filesystem::create_directories(pictures), camera = std::make_unique<LineCamera>(line, config.config("line").value()["views"]);
+      if (!film.empty()) std::filesystem::create_directories(pictures), camera = std::make_unique<LineCamera>(line);
       double next = film_from;
       line.start();
       while (now() < seconds) {
@@ -81,7 +81,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   }
   if (pictures.empty()) return 0;
   std::filesystem::create_directories(pictures);
-  const LineCamera camera(line, config.config("line").value()["views"]);
+  const LineCamera camera(line);
   for (const auto& view : camera.views()) camera.take(view, pictures + "/" + view + ".png");
   return 0;
 }

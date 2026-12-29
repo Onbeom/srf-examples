@@ -51,7 +51,7 @@ void cut_by_the_edge() {
   Shot shot;
   shot.lens.width = 640, shot.lens.height = 360, shot.lens.fx = shot.lens.fy = 320.0, shot.lens.cx = 0.0, shot.lens.cy = 180.0;  // 캔이 왼쪽 끝에 걸린다
   shot.lens.world_from_optical = srf_simulator::render::Pose::rpy({0.0, 0.0, 0.6}, {3.14159265358979, 0.0, 0.0});
-  const CameraRig rig(srf_engine::Json::object(), srf_engine::Json::object(), srf_engine::Json::object());
+  const CameraRig rig(srf_engine::Json::object(), srf_engine::yaml::parse("belt: {top: 0.86}"), srf_engine::Json::object());
   const int cut = rig.whole(shot, can, 1);
   shot.lens.cx = 320.0;  // 같은 눈, 화면만 옮겨 다 보인다
   const int all = rig.whole(shot, can, 1);

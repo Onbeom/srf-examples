@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
     options.world_file = args.get("--world"), options.layout = args.get("--layout"), options.port = args.get("--port", options.port);
     BeltLine line(config, options);
     line.run(args.get("--seconds", 42.0));
-    const double speed = 0.1;  // m/s: 머무는 시간의 바탕. worlds/line.yaml 의 벨트
+    const auto [speed, top, rail] = line.belt();
 
     std::vector<render::Instance> tiles;
     for (const auto& robot : line.robots()) {
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
         const auto tip = arm.tip(arm.of(now)).translation;
         std::printf("%s %s: the hand waits at %.3f %.3f %.3f\n", robot->body().name.c_str(), side, tip.x, tip.y, tip.z);
         ReachOptions grid;
-        grid.x = {at.x - 0.6, at.x + 0.6}, grid.y = {-0.16, 0.16};
+        grid.x = {at.x - 0.6, at.x + 0.6}, grid.y = {-0.16, 0.16}, grid.z = top + 0.03;
         const ReachMap reach(arm, line.check(), map, now, grid);
         std::map<double, std::array<double, 2>> span;  // y → 한쪽이라도 · 어느 쪽이든 잡는 x 의 길이
         for (const auto& cell : reach.cells()) {
@@ -58,12 +58,12 @@ int main(int argc, char** argv) {
       }
       for (const auto& [where, closings] : best) {
         const render::Color color = closings == 0 ? render::Color{0.75F, 0.1F, 0.08F} : closings == ReachMap::kClosings ? render::Color{0.1F, 0.6F, 0.15F} : render::Color{0.9F, 0.7F, 0.1F};
-        tiles.push_back({render::make_box(0.036, 0.036, 0.002), render::Pose::translation(where.first, where.second, 0.863), render::solid(color), -1, nullptr, {}});
+        tiles.push_back({render::make_box(0.036, 0.036, 0.002), render::Pose::translation(where.first, where.second, top + 0.003), render::solid(color), -1, nullptr, {}});
       }
     }
     if (const std::string pictures = args.get("--pictures"); !pictures.empty()) {
       std::filesystem::create_directories(pictures);
-      const LineCamera camera(line, config.config("line").value()["views"]);
+      const LineCamera camera(line);
       for (const auto& view : camera.views()) camera.take(view, pictures + "/" + view + ".png", tiles);
     }
     std::fputs(line.report().c_str(), stdout);

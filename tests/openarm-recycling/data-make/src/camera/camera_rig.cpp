@@ -18,8 +18,8 @@ namespace {
 constexpr double kDegree = 3.14159265358979 / 180.0;
 }
 
-CameraRig::CameraRig(const Json& cameras, const Json& mounted, const Json& light) : cameras_(cameras), light_(light) {
-  for (const auto& [name, values] : cameras.as_object()) mounted_.emplace(name, LinkCamera(mounted[name]));
+CameraRig::CameraRig(const Json& cameras, const Json& line, const Json& light) : cameras_(cameras), light_(light), top_(line["belt"]["top"].as_double()) {
+  for (const auto& [name, values] : cameras.as_object()) mounted_.emplace(name, LinkCamera(line["cameras"][name]));
 }
 
 Shot CameraRig::aim(const std::string& camera, const RobotFigure& robot, const Pose& base, const RobotFigure::Joints& joints, double raised, Dice& dice) const {
@@ -82,7 +82,7 @@ Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vec
   if (static_cast<double>(std::count(frame.ids.begin(), frame.ids.end(), kRobot)) > cameras_[shot.camera]["cover"].as_double() * static_cast<double>(frame.ids.size())) return picture;
 
   // 벨트가 흐른 만큼 옮겨 여러 번 그려 섞는다: 서 있는 틀 · 로봇은 번지지 않는다. 정답은 노출의 한가운데
-  const double moved = scene.speed() * shot.exposure, near = std::max(0.1, shot.lens.world_from_optical.t.z - 0.95);
+  const double moved = scene.speed() * shot.exposure, near = std::max(0.1, shot.lens.world_from_optical.t.z - top_ - 0.09);
   const int steps = std::min(9, static_cast<int>(shot.lens.fx * moved / near / 1.5) / 2 * 2 + 1);
   std::vector<float> sum(frame.rgb.size(), 0.0F);
   Frame color;

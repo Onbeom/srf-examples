@@ -13,9 +13,9 @@ from sheet import draw_sheet  # noqa: E402
 
 
 class BeltPictures(PictureSet):
-    """벨트의 그림 묶음. robot: 생성기에 그대로 넘길 URDF · 메시의 인자"""
+    """벨트의 그림 묶음. app: 로봇의 몸이 있는 자리 (../make-config.sh 가 만든 artifacts/app.yaml)"""
 
-    def __init__(self, config_path, robot, out=None, count=None):
+    def __init__(self, config_path, app, out=None, count=None):
         super().__init__(config_path, out, count)
         self.items_path = config_path.parent / self.config["items"]
         self.items = items = yaml.safe_load(self.items_path.read_text(encoding="utf-8"))
@@ -32,7 +32,7 @@ class BeltPictures(PictureSet):
             seen |= self.not_avoided(theirs)
             if seen:
                 sys.exit(f"items/{split}: also used in train: {', '.join(sorted(seen))}")
-        self.robot = robot
+        self.app = app
 
     def not_avoided(self, files):
         """지어낸 모양이 똑같이 나올 수 있는 물건 파일: 멀쩡한 캔 · 병 · 네모 팩인데 그 크기가 shapes 의 avoid 에 없다"""
@@ -53,7 +53,7 @@ class BeltPictures(PictureSet):
 
     def draw(self, split, raw, count, seed):
         items = ["--items", split] if split in self.apart() else []
-        done = subprocess.run([HERE / "build/data_make", self.path, *self.robot, *items, "--out", raw, "--count", str(count), "--seed", str(seed)], capture_output=True, text=True)
+        done = subprocess.run([HERE / "build/data_make", self.path, "--config", self.app, *items, "--out", raw, "--count", str(count), "--seed", str(seed)], capture_output=True, text=True)
         if done.returncode:
             raise RuntimeError(f"data_make (seed {seed}): {done.stderr[-2000:]}")
 

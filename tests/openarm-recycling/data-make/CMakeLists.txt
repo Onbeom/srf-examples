@@ -14,9 +14,11 @@ foreach(lib engine tf localization map nav simulator)
     add_subdirectory(../../../libs/srf-${lib} ${lib})
   endif()
 endforeach()
-add_subdirectory(../simulator belt_world)  # 물건 · 월드 · 로봇의 그림과 카메라: 벨트 줄 시뮬레이터의 것 그대로
+if(NOT TARGET belt_world)
+  add_subdirectory(../simulator belt_world)
+endif()  # 물건 · 월드 · 로봇의 그림과 카메라: 벨트 줄 시뮬레이터의 것 그대로
 
-add_library(data_make_parts STATIC src/scene/belt_scene.cpp src/robot/arm_poses.cpp src/camera/camera_rig.cpp src/output/picture_writer.cpp)
+add_library(data_make_parts STATIC src/scene/scene_maker.cpp src/scene/belt_scene.cpp src/robot/arm_poses.cpp src/camera/camera_rig.cpp src/output/picture_writer.cpp)
 target_include_directories(data_make_parts PUBLIC src)
 target_compile_options(data_make_parts PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(data_make_parts PUBLIC belt_world)

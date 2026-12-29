@@ -7,6 +7,7 @@
 #include "camera/picture.hpp"
 #include "camera/link_camera.hpp"
 #include "camera/shot.hpp"
+#include "dice.hpp"
 #include "scene/belt_scene.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "view/robot_figure.hpp"
@@ -17,7 +18,7 @@ constexpr int kRobot = 0;  // 번호 버퍼에서 로봇 (세상의 물건은 1 
 
 class CameraRig {
  public:
-  CameraRig(const srf_engine::Json& cameras, const srf_engine::Json& mounted, const srf_engine::Json& light);  // cameras: 흔드는 폭 · mounted: 로봇에 달린 카메라 (configs/line.yaml 의 cameras)
+  CameraRig(const srf_engine::Json& cameras, const srf_engine::Json& line, const srf_engine::Json& light);  // cameras: 흔드는 폭 · line: configs/line.yaml (cameras · belt)
   [[nodiscard]] Shot aim(const std::string& camera, const RobotFigure& robot, const srf_simulator::render::Pose& base, const RobotFigure::Joints& joints, double raised, Dice& dice) const;  // raised: 받침대의 높이가 범위의 어디인가 (0 … 1)
   // robots: 로봇들의 조각 (벨트와 같이 흐르지 않는다). 그 번호는 kRobot
   [[nodiscard]] Picture take(const Shot& shot, const BeltScene& scene, const std::vector<srf_simulator::render::Instance>& robots) const;
@@ -31,6 +32,7 @@ class CameraRig {
 
   srf_engine::Json cameras_, light_;
   std::map<std::string, LinkCamera> mounted_;
+  double top_;  // m: 벨트의 윗면
   mutable std::string backend_;
 };
 

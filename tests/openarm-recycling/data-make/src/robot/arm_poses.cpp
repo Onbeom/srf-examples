@@ -19,7 +19,12 @@ const std::vector<std::string> kArm{"link3", "link4", "link5", "link6", "link7",
 
 }  // namespace
 
-std::optional<ArmPoses::Joints> ArmPoses::pose(const Pose& base, const std::vector<Thing>& things, const std::string& looking, Dice& dice) const {
+std::optional<ArmPoses::Joints> ArmPoses::pose(const Pose& stands, const std::vector<Thing>& around, const std::string& looking, Dice& dice) const {
+  // 벨트의 어느 쪽에 섰든 같은 숫자로 보게 +y 를 보고 선 자리로 돌린다
+  const Pose facing = Pose::yaw(std::atan2(1.0, 0.0) - std::atan2(stands.r[1][0], stands.r[0][0]));
+  const Pose base = facing * stands;
+  auto things = around;
+  for (auto& thing : things) thing.center = facing.rotate(thing.center), thing.axis = facing.rotate(thing.axis);
   Joints out;
   for (const std::string side : {"left", "right"}) {
     const bool eye = side == looking, work = dice.chance(config_["working"]), at_item = dice.chance(config_["at_item"]);

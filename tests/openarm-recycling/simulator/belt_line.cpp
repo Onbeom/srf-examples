@@ -50,9 +50,10 @@ void BeltLine::stop() {
 
 void BeltLine::set_speed(double speed) { simulator_.runner().set_speed(speed); }
 
+Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double()}; }
+
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
-  const Belt belt{settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double()};
   std::map<const RobotStation*, std::vector<Bin>> bins;  // 통은 가까운 로봇의 것
   for (const auto& [name, kind] : line_["bins"].as_object()) {
     if (kind.as_string() == "other") continue;
@@ -63,7 +64,7 @@ void BeltLine::pick() {
   }
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt, bins[robot.get()], known_));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, 0.0}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot.get()], known_));
     pickers_.back()->start();
   }
 }

@@ -31,7 +31,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 # in real time until Ctrl-C, robots at ports 9000 and 9001
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml
 
-# 300 s as fast as it goes, then the count and three pictures. No screen needed
+# 300 s as fast as it goes, then the count and pictures: the views of `line.yaml` and the three cameras of each robot. No screen needed
 ./build/simulator --config artifacts/app.yaml --world configs/worlds/line.yaml --seed 1 --seconds 300 --pictures out
 
 # where the hands reach on the belt, in numbers and drawn on it. --layout one_side: both robots on one side
@@ -39,5 +39,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 
 ctest --test-dir build -R item_counter
 ```
+
+Each robot has a chest camera and one on each wrist (`cameras` in `configs/line.yaml`: link, lens, tilt). The chest camera looks 21° less far down than in the URDF: that way the whole width of the belt with both rails is in the picture.
 
 The items are the ones the detector learns from (`configs/items.yaml`). `ItemShop` picks the class and who makes the item: `FileItems` (an object file, stretched and repainted) or a shape made up from numbers in `simulator/items/shapes` (can, bottle, pack, cup). `Crusher` steps on it, squeezes it, folds it, and `PrintMaker` draws a new print for every item. The same seed gives the same items. Finished items stay counted, but only the newest 8 stay in the world (`feed.keep`): a pile in a bin makes the physics slower with each item.
