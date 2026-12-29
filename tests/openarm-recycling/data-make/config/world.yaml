@@ -1,0 +1,13 @@
+# 벨트 줄: 벨트 · 로봇 받침대 · 통. 로봇은 생성기가 세우고 (data.yaml 의 robot.stands), 물건도 거기서 떨어뜨린다
+ground: {friction: 0.6}
+lighting: {key: 0.7, fill: 0.4}
+objects:
+  floor: {extends: package://srf_simulator/objects/floor.yaml, size: [9.0, 6.0, 0.003], pose: {x: 0.0, y: 0.0}, texture: package://srf_simulator/textures/concrete_3.jpg, texture_size: 3.0, color: [0.5, 0.5, 0.49], gloss: 0.1}
+  line: {extends: package://srf_simulator/objects/conveyor.yaml, pose: {x: 0.0, y: 0.0}, objects: {belt: {belt: {speed: 0.0}}}}  # 물건이 자리 잡을 때까지 서 있다. 흐르는 번짐은 그릴 때
+  stand_1: {extends: package://srf_simulator/objects/box.yaml, size: [0.36, 0.36, 0.42], color: [0.25, 0.27, 0.3], body_type: static, pose: {x: -0.95, y: -0.44}}
+  stand_2: {extends: package://srf_simulator/objects/box.yaml, size: [0.36, 0.36, 0.42], color: [0.25, 0.27, 0.3], body_type: static, pose: {x: 0.95, y: -0.44}}
+  can_bin_1: {extends: package://srf_simulator/objects/wheelie_bin_small_can.yaml, pose: {x: -1.41, y: -0.68, yaw: -1.5708}}
+  pet_bin_1: {extends: package://srf_simulator/objects/wheelie_bin_small_plastic.yaml, pose: {x: -0.49, y: -0.68, yaw: -1.5708}}
+  can_bin_2: {extends: package://srf_simulator/objects/wheelie_bin_small_can.yaml, pose: {x: 0.49, y: -0.68, yaw: -1.5708}}
+  pet_bin_2: {extends: package://srf_simulator/objects/wheelie_bin_small_plastic.yaml, pose: {x: 1.41, y: -0.68, yaw: -1.5708}}
+  rest_bin: {extends: package://srf_simulator/objects/wheelie_bin_general.yaml, pose: {x: 2.6, y: 0.0, yaw: 0.0}}
