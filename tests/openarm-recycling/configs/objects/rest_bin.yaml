@@ -1,0 +1,13 @@
+# 나머지 통 (회색)
+extends: ./open_bin.yaml
+parts:
+  floor: {color: [0.161, 0.162, 0.187]}
+  front: {color: [0.268, 0.27, 0.312]}
+  back: {color: [0.268, 0.27, 0.312]}
+  left: {color: [0.268, 0.27, 0.312]}
+  right: {color: [0.268, 0.27, 0.312]}
+  rim_front: {color: [0.308, 0.31, 0.359]}
+  rim_back: {color: [0.308, 0.31, 0.359]}
+  rim_left: {color: [0.308, 0.31, 0.359]}
+  rim_right: {color: [0.308, 0.31, 0.359]}
+  label: {texture: package://srf_simulator/textures/label_general.png}

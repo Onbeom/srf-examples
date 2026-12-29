@@ -1,0 +1,7 @@
+# 이 앱의 설정. ./ · ../ 는 이 파일 기준. 로봇의 몸이 있는 자리 (packages) 는 make-config.sh 가 더한다
+configs:
+  arms: ../../openarm/configs/arms.yaml   # 두 팔: 제어기 · 한계 · 손끝. tests/openarm 의 것 그대로
+  line: ./line.yaml
+packages: {openarm_recycling: ../}   # 이 폴더
+network:
+  security: false  # 문은 기본으로 이 컴퓨터 안에만 연다 (--bind)

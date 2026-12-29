@@ -1,0 +1,13 @@
+# PET 통 (파랑)
+extends: ./open_bin.yaml
+parts:
+  floor: {color: [0.04, 0.098, 0.277]}
+  front: {color: [0.066, 0.164, 0.461]}
+  back: {color: [0.066, 0.164, 0.461]}
+  left: {color: [0.066, 0.164, 0.461]}
+  right: {color: [0.066, 0.164, 0.461]}
+  rim_front: {color: [0.076, 0.189, 0.53]}
+  rim_back: {color: [0.076, 0.189, 0.53]}
+  rim_left: {color: [0.076, 0.189, 0.53]}
+  rim_right: {color: [0.076, 0.189, 0.53]}
+  label: {texture: package://srf_simulator/textures/label_plastic.png}

@@ -1,0 +1,28 @@
+#pragma once
+// 벨트 앞 끝에 물건을 하나씩 떨어뜨린다: 무엇을 · 어디에 · 언제가 모두 씨에서 나온다
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "dice.hpp"
+#include "items/item_shop.hpp"
+#include "items/line_item.hpp"
+#include "srf_simulator/world.hpp"
+
+namespace openarm_recycling {
+
+class ItemFeeder {
+ public:
+  ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed);  // line: configs/line.yaml (경로는 package:// 로)
+  void update(srf_simulator::World& world);  // 시뮬레이션 스레드에서 걸음마다
+  [[nodiscard]] std::vector<LineItem>& items() { return items_; }  // 나온 차례로
+
+ private:
+  srf_engine::Json feed_;
+  data_make::ItemShop shop_;
+  data_make::Dice dice_;
+  double next_ = 0.0;  // s
+  std::vector<LineItem> items_;
+};
+
+}  // namespace openarm_recycling
