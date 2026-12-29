@@ -1,8 +1,9 @@
-// The OpenArm tab: both arms, and at the TCP of each a handle to drag (ArmHandle.ts). The see-through arm is where the joints would go; letting go plans the way there (PlanPlayer.ts)
+// The OpenArm tab: both arms, and at the TCP of each a handle to drag (ArmHandle.ts). The see-through arm is where the joints would go; letting go plans the way there (PlanPlayer.ts). Its two fingers open the gripper
 import { tr } from 'srf-viz/i18n';
-import { ArmHandle, type HandleHost, type Part } from './ArmHandle.ts';
+import { Scene3d } from 'srf-viz/scene3d';
+import type { Part } from 'srf-viz/tip_handle';
+import { ArmHandle, type HandleHost } from './ArmHandle.ts';
 import type { ArmMover } from './ArmMover.ts';
-import { ArmScene } from './ArmScene.ts';
 import { ArmWays, GHOST, NO_WAY } from './ArmWays.ts';
 import definePlanBar, { type PlanBar } from './PlanBar.ts';
 import { PlanPlayer } from './PlanPlayer.ts';
@@ -11,7 +12,7 @@ export type ArmViewHost = { latest(name: 'robot_description'): { data: string } 
 interface Hit { arm: ArmHandle; part: Part }
 
 export class ArmView {
-  private scene = new ArmScene({ yaw: 1.15, pitch: 1.1, distance: 1.2, tx: 0.1, ty: 0, tz: 0.42 });  // from the front, a little above
+  private scene = new Scene3d({ yaw: 1.15, pitch: 1.1, distance: 1.2, tx: 0.1, ty: 0, tz: 0.42 });  // from the front, a little above
   private ways: ArmWays;
   private player: PlanPlayer;
   private arms: ArmHandle[] = [];
@@ -35,11 +36,11 @@ export class ArmView {
     this.player.forget();
   }
 
-  /** what is under the pointer: a ball first (of two the one in front), then the nearest arrow or ring */
-  private pick(x: number, y: number): Hit | null {
-    const balls = this.arms.flatMap((arm) => { const depth = arm.ballAt(x, y); return depth === null ? [] : [{ arm, depth }]; }).sort((a, b) => a.depth - b.depth);
+  /** what is under the pointer: a ball first (of two the one in front), then the nearest finger, arrow or ring */
+  private pick(x: number, y: number, touch: boolean): Hit | null {
+    const balls = this.arms.flatMap((arm) => { const depth = arm.ballAt(x, y, touch); return depth === null ? [] : [{ arm, depth }]; }).sort((a, b) => a.depth - b.depth);
     if (balls.length) return { arm: balls[0].arm, part: { kind: 'free' } };
-    const parts = this.arms.flatMap((arm) => { const near = arm.nearest(x, y); return near ? [{ arm, ...near }] : []; }).sort((a, b) => a.far - b.far);
+    const parts = this.arms.flatMap((arm) => { const near = arm.nearest(x, y, touch); return near ? [{ arm, ...near }] : []; }).sort((a, b) => a.far - b.far);
     return parts[0] ?? null;
   }
 
@@ -47,8 +48,8 @@ export class ArmView {
     const { scene } = this, { canvas } = scene;
     canvas.addEventListener('pointerdown', (event) => {
       if (this.drag) return;
-      const [x, y] = scene.inside(event), hit = event.button === 0 ? this.pick(x, y) : null;
-      if (hit) {  // a new pose: what was planned is over
+      const [x, y] = scene.inside(event), hit = event.button === 0 ? this.pick(x, y, event.pointerType === 'touch') : null;
+      if (hit && hit.part.kind !== 'finger') {  // a new pose: what was planned is over
         for (const arm of this.arms) if (arm !== hit.arm) arm.letGo();
         this.player.forget();
       }
@@ -60,7 +61,7 @@ export class ArmView {
       const [x, y] = scene.inside(event), { drag } = this;
       if (drag && drag.pointer !== event.pointerId) return;  // a second finger
       if (!drag) {
-        this.over = this.pick(x, y);
+        this.over = this.pick(x, y, false);
         canvas.style.cursor = this.over ? 'grab' : 'default';
         return;
       }
@@ -70,13 +71,16 @@ export class ArmView {
     });
     canvas.addEventListener('pointerup', (event) => {
       if (this.drag?.pointer !== event.pointerId) return;
-      const arm = this.drag.hit?.arm;
+      const { hit } = this.drag;
       this.drag = null;
-      if (arm) this.drop(arm);
+      if (hit?.part.kind !== 'finger') return void (hit && this.drop(hit.arm));
+      if (!hit.arm.openGripper()) this.tell(tr('openarm.move_is_off'));
     });
     canvas.addEventListener('pointercancel', (event) => {
       if (this.drag?.pointer !== event.pointerId) return;
-      if (this.drag.hit) this.letGo();
+      const { hit } = this.drag;
+      if (hit?.part.kind === 'finger') hit.arm.dropFingers();  // the plan of the arm stays
+      else if (hit) this.letGo();
       this.drag = null;
     });
   }
@@ -84,9 +88,11 @@ export class ArmView {
   private drop(arm: ArmHandle) {
     if (!arm.held || !arm.goal) return;
     if (arm.goal.reached && !arm.aim()) return void this.player.ask(arm);
-    this.note = { text: tr(arm.goal.reached ? 'openarm.still_moving' : 'openarm.out_of_reach'), until: performance.now() + 4000 };
+    this.tell(tr(arm.goal.reached ? 'openarm.still_moving' : 'openarm.out_of_reach'));
     this.letGo();
   }
+
+  private tell(text: string) { this.note = { text, until: performance.now() + 4000 }; }
 
   private draw() {
     requestAnimationFrame(() => this.draw());

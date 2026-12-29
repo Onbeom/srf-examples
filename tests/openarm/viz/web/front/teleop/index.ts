@@ -1,6 +1,6 @@
 // The tab "Move the arms by phone": the IMU of both iPhones, start and stop of the node iphone_imu_arm_teleop, and the arms as they go (viz/web/iphone_imu_arm_teleop_web_plugin.hpp)
 import { t, tr } from 'srf-viz/i18n';
-import { ArmScene } from '../ArmScene.ts';
+import { Scene3d } from 'srf-viz/scene3d';
 import { ArmWays, GHOST, NO_WAY } from '../ArmWays.ts';
 import type { ArmMover } from '../ArmMover.ts';
 import definePhoneMotion, { type PhoneMotion } from './PhoneMotion.ts';
@@ -25,7 +25,7 @@ const GOAL_COLORS = { left: '#ffb347', right: '#4fc3f7' }, AXES = ['#ff6b6b', '#
 export function teleopTab(host: TeleopHost, entry: { options: Record<string, string> }, mover: () => ArmMover | null) {
   const view = host.addView({ id: 'iphone_imu_arm_teleop', title: t('teleop.title') });
   const teleop = document.createElement(defineTeleop(window)) as Teleop;
-  const scene = new ArmScene({ yaw: -1.57, pitch: 1.2, distance: 1.45, tx: 0, ty: 0, tz: 0.42 });  // from behind the arms: left is left
+  const scene = new Scene3d({ yaw: -1.57, pitch: 1.2, distance: 1.45, tx: 0, ty: 0, tz: 0.42 });  // from behind the arms: left is left
   scene.lookOnly();
   const ways = new ArmWays(scene, host);
   /** where each phone wants the hand of its arm */

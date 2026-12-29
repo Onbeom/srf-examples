@@ -1,5 +1,6 @@
 // Where this page sends the arms (ArmMover.ts), for every tab that draws them: a see-through arm runs ahead along the way and waits at its end. Red: there is no way to that pose
-import type { ArmScene, Point } from './ArmScene.ts';
+import type { Point } from 'srf-viz/pose';
+import type { Scene3d } from 'srf-viz/scene3d';
 import type { ArmMover, Plan } from './ArmMover.ts';
 
 type Links = NonNullable<ReturnType<SrfViz.Host['urdfTransforms']>>;
@@ -19,7 +20,7 @@ export function poseAt({ times, points, seconds }: Plan, time: number) {
 export class ArmWays {
   private paths = new WeakMap<Plan, Point[]>();
 
-  constructor(private scene: ArmScene, private host: WaysHost, public mover: ArmMover | null = null) {}
+  constructor(private scene: Scene3d, private host: WaysHost, public mover: ArmMover | null = null) {}
 
   draw(links: Links) {
     for (const { plan, gone } of this.mover?.running() ?? []) {

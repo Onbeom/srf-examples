@@ -1,10 +1,10 @@
 // The trajectory to where a handle was let go: planned, played in the view, and sent to the arm by the bar below (PlanBar.ts)
 import { t } from 'srf-viz/i18n';
+import { place, type Point } from 'srf-viz/pose';
+import type { Scene3d } from 'srf-viz/scene3d';
 import type { ArmHandle } from './ArmHandle.ts';
 import type { ArmMover, Plan } from './ArmMover.ts';
-import type { ArmScene, Point } from './ArmScene.ts';
 import { poseAt } from './ArmWays.ts';
-import { place } from './pose.ts';
 import { PLANNERS, type PlanBar, type PlanShown, type Way } from './PlanBar.ts';
 
 /** path: the way of the TCP */
@@ -71,7 +71,7 @@ export class PlanPlayer {
   }
 
   /** the way of the hand */
-  draw(scene: ArmScene) {
+  draw(scene: Scene3d) {
     if (!this.planned?.path.length || this.planned.phase === 'going') return;
     const { context } = scene, path = this.planned.path.map((point) => scene.project(point));
     scene.line(path, '#ffdc5a', 3);
