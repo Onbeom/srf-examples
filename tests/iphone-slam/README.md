@@ -17,6 +17,19 @@ Hold the phone so that walls or furniture are in view, move slowly, and keep fac
 
 **Saving** the map in the Map panel also writes `splats.ply`, a photo-like Gaussian splat map learned from the RGB pictures while walking (needs RGB and a GPU). It holds what was learned until then.
 
+## Several phones
+
+Shows the phones side by side, each with its pictures, IMU and GPS. No SLAM.
+
+```bash
+CONFIG=configs/two_phones.yaml ./run-real.sh
+```
+
+`configs/phones.yaml` names them (`iphone_left`, `iphone_right`) and gives each its Wi-Fi port: 5678 and 5679. Put that port into the app of that phone. Depth alone is about 14 MB/s for each phone.
+Tried with two made-up phones, not yet with two real ones.
+
+## Settings
+
 | File in `configs/` | |
 |---|---|
 | `sensor_stream.yaml` | Wi-Fi or USB, which data to take, size of the pictures |

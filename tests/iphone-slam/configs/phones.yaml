@@ -1,0 +1,5 @@
+# 폰마다 한 칸: prefix → sensor_stream.yaml 과 다른 것. 토픽은 <prefix>/imu/data …, 노드는 <prefix>/sensor_stream
+# 와이파이는 폰마다 포트가 달라야 한다: 앱에 이 PC 의 주소와 그 폰의 포트를 넣는다
+# 앱은 깊이와 점 구름을 함께 보내지 않는다: 깊이만 받는다
+iphone_left: {wifi_port: 5678, enable_pointcloud: false, enable_gps: true}
+iphone_right: {wifi_port: 5679, enable_pointcloud: false, enable_gps: true}

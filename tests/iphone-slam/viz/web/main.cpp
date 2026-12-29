@@ -1,11 +1,13 @@
 // iphone-slam 의 웹 Viz: 2D · 3D 지도 · TF · SLAM · 지도 패널 · iPhone 패널 + 3D 탭의 지금 보는 점 구름 (index.ts)
 #include <cstdio>
+#include <exception>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "iphone_srf_web_plugin.hpp"
 #include "srf_engine/app.hpp"
+#include "srf_engine/app_config.hpp"
 #include "srf_engine/net/net_protocol.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_localization_web_plugins.hpp"
@@ -35,15 +37,31 @@ int main(int argc, char** argv) {
   }
   if (help) return 0;
 
+  iphone_srf::viz::Iphones phones;  // --config 의 phones 에 적은 것
+  try {
+    if (!options.config.empty())
+      if (const auto listed = srf_engine::AppConfig::load(options.config).config("phones"))
+        for (const auto& [prefix, own] : listed->as_object()) phones.push_back({.prefix = prefix});
+  } catch (const std::exception& problem) {
+    std::fprintf(stderr, "[viz-web] %s\n", problem.what());
+    return 1;
+  }
+
   srf_viz::web::VizWebPluginRegistry registry;
-  iphone_srf::viz::register_web_plugin(registry);
-  srf_map::viz::register_web_plugins(registry, {"map"});
-  srf_tf::viz::register_web_plugins(registry, {"tf"});
-  srf_localization::viz::register_web_plugins(registry, {"odometry"});
-  srf_nav::viz::register_web_plugins(registry, {"slam"});
-  srf_map::viz::register_web_plugins(registry, {"maps"});
-  srf_viz::web::register_web_plugins(registry, {"diagnostics"});
-  registry.add("phone_points", [] { return std::make_unique<PhonePointsPlugin>(); });
+  if (!phones.empty()) {  // 폰 여럿: 보기만 한다. 지도가 없다
+    options.builtin_views.clear();
+    iphone_srf::viz::register_web_plugin(registry, phones);
+    srf_viz::web::register_web_plugins(registry, {"diagnostics"});
+  } else {
+    iphone_srf::viz::register_web_plugin(registry);
+    srf_map::viz::register_web_plugins(registry, {"map"});
+    srf_tf::viz::register_web_plugins(registry, {"tf"});
+    srf_localization::viz::register_web_plugins(registry, {"odometry"});
+    srf_nav::viz::register_web_plugins(registry, {"slam"});
+    srf_map::viz::register_web_plugins(registry, {"maps"});
+    srf_viz::web::register_web_plugins(registry, {"diagnostics"});
+    registry.add("phone_points", [] { return std::make_unique<PhonePointsPlugin>(); });
+  }
 
   srf_engine::Context::Options app_options;
   app_options.network.name = "iphone_slam_viz_web";

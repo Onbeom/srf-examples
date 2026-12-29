@@ -90,6 +90,16 @@ int main(int argc, char** argv) {
       std::vector<std::unique_ptr<Node>> nodes;
       const auto add = [&nodes](std::unique_ptr<Node> node) { nodes.push_back(std::move(node)); };
       add(std::make_unique<nodes::DiagnosticAggregatorNode>(context));
+      if (const auto phones = config.config("phones")) {  // 폰 여럿 (configs/two_phones.yaml): 보기만 한다
+        // shortcut: SLAM 은 폰 하나로만. 둘을 함께 쓰려면 폰 사이의 자세가 있어야 한다
+        for (const auto& [prefix, own] : phones->as_object()) {
+          Params phone = parameters("sensor_stream");
+          for (auto& [key, value] : to_parameters(own)) phone[key] = value;
+          phone["prefix"] = prefix;
+          add(std::make_unique<iphone_srf::SensorStreamNode>(context, prefix + "/sensor_stream", std::move(phone)));
+        }
+        return nodes;
+      }
       add(std::make_unique<MountNode>(context, parameters("phone_mount")));
       add(std::make_unique<iphone_srf::RgbdNode>(context, "rgbd", parameters("rgbd")));
       add(std::make_unique<srf_point_cloud::DepthToPointCloudNode>(context, "depth_to_point_cloud", parameters("depth_to_point_cloud")));

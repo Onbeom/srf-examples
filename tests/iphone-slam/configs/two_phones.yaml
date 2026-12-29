@@ -1,0 +1,6 @@
+# 폰 여럿을 나란히 본다 (SLAM 없이): CONFIG=configs/two_phones.yaml ./run-real.sh. 뷰어도 이 파일을 읽는다
+configs:
+  sensor_stream: ./sensor_stream.yaml  # 모든 폰에 똑같이
+  phones: ./phones.yaml  # 어느 폰이 있나. 이 줄이 있으면 iphone_slam 은 폰만 받는다
+network:
+  security: false  # 이 PC 안 (127.0.0.1) 에서만 연다

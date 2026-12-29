@@ -17,6 +17,19 @@
 
 지도 패널에서 지도를 **저장**하면 `splats.ply` 도 적는다: 걷는 동안 RGB 사진으로 배운 사진 같은 지도 (가우시안 스플랫). RGB 와 GPU 가 있어야 하고, 그때까지 배운 것이 담긴다.
 
+## 폰 여러 대
+
+폰들을 나란히 보인다: 저마다 영상 · IMU · GPS. SLAM 은 하지 않는다.
+
+```bash
+CONFIG=configs/two_phones.yaml ./run-real.sh
+```
+
+`configs/phones.yaml` 에 이름 (`iphone_left`, `iphone_right`) 과 와이파이 포트 (5678, 5679) 가 있다. 그 폰의 앱에 그 포트를 넣는다. 깊이만 해도 폰마다 약 14 MB/s 다.
+지어낸 폰 두 대로 해 봤고, 진짜 두 대로는 아직이다.
+
+## 설정
+
 | `configs/` 의 파일 | |
 |---|---|
 | `sensor_stream.yaml` | 와이파이 · USB, 받을 데이터, 사진의 크기 |

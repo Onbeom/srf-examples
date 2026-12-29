@@ -4,7 +4,7 @@
 #   lidar: false = 터틀봇에서 2D 라이다를 안 쓴다 (turtlebot-camera). lidar3d: true = 드론에 3D 라이다 (drone-lidar)
 #   picam: 라즈베리파이 카메라 → camera/image_raw/compressed (몸 앞. 팔 없는 로봇에서는 RealSense 와 같은 자리)
 robot1:
-  iphone: {}
+  iphone: {enable_gps: true}
   phone_rpy: [90, 0, 90]
   picam: {}
 robot2:
