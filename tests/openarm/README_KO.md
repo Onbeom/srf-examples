@@ -201,5 +201,4 @@ Qt 창과 터미널에도 같은 칸이 있다: 같은 값, 같은 단추, 같�
 - 메시는 이 저장소에 없다. 겉모습 메시 (`.dae`) 가 커서 화면을 연 뒤 몇 초 있어야 팔이 다 나온다.
 - 계획은 화면 프로그램 안에서 한다: `configs/arms.yaml` 의 `tips` 에 적은 팔마다 계획 노드 하나. 목표의 관절값은 화면이 구한다 (`viz/web/front/ik.ts`).
 - `viz/core/` 는 화면들이 같이 쓰는 것이다: 팔 명령, 막대 · 기본자세 · 멈추기의 규칙 (셋이 모두 하나 `arm_mover` 를 쓴다), 계획. 웹 화면은 열린 것마다 `viz/web/arm_page` 하나를 두고 움직이는 동안 0.1 초마다 부른다. 웹 칸의 소스는 `viz/web/front/`, 빌드 결과는 `artifacts/viz/web/openarm.js`.
-- Qt 창은 아직 `.dae` 메시를 읽지 못한다: 그 링크는 충돌 모양으로 그린다.
 - `robot` 과 `simulator` 의 포트가 같다. 둘을 같이 띄우려면 `PORT=9010 ./run-simulator.sh` 와 `SERVER=127.0.0.1:9010 ./run-viz-web.sh`.

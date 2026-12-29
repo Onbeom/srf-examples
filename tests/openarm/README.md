@@ -198,8 +198,7 @@ The rows about the real arms are what the code does and what the tests with made
 ## Good to know
 
 - This robot has no `base_link`; its root is `world`. The fixed frame of the viewer, `map`, is put there.
-- The meshes are not in this repository. The visual ones (`.dae`) are large: the arms are complete a few seconds after the page opens.
+- The meshes are not in this repository. The visual ones (`.dae`) are large: the arms are complete a few seconds after the page or the Qt window opens.
 - The viewer plans: one planner node for each arm named under `tips` in `configs/arms.yaml`. The page finds the joints of the goal (`viz/web/front/ik.ts`).
 - `viz/core/` is what the viewers share: the commands to the arms, the rules of sliders, home pose and stop (all three use the one `arm_mover`), the plans. Each open web page has its own `viz/web/arm_page` in the viewer and calls it every 0.1 s while it moves the arms. The source of the web panel is in `viz/web/front/`, built into `artifacts/viz/web/openarm.js`.
-- The Qt window does not read `.dae` meshes yet: it draws those links with their collision shapes.
 - `robot` and `simulator` have the same port. For both at once: `PORT=9010 ./run-simulator.sh` and `SERVER=127.0.0.1:9010 ./run-viz-web.sh`.
