@@ -17,10 +17,11 @@ class SwarmWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
   SwarmWebPlugin() : VizWebPlugin({"swarm", srf_engine::i18n::english("swarm.main.swarm"), "/swarm.js"}) {}
   void configure(srf_viz::web::VizWebHost& host) override {
-    host.add_topic({"swarm/command", srf_engine::net::Kind::String});
-    host.add_topic({"swarm/preview", srf_engine::net::Kind::String});
-    host.add_topic({"swarm/events", srf_engine::net::Kind::String, srf_engine::QOS_KEEP_ALL});
-    host.add_topic({"swarm/plans", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED});
+    // 모든 조장에게서 (true): 고르지 않은 조장도 살아 있는지 알아야 "STOP ALL" 이 간다
+    host.add_topic({"swarm/command", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT, true});
+    host.add_topic({"swarm/preview", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT, true});
+    host.add_topic({"swarm/events", srf_engine::net::Kind::String, srf_engine::QOS_KEEP_ALL, true});
+    host.add_topic({"swarm/plans", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED, true});
   }
 };
 }  // namespace

@@ -140,10 +140,10 @@ int main(int argc, char** argv) {
   registry.add("rl", "Learned policy (RL)", "/rl_recycling.js");  // 검출 서버 패널도
 
   // 프로젝트 플러그인이 쓰는 토픽. 코어 웹 게이트웨이는 기본 토픽만 안다.
-  options.forward_topics = {
+  options.forward_topics = {  // 끝의 true: 고르지 않은 App 의 것도 (로봇과 object-detector 가 다른 App 이다)
       {"map_name", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},
-      {"recycle/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},  // mission: 상태
-      {"object_detector/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED},  // object-detector 앱: 검출 서버 /health · 모델
+      {"recycle/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED, true},  // mission: 상태
+      {"object_detector/status", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED, true},  // object-detector 앱: 검출 서버 /health · 모델
       // 카메라 영상 · 포인트 클라우드는 realsense-srf 웹 플러그인 (Camera 탭) 이 넘긴다
   };
 
