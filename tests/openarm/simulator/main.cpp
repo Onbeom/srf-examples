@@ -12,7 +12,7 @@
 #include "openarm_srf/simulator/simulated_openarm_hardware.hpp"
 #include "srf_engine/app.hpp"
 #include "srf_engine/app_config.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_engine/util/args.hpp"
 #include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/robots/arm_robot.hpp"

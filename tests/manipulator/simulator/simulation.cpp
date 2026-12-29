@@ -9,7 +9,7 @@
 #include "engine/app.hpp"
 #include "srf/bag/recorder.hpp"
 #include "srf_engine/app_config.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/runner.hpp"
 

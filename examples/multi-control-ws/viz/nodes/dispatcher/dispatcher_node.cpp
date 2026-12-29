@@ -14,9 +14,7 @@
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/net/net_peer.hpp"
-#include "srf_engine/net/origin.hpp"
 #include "srf_map/map_srv.hpp"
-#include "srf_engine/util/i18n.hpp"
 
 namespace multi_control {
 

@@ -33,6 +33,7 @@
 #include "srf_engine/util/args.hpp"
 #include "srf_engine/util/json.hpp"
 #include "srf_engine/util/yaml.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_nav/nodes/controller_server_node.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"

@@ -27,7 +27,7 @@
 #include "srf_engine/util/json.hpp"
 #include "srf_map/codecs.hpp"
 #include "srf_map/map_srv.hpp"
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_client.hpp"
 #include "srf_nav/codecs.hpp"
 #include "srf_nav/msgs.hpp"
 #include "srf_tf/buffer.hpp"

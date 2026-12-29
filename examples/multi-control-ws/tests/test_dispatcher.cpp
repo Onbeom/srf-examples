@@ -6,7 +6,7 @@
 #include <thread>
 
 #include "nodes/dispatcher/dispatcher_node.hpp"
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_server.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"

@@ -13,6 +13,7 @@
 #include "realsense_srf/simulator/simulated_realsense_hardware.hpp"
 #include "robots/hand_guided_turtlebot.hpp"
 #include "srf_engine/app.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 #include "srf_simulator/runner.hpp"
 #include "srf_simulator/simulator.hpp"
 #include "world/physical_ai_world.hpp"

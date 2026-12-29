@@ -5,8 +5,8 @@
 #include <cstdio>
 
 #include "srf_engine/math.hpp"
-#include "srf_engine/net/origin.hpp"
-#include "srf_engine/util/i18n.hpp"
+#include "srf_engine/net/publish_target_scope.hpp"
+#include "srf_engine/util/i18n/text.hpp"
 
 namespace multi_control {
 

@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "simulation.hpp"
-#include "srf_engine/topic.hpp"
+#include "srf_engine/topic/subscription.hpp"
 
 namespace physical_ai::sim {
 

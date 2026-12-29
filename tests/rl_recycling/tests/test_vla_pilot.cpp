@@ -13,6 +13,7 @@
 #include "nodes/server_health.hpp"
 #include "nodes/vla/vla_pilot_node.hpp"
 #include "test_framework.hpp"
+#include "srf_engine/action/action_client.hpp"
 
 SRF_TEST(vla_reply_parse) {
   using namespace rl_recycling;

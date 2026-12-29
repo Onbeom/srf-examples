@@ -41,7 +41,7 @@
 
 #include "arm_view.hpp"
 #include "srf_control/nodes/controller_manager_node.hpp"
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_client.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/node.hpp"

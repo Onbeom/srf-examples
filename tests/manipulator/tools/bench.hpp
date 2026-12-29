@@ -15,7 +15,7 @@
 #include "engine/app.hpp"
 #include "engine/controllers/rl_reach_controller.hpp"
 #include "simulator/simulation.hpp"
-#include "srf_engine/action.hpp"
+#include "srf_engine/action/action_client.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/msgs/controller_manager_msgs.hpp"

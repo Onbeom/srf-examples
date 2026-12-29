@@ -9,7 +9,7 @@
 
 #include "srf/bag/recorder.hpp"
 #include "srf_engine/net/keys.hpp"
-#include "srf_engine/time/time.hpp"
+#include "srf_engine/time/simulated_time_source.hpp"
 
 namespace physical_ai::sim {
 
