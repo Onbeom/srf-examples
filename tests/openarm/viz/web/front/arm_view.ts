@@ -1,12 +1,11 @@
 // The OpenArm tab: both arms, and at the TCP of each a handle to drag, like the interactive marker of RViz. The see-through arm is where the joints would go; letting go plans the way there, and the bar below plays it and sends the arm (PlanBar.ts)
 import { t, tr } from 'srf-viz/i18n';
-import { drawParts } from 'srf-viz/mesh3d';
+import { ArmScene, type Point, type Projected } from './ArmScene.ts';
+import { ArmWays, poseAt } from './ArmWays.ts';
 import type { Arms, Plan } from './Arms.ts';
 import definePlanBar, { PLANNERS, type PlanBar, type Way } from './PlanBar.ts';
 import { solve, type Forward, type Limit, type Matrix } from './ik.ts';
 
-type Point = readonly number[];
-type Projected = { x: number; y: number; depth: number };
 type Part = { kind: 'free' } | { kind: 'along' | 'around'; axis: number };
 interface Joint { name: string; child: string; axis: number[]; limit: Limit }
 /** one arm. target: where its handle is being dragged, null = nobody holds it · goal: the joints that bring it there */
@@ -55,15 +54,14 @@ export type ArmViewHost = {
 
 export function armView(host: ArmViewHost, arms: Arms) {
   const view = host.addView({ id: 'openarm', title: 'OpenArm' });
-  const canvas = document.createElement('canvas');
-  Object.assign(canvas.style, { width: '100%', height: '100%', display: 'block', touchAction: 'none' });
+  const scene = new ArmScene({ yaw: 1.15, pitch: 1.1, distance: 1.2, tx: 0.1, ty: 0, tz: 0.42 });  // from the front, a little above
+  const { canvas, context } = scene, project = (point: Point) => scene.project(point), ways = new ArmWays(scene, host);
+  ways.arms = arms;
   const bar = document.createElement(definePlanBar(window)) as PlanBar;
   view.panel.append(canvas, bar);
   const WAY = 'openarm.way', kept = host.router.getSearchParams().get(WAY);
   let way: Way = kept === 'joint' ? kept : 'straight', planned: Planned | null = null, drawnAt = 0;
   bar.way = way;
-  const context = canvas.getContext('2d')!;
-  const camera = { yaw: 1.15, pitch: 1.1, distance: 1.2, tx: 0.1, ty: 0, tz: 0.42 };  // from the front, a little above
   let sides: Side[] = [], urdf = '', note = '', noteUntil = 0;
   let drag: { pointer: number; side: Side | null; part: Part | null; pan: boolean; x: number; y: number } | null = null, over: { side: Side; part: Part } | null = null;
 
@@ -72,21 +70,6 @@ export function armView(host: ArmViewHost, arms: Arms) {
     return new Map((state?.names ?? []).map((name, i) => [name, state!.positions[i]]));
   };
   const posed = (side: Side, q: readonly number[]) => new Map([...now(), ...side.joints.map(({ name }, i) => [name, q[i]] as const)]);
-
-  function project(point: Point): Projected | null {
-    const width = canvas.clientWidth, height = canvas.clientHeight, dx = point[0] - camera.tx, dy = point[1] - camera.ty, dz = point[2] - camera.tz;
-    const cy = Math.cos(camera.yaw), sy = Math.sin(camera.yaw), cp = Math.cos(camera.pitch), sp = Math.sin(camera.pitch), ry = cy * dy - sy * dx;
-    const depth = ry * sp - dz * cp + camera.distance;
-    if (depth <= 0.05) return null;
-    const scale = Math.min(width, height) * 0.95 / depth;  // as the 3D view and srf-viz/mesh3d
-    return { x: width / 2 + (cy * dx + sy * dy) * scale, y: height * 0.56 - (ry * cp + dz * sp) * scale, depth };
-  }
-  /** what is right, up and away on the screen, in the frame of the robot */
-  const screenAxes = () => {
-    const cy = Math.cos(camera.yaw), sy = Math.sin(camera.yaw), cp = Math.cos(camera.pitch), sp = Math.sin(camera.pitch);
-    return { right: [cy, sy, 0], up: [-sy * cp, cy * cp, sp], away: [-sy * sp, cy * sp, -cp] };
-  };
-  const metresPerPixel = (depth: number) => depth / (Math.min(canvas.clientWidth, canvas.clientHeight) * 0.95);
 
   /** where the arm is on its way to, by the panel: also what a slider or an earlier drop asked for. null = it stands */
   const aimOf = (side: Side): number[] | null => {
@@ -148,18 +131,18 @@ export function armView(host: ArmViewHost, arms: Arms) {
     if (!at || !part) return;
     const dx = x - drag!.x, dy = y - drag!.y;
     if (part.kind === 'free') {
-      const { right, up } = screenAxes(), size = metresPerPixel(at.depth);
+      const { right, up } = scene.axes(), size = scene.metresPerPixel(at.depth);
       side!.target = moved(pose, add(right.map((value) => value * dx * size), up, -dy * size));
     } else if (part.kind === 'along') {
       const axis = [0, 1, 2].map((i) => (i === part.axis ? 1 : 0)), end = project(add(place(pose), axis, 0.05));
       if (!end) return;
       const sx = (end.x - at.x) / 0.05, sy = (end.y - at.y) / 0.05, size = sx * sx + sy * sy;
-      if (size * metresPerPixel(at.depth) ** 2 < 0.02) return;  // the arrow points at the eye: the pointer says nothing about it
+      if (size * scene.metresPerPixel(at.depth) ** 2 < 0.02) return;  // the arrow points at the eye: the pointer says nothing about it
       side!.target = moved(pose, axis.map((value) => value * (dx * sx + dy * sy) / size));
     } else {
       let angle = Math.atan2(y - at.y, x - at.x) - Math.atan2(drag!.y - at.y, drag!.x - at.x);
       angle = Math.atan2(Math.sin(angle), Math.cos(angle));
-      side!.target = turned(pose, part.axis, dot(column(pose, part.axis), screenAxes().away) > 0 ? angle : -angle);
+      side!.target = turned(pose, part.axis, dot(column(pose, part.axis), scene.axes().away) > 0 ? angle : -angle);
     }
     solveFor(side!);
   }
@@ -209,13 +192,6 @@ export function armView(host: ArmViewHost, arms: Arms) {
     else mine.phase = 'going', mine.text = t('openarm.going'), mine.side.target = mine.side.goal = null;
   };
 
-  /** the joints of a plan at a time, straight between its points as the controller goes */
-  function poseAt({ times, points, seconds }: Plan, time: number) {
-    if (time >= seconds) return points.at(-1)!;
-    const i = Math.max(1, times.findIndex((at) => at > time)), k = (time - times[i - 1]) / (times[i] - times[i - 1]);
-    return points[i].map((value, j) => points[i - 1][j] + (value - points[i - 1][j]) * k);
-  }
-
   function step(now: number) {
     const passed = (now - drawnAt) / 1000;
     drawnAt = now;
@@ -232,14 +208,9 @@ export function armView(host: ArmViewHost, arms: Arms) {
     bar.show({ side: side.side, phase: planned.phase, text: planned.text, time: planned.time, seconds, playing: planned.playing });
   }
 
-  const inside = (event: PointerEvent) => {
-    const rect = canvas.getBoundingClientRect();
-    return [event.clientX - rect.left, event.clientY - rect.top] as const;
-  };
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   canvas.addEventListener('pointerdown', (event) => {
     if (drag) return;
-    const [x, y] = inside(event), hit = event.button === 0 ? pick(x, y) : null;
+    const [x, y] = scene.inside(event), hit = event.button === 0 ? pick(x, y) : null;
     if (hit) {  // a new pose: what was planned is over
       for (const side of sides) if (side !== hit.side) side.target = side.goal = null;
       planned = null;
@@ -249,7 +220,7 @@ export function armView(host: ArmViewHost, arms: Arms) {
     event.preventDefault();
   });
   canvas.addEventListener('pointermove', (event) => {
-    const [x, y] = inside(event);
+    const [x, y] = scene.inside(event);
     if (drag && drag.pointer !== event.pointerId) return;  // a second finger
     if (!drag) {
       over = pick(x, y);
@@ -257,13 +228,7 @@ export function armView(host: ArmViewHost, arms: Arms) {
       return;
     }
     if (drag.side) dragTo(x, y);
-    else if (drag.pan) {
-      const { right, up } = screenAxes(), size = metresPerPixel(camera.distance);
-      [camera.tx, camera.ty, camera.tz] = add(add([camera.tx, camera.ty, camera.tz], right, -(x - drag.x) * size), up, (y - drag.y) * size);
-    } else {
-      camera.yaw -= (x - drag.x) * 0.008;
-      camera.pitch = Math.max(0.12, Math.min(1.55, camera.pitch - (y - drag.y) * 0.008));
-    }
+    else scene.look(x - drag.x, y - drag.y, drag.pan);
     [drag.x, drag.y] = [x, y];
   });
   canvas.addEventListener('pointerup', (event) => {
@@ -277,17 +242,6 @@ export function armView(host: ArmViewHost, arms: Arms) {
     if (drag.side) letGo();
     drag = null;
   });
-  canvas.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    camera.distance = Math.max(0.35, Math.min(5, camera.distance * (event.deltaY < 0 ? 0.9 : 1.1)));
-  }, { passive: false });
-
-  const line = (points: (Projected | null)[], color: string, width: number) => {
-    context.strokeStyle = color, context.lineWidth = width;
-    context.beginPath();
-    for (const point of points) if (point) context.lineTo(point.x, point.y);
-    context.stroke();
-  };
 
   function drawHandle(side: Side) {
     const pose = handleOf(side), at = pose && project(place(pose));
@@ -295,10 +249,10 @@ export function armView(host: ArmViewHost, arms: Arms) {
     const held = drag?.side === side ? drag.part : over?.side === side && !drag ? over.part : null;
     const lit = (kind: Part['kind'], axis = -1) => held?.kind === kind && (held.kind === 'free' || held.axis === axis);
     for (const axis of [0, 1, 2]) {
-      line(ring(pose, axis), COLORS[axis], lit('around', axis) ? 5 : 2);
+      scene.line(ring(pose, axis), COLORS[axis], lit('around', axis) ? 5 : 2);
       const [a, b] = arrow(pose, axis);
       if (!a || !b) continue;
-      line([a, b], COLORS[axis], lit('along', axis) ? 6 : 3);
+      scene.line([a, b], COLORS[axis], lit('along', axis) ? 6 : 3);
       const angle = Math.atan2(b.y - a.y, b.x - a.x);
       context.fillStyle = COLORS[axis];
       context.beginPath();
@@ -318,28 +272,24 @@ export function armView(host: ArmViewHost, arms: Arms) {
   function draw() {
     requestAnimationFrame(draw);
     step(performance.now());
-    const width = canvas.clientWidth, height = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
-    if (!width || !height) return;
-    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) [canvas.width, canvas.height] = [Math.floor(width * ratio), Math.floor(height * ratio)];
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, width, height);
+    if (!scene.begin()) return;
     const text = host.latest('robot_description')?.data ?? '';
     if (text !== urdf) urdf = text, sides = text ? sidesOf(text) : [], drag = over = planned = null;
-    for (let i = -4; i <= 4; ++i) for (const [a, b] of [[[i / 4, -1, 0], [i / 4, 1, 0]], [[-1, i / 4, 0], [1, i / 4, 0]]]) line([project(a), project(b)], '#1a2431', 1);
-
-    const info = { camera, width, height };
-    drawParts(context, host.urdfVisuals(), info);
+    scene.parts(host.urdfVisuals());
     const links = host.urdfTransforms();
+    if (links) ways.draw(links);
+    const running = new Set(arms.running().flatMap(({ plan }) => plan.joints));
     for (const side of sides) {
+      if (running.has(side.joints[0].name) && !side.goal) continue;  // ways shows it
       const aim = aimOf(side), shown = planned?.side === side && planned.phase === 'ready' && planned.plan;
       const goal = shown ? { q: side.joints.map(({ name }) => poseAt(shown, planned!.time)[shown.joints.indexOf(name)]), reached: true } : side.goal ?? (aim && { q: aim, reached: true });
       if (!goal || !links) continue;
       const ghost = [...host.urdfTransforms(posed(side, goal.q))!].filter(([name, pose]) => pose.some((row, r) => row.some((value, c) => Math.abs(value - links.get(name)![r][c]) > 0.002)));
-      drawParts(context, host.urdfVisuals(new Map(ghost)), info, { color: goal.reached ? [106, 169, 255] : [255, 107, 107], alpha: 0.4 });
+      scene.parts(host.urdfVisuals(new Map(ghost)), { color: goal.reached ? [106, 169, 255] : [255, 107, 107], alpha: 0.4 });
     }
-    if (planned?.path.length) {
+    if (planned?.path.length && planned.phase !== 'going') {
       const path = planned.path.map(project);
-      line(path, '#ffdc5a', 3);
+      scene.line(path, '#ffdc5a', 3);
       context.fillStyle = '#ffdc5a';
       for (const at of path) if (at) context.beginPath(), context.arc(at.x, at.y, 2.5, 0, 2 * Math.PI), context.fill();
     }
@@ -347,7 +297,7 @@ export function armView(host: ArmViewHost, arms: Arms) {
 
     context.font = '12px system-ui';
     context.fillStyle = '#8fa3bd';
-    context.fillText(tr('openarm.how_to_drag'), 12, height - 12);
+    context.fillText(tr('openarm.how_to_drag'), 12, canvas.clientHeight - 12);
     if (performance.now() < noteUntil) context.fillStyle = '#ffb36b', context.font = '600 14px system-ui', context.fillText(note, 12, 24);
   }
   requestAnimationFrame(draw);

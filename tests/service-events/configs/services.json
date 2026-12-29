@@ -6,6 +6,11 @@
    "action route.name": "NavigateToPose only: a pose"
   }
  },
+ "libs/openarm-srf/src/nodes/openarm_node.cpp": {
+  "shown": {
+   "joint + \"/set_torque\"": "motor on or off"
+  }
+ },
  "libs/opencr-srf/src/nodes/e_stop_node.cpp": {
   "shown": {
    "E_STOP_TRIGGER_SERVICE_NAME": "0 or 1",

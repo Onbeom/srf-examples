@@ -18,7 +18,7 @@ endforeach()
 add_subdirectory(${_libs}/openarm-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_simulator)
 
 # 팔 하나의 노드들과 충돌 검사: tests/openarm 의 것을 그대로
-add_library(openarm_engine STATIC ${_openarm}/engine/arm_check.cpp ${_openarm}/engine/arm_controller.cpp ${_openarm}/engine/robot.cpp)
+add_library(openarm_engine STATIC ${_openarm}/engine/arm_check.cpp ${_openarm}/engine/arm_walk.cpp ${_openarm}/engine/arm_controller.cpp ${_openarm}/engine/arm_goals.cpp ${_openarm}/engine/robot.cpp)
 target_include_directories(openarm_engine PUBLIC ${_openarm})
 target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 

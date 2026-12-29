@@ -19,7 +19,12 @@ std::string ArmController::refusal(const srf_engine::msgs::control::FollowJointT
 
 std::string ArmController::stopped() const {
   if (!device_.is_active()) return "the arms have no torque: the node openarm is not active";
-  if (!device_.e_stop_level()) return {};
+  if (!device_.e_stop_level()) {
+    if (!context().hardware->read_ok()) return "a motor is silent";  // 길 하나의 거절이 아니다: 폰은 거절되면 다시 보내므로, 케이블이 돌아온 순간 팔이 저절로 간다
+    for (std::size_t i = 0; i < device_.joints().size(); ++i)  // 처진 관절이 있는 팔은 계획한 길로 가지 않는다
+      if (std::find(joints().begin(), joints().end(), device_.joints()[i].name) != joints().end() && !device_.has_torque(i)) return device_.joints()[i].name + " has no torque";
+    return {};
+  }
   const auto why = device_.stopped_by();
   return why.empty() ? "the E-STOP is on" : "the arms stopped by themselves: " + why;
 }

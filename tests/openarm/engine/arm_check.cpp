@@ -65,24 +65,44 @@ ArmCheck::ArmCheck(const srf_engine::Json& arms, const std::map<std::string, std
   near_ = std::make_unique<const SelfCollision>(urdf, srdf, packages, padding(robot, kGuard, kGuardShoulder));
 }
 
-std::string ArmCheck::path(const std::vector<std::string>& names, const std::vector<std::vector<double>>& points, const Pose& now) const {
+std::vector<std::vector<double>> ArmCheck::around(const std::vector<std::string>& names, const std::vector<double>& goal, const srf_manipulation::Pose& now) const {
+  if (path(names, {goal}, now).empty()) return {goal};
+  const auto side = std::find_if(names.begin(), names.end(), [](const std::string& name) { return name.ends_with("joint2"); });  // 어깨: 팔을 옆으로 벌린다
+  if (side == names.end() || goal.size() != names.size()) return {};
+  const auto j = static_cast<std::size_t>(side - names.begin());
+  std::vector<double> from;
+  for (const auto& name : names) {
+    const auto at = now.find(name);
+    if (at == now.end()) return {};
+    from.push_back(at->second);
+  }
+  for (const double open : {0.5, -0.5, 0.8, -0.8, 0.3, -0.3, 1.1, -1.1}) {  // rad. 안쪽은 몸에 닿아 path() 가 거른다. 넉넉한 것부터: 움직이는 팔은 시킨 자리에서 몇 cm 뒤처진다
+    auto out = from, over = goal;
+    out[j] += open, over[j] = out[j];
+    std::vector<std::vector<double>> way{out, over, goal};
+    if (path(names, way, now).empty()) return way;
+  }
+  return {};
+}
+
+std::optional<ArmWalk> ArmCheck::walk(const Pose& now, std::string& error, double nearer) const {
   Pose from;
   for (const auto& joint : joints_) {
     const auto at = now.find(joint);
-    if (at == now.end() || !std::isfinite(at->second)) return "it is not known where " + joint + " is, so nobody can say what the arm would touch";
+    if (at == now.end() || !std::isfinite(at->second)) {
+      error = "it is not known where " + joint + " is, so nobody can say what the arm would touch";
+      return std::nullopt;
+    }
     from[joint] = at->second;
   }
-  follow(from);
-  SelfCollision::Watch watch(*far_, from);
-  for (const auto& point : points) {
-    if (point.size() != names.size()) return "a point has not one value for each joint";
-    Pose to = from;
-    for (std::size_t i = 0; i < names.size(); ++i) to[names[i]] = point[i];
-    follow(to);
-    if (const auto why = SelfCollision::along(watch, from, to); !why.empty()) return "collision: " + why;
-    from = std::move(to);
-  }
-  return {};
+  return ArmWalk(*far_, std::move(from), nearer);
+}
+
+std::string ArmCheck::path(const std::vector<std::string>& names, const std::vector<std::vector<double>>& points, const Pose& now) const {
+  std::string why;
+  auto way = walk(now, why);
+  for (std::size_t i = 0; way && why.empty() && i < points.size(); ++i) why = way->step(names, points[i]);
+  return why;
 }
 
 openarm_srf::OpenArmBaseHardware::Guard ArmCheck::guard(std::vector<openarm_srf::Joint> joints) const {
@@ -107,7 +127,7 @@ openarm_srf::OpenArmBaseHardware::Guard ArmCheck::guard(std::vector<openarm_srf:
     if (std::any_of(s.last.begin(), s.last.end(), [](double at) { return !std::isfinite(at); })) return {};  // 아직 자세를 다 모른다: path() 가 그동안 아무 길도 안 내준다
     follow(told), follow(ahead), follow(is);
     if (fresh || !s.is) {
-      s.told.emplace(*near_, is), s.ahead.emplace(*near_, is), s.is.emplace(*near_, is);
+      s.told.emplace(*near_, told), s.ahead.emplace(*near_, ahead), s.is.emplace(*near_, is);  // 저마다 제 자리에서: 멈춰 있던 팔은 시킨 자리보다 처져 있어, 잰 자리에서 시작하면 풀자마자 시킨 자리가 "다가온 것" 이 되어 다시 선다
       return {};
     }
     if (auto why = s.is->step(is); !why.empty()) return why;

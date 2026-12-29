@@ -15,6 +15,7 @@
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/util/args.hpp"
+#include "engine/teleop/phone_teleop.hpp"
 
 namespace {
 
@@ -34,6 +35,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
 
   const auto arms = config.config("arms");
   if (!arms) throw std::runtime_error("'arms' is not in configs of the app.yaml");
+  if ((*arms)["simulator_only"].as_bool()) throw std::runtime_error("not started: this 'arms' is for the simulator (its speed limits are too high for real arms). Use configs/arms.yaml");
   const std::string urdf = openarm::text_of(*arms, "urdf", config.packages());
   const openarm::ArmCheck check(*arms, config.packages());
   const auto& can = (*arms)["can"];
@@ -47,6 +49,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
   {
     srf_engine::Context context(options);
     openarm::Robot robot(context, device, check, robot_options);
+    const openarm::PhoneTeleop phones(context, config, urdf, check);
     robot.start();
     std::printf("[robot] %s:%d · right arm %s, left arm %s · %s\n", options.network.host.c_str(), args.get("--port", 9000), motors.right.c_str(), motors.left.c_str(),
                 read_only ? "read only: no motor is switched on" : "no torque yet. ./run-lifecycle.sh set openarm activate gives it, at the pose the arms have. After that THEY FALL when this program ends (Ctrl-C): hold them");

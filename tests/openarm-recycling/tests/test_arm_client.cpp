@@ -38,7 +38,8 @@ int main() {
     const int mine = ++sent;  // 새 목표가 앞의 것을 밀어낸다 (진짜 제어기처럼)
     const double told = handle.goal().trajectory.points.back().positions[0];
     last = told;
-    if (told > 9.0) return result.error_string = "too far", handle.abort(), result;
+    if (told > 9.0) std::this_thread::sleep_for(std::chrono::milliseconds(20));  // 진짜 제어기는 새 길을 보기 전에 앞의 것을 끝낸다
+    if (told > 9.0) return result.error_code = FollowJointTrajectoryResult::INVALID_TRAJECTORY, result.error_string = "too far", handle.abort(), result;
     while (!done && !stop && sent == mine) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     if (stop) result.error_string = "the E-STOP is on", handle.abort();
     if (sent != mine) result.error_code = FollowJointTrajectoryResult::INVALID_GOAL, result.error_string = "replaced", handle.request_cancel();
@@ -63,6 +64,7 @@ int main() {
   stop = true;
   wait("a path that is stopped on its way says why", [&] { return arm.trouble() == "the E-STOP is on"; });
   stop = false;
+  check(arm.trouble() == "the E-STOP is on", "the reason stays");
   check(arm.move(Motion::straight({0.0}, {0.3})).empty() && arm.trouble().empty(), "the next path starts clean");
   done = true;
   std::this_thread::sleep_for(std::chrono::milliseconds(100));

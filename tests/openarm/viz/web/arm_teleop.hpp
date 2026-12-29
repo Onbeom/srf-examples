@@ -5,22 +5,27 @@
 //   openarm/plan {start, goal: {관절: 값}, planner} → {plan, controller, joints, seconds, straight, times, points} · {error}: 팔마다 하나 있는 srf-manipulation 의 계획 노드가 세우고, 다른 팔이나 제 몸에 닿는 길이면 거절한다. 아무것도 안 움직인다
 //   openarm/execute {token, controller, plan} → {} · {taken} · {error}: 보여 준 그 궤적을 보낸다
 //   openarm/alive {token} → {running: {제어기: 가는 중}, errors} · {taken}: 궤적이 가는 동안 화면이 자꾸 부른다. kSilent 동안 안 오면 그 궤적을 취소한다 (화면이 죽었다)
+//   openarm/torque {on, joint} → {} · {error}: joint 가 비면 두 팔 전부 (노드 openarm 의 activate · deactivate), 있으면 그 관절만 (<관절>/set_torque). 풀면 떨어진다. 화면이 고른 App (★) 의 팔에게만
 //   openarm/stop: 두 팔을 세우고 아무 화면도 더 못 움직이게 한다
+#include <algorithm>
 #include <any>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
-#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "engine/arm_check.hpp"
+#include "engine/arm_goals.hpp"
 #include "srf_engine/action/action_client.hpp"
 #include "srf_engine/context.hpp"
+#include "srf_engine/lifecycle/lifecycle_service_client.hpp"
 #include "srf_engine/msgs/control_msgs.hpp"
 #include "srf_engine/node.hpp"
 #include "srf_manipulation/msgs.hpp"
@@ -41,7 +46,7 @@ class ArmTeleop {
   }
 
   // arms: configs/arms.yaml. check: 없으면 (화면 쪽에 로봇의 파일이 없으면) 충돌은 팔이 있는 쪽만 본다
-  ArmTeleop(srf_engine::Context& context, const srf_engine::Json& arms, const ArmCheck* check) : context_(context), node_(context, "openarm_teleop"), check_(check) {
+  ArmTeleop(srf_engine::Context& context, const srf_engine::Json& arms, const ArmCheck* check, srf_engine::LifecycleServiceClient* phones = nullptr) : context_(context), node_(context, "openarm_teleop"), check_(check), arms_torque_(context, "openarm"), phones_(phones) {
     // 스레드가 없으면 콜백이 연결을 읽는 스레드에서 돈다: mutex_ 를 쥔 move 는 답을, 그 스레드는 mutex_ 를 기다려 연결이 끊기고 멈추기도 그동안 안 된다
     if (context.executor().inline_mode()) throw std::invalid_argument("ArmTeleop needs an App with executor_threads > 0");
     node_.subscribe<srf_engine::msgs::JointState>("joint_states", [this](const srf_engine::msgs::JointState& state) {
@@ -51,11 +56,11 @@ class ArmTeleop {
     for (const auto& [name, joints] : arms["controllers"].as_object()) {
       auto& arm = arms_[name];
       for (const auto& joint : joints.as_array()) arm.joints.push_back(joint.as_string());
-      arm.client = std::make_unique<Client>(context, name + "/follow_joint_trajectory");
+      arm.goals = std::make_unique<ArmGoals>(context, name, arm.joints);
       if (!arms["tips"][name].is_string()) continue;  // 그리퍼
       arm.planner = std::make_unique<srf_manipulation::MoveItPlannerNode>(context, planner_name(name), std::map<std::string, srf_engine::ParamValue>{
           {"base_link", arms["root_frame"].as_string()}, {"tip_link", arms["tips"][name].as_string()}, {"joint_names", arm.joints}, {"gripper_joint", std::string()},
-          {"max_joint_speed", 0.5}, {"cartesian_speed", 0.1}});  // 슬라이더와 같은 빠르기, 팔 쪽 한계의 반
+          {"max_joint_speed", kPlanSpeed}, {"cartesian_speed", 0.1}});  // 슬라이더와 같은 빠르기, 팔 쪽 한계의 반
       arm.plans = std::make_unique<Planning>(context, name + "/" + srf_manipulation::PLAN_ACTION);
     }
     node_.create_wall_timer(0.1, [this] { watch(); });
@@ -71,42 +76,52 @@ class ArmTeleop {
     rpc.add("openarm/plan", [this](const Json& params, const Notify&) { return plan(params); }, true);  // 몇 초 걸릴 수 있다: 멈추기가 기다리지 않게
     rpc.add("openarm/execute", [this](const Json& params, const Notify&) { return execute(params); });
     rpc.add("openarm/alive", [this](const Json& params, const Notify&) { return alive(params); });
+    rpc.add("openarm/torque", [this](const Json& params, const Notify&) { return torque(params); }, true);
     rpc.add("openarm/stop", [this](const Json&, const Notify&) { return stop(); });
   }
 
  private:
-  using Goal = srf_engine::msgs::control::FollowJointTrajectoryGoal;
-  using Result = srf_engine::msgs::control::FollowJointTrajectoryResult;
-  using Client = srf_engine::ActionClient<Goal, srf_engine::msgs::control::FollowJointTrajectoryFeedback, Result>;
   using Planning = srf_engine::ActionClient<srf_manipulation::PlanGoal, srf_manipulation::PlanFeedback, srf_manipulation::PlanResult>;
   using Clock = std::chrono::steady_clock;
   static constexpr std::chrono::milliseconds kSilent{500};
-  static constexpr std::size_t kUnanswered = 3;  // 새 걸음이 앞의 것을 바로 끝낸다. 이만큼 쌓였으면 제어기가 답하지 않는 것이다: 더 보내면 줄을 섰다가 늦게 움직인다
-  using Handle = decltype(std::declval<Client>().send_goal(Goal{}));
   struct Arm {
     std::vector<std::string> joints;
-    std::unique_ptr<Client> client;
-    std::deque<Handle> running;  // 보내고 아직 안 끝난 걸음
+    std::unique_ptr<ArmGoals> goals;
     std::unique_ptr<srf_manipulation::MoveItPlannerNode> planner;  // 없으면 계획하지 않는다
     std::unique_ptr<Planning> plans;
     std::int64_t plan = 0;  // 화면이 보고 있는 계획의 번호, 0 = 없다
     srf_engine::msgs::control::JointTrajectory trajectory;
-    Handle run;  // 가는 중인 궤적
+    ArmGoals::Handle run;  // 가는 중인 궤적
     std::int64_t run_token = 0;
   };
+
+  static constexpr double kPlanSpeed = 0.5, kDetourSpeed = 0.35;  // rad/s. 돌아가는 길은 몸 곁을 지난다: 빠를수록 팔이 시킨 자리에서 뒤처진다
+
+  // 점들을 곧게 잇는 궤적. 점마다 천천히 떠나고 천천히 선다: 덜컥 서면 팔이 흔들려 몸에 다가간다. 화면이 손의 길을 그리도록 잘게 나눈다
+  static srf_engine::msgs::control::JointTrajectory timed(const std::vector<std::string>& joints, std::vector<double> from, const std::vector<std::vector<double>>& points) {
+    srf_engine::msgs::control::JointTrajectory out;
+    out.joint_names = joints;
+    double at = 0.0;
+    for (const auto& to : points) {
+      double most = 0.0;
+      for (std::size_t i = 0; i < to.size(); ++i) most = std::max(most, std::abs(to[i] - from[i]));
+      const int steps = std::max(1, static_cast<int>(std::ceil(most / 0.05)));
+      for (int k = 1; k <= steps; ++k) {
+        auto& point = out.points.emplace_back();
+        for (std::size_t i = 0; i < to.size(); ++i) point.positions.push_back(from[i] + (to[i] - from[i]) * (1.0 - std::cos(std::numbers::pi * k / steps)) / 2.0);
+        point.time_from_start = at + std::max(most / kDetourSpeed, 0.1) * k / steps;
+      }
+      at = out.points.back().time_from_start;
+      from = to;
+    }
+    return out;
+  }
 
   static std::string planner_name(const std::string& controller) { return controller + "_planner"; }
   static srf_engine::Json refused(const std::string& why) {
     auto reply = srf_engine::Json::object();
     reply["error"] = why;
     return reply;
-  }
-
-  static std::string why_ended(Handle::element_type& handle) {
-    const auto outcome = handle.result(0.0);
-    const auto* result = std::any_cast<Result>(&outcome.result);
-    if (result != nullptr && !result->error_string.empty()) return result->error_string;
-    return handle.status() == srf_engine::GoalStatus::Canceled ? "canceled" : "the goal failed";
   }
 
   srf_engine::Json plan(const srf_engine::Json& params) {
@@ -126,15 +141,7 @@ class ArmTeleop {
       const auto* planned = std::any_cast<srf_manipulation::PlanResult>(&outcome.result);
       if (planned == nullptr) return refused("the planner did not answer");
       if (planned->error_code != srf_manipulation::PlanResult::NONE) return refused(planned->error_msg);
-      auto reply = srf_engine::Json::object();
-      auto names = srf_engine::Json::array(), times = srf_engine::Json::array(), points = srf_engine::Json::array();
-      for (const auto& joint : planned->trajectory.joint_names) names.push(joint);
-      for (const auto& point : planned->trajectory.points) {
-        times.push(point.time_from_start);
-        auto positions = srf_engine::Json::array();
-        for (const double position : point.positions) positions.push(position);
-        points.push(positions);
-      }
+      auto trajectory = planned->trajectory;
       if (check_ != nullptr) {
         srf_manipulation::Pose now;
         {
@@ -143,17 +150,30 @@ class ArmTeleop {
         }
         for (std::size_t i = 0; i < arm.joints.size(); ++i) now[arm.joints[i]] = goal.start[i];
         std::vector<std::vector<double>> way;
-        for (const auto& point : planned->trajectory.points) way.push_back(point.positions);
-        if (const auto why = check_->path(planned->trajectory.joint_names, way, now); !why.empty()) return refused(why);
+        for (const auto& point : trajectory.points) way.push_back(point.positions);
+        if (const auto why = check_->path(trajectory.joint_names, way, now); !why.empty()) {
+          const auto detour = planned->cartesian ? std::vector<std::vector<double>>{} : check_->around(arm.joints, goal.request.joint_goal, now);  // 곧은 길을 달라고 했으면 돌아가지 않는다
+          if (detour.empty()) return refused(why);
+          trajectory = timed(arm.joints, goal.start, detour);
+        }
+      }
+      auto reply = srf_engine::Json::object();
+      auto names = srf_engine::Json::array(), times = srf_engine::Json::array(), points = srf_engine::Json::array();
+      for (const auto& joint : trajectory.joint_names) names.push(joint);
+      for (const auto& point : trajectory.points) {
+        times.push(point.time_from_start);
+        auto positions = srf_engine::Json::array();
+        for (const double position : point.positions) positions.push(position);
+        points.push(positions);
       }
       std::lock_guard<std::mutex> lock(mutex_);
       arm.plan = ++plans_;
-      arm.trajectory = planned->trajectory;
+      arm.trajectory = trajectory;
       arm.trajectory.header = {};  // 0 = 받는 대로 시작
       reply["plan"] = arm.plan;
       reply["controller"] = name;
       reply["joints"] = names;
-      reply["seconds"] = planned->trajectory.points.back().time_from_start;
+      reply["seconds"] = trajectory.points.back().time_from_start;
       reply["straight"] = planned->cartesian;
       reply["times"] = times;
       reply["points"] = points;
@@ -173,20 +193,20 @@ class ArmTeleop {
     if (arm.plan == 0 || params["plan"].as_int() != arm.plan) return refused("this plan is gone, plan again");
     if (arm.run && arm.run->status() == srf_engine::GoalStatus::Accepted) return refused("the arm is still going");
     arm.plan = 0;
-    Goal goal;
+    ArmGoals::Goal goal;
     goal.trajectory = std::move(arm.trajectory);
-    Handle handle;
+    ArmGoals::Handle handle;
     try {
-      handle = arm.client->send_goal(goal);
+      handle = arm.goals->client().send_goal(goal);
     } catch (...) {  // 답이 늦었을 뿐 이미 받았을 수 있다. 핸들이 없으면 watch() 가 못 세운다
       try {
-        arm.client->cancel_all_goals();
+        arm.goals->client().cancel_all_goals();
       } catch (const std::exception&) {
       }
       throw;
     }
     if (!handle->accepted()) return refused("the arm did not take the goal");
-    arm.running.push_back(handle);
+    arm.goals->add(handle);
     arm.run = handle;
     arm.run_token = token_;
     alive_ = Clock::now();
@@ -208,9 +228,9 @@ class ArmTeleop {
       running[name] = status == srf_engine::GoalStatus::Accepted;
       if (status == srf_engine::GoalStatus::Accepted) continue;
       if (status != srf_engine::GoalStatus::Succeeded) {
-        errors[name] = why_ended(*arm.run);
+        errors[name] = ArmGoals::why_ended(*arm.run);
       }
-      std::erase(arm.running, arm.run);
+      arm.goals->remove(arm.run);
       arm.run.reset();
     }
     reply["running"] = running;
@@ -224,7 +244,7 @@ class ArmTeleop {
     for (auto& [name, arm] : arms_) {
       if (!arm.run || (arm.run_token == token_ && Clock::now() - alive_ < kSilent)) continue;
       if (arm.run->status() != srf_engine::GoalStatus::Accepted) {
-        std::erase(arm.running, arm.run);
+        arm.goals->remove(arm.run);
         arm.run.reset();
         continue;
       }
@@ -240,8 +260,8 @@ class ArmTeleop {
     auto reply = srf_engine::Json::object();
     auto open = srf_engine::Json::object();
     for (auto& [name, arm] : arms_) {
-      arm.running.clear();  // 앞 화면의 걸음이 어떻게 끝났는지는 이 화면의 일이 아니다
-      if (context_.services().owners(arm.client->name() + "/send_goal").empty()) continue;
+      arm.goals->forget();  // 앞 화면의 걸음이 어떻게 끝났는지는 이 화면의 일이 아니다
+      if (!arm.goals->has_arm()) continue;
       auto joints = srf_engine::Json::array();
       for (const auto& joint : arm.joints) joints.push(joint);
       open[name] = joints;
@@ -259,28 +279,26 @@ class ArmTeleop {
       return reply;
     }
     auto& arm = arms_.at(params["controller"].as_string());
-    const auto last = arm.running.empty() ? Handle{} : arm.running.back();  // 앞의 것들은 뒤의 것이 대신해서 끝난 것이다
-    std::string why;
-    std::erase_if(arm.running, [&why, &last](const Handle& handle) {
-      if (handle->status() == srf_engine::GoalStatus::Accepted) return false;
-      if (handle == last && handle->status() != srf_engine::GoalStatus::Succeeded) why = why_ended(*handle);
-      return true;
-    });
+    std::vector<double> positions;
+    for (const auto& position : params["positions"].as_array()) positions.push_back(position.as_double());
+    auto why = arm.goals->refused();
+    if (why.empty()) why = arm.goals->step(std::move(positions), params["seconds"].as_double());
     if (!why.empty()) return refused(why);
-    if (arm.running.size() >= kUnanswered) {
-      reply["error"] = "the controller of the arm does not answer";
-      return reply;
-    }
-    Goal goal;
-    goal.trajectory.joint_names = arm.joints;
-    goal.trajectory.points.resize(1);
-    for (const auto& position : params["positions"].as_array()) goal.trajectory.points[0].positions.push_back(position.as_double());
-    goal.trajectory.points[0].time_from_start = params["seconds"].as_double();
-    const auto handle = arm.client->send_goal(goal);
-    alive_ = Clock::now();  // 가던 궤적은 이 걸음이 대신한다. 걸음이 거절되면 팔은 선다
-    if (handle->accepted()) arm.running.push_back(handle);
-    else reply["error"] = "the arm did not take the goal";
+    alive_ = Clock::now();  // 가던 궤적은 이 걸음이 대신한다
     return reply;
+  }
+
+  srf_engine::Json torque(const srf_engine::Json& params) {
+    using namespace srf_engine::msgs;
+    const bool on = params["on"].as_bool();
+    std::string why;
+    if (!params["joint"].is_string()) {
+      why = on ? arms_torque_.activate() : arms_torque_.deactivate();
+    } else {
+      const auto answer = context_.services().call<SetBoolRequest, SetBoolResponse>(params["joint"].as_string() + "/set_torque", {on});
+      if (!answer.success) why = answer.message;
+    }
+    return why.empty() ? srf_engine::Json::object() : refused(why);
   }
 
   srf_engine::Json stop() {
@@ -289,16 +307,17 @@ class ArmTeleop {
     std::string failed;
     bool reached = false;
     for (auto& [name, arm] : arms_) {  // 하나가 안 되어도 나머지는 세운다
-      for (const auto app : context_.services().owners(arm.client->name() + "/cancel_goal")) {  // 화면이 고른 App (★) 이 다른 것이어도 팔은 선다
+      for (const auto app : context_.services().owners(arm.goals->client().name() + "/cancel_goal")) {  // 화면이 고른 App (★) 이 다른 것이어도 팔은 선다
         reached = true;
         try {
-          arm.client->cancel_all_goals(srf_engine::net::app_id(app));
+          arm.goals->client().cancel_all_goals(srf_engine::net::app_id(app));
         } catch (const std::exception& error) {
           failed += name + ": " + error.what() + "  ";
         }
       }
     }
     if (!reached) failed = "no arm that takes commands is connected";
+    if (phones_ != nullptr && !context_.services().owners("iphone_imu_arm_teleop/change_state").empty()) failed += phones_->deactivate_everywhere();  // 폰의 걸음은 짧다: 마침 가는 것이 없으면 취소로는 안 선다
     auto reply = srf_engine::Json::object();
     if (!failed.empty()) reply["error"] = failed;
     return reply;
@@ -307,6 +326,8 @@ class ArmTeleop {
   srf_engine::Context& context_;
   srf_engine::Node node_;
   const ArmCheck* const check_;
+  srf_engine::LifecycleServiceClient arms_torque_;
+  srf_engine::LifecycleServiceClient* phones_;  // 폰으로 움직이는 노드. 탭의 것과 같은 하나라야 켜지는 중에 멈춰도 멈춘다. 없으면 nullptr
   srf_manipulation::Pose now_;  // 관절 → 마지막 joint_states (mutex_)
   Clock::time_point alive_{};
   std::int64_t plans_ = 0;
