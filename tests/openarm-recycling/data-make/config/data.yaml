@@ -1,7 +1,7 @@
 # 학습 그림의 숫자는 모두 여기. 길이 m, 각 rad (deg 라고 적은 것만 도), [작게, 크게] 는 그 사이에서 고르게
 out: ../out/v1
-count: {train: 40000, val: 2000, test: 3000}
-seed: {train: 100000, val: 200000, test: 300000}  # 조각마다 +1. 묶음끼리 겹치면 make.py 가 멈춘다
+count: {train: 40000, val: 2000, test: 3000, test_new: 1000}
+seed: {train: 100000, val: 200000, test: 300000, test_new: 400000}  # 조각마다 +1. 묶음끼리 겹치면 make.py 가 멈춘다
 chunk: 24           # 한 번에 그리는 장수 (views 의 배수: 한 장면은 한 묶음에만 든다)
 jobs: 12            # 나란히 도는 생성기 (24 스레드에서 1 초에 30 장쯤, GPU 메모리 1.1 GB)
 keep_free_gb: 20    # 디스크가 이보다 줄면 멈춘다
@@ -34,7 +34,13 @@ items:
       along: [0.7, 1.1]
       flat: [0.7, 1.0]
       look: {skin: [skin], print: 0.3, tint: 0.6}
-  prints: [plain_can_1.jpg, plain_can_2.jpg, plain_can_3.jpg, plain_bottle_1.png, plain_bottle_2.png, plain_bottle_3.png, poster.png, fabric_1.jpg, fabric_3.jpg, plastic_2.jpg, stripes_red.png, bag_print.jpg, rug.png]
+  prints: [package://srf_simulator/textures/plain_can_1.jpg, package://srf_simulator/textures/plain_can_2.jpg, package://srf_simulator/textures/plain_can_3.jpg, package://srf_simulator/textures/plain_bottle_1.png, package://srf_simulator/textures/plain_bottle_2.png, package://srf_simulator/textures/plain_bottle_3.png, package://srf_simulator/textures/poster.png, package://srf_simulator/textures/fabric_1.jpg, package://srf_simulator/textures/fabric_3.jpg, package://srf_simulator/textures/plastic_2.jpg, package://srf_simulator/textures/stripes_red.png, package://srf_simulator/textures/bag_print.jpg, package://srf_simulator/textures/rug.png]
+  test_new:         # test_new 만 이 물건 · 이 그림으로 (학습에 없는 모양: objects/new/make.py). 나머지 값은 위와 같다. 학습의 것이 섞이면 make.py 가 멈춘다
+    files:
+      can: [./objects/new/can_500ml.yaml, ./objects/new/can_355ml.yaml, ./objects/new/can_slim.yaml, ./objects/new/can_500ml_crushed.yaml, ./objects/new/can_355ml_crushed.yaml, ./objects/new/can_slim_crushed.yaml]
+      pet: [./objects/new/bottle_square.yaml, ./objects/new/bottle_wide.yaml, ./objects/new/bottle_small.yaml, ./objects/new/bottle_square_crushed.yaml, ./objects/new/bottle_wide_crushed.yaml, ./objects/new/bottle_small_crushed.yaml]
+      other: [./objects/new/brick_box.yaml, ./objects/new/tray.yaml, ./objects/new/paper_tube.yaml, ./objects/new/brick_box_crushed.yaml, ./objects/new/tray_crushed.yaml, ./objects/new/paper_tube_crushed.yaml]
+    prints: [./objects/new/prints/waves.png, ./objects/new/prints/dots.png, ./objects/new/prints/letters.png, ./objects/new/prints/leaf.png, ./objects/new/prints/checks.png, ./objects/new/prints/sun.png]
 
 drop:               # 벨트 위에 떨어뜨려 물리로 자리 잡게 한다
   count: [2, 12]

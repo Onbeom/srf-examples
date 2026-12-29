@@ -1,4 +1,4 @@
-#include "belt_scene.hpp"
+#include "scene/belt_scene.hpp"
 
 #include <algorithm>
 #include <cmath>

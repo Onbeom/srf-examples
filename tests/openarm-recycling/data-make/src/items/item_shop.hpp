@@ -4,17 +4,9 @@
 #include <vector>
 
 #include "dice.hpp"
-#include "srf_simulator/config/object_config.hpp"
+#include "items/item.hpp"
 
 namespace openarm_recycling::data_make {
-
-struct Item {
-  std::string kind;     // can · pet · other: 검출기의 종류
-  std::string variant;  // 물건 파일의 이름
-  bool crushed = false;
-  double height = 0.0, radius = 0.0;  // 부딪히는 모양의 높이와 반폭 (m)
-  srf_simulator::ObjectConfig config;
-};
 
 class ItemShop {
  public:
@@ -32,7 +24,7 @@ class ItemShop {
   static void reshape(Item& item, double x, double y, double z);
 
   std::string textures_;
-  srf_engine::Json prints_;
+  std::vector<std::string> prints_;
   std::vector<Kind> kinds_;
 };
 

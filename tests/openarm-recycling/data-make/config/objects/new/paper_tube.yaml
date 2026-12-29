@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.015
+parts:
+  skin: {shape: mesh, mesh: ./meshes/paper_tube_skin.obj, color: [0.62, 0.48, 0.34], gloss: 0.05}
+  solid: {shape: cylinder, radius: 0.021, height: 0.1, visible: false}

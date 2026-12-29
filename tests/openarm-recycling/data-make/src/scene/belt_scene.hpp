@@ -4,21 +4,13 @@
 #include <string>
 #include <vector>
 
-#include "items.hpp"
+#include "items/item_shop.hpp"
+#include "scene/thing.hpp"
 #include "srf_simulator/config/world_config.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/world.hpp"
 
 namespace openarm_recycling::data_make {
-
-struct Thing {  // 자리 잡은 물건의 정답
-  int id = -1;  // 그림의 번호 버퍼에서
-  std::string kind, variant;
-  bool crushed = false;
-  srf_simulator::render::Vec3 center, axis;  // 가운데 · 긴 축 (밑 → 위)
-  double height = 0.0, radius = 0.0;
-  [[nodiscard]] bool lying() const { return std::abs(axis.z) < 0.7; }
-};
 
 class BeltScene {
  public:

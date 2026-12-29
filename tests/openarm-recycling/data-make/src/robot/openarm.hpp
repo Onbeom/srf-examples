@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "belt_scene.hpp"
 #include "dice.hpp"
+#include "scene/thing.hpp"
 #include "srf_engine/urdf.hpp"
 #include "srf_simulator/render/scene_renderer.hpp"
 

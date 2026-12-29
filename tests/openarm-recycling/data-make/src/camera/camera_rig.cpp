@@ -1,7 +1,8 @@
-#include "camera_rig.hpp"
+#include "camera/camera_rig.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 #include "srf_simulator/render/gpu_renderer.hpp"
 

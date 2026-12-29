@@ -1,4 +1,4 @@
-#include "items.hpp"
+#include "items/item_shop.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -33,7 +33,8 @@ std::shared_ptr<const srf_simulator::Mesh> baked(const SolidPart& part, double x
 
 }  // namespace
 
-ItemShop::ItemShop(const Json& items, const std::string& file, const srf_simulator::Paths& paths) : textures_(paths.packages.at("srf_simulator") + "/textures/"), prints_(items["prints"]) {
+ItemShop::ItemShop(const Json& items, const std::string& file, const srf_simulator::Paths& paths) : textures_(paths.packages.at("srf_simulator") + "/textures/") {
+  for (const auto& one : items["prints"].as_array()) prints_.push_back(srf_engine::yaml::resolve_path(one.as_string(), file, paths));
   for (const auto& [name, values] : items["kinds"].as_object()) {
     Kind kind{name, values["share"].as_double(), values, {}, {}};
     for (const auto& one : values["files"].as_array()) (one.as_string().find("crushed") == std::string::npos ? kind.whole : kind.crushed).push_back(srf_simulator::ObjectConfig::load(srf_engine::yaml::resolve_path(one.as_string(), file, paths), paths));
@@ -65,7 +66,7 @@ Item ItemShop::make(Dice& dice) const {
 void ItemShop::paint(const Kind& kind, Item& item, Dice& dice) const {
   const Json& look = kind.values["look"];
   const bool print = dice.chance(look["print"]), bare = dice.chance(look["bare"]);
-  const std::string texture = dice.pick(prints_);
+  const std::string& texture = prints_[dice.index(prints_.size())];
   const auto tint = dice.chance(look["tint"]) ? dice.color(0.15, 1.0) : std::array<double, 3>{1.0, 1.0, 1.0};
   const auto glass = dice.color(0.45, 0.95), cap = dice.color(0.05, 0.95);
   const double clear = look.contains("clear") ? dice.range(look["clear"]) : 1.0;
@@ -75,7 +76,7 @@ void ItemShop::paint(const Kind& kind, Item& item, Dice& dice) const {
       part.color = glass, part.surface.opacity = clear, part.surface.texture = textures_ + "plastic_1.jpg";
     } else if (listed(look["skin"], name) || listed(look["label"], name)) {
       if (bare) part.surface.texture = textures_ + "brushed_metal.jpg", part.surface.metallic = 1.0;  // 그림이 없는 알루미늄 캔
-      else if (print) part.surface.texture = textures_ + texture;
+      else if (print) part.surface.texture = texture;
       if (!bare) for (std::size_t k = 0; k < 3; ++k) part.color[k] *= tint[k];
     } else if (listed(look["cap"], name)) {
       part.color = cap;
