@@ -12,13 +12,14 @@
 namespace openarm_recycling {
 
 struct PickCount {
-  int tried = 0;    // 내려간 수. 아래 넷의 합 (멈출 때 하던 것은 빼고)
+  int tried = 0;    // 내려간 수. 아래 넷의 합 (멈추거나 끊길 때 하던 것은 빼고)
   int brought = 0;  // 통 위까지 쥐고 갔다
   int empty = 0;    // 닫았는데 손이 비었다
   int lost = 0;     // 옮기다 놓쳤다
   int stuck = 0;    // 쥐었는데 통으로 가는 길이 없었다
   int gone = 0;     // 위에 와 보니 물건이 거기 없다 (내려가지 않았다)
   int refused = 0;  // 제어기가 거절한 길
+  int stopped = 0;  // 가던 길이 끊겼다 (E-STOP · 스스로 선 것): 이 팔은 거기서 그만둔다. 풀어 주는 것은 사람이다
 };
 
 class ArmPicker {
@@ -35,7 +36,7 @@ class ArmPicker {
   void run(const std::stop_token& stop);
   [[nodiscard]] std::optional<Pick> choose() const;
   void carry_out(const Pick& pick, const std::stop_token& stop);
-  bool wait_until(double time, const std::stop_token& stop) const;
+  bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
   bool move(const Motion& motion);  // 거절되면 센다
 
   const std::string name_;

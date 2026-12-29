@@ -51,6 +51,7 @@ class PickPlanner {
   [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
   [[nodiscard]] const Bin& bin() const { return bin_; }
   // from 에 선 팔이 earliest 부터 움직여 item 을 집는 길. others: 손가락이 건드리면 안 되는 것들
+  [[nodiscard]] bool near(const BeltItem& item) const;  // 곧 손이 닿는 데로 온다: 이보다 멀면 pick 을 부르지 않는다
   [[nodiscard]] std::optional<Pick> pick(const BeltItem& item, const std::vector<BeltItem>& others, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now, double earliest) const;
   // 물건 위에서 다시 본 자리로 내려가는 길을 고친다. 너무 옮겨 갔거나 넘어졌으면 없다
   [[nodiscard]] std::optional<Pick> again(const Pick& pick, const BeltItem& item, const srf_manipulation::Pose& now) const;

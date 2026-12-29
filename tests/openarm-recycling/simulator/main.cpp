@@ -76,7 +76,7 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
     for (std::size_t i = 0; i < robot->arms(); ++i) {
       const auto& arm = robot->arm(i);
       const auto& n = arm.count();
-      std::printf("[simulator] %s: tried %d, brought %d, empty hand %d, lost %d, stuck %d, gone %d, refused %d\n", arm.name().c_str(), n.tried, n.brought, n.empty, n.lost, n.stuck, n.gone, n.refused);
+      std::printf("[simulator] %s: tried %d, brought %d, empty hand %d, lost %d, stuck %d, gone %d, refused %d, stopped %d\n", arm.name().c_str(), n.tried, n.brought, n.empty, n.lost, n.stuck, n.gone, n.refused, n.stopped);
     }
   }
   if (pictures.empty()) return 0;

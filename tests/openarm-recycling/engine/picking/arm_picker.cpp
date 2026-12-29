@@ -10,6 +10,7 @@ namespace openarm_recycling {
 namespace {
 constexpr double kLook = 0.1;        // s: 내려가기 이만큼 앞에 물건을 다시 본다
 constexpr double kPlanning = 0.35;   // s: 길을 찾는 시간. 이보다 늦으면 다시 고른다
+constexpr double kSoon = 0.5;        // s: 떠날 때가 이보다 멀면 아직 정하지 않는다: 그사이 물건은 구르고, 팔은 다른 것을 집을 수 있다
 constexpr double kEmpty = 0.003;     // m: 이보다 더 닫혔으면 쥔 것이 없다
 constexpr double kPatience = 4.0;    // s: 통으로 가는 길이 막혔을 때 기다리는 시간
 constexpr double kLetGo = 0.35;      // s: 손을 벌리고 물건이 떨어질 때까지
@@ -27,8 +28,9 @@ void ArmPicker::stop() {
 }
 
 bool ArmPicker::wait_until(double time, const std::stop_token& stop) const {
-  while (!stop.stop_requested() && arm_.now() < time) std::this_thread::sleep_for(std::chrono::milliseconds(2));
-  return !stop.stop_requested();
+  const auto going = [&] { return !stop.stop_requested() && arm_.trouble().empty(); };
+  while (going() && arm_.now() < time) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  return going();
 }
 
 bool ArmPicker::move(const Motion& motion) {
@@ -47,7 +49,7 @@ void ArmPicker::run(const std::stop_token& stop) {
   arm_.measure_sag();
   at_ = arm_.commanded();
   arm_.grip(ArmClient::kOpen);
-  while (!stop.stop_requested()) {
+  while (!stop.stop_requested() && arm_.trouble().empty()) {
     if (const auto pick = choose()) {
       carry_out(*pick, stop);
       continue;
@@ -58,6 +60,7 @@ void ArmPicker::run(const std::stop_token& stop) {
     }
     wait_until(arm_.now() + 0.1, stop);
   }
+  if (const auto why = arm_.trouble(); !why.empty()) ++count_.stopped, std::printf("[%s] ends: %s\n", name_.c_str(), why.c_str()), std::fflush(stdout);
 }
 
 std::optional<Pick> ArmPicker::choose() const {
@@ -65,10 +68,10 @@ std::optional<Pick> ArmPicker::choose() const {
   std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { return a.center.translation.x > b.center.translation.x; });  // 먼저 지나가 버릴 것부터
   const auto pose = arm_.pose();
   for (const auto& item : items) {
-    if (item.kind != planner_.bin().kind || item.name == last_) continue;
+    if (item.kind != planner_.bin().kind || item.name == last_ || !planner_.near(item)) continue;
     const double earliest = arm_.now() + kPlanning;
     auto pick = planner_.pick(item, items, at_, pose, earliest);
-    if (pick && arm_.now() < pick->start) return pick;
+    if (pick && arm_.now() < pick->start && pick->start < arm_.now() + kSoon) return pick;
   }
   return std::nullopt;
 }

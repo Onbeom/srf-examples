@@ -72,7 +72,7 @@ std::string ArmClient::move(const Motion& motion) {
     point.time_from_start = goal.trajectory.points.empty() ? std::max(t, soonest) : t;
     goal.trajectory.points.push_back(std::move(point));
   }
-  auto why = send(arm_, goal);
+  auto why = send(arm_, goal, &going_);
   if (why.empty()) for (std::size_t j = 0; j < joints_.size(); ++j) sent_sag_[j] += (sag_[j] - sent_sag_[j]) * std::min(1.0, motion.end() / kBlend);
   return why;
 }
@@ -87,13 +87,24 @@ std::string ArmClient::grip(double opening) {
   return send(gripper_, goal);
 }
 
-std::string ArmClient::send(Client& client, const Goal& goal) {
+std::string ArmClient::trouble() const {
+  using srf_engine::GoalStatus;
+  if (going_ == nullptr || going_->status() == GoalStatus::Accepted || going_->status() == GoalStatus::Succeeded) return {};
+  return why_ended(going_->result());
+}
+
+std::string ArmClient::send(Client& client, const Goal& goal, Handle* going) {
   const auto handle = client.send_goal(goal);
   if (!handle->accepted()) return "the controller takes no goals";
   const auto early = handle->result(0.05);  // 거절은 바로 온다. 길이 받아들여지면 끝날 때까지 안 온다
-  if (early.status == srf_engine::GoalStatus::Accepted || early.status == srf_engine::GoalStatus::Succeeded) return {};
-  const auto* result = std::any_cast<srf_engine::msgs::control::FollowJointTrajectoryResult>(&early.result);
-  return result != nullptr && !result->error_string.empty() ? result->error_string : "the goal ended at once";
+  if (early.status != srf_engine::GoalStatus::Accepted && early.status != srf_engine::GoalStatus::Succeeded) return why_ended(early);
+  if (going != nullptr) *going = handle;
+  return {};
+}
+
+std::string ArmClient::why_ended(const srf_engine::ActionResult& ended) {
+  const auto* result = std::any_cast<srf_engine::msgs::control::FollowJointTrajectoryResult>(&ended.result);
+  return result != nullptr && !result->error_string.empty() ? result->error_string : "the goal ended without a reason";
 }
 
 }  // namespace openarm_recycling

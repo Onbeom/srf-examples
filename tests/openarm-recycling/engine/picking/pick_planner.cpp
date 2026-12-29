@@ -24,6 +24,7 @@ constexpr double kAbove = 0.06;      // m: 물건의 꼭대기보다 이만큼 �
 constexpr double kSettle = 0.6;      // s: 위에서 따라가며 처짐을 재는 시간
 constexpr double kSpare = 0.2;       // s: 다음 길이 늦게 와도 멈추지 않게 더 따라간다
 constexpr double kDescend = 0.9;     // s
+constexpr double kAhead = 6.0;       // s: 떠나서 만날 때까지의 길이보다 조금 길다
 constexpr double kClose = 0.6;       // s: 닫는 동안 벨트와 함께 간다
 constexpr double kWidest = 0.080;    // m: 손은 88 mm 벌어진다
 constexpr double kDeep = 0.075;      // m: 물건의 꼭대기가 손끝에서 손바닥 쪽으로 이만큼까지 들어간다 (손바닥은 90 mm)
@@ -117,7 +118,7 @@ std::optional<Motion> PickPlanner::go(const Joints& from, const Joints& to, cons
 }
 
 std::optional<Motion> PickPlanner::descend(const Meeting& meeting, const Vector3& shift, const Joints& over, const Pose& now) const {
-  const double lift_time = 0.5 + (meeting.lift - meeting.at.z) * 2.0;
+  const double lift_time = 1.0 + (meeting.lift - meeting.at.z) * 3.0;
   Motion motion;
   Joints q = over;
   std::vector<std::vector<double>> points;
@@ -136,6 +137,8 @@ std::optional<Motion> PickPlanner::descend(const Meeting& meeting, const Vector3
   if (motion.fastest() > Motion::kSpeed || !clear(motion) || !check_.path(arm_.joints(), points, with(now, arm_.joints(), over)).empty()) return std::nullopt;
   return motion;
 }
+
+bool PickPlanner::near(const BeltItem& item) const { return item.center.translation.x + item.velocity.x * kAhead > along_[0]; }
 
 std::optional<Pick> PickPlanner::pick(const BeltItem& item, const std::vector<BeltItem>& others, const Joints& from, const Pose& now, double earliest) const {
   const auto& c = item.center.translation;

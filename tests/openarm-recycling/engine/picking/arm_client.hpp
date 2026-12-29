@@ -1,6 +1,7 @@
 #pragma once
 // 팔 하나와 그 그리퍼에게 시킨다: tests/openarm 의 궤적 제어기의 액션으로만 (한계 · 빠르기 · 충돌은 거기서 본다), 상태는 그 토픽으로
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -30,18 +31,23 @@ class ArmClient {
   void measure_sag();
   // 빈 글, 또는 제어기가 거절한 까닭
   std::string move(const Motion& motion);
+  // 마지막에 보낸 길이 도중에 끊긴 까닭 (E-STOP · 스스로 선 것). 가는 중이거나 다 갔으면 빈 글
+  [[nodiscard]] std::string trouble() const;
   std::string grip(double opening);
 
  private:
   using Goal = srf_engine::msgs::control::FollowJointTrajectoryGoal;
   using Client = srf_engine::ActionClient<Goal, srf_engine::msgs::control::FollowJointTrajectoryFeedback, srf_engine::msgs::control::FollowJointTrajectoryResult>;
   using State = srf_engine::msgs::control::JointTrajectoryControllerState;
-  static std::string send(Client& client, const Goal& goal);
+  using Handle = std::shared_ptr<srf_engine::ClientGoalHandle<Goal, srf_engine::msgs::control::FollowJointTrajectoryFeedback, srf_engine::msgs::control::FollowJointTrajectoryResult>>;
+  static std::string send(Client& client, const Goal& goal, Handle* going = nullptr);  // going: 받아들여진 goal 을 둔다
+  static std::string why_ended(const srf_engine::ActionResult& result);
 
   srf_engine::Context& context_;
   const std::vector<std::string> joints_;
   const std::string finger_;
   Client arm_, gripper_;
+  Handle going_;  // 팔의 마지막 길
   mutable std::mutex mutex_;
   std::map<std::string, double> pose_;
   State state_;
