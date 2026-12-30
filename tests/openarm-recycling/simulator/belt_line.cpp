@@ -38,8 +38,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
       counter_(bins_),
       watch_(settings_.belt_speed()),
       known_(line_["belt"]["top"].as_double()),
-      detector_(options.detector),
-      least_score_(options.least_score) {
+      detector_(options.detector) {
   const std::string urdf = openarm::text_of(arms_, "urdf", config.packages());
   check_ = std::make_unique<const openarm::ArmCheck>(arms_, config.packages());
   for (const auto& robot : settings().robots) {
@@ -95,7 +94,7 @@ void BeltLine::pick() {
     ItemSource* seen = &known_;
     if (!detector_.empty()) {
       if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
-      DetectedItems::Settings look{detector_, least_score_, {}};
+      DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), line_["detector"]["grip"].as_double(), {}};
       if (const auto& light = settings().lighting; light.key) look.light.key = static_cast<float>(*light.key);
       if (const auto& light = settings().lighting; light.fill) look.light.fill = static_cast<float>(*light.fill);
       detected_.push_back(std::make_unique<DetectedItems>(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"]["chest"]), known_, look, detected_.empty() ? nullptr : detected_.back().get()));  // 로봇은 벨트가 가는 차례로 적혀 있다
@@ -104,7 +103,7 @@ void BeltLine::pick() {
     }
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, gains, line_["middle"].as_double()));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, gains, PickStyle::named(line_["picking"].as_string())));
     pickers_.back()->start();
   }
 }

@@ -28,7 +28,6 @@ struct BeltLineOptions {
   std::string host = "127.0.0.1";
   int port = 9000;  // 첫 로봇의 문. 다음 로봇은 +1
   std::string detector;  // 검출 서버의 주소 (http://…/detect/<모델>). 비면 물건의 종류도 시뮬레이터가 아는 것
-  double least_score = 0.55;
 };
 
 class BeltLine {
@@ -70,7 +69,6 @@ class BeltLine {
   HandWatch hands_;
   KnownItems known_;
   const std::string detector_;
-  const double least_score_;
   std::unique_ptr<const RobotFigure> figure_;  // 카메라에 보이는 로봇
   std::vector<std::unique_ptr<RobotStation>> robots_;
   std::vector<std::unique_ptr<DetectedItems>> detected_;  // 로봇마다

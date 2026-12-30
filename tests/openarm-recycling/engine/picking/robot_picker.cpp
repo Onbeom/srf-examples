@@ -42,20 +42,20 @@ ArmClient::Sag sag_of(const ArmModel& model, const std::map<std::string, double>
 
 }  // namespace
 
-RobotPicker::Room::Room(const ArmModel& model, const openarm::ArmCheck& check, const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, std::array<double, 2> along) : scene(model.scene(map, open_hands(now))), planner(model, check, scene, map, belt, bins, along, now) {}
+RobotPicker::Room::Room(const ArmModel& model, const openarm::ArmCheck& check, const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, std::array<double, 2> along, const PickStyle& style) : scene(model.scene(map, open_hands(now))), planner(model, check, scene, map, belt, bins, along, style, now) {}
 
 RobotPicker::Side::Side(srf_engine::Context& context, const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains, SharedMiddle& middle)
+                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains, SharedMiddle& middle, const PickStyle& style)
     : model(arms, side, packages, world_from_robot),
-      own(model, check, middle.own(map, world_from_robot, side == "left"), now, belt, bins, stretch(side, world_from_robot, 0.0)),
-      whole(middle.half() > 0.0 ? std::make_unique<const Room>(model, check, middle.whole(map, world_from_robot, side == "left"), now, belt, bins, stretch(side, world_from_robot, middle.half())) : nullptr),
+      own(model, check, middle.own(map, world_from_robot, side == "left"), now, belt, bins, stretch(side, world_from_robot, 0.0), style),
+      whole(middle.half() > 0.0 ? std::make_unique<const Room>(model, check, middle.whole(map, world_from_robot, side == "left"), now, belt, bins, stretch(side, world_from_robot, middle.half()), style) : nullptr),
       client(context, side, model.joints(), sag_of(model, gains)),
-      picker(context.name() + " " + side, client, own.planner, source, middle, whole ? &whole->planner : nullptr) {}
+      picker(context.name() + " " + side, client, own.planner, source, middle, whole ? &whole->planner : nullptr, style) {}
 
 RobotPicker::RobotPicker(srf_engine::Context& context, const srf_engine::Json& arms, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot, const PlanningScene::Map& map, const Pose& now, const Belt& belt,
-                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains, double middle)
-    : middle_(middle) {
-  for (const auto& [side, bins_of] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, map, now, belt, bins_of, source, gains, middle_));
+                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains, const PickStyle& style)
+    : middle_(style.middle) {
+  for (const auto& [side, bins_of] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, map, now, belt, bins_of, source, gains, middle_, style));
 }
 
 void RobotPicker::start() {
