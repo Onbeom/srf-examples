@@ -16,6 +16,7 @@ struct Pick {
   double close_at = 0.0;  // s: 손가락을 닫기 시작할 때
   double lift_at = 0.0;   // s: 들기 시작할 때
   Meeting meeting;
+  double width = 0.0;     // m: 손이 닫히는 쪽으로 물건의 폭. PickStyle::kWidest 를 넘으면 모아 쥔다
   srf_engine::msgs::Vector3 aside;  // m: 손은 시킨 자리에 꼭 가지 않는다 (처짐). 그만큼 meeting.at 보다 더 시킨다
 };
 

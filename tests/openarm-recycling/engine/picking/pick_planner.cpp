@@ -116,7 +116,7 @@ bool PickPlanner::limp(const std::string& kind) const {
   return std::any_of(bins_.begin(), bins_.end(), [&](const Bin& bin) { return bin.gathers(kind); });
 }
 
-bool PickPlanner::gathers(const BeltItem& item) const { return limp(item.kind) || 2 * half_extent(item, {0.0, 0.0, 1.0}) < kFlat; }
+bool PickPlanner::gathers(const BeltItem& item, double width) const { return limp(item.kind) || (width > PickStyle::kWidest && 2 * half_extent(item, {0.0, 0.0, 1.0}) < kFlat); }
 
 double PickPlanner::opens(const std::string& kind, const Motion& bring) const {
   constexpr double kEarly = 0.2, kStep = 0.02, kInside = 0.05, kFallen = 0.3;  // s, s, m: 통의 안벽에서, m: 통의 윗면에서 이만큼 더 내려갈 때까지
@@ -146,15 +146,16 @@ std::vector<PickPlanner::Grasp> PickPlanner::grasps(const BeltItem& item) const 
   // 물건의 축에서 15° 마다. 좁은 쪽부터: 넓으면 손가락이 물건을 밀고 내려간다
   const Vector3 axis = math::rotate(item.center.rotation, {0.0, 0.0, 1.0}), side = math::rotate(item.center.rotation, {1.0, 0.0, 0.0});
   const double main = std::hypot(axis.x, axis.y) > 0.5 ? std::atan2(axis.y, axis.x) : std::atan2(side.y, side.x);
-  const bool gather = gathers(item);  // 모인 폭은 늘 손 안이다. 그런 것은 30° 마다면 된다: 자세마다 길을 다 따져 본다
   std::vector<Grasp> out;
   for (int k = 0; k < 12; ++k) {
     const double closing = main + k * math::kPi / 12;
-    for (std::size_t lean = 0; lean < GraspSeeds::kLeans.size(); ++lean) {
+    for (std::size_t lean = 0; lean < GraspSeeds::kLeans.size(); ++lean) {  // 모아 쥘 것은 30° 마다면 된다: 자세마다 길을 다 따져 본다
       const double width = 2 * half_extent(item, math::rotate(arm_.downward(closing, GraspSeeds::kLeans[lean].tilt, GraspSeeds::kLeans[lean].toward), {0.0, 1.0, 0.0}));  // 기운 손은 비스듬히 닫힌다: 서 있는 캔은 거기서 더 넓다
-      if (width <= PickStyle::kWidest || (gather && k % 2 == 0)) for (const double turn : {0.0, math::kPi}) out.push_back({closing + turn, width, lean});
+      if (width <= PickStyle::kWidest || (gathers(item, width) && k % 2 == 0)) for (const double turn : {0.0, math::kPi}) out.push_back({closing + turn, width, lean});
     }
   }
+  if (!limp(item.kind) && std::any_of(out.begin(), out.end(), [](const Grasp& grasp) { return grasp.width <= PickStyle::kWidest; }))
+    std::erase_if(out, [](const Grasp& grasp) { return grasp.width > PickStyle::kWidest; });  // 단단할지 모르는 것이 한쪽으로라도 손에 들어오면 그쪽으로 쥔다
   const auto cost = [](const Grasp& grasp) { return grasp.width + 0.035 * GraspSeeds::kLeans[grasp.lean].tilt; };
   std::stable_sort(out.begin(), out.end(), [&](const Grasp& a, const Grasp& b) { return cost(a) < cost(b); });
   return out;
@@ -288,7 +289,7 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<B
   const auto& v = item.velocity;  // 둥근 것은 굴러서 벨트보다 느리다
   if (std::abs(v.z) > style_.falling || v.x < 0.02 || std::hypot(v.x, v.y) > style_.fast) return std::nullopt;  // 아직 떨어지거나 튀거나 걸려 있다
   const double tall = half_extent(item, {0.0, 0.0, 1.0}), top = c.z + tall, bottom = c.z - tall;
-  const bool gather = gathers(whole);  // 곧은 손은 두 손끝이 벨트까지 내려가 누르며 닫는다: 얇게 걸쳐도 주름이 선다. 기운 손은 손끝이 벨트에 못 닿는다
+  // 모을 때 (gather): 곧은 손은 두 손끝이 벨트까지 내려가 누르며 닫는다: 얇게 걸쳐도 주름이 선다. 기운 손은 손끝이 벨트에 못 닿는다
   Pick pick;
   pick.item = whole;
   auto& meeting = pick.meeting;
@@ -299,11 +300,14 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<B
     const double y = c.y + v.y * (meet - item.time);
     for (const auto& grasp : all) {
       const double tilt = GraspSeeds::kLeans[grasp.lean].tilt;
+      const bool gather = gathers(item, grasp.width);
+      pick.width = grasp.width;
       meeting.turn = arm_.downward(grasp.closing, GraspSeeds::kLeans[grasp.lean].tilt, GraspSeeds::kLeans[grasp.lean].toward);
       const auto facing = math::rotate(meeting.turn, {0.0, 0.0, 1.0});
       const double below = kFingerEnd * -facing.z + kFingerWide / 2 * std::abs(math::rotate(meeting.turn, {1.0, 0.0, 0.0}).z) + 0.044 * std::abs(math::rotate(meeting.turn, {0.0, 1.0, 0.0}).z);  // 기운 손은 손가락의 모서리가 손끝보다 낮다
       // 누운 것은 가운데보다 낮게: 위쪽 반을 쥐면 아래로 미끄러진다. 선 것은 손바닥이 닿기 전까지 깊게: 병은 위로 갈수록 좁다. 기운 손은 손바닥이 물건 옆으로 가서 더 깊다
-      const double z = crest ? top + kFingerEnd - 0.002 : gather ? std::max(top - 1.5 * kDeep, bottom + below + 0.001) : std::max({top - kDeep / std::cos(tilt), std::min(bottom + 0.025, c.z - 0.005), bottom + below + 0.003});
+      const double low = belt_.top + below + 0.001;  // 카메라가 밑면을 낮게 봐도 벨트를 누르지 않는다
+      const double z = std::max(low, crest ? top + kFingerEnd - 0.002 : gather ? std::max(top - 1.5 * kDeep, bottom + below + 0.001) : std::max({top - kDeep / std::cos(tilt), std::min(bottom + 0.025, c.z - 0.005), bottom + below + 0.003}));
       if (!crest && !(gather && tilt < 0.01) && z > c.z + 0.003 && top - z < (daring && style_.thin ? 0.002 - kFingerEnd : kDeep / 2)) continue;
       const Joints* seed = seeds_.near(x, y, z, grasp.closing, grasp.lean);
       if (seed == nullptr || !fingers_clear(item, grasp.closing, z, lies(whole) ? others : all_items)) continue;
@@ -417,7 +421,7 @@ std::optional<Motion> PickPlanner::deliver(const Pick& pick, const Joints& from,
   const auto in_hand = math::compose(math::inverse(Transform{pick.meeting.at, pick.meeting.turn}), center);
   auto half = pick.item.size;
   for (auto& one : half) one /= 2;
-  if (gathers(pick.item)) half[0] = std::min(half[0], kGathered), half[1] = std::min(half[1], kGathered);  // 손 밖으로 나온 자락은 닿으면 휜다
+  if (gathers(pick.item, pick.width)) half[0] = std::min(half[0], kGathered), half[1] = std::min(half[1], kGathered);  // 손 밖으로 나온 자락은 닿으면 휜다
   Held held;
   for (int x = -2; x <= 2; ++x) for (int y = -2; y <= 2; ++y) for (int z = -4; z <= 4; ++z)
     held.push_back(math::apply(in_hand, Vector3{(half[0] + kMargin) * x / 2, (half[1] + kMargin) * y / 2, (half[2] + kMargin) * z / 4}));

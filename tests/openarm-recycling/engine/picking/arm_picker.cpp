@@ -259,7 +259,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   if (!wait_until(lifted - kLook, stop)) return;  // 손은 다 닫혔다
   if (arm_.finger() < kEmpty) {
     ++count.empty;
-    if (!planner_.limp(pick->item.kind) && planner_.gathers(pick->item)) firm_.insert(last_);
+    if (!planner_.limp(pick->item.kind) && pick->width > PickStyle::kWidest) firm_.insert(last_);
     arm_.grip(ArmClient::kOpen);
     free_at_ = lifted;
     return;
