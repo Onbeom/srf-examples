@@ -18,6 +18,7 @@ namespace openarm_recycling {
 class ArmClient {
  public:
   static constexpr double kOpen = 0.044;  // m: 손가락 하나가 다 벌린 자리
+  static constexpr double kLag = 0.12;    // s: 팔은 시킨 자리를 이만큼 늦게 따라간다 (시뮬레이터에서 잰 값). when 이 있으면 그만큼 먼저 시킨다
 
   using Sag = std::function<srf_manipulation::Joints(const srf_manipulation::Joints&)>;
   // side: left · right, most: 가장 빠른 관절 (rad/s), sag: 그 자세에서 무게에 처지는 만큼 (rad). 비면 잰 것만 쓴다
@@ -32,7 +33,8 @@ class ArmClient {
   // 처짐 = 시킨 자리 − 잰 자리. 길마다 자세에서 센 처짐을 미리 더 시키고, 여기서 잰 그 나머지 (쥔 물건 · 늦음) 를 뒤에 보내는 길이 더한다
   void measure_sag();
   // 빈 글, 또는 가지 않은 까닭: 제어기가 거절했거나, 로봇이 섰다 (stopped)
-  std::string move(const Motion& motion);
+  // when: 팔이 motion 의 처음에 있을 때 (App 의 시계). 미리 보낼수록 제어기가 보는 동안의 늦음이 없다. 0 이면 받는 대로
+  std::string move(const Motion& motion, double when = 0.0);
   // 로봇이 선 까닭 (E-STOP · 스스로 선 것 · 힘이 빠진 것), 또는 늦게 온 거절
   [[nodiscard]] const std::string& trouble();
   // 로봇이 섰다. 가는 길이 없을 때 눌렸다 풀린 E-STOP 도 안다. 풀려도 그대로다: 이 클라이언트는 다시 시키지 않고, 사람이 새로 시작하면 새 클라이언트가 한다
@@ -51,6 +53,7 @@ class ArmClient {
   const std::vector<std::string> joints_;
   const std::string finger_;
   openarm_srf::ArmGoals arm_, gripper_;
+  double told_ = kOpen;  // m: 손가락에 마지막으로 시킨 자리
   std::string trouble_;
   bool refused_late_ = false;  // trouble_ 이 거절이다
   mutable std::mutex mutex_;

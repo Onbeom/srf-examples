@@ -302,7 +302,7 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<B
         auto grasp_motion = descend(meeting, {}, q, now);
         if (!grasp_motion) continue;
         pick.approach = std::move(*approach), pick.grasp = std::move(*grasp_motion);
-        pick.close_at = meet, pick.grasp_at = meet - kDescend, pick.start = pick.grasp_at - kSettle - stands - arrived;
+        pick.close_at = meet, pick.lift_at = meet + kClose, pick.grasp_at = meet - kDescend, pick.start = pick.grasp_at - kSettle - stands - arrived;
         return pick;
       }
     }

@@ -1,12 +1,14 @@
 #pragma once
 // 한 팔이 제 통들의 종류를 벨트에서 집어 통에 넣는 일을 되풀이한다. 제 스레드에서 돈다
 //   고르기 → 물건 위로 → 처짐을 다시 재고 내려가 닫기 → 쥐었나 보기 → 통 위에서 놓기. 못 쥐었으면 다음 것으로
+#include <atomic>
 #include <map>
 #include <optional>
 #include <string>
 #include <thread>
 
 #include "engine/picking/arm_client.hpp"
+#include "engine/picking/doing.hpp"
 #include "engine/picking/item_source.hpp"
 #include "engine/picking/pick_count.hpp"
 #include "engine/picking/pick_planner.hpp"
@@ -22,6 +24,7 @@ class ArmPicker {
   void start();
   void stop();
   [[nodiscard]] const std::string& name() const { return name_; }
+  [[nodiscard]] Doing doing() const { return doing_; }  // 도는 중에 어느 스레드에서나
   // 멈춘 뒤에
   [[nodiscard]] const std::map<std::string, PickCount>& counts() const { return counts_; }  // 종류마다
   [[nodiscard]] int refused() const { return refused_; }  // 제어기가 거절한 길
@@ -41,13 +44,13 @@ class ArmPicker {
   };
   std::optional<Pick> depart(const std::stop_token& stop);  // 잡아 둔 길을 떠날 때가 되면 지금의 장면으로 다시 보고. 틀렸으면 버린다
   [[nodiscard]] std::vector<BeltItem> wanted(std::vector<BeltItem> items) const;  // 집어 볼 것들, 먼저 지나갈 것부터
-  std::optional<Pick> choose();  // 제 자리에서 안 되고 가운데가 비어 있으면 빌려서
+  std::optional<Pick> choose(Doing& why);  // 제 자리에서 안 되고 가운데가 비어 있으면 빌려서. why: 못 고른 까닭 (Keeps: 길을 잡아 두었다)
   [[nodiscard]] const PickPlanner& here() const { return middle_.held_by(this) ? *whole_ : planner_; }
   void leave_middle();  // 가운데 밖에 서 있으면 돌려준다
   void carry_out(const Pick& pick, const std::stop_token& stop);
   bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
   void refuse(const std::string& why, const std::stop_token& stop);
-  bool move(const Motion& motion, const std::stop_token& stop);  // 거절되면 세고 1 초 쉰다
+  bool move(const Motion& motion, const std::stop_token& stop, double when = 0.0);  // when: 떠날 때, 0 이면 지금. 거절되면 세고 1 초 쉰다
 
   const std::string name_;
   ArmClient& arm_;
@@ -56,6 +59,7 @@ class ArmPicker {
   SharedMiddle& middle_;
   const PickPlanner* const whole_;
   const PickStyle style_;
+  std::atomic<Doing> doing_ = Doing::NoItem;
   double worked_ = 0.0;          // s
   double arrives_ = 0.0;         // s: 마지막에 시킨 길이 끝나는 때
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리

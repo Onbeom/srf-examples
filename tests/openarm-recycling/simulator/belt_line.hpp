@@ -8,6 +8,7 @@
 #include "engine/picking/robot_picker.hpp"
 #include "arm_gap.hpp"
 #include "arm_load.hpp"
+#include "arm_times.hpp"
 #include "belt_line_options.hpp"
 #include "camera/detected_items.hpp"
 #include "hand_watch.hpp"
@@ -62,6 +63,7 @@ class BeltLine {
   BeltWatch watch_;
   ArmGap gap_;
   ArmLoad load_;
+  ArmTimes times_;
   std::vector<std::map<std::string, double>> torque_;  // 로봇마다 관절 → 힘의 한계
   HandWatch hands_;
   KnownItems known_;

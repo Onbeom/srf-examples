@@ -70,12 +70,18 @@ void ArmClient::measure_sag() {
   for (std::size_t j = 0; j < sag_.size(); ++j) sag_[j] -= known[j];
 }
 
-std::string ArmClient::move(const Motion& motion) {
+std::string ArmClient::move(const Motion& motion, double when) {
   if (!trouble().empty()) return trouble_;  // 보내기 직전에 선 것을 버리지 않는다
   constexpr double kFirst = 0.15;  // s: 첫 점. 제어기는 시킨 자리에서 첫 점까지 곧게 잇는다
+  constexpr double kCheck = 0.05;  // s: 제어기가 길을 보는 시간
   constexpr double kBlend = 0.6;   // s: 새로 잰 처짐으로 옮겨 가는 시간
+  if (when - kLag < context_.now() + kCheck) when = 0.0;  // 이미 늦었다: 지금 있는 데서, 갈 수 있는 빠르기로
+  auto from = motion.points.front();  // 첫 점까지의 빠르기를 셀 자리: 때를 정한 길은 앞의 길이 데려다 놓을 곳, 아니면 지금 잰 곳
+  const auto begins = weight_(from);
   const auto measured = pose();
+  for (std::size_t j = 0; j < joints_.size(); ++j) from[j] = when > 0.0 ? from[j] + begins[j] + sent_sag_[j] : measured.at(joints_[j]);
   openarm_srf::ArmGoals::Goal goal;
+  if (when > 0.0) goal.trajectory.header.stamp = when - kLag;
   goal.trajectory.joint_names = joints_;
   for (std::size_t k = 0; k < motion.points.size(); ++k) {
     const double t = motion.times[k];
@@ -85,7 +91,7 @@ std::string ArmClient::move(const Motion& motion) {
     double soonest = kFirst;
     for (std::size_t j = 0; j < joints_.size(); ++j) {
       point.positions[j] += known[j] + sent_sag_[j] + (sag_[j] - sent_sag_[j]) * std::min(1.0, t / kBlend);
-      soonest = std::max(soonest, std::abs(point.positions[j] - measured.at(joints_[j])) / most_);  // 제어기는 잰 자리에서 첫 점까지의 빠르기도 본다. 처진 만큼이 더 들어 있다
+      soonest = std::max(soonest, std::abs(point.positions[j] - from[j]) / most_);  // 제어기는 잰 자리에서 첫 점까지의 빠르기도 본다. 처진 만큼이 더 들어 있다
     }
     if (goal.trajectory.points.empty() && t < soonest && k + 1 < motion.points.size()) continue;
     point.time_from_start = goal.trajectory.points.empty() ? std::max(t, soonest) : t;
@@ -109,7 +115,8 @@ std::string ArmClient::grip(double opening) {
   if (stopped()) return trouble_;
   constexpr double kSpeed = 0.085;  // m/s. 제어기의 한계는 0.1
   gripper_.forget();  // 앞의 손짓이 어떻게 끝났든 이것을 시킨다
-  return gripper_.step({opening}, std::max(0.1, std::abs(opening - finger()) / kSpeed));
+  const double way = std::max(std::abs(opening - finger()), std::abs(opening - std::exchange(told_, opening)));  // 쥐는 손은 시킨 자리가 잰 자리보다 멀다
+  return gripper_.step({opening}, std::max(0.1, way / kSpeed));
 }
 
 const std::string& ArmClient::trouble() {

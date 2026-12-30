@@ -9,8 +9,8 @@
 namespace openarm_recycling {
 
 namespace {
-constexpr double kLook = 0.1;        // s: 내려가기 이만큼 앞에 물건을 다시 본다
-constexpr double kLead = 0.05;       // s: 목표를 보내고 팔이 따라 움직일 때까지
+constexpr double kLook = 0.45;       // s: 내려가기 이만큼 앞에 물건을 다시 본다: 길을 고치고 제어기가 다 보는 데 걸리는 시간
+constexpr double kStill = 0.3;       // s: 길이 끝나고 이만큼 지나면 팔이 섰다. 처짐은 선 팔에서 잰다: 가는 팔에서 재면 늦음이 섞인다
 constexpr double kPlanning = 0.35;   // s: 길을 찾는 시간. 이보다 늦으면 다시 고른다
 constexpr double kSoon = 1.0;        // s: 떠날 때가 이보다 멀면 아직 정하지 않고 잡아만 둔다: 그사이 물건은 구르고, 팔은 다른 것을 집을 수 있다. 만날 자리는 4 cm 걸음이라 느린 캔 (0.05 m/s) 의 한 걸음 0.8 s 보다 길어야 한다
 constexpr double kRecheck = 0.25;    // s: 잡아 둔 길을 떠나기 이만큼 앞에 다시 본다
@@ -36,10 +36,10 @@ bool ArmPicker::wait_until(double time, const std::stop_token& stop) const {
   return going();
 }
 
-bool ArmPicker::move(const Motion& motion, const std::stop_token& stop) {
-  const auto why = arm_.move(motion);
+bool ArmPicker::move(const Motion& motion, const std::stop_token& stop, double when) {
+  const auto why = arm_.move(motion, when);
   if (why.empty()) {
-    at_ = motion.points.back(), arrives_ = arm_.now() + motion.end();
+    at_ = motion.points.back(), arrives_ = std::max(when, arm_.now()) + motion.end();
     return true;
   }
   if (!arm_.stopped()) refuse(why, stop);
@@ -75,7 +75,8 @@ void ArmPicker::work(const std::stop_token& stop) {
     if (const auto why = arm_.trouble(); !why.empty()) refuse(why, stop);
     leave_middle();  // 멈춘 팔은 여기까지 안 온다: 빌린 채로 끝난다
     auto pick = depart(stop);
-    if (!pick) pick = choose();
+    Doing stands = Doing::Keeps;
+    if (!pick && !kept_) doing_ = Doing::Plans, pick = choose(stands);
     if (pick) {
       kept_.reset();
       const double began = arm_.now();
@@ -85,8 +86,9 @@ void ArmPicker::work(const std::stop_token& stop) {
     }
     if (!kept_ && at_ != planner_.wait()) {
       const auto back = here().go(at_, planner_.wait(), arm_.pose());
-      if (back && move(*back, stop)) wait_until(arm_.now() + back->end(), stop);
+      if (back && move(*back, stop)) doing_ = Doing::Returns, wait_until(arm_.now() + back->end(), stop);
     }
+    doing_ = stands;
     wait_until(arm_.now() + 0.1, stop);
   }
 }
@@ -112,11 +114,11 @@ std::vector<BeltItem> ArmPicker::wanted(std::vector<BeltItem> items) const {
   return items;
 }
 
-std::optional<Pick> ArmPicker::choose() {
-  if (kept_) return std::nullopt;  // 정했다: 더 나은 것을 찾지 않는다
+std::optional<Pick> ArmPicker::choose(Doing& why) {
   const auto items = source_.items();
   const auto pose = arm_.pose();
   const auto order = wanted(items);
+  why = order.empty() ? Doing::NoItem : Doing::NoWay;
   for (const bool daring : {false, true}) {  // 제대로 쥘 길이 하나도 없을 때만 놓칠 만한 것으로 간다
     if (daring && !style_.retry && !style_.thin && !style_.crests) break;
     for (const auto& item : order) {
@@ -129,10 +131,13 @@ std::optional<Pick> ArmPicker::choose() {
         return std::optional<Pick>();
       };
       if (auto pick = soon(here())) return pick;
-      if (kept_) return std::nullopt;
-      if (!middle_.free()) continue;
+      if (kept_) return why = Doing::Keeps, std::nullopt;
+      if (!middle_.free()) {
+        if (!middle_.held_by(this) && middle_.half() > 0.0) why = Doing::OtherArm;
+        continue;
+      }
       if (auto pick = soon(*whole_); pick && middle_.borrow(this)) return ++borrowed_, pick;
-      if (kept_) return std::nullopt;
+      if (kept_) return why = Doing::Keeps, std::nullopt;
     }
   }
   return std::nullopt;
@@ -140,9 +145,10 @@ std::optional<Pick> ArmPicker::choose() {
 
 void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   auto& count = counts_[planned.item.kind];
-  if (!wait_until(planned.start, stop)) return;
+  doing_ = Doing::Goes;
+  if (arm_.now() > arrives_ + kStill) arm_.measure_sag();
   arm_.grip(ArmClient::kOpen);
-  if (!move(planned.approach, stop) || !wait_until(planned.grasp_at - kLook, stop)) return;
+  if (!move(planned.approach, stop, planned.start) || !wait_until(planned.grasp_at - kLook, stop)) return;
   // 그새 구르거나 밀렸으면 고쳐 내려간다
   const auto items = source_.items();
   const auto seen = std::find_if(items.begin(), items.end(), [&](const auto& item) { return item.name == planned.item.name; });
@@ -151,14 +157,16 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     ++count.gone;
     return;
   }
-  if (!wait_until(pick->grasp_at - kLead, stop)) return;
   last_ = pick->item.name;
   source_.tried(last_);
   ++count.tried;
-  arm_.measure_sag();
-  if (!move(pick->grasp, stop) || !wait_until(pick->close_at, stop)) return;
-  arm_.grip(0.0);
+  if (!move(pick->grasp, stop, pick->grasp_at) || !wait_until(pick->grasp_at, stop)) return;
+  doing_ = Doing::Descends;
+  if (!wait_until(pick->close_at, stop)) return;
+  arm_.grip(0.0), doing_ = Doing::Closes;
   auto bring = here().deliver(*pick, at_, arm_.pose());
+  if (!wait_until(pick->lift_at, stop)) return;
+  doing_ = Doing::Lifts;
   if (!wait_until(pick->grasp_at + pick->grasp.end(), stop)) return;
   if (arm_.finger() < kEmpty) {
     ++count.empty;
@@ -166,13 +174,16 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     return;
   }
   arm_.measure_sag();
+  if (!bring) doing_ = Doing::OtherArm;
   for (const double until = arm_.now() + kPatience; !bring && arm_.now() < until && wait_until(arm_.now() + 0.2, stop);) bring = here().deliver(*pick, at_, arm_.pose());  // 다른 팔이 비킬 때까지
+  doing_ = Doing::Carries;
   if (bring && move(*bring, stop)) {
     if (!wait_until(arm_.now() + bring->end(), stop)) return;
     arm_.finger() < kEmpty ? ++count.lost : ++count.brought;
   } else {
     ++count.stuck;
   }
+  doing_ = Doing::LetsGo;
   arm_.grip(ArmClient::kOpen);  // 길이 없으면 벨트 위에서 놓는다: 다음 로봇이 집는다
   wait_until(arm_.now() + kLetGo, stop);
 }

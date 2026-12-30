@@ -60,6 +60,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
     known_.update(world, feeder_.items());
     gap_.update(world);
     for (std::size_t i = 0; i < robots_.size(); ++i) load_.update(robots_[i]->body(), torque_[i]);
+    for (std::size_t i = 0; i < pickers_.size(); ++i) times_.update(robots_[i]->body(), *pickers_[i]);
     const auto items = known_.items();
     watch_.update(world.time(), items, BeltWatch::touching(world, items));
     hands_.update(world.time(), items, HandWatch::touched(world, items));
@@ -124,7 +125,7 @@ void BeltLine::pick() {
 }
 
 std::string BeltLine::report() {
-  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + load_.report() + hands_.report();
+  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + load_.report() + times_.report() + hands_.report();
   for (const auto& detected : detected_) out += detected->report();
   return out;
 }
