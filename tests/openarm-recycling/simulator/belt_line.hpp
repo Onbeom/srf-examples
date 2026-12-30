@@ -5,7 +5,6 @@
 #include <string>
 #include <vector>
 
-#include "engine/arm_check.hpp"
 #include "engine/picking/robot_picker.hpp"
 #include "arm_gap.hpp"
 #include "camera/detected_items.hpp"
@@ -14,6 +13,7 @@
 #include "items/item_counter.hpp"
 #include "items/item_feeder.hpp"
 #include "items/known_items.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
 #include "robot_station.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_simulator/simulator.hpp"
@@ -47,7 +47,7 @@ class BeltLine {
   [[nodiscard]] srf_simulator::World& world() { return world_; }
   [[nodiscard]] const srf_simulator::WorldConfig& settings() const { return settings_.config(); }
   [[nodiscard]] const std::vector<std::unique_ptr<RobotStation>>& robots() const { return robots_; }
-  [[nodiscard]] const openarm::ArmCheck& check() const { return *check_; }
+  [[nodiscard]] const openarm_srf::ArmCheck& check() const { return *check_; }
   [[nodiscard]] const srf_engine::Json& values() const { return line_; }  // configs/line.yaml
   [[nodiscard]] Belt belt() const;
   [[nodiscard]] const std::vector<LineItem>& items() { return feeder_.items(); }
@@ -55,12 +55,13 @@ class BeltLine {
 
  private:
   const srf_engine::AppConfig config_;
-  const srf_engine::Json line_, arms_;
+  const srf_engine::Json line_;
+  const openarm_srf::ArmsConfig arms_;
   srf_simulator::Paths paths_;
   const LineWorld settings_;
   srf_simulator::World world_;
   srf_simulator::Simulator simulator_;
-  std::unique_ptr<const openarm::ArmCheck> check_;
+  std::unique_ptr<const openarm_srf::ArmCheck> check_;
   ItemFeeder feeder_;
   const std::vector<LineBin> bins_;
   ItemCounter counter_;

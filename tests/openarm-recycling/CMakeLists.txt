@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(_libs ${CMAKE_CURRENT_SOURCE_DIR}/../../libs)
-set(_openarm ${CMAKE_CURRENT_SOURCE_DIR}/../openarm)
+set(_openarm ${CMAKE_CURRENT_SOURCE_DIR}/../../examples/openarm)
 
 foreach(option SRF_BUILD_TESTS SRF_BUILD_BENCH SRF_BUILD_EXAMPLES SRF_BUILD_VIZ SRF_BUILD_VIZ_TUI SRF_BUILD_TOOLS BUILD_TESTING SRF_SIMULATOR_USD OPENARM_SRF_BUILD_HARDWARE)
   set(${option} OFF)
@@ -17,10 +17,10 @@ foreach(lib srf-engine srf-tf srf-control srf-manipulation opencr-srf openarm-sr
 endforeach()
 add_subdirectory(${_libs}/openarm-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_simulator)
 
-# 팔 하나의 노드들과 충돌 검사: tests/openarm 의 것을 그대로
-add_library(openarm_engine STATIC ${_openarm}/engine/arm_check.cpp ${_openarm}/engine/arm_walk.cpp ${_openarm}/engine/arm_controller.cpp ${_openarm}/engine/arm_goals.cpp ${_openarm}/engine/robot.cpp)
+# 팔 하나의 노드들과 충돌 검사: examples/openarm 의 것을 그대로
+add_library(openarm_engine STATIC ${_openarm}/engine/arm_controller.cpp ${_openarm}/engine/robot.cpp)
 target_include_directories(openarm_engine PUBLIC ${_openarm})
-target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
+target_link_libraries(openarm_engine PUBLIC openarm_srf::arms srf_control::srf_control PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)
 
 add_subdirectory(simulator belt_world)  # belt_world (폴더 이름은 실행 파일 build/simulator 와 겹치지 않게): 물건 · 월드 · 그리기 (data-make 도 쓴다)
 add_library(belt_line STATIC engine/planning/arm_model.cpp engine/planning/gravity_load.cpp engine/planning/reach_map.cpp engine/picking/motion.cpp engine/picking/arm_client.cpp engine/picking/grasp_seeds.cpp engine/picking/pick_planner.cpp engine/picking/shared_middle.cpp engine/picking/arm_picker.cpp engine/picking/robot_picker.cpp simulator/obstacle_map.cpp simulator/items/known_items.cpp simulator/items/item_feeder.cpp simulator/items/item_counter.cpp simulator/items/line_bin.cpp simulator/items/neck_fit.cpp simulator/items/belt_watch.cpp simulator/robot_station.cpp simulator/arm_gap.cpp simulator/hand_watch.cpp simulator/stall_watch.cpp simulator/camera/detected_items.cpp simulator/camera/seen_items.cpp simulator/belt_line.cpp simulator/view/line_camera.cpp)

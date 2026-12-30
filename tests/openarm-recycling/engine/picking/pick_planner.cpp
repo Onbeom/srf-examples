@@ -89,7 +89,7 @@ std::vector<BeltItem> beside(const BeltItem& item, const std::vector<BeltItem>& 
 
 }  // namespace
 
-PickPlanner::PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const Pose& now)
+PickPlanner::PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const Pose& now)
     : arm_(arm),
       check_(check),
       scene_(scene),

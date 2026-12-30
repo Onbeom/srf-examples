@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/arm_check.hpp"
+#include "openarm_srf/arms/arm_check.hpp"
 #include "engine/picking/belt_item.hpp"
 #include "engine/picking/grasp_seeds.hpp"
 #include "engine/picking/motion.hpp"
@@ -54,7 +54,7 @@ struct Pick {
 class PickPlanner {
  public:
   // map: scene 의 지도 (쥔 물건도 여기에 안 닿아야 한다), bins: 이 팔의 통들, along: 만나는 x 의 처음과 끝, now: 지금 자세. arm · check · scene 이 이것보다 오래 산다
-  PickPlanner(const ArmModel& arm, const openarm::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const srf_manipulation::Pose& now);
+  PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const srf_manipulation::Pose& now);
 
   [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
   [[nodiscard]] bool takes(const std::string& kind) const;  // 이 팔이 맡은 종류
@@ -88,7 +88,7 @@ class PickPlanner {
   [[nodiscard]] std::vector<srf_manipulation::Joints> find_drops(const Bin& bin, const srf_manipulation::Pose& now) const;
 
   const ArmModel& arm_;
-  const openarm::ArmCheck& check_;
+  const openarm_srf::ArmCheck& check_;
   const srf_manipulation::PlanningScene& scene_;
   const srf_manipulation::PlanningScene::Map map_;
   const Belt belt_;
