@@ -2,10 +2,12 @@
 //   --seconds 를 주면 그만큼을 되는 대로 빠르게 돌고 끝난다 (--pictures 폴더: 끝에 그림을 쓴다). 안 주면 실시간으로, Ctrl-C 까지
 #include <QGuiApplication>
 #include <pthread.h>
+#include <unistd.h>
 
 #include <chrono>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -16,6 +18,7 @@
 #include "belt_line.hpp"
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/util/args.hpp"
+#include "stall_watch.hpp"
 #include "view/line_camera.hpp"
 
 namespace {
@@ -57,6 +60,8 @@ int run(const srf_engine::Args& args, const sigset_t& stop) {
       if (!film.empty()) std::filesystem::create_directories(pictures), camera = std::make_unique<LineCamera>(line);
       double next = film_from;
       line.start();
+      const std::string stacks = (std::filesystem::temp_directory_path() / ("simulator_stall_" + std::to_string(getpid()) + ".txt")).string();
+      const StallWatch watch(now, stacks, 20.0, [&] { std::fprintf(stderr, "[simulator] the simulation stands still at %.2f s: the stacks are in %s\n", now(), stacks.c_str()), std::fflush(nullptr), std::_Exit(3); });  // 멈춘 스레드는 기다려도 안 끝난다
       while (now() < seconds) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
         if (!camera || now() < next) continue;
