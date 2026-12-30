@@ -141,11 +141,12 @@ std::vector<PickPlanner::Grasp> PickPlanner::grasps(const BeltItem& item) const 
   for (int k = 0; k < 12; ++k) {
     const double closing = main + k * math::kPi / 12;
     for (std::size_t lean = 0; lean < GraspSeeds::kLeans.size(); ++lean) {
-      const double width = 2 * half_extent(item, math::rotate(arm_.downward(closing, GraspSeeds::kLeans[lean].tilt, GraspSeeds::kLeans[lean].outward), {0.0, 1.0, 0.0}));  // 기운 손은 비스듬히 닫힌다: 서 있는 캔은 거기서 더 넓다
+      const double width = 2 * half_extent(item, math::rotate(arm_.downward(closing, GraspSeeds::kLeans[lean].tilt, GraspSeeds::kLeans[lean].toward), {0.0, 1.0, 0.0}));  // 기운 손은 비스듬히 닫힌다: 서 있는 캔은 거기서 더 넓다
       if (width <= PickStyle::kWidest) for (const double turn : {0.0, math::kPi}) out.push_back({closing + turn, width, lean});
     }
   }
-  std::stable_sort(out.begin(), out.end(), [](const Grasp& a, const Grasp& b) { return a.width + 0.007 * static_cast<double>(a.lean) < b.width + 0.007 * static_cast<double>(b.lean); });
+  const auto cost = [](const Grasp& grasp) { return grasp.width + 0.035 * GraspSeeds::kLeans[grasp.lean].tilt; };
+  std::stable_sort(out.begin(), out.end(), [&](const Grasp& a, const Grasp& b) { return cost(a) < cost(b); });
   return out;
 }
 
@@ -287,7 +288,7 @@ std::optional<Pick> PickPlanner::pick(const BeltItem& whole, const std::vector<B
     const double y = c.y + v.y * (meet - item.time);
     for (const auto& grasp : all) {
       const double tilt = GraspSeeds::kLeans[grasp.lean].tilt;
-      meeting.turn = arm_.downward(grasp.closing, GraspSeeds::kLeans[grasp.lean].tilt, GraspSeeds::kLeans[grasp.lean].outward);
+      meeting.turn = arm_.downward(grasp.closing, GraspSeeds::kLeans[grasp.lean].tilt, GraspSeeds::kLeans[grasp.lean].toward);
       const auto facing = math::rotate(meeting.turn, {0.0, 0.0, 1.0});
       const double below = kFingerEnd * -facing.z + kFingerWide / 2 * std::abs(math::rotate(meeting.turn, {1.0, 0.0, 0.0}).z) + 0.044 * std::abs(math::rotate(meeting.turn, {0.0, 1.0, 0.0}).z);  // 기운 손은 손가락의 모서리가 손끝보다 낮다
       // 누운 것은 가운데보다 낮게: 위쪽 반을 쥐면 아래로 미끄러진다. 선 것은 손바닥이 닿기 전까지 깊게: 병은 위로 갈수록 좁다. 기운 손은 손바닥이 물건 옆으로 가서 더 깊다

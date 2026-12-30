@@ -17,7 +17,7 @@ GraspSeeds::GraspSeeds(const ArmModel& arm, const srf_manipulation::PlanningScen
   for (int part = 0; part < 4; ++part) {
     workers.emplace_back([&, part] {
       for (int c = part; c < kClosings; c += 4) for (std::size_t t = 0; t < kLeans.size(); ++t) for (std::size_t z = 0; z < kHeights.size(); ++z) for (int i = 0; i < along_; ++i) for (int j = 0; j < across_; ++j) {
-        const srf_engine::msgs::Transform tip{{from_ + i * kStep, j * kStep - kReach, top_ + kHeights[z]}, arm.downward(c * 2 * srf_engine::math::kPi / kClosings, kLeans[t].tilt, kLeans[t].outward)};
+        const srf_engine::msgs::Transform tip{{from_ + i * kStep, j * kStep - kReach, top_ + kHeights[z]}, arm.downward(c * 2 * srf_engine::math::kPi / kClosings, kLeans[t].tilt, kLeans[t].toward)};
         const auto good = [&](const Joints& q) { return scene.why_invalid(q).empty(); };
         const Joints* beside = j > 0 && cells_[index(i, j - 1, z, c, t)] ? &*cells_[index(i, j - 1, z, c, t)] : i > 0 && cells_[index(i - 1, j, z, c, t)] ? &*cells_[index(i - 1, j, z, c, t)] : nullptr;
         Joints q;

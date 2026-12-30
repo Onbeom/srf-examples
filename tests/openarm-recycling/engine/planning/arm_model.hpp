@@ -30,8 +30,9 @@ class ArmModel {
   // seed 에서, 안 되면 정해 둔 다른 자세들에서 시작해 찾는다
   [[nodiscard]] bool solve(const srf_engine::msgs::Transform& world_tip, const srf_manipulation::Joints& seed, srf_manipulation::Joints& q) const;
   [[nodiscard]] bool follow(const srf_engine::msgs::Transform& world_tip, const srf_manipulation::Joints& seed, srf_manipulation::Joints& q) const;  // seed 에서 이어지는 해만
-  // 위에서 잡는 손의 방향. closing: 손가락이 닫히는 쪽 (월드의 각, rad), tilt: 손끝이 로봇의 앞으로 (outward: 이 팔의 바깥쪽으로) 기우는 각 (0 = 똑바로 아래)
-  [[nodiscard]] srf_engine::msgs::Quaternion downward(double closing, double tilt, bool outward = false) const;
+  enum class Toward { kFront, kOutward, kAcross };  // 손끝이 기우는 쪽: 로봇의 앞, 이 팔의 바깥, 닫는 쪽과 직각 (두 손가락의 높이가 같다)
+  // 위에서 잡는 손의 방향. closing: 손가락이 닫히는 쪽 (월드의 각, rad), tilt: 손끝이 toward 로 기우는 각 (0 = 똑바로 아래)
+  [[nodiscard]] srf_engine::msgs::Quaternion downward(double closing, double tilt, Toward toward = Toward::kFront) const;
 
   // 로봇이 now 에 서 있을 때 이 팔이 q 로 가도 되나 (지도의 물건 · 제 몸)
   [[nodiscard]] srf_manipulation::PlanningScene scene(const srf_manipulation::PlanningScene::Map& map, srf_manipulation::Pose now, const std::vector<srf_manipulation::PlanningScene::Box>& allowed = {}) const;

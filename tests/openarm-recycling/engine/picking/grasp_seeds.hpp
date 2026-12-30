@@ -12,9 +12,12 @@ class GraspSeeds {
  public:
   struct Lean {
     double tilt;   // rad: 0 = 똑바로 아래
-    bool outward;  // 손끝이 로봇의 앞이 아니라 이 팔의 바깥쪽으로 기운다
+    ArmModel::Toward toward;
   };
-  static constexpr std::array<Lean, 6> kLeans{{{0.0, false}, {0.35, false}, {0.35, true}, {0.7, false}, {0.7, true}, {1.0, false}}};  // 덜 기운 것부터
+  static constexpr std::array<Lean, 9> kLeans{{{0.0, ArmModel::Toward::kFront},  // 덜 기운 것부터
+                                               {0.35, ArmModel::Toward::kAcross}, {0.35, ArmModel::Toward::kFront}, {0.35, ArmModel::Toward::kOutward},
+                                               {0.7, ArmModel::Toward::kAcross}, {0.7, ArmModel::Toward::kFront}, {0.7, ArmModel::Toward::kOutward},
+                                               {1.0, ArmModel::Toward::kAcross}, {1.0, ArmModel::Toward::kFront}}};
 
   // x: [부터, 까지] (월드), top: 벨트의 윗면, wait: 기다리는 자세 (여기서 가까운 해를 먼저)
   GraspSeeds(const ArmModel& arm, const srf_manipulation::PlanningScene& scene, std::array<double, 2> x, double top, const srf_manipulation::Joints& wait);
