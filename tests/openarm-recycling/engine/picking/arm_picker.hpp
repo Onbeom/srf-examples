@@ -8,6 +8,7 @@
 #include "engine/picking/arm_client.hpp"
 #include "engine/picking/item_source.hpp"
 #include "engine/picking/pick_planner.hpp"
+#include "engine/picking/shared_middle.hpp"
 
 namespace openarm_recycling {
 
@@ -23,8 +24,8 @@ struct PickCount {
 
 class ArmPicker {
  public:
-  // 셋이 이것보다 오래 산다
-  ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, ItemSource& source);
+  // planner: 제 자리에서의 길, whole: middle 을 빌렸을 때의 길 (빌려주지 않는 로봇이면 nullptr). 모두 이것보다 오래 산다
+  ArmPicker(std::string name, ArmClient& arm, const PickPlanner& planner, ItemSource& source, SharedMiddle& middle, const PickPlanner* whole);
   ~ArmPicker() { stop(); }
   void start();
   void stop();
@@ -33,10 +34,13 @@ class ArmPicker {
   [[nodiscard]] const std::map<std::string, PickCount>& counts() const { return counts_; }  // 종류마다
   [[nodiscard]] int refused() const { return refused_; }  // 제어기가 거절한 길
   [[nodiscard]] int stopped() const { return stopped_; }  // 가던 길이 끊겼다 (E-STOP · 스스로 선 것): 이 팔은 거기서 그만둔다. 풀어 주는 것은 사람이다
+  [[nodiscard]] int borrowed() const { return borrowed_; }  // 가운데를 빌린 수
 
  private:
   void run(const std::stop_token& stop);
-  [[nodiscard]] std::optional<Pick> choose() const;
+  [[nodiscard]] std::optional<Pick> choose();  // 제 자리에서 안 되고 가운데가 비어 있으면 빌려서
+  [[nodiscard]] const PickPlanner& here() const { return middle_.held_by(this) ? *whole_ : planner_; }
+  void leave_middle();  // 가운데 밖에 서 있으면 돌려준다
   void carry_out(const Pick& pick, const std::stop_token& stop);
   bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
   void refuse(const std::string& why, const std::stop_token& stop);
@@ -46,10 +50,13 @@ class ArmPicker {
   ArmClient& arm_;
   const PickPlanner& planner_;
   ItemSource& source_;
+  SharedMiddle& middle_;
+  const PickPlanner* const whole_;
+  double arrives_ = 0.0;         // s: 마지막에 시킨 길이 끝나는 때
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리
   std::string last_;             // 마지막에 집으려던 것: 놓쳤으면 두 번 쫓지 않는다
   std::map<std::string, PickCount> counts_;
-  int refused_ = 0, stopped_ = 0;
+  int refused_ = 0, stopped_ = 0, borrowed_ = 0;
   std::jthread thread_;
 };
 

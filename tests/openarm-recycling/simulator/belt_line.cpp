@@ -104,7 +104,7 @@ void BeltLine::pick() {
     }
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, gains));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, config_.packages(), *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, gains, line_["middle"].as_double()));
     pickers_.back()->start();
   }
 }

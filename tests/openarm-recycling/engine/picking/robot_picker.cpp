@@ -1,5 +1,6 @@
 #include "engine/picking/robot_picker.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -19,24 +20,13 @@ Pose open_hands(Pose pose) {
   return pose;
 }
 
-// 두 팔은 저마다 제 통 쪽에서만 일한다: 로봇의 앞에서 가운데 너머를 막아 두면 함께 움직여도 서로 안 닿는다
-PlanningScene::Map own_half(PlanningScene::Map map, const srf_engine::msgs::Transform& world_from_robot, bool left) {
-  constexpr double kGap = 0.015, kFront = 0.14;  // m: 가운데에서 비우는 폭, 이보다 앞에서만 (몸통은 가운데에 있다)
-  const auto robot_from_world = math::inverse(world_from_robot);
-  std::size_t cell = 0;
-  for (int z = 0; z < map.size[2]; ++z) for (int y = 0; y < map.size[1]; ++y) for (int x = 0; x < map.size[0]; ++x, ++cell) {
-    const auto at = math::apply(robot_from_world, srf_engine::msgs::Vector3{(map.low[0] + x + 0.5) * map.voxel_size, (map.low[1] + y + 0.5) * map.voxel_size, 0.0});
-    if (at.x > kFront && (left ? at.y < kGap : at.y > -kGap)) map.cells[cell] = PlanningScene::Cell::kOccupied;
-  }
-  return map;
-}
-
-// 물건과 만나는 x: 로봇의 가운데를 비우고, 손이 닿는 데까지
-std::array<double, 2> stretch(const std::string& side, const srf_engine::msgs::Transform& world_from_robot) {
-  constexpr double kSide = 0.05, kReach = 0.55;  // m
+// 물건과 만나는 x: 로봇의 가운데를 비우고 (over: 가운데 너머로 가도 되는 만큼), 손이 닿는 데까지
+std::array<double, 2> stretch(const std::string& side, const srf_engine::msgs::Transform& world_from_robot, double over) {
+  constexpr double kReach = 0.55, kHand = 0.11;  // m. kHand: 손끝에서 벌린 손의 끝까지
+  const double nearest = std::min(0.05, kHand - over);
   const double middle = world_from_robot.translation.x;
   const bool onward = math::rotate(world_from_robot.rotation, {0.0, side == "left" ? 1.0 : -1.0, 0.0}).x > 0.0;  // 이 팔의 쪽이 벨트가 가는 쪽
-  return onward ? std::array{middle + kSide, middle + kReach} : std::array{middle - kReach, middle - kSide};
+  return onward ? std::array{middle + nearest, middle + kReach} : std::array{middle - kReach, middle - nearest};
 }
 
 // 모터는 게인 × (시킨 자리 − 선 자리) 로 무게를 받친다. model 이 이것보다 오래 산다
@@ -52,17 +42,20 @@ ArmClient::Sag sag_of(const ArmModel& model, const std::map<std::string, double>
 
 }  // namespace
 
+RobotPicker::Room::Room(const ArmModel& model, const openarm::ArmCheck& check, const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, std::array<double, 2> along) : scene(model.scene(map, open_hands(now))), planner(model, check, scene, map, belt, bins, along, now) {}
+
 RobotPicker::Side::Side(srf_engine::Context& context, const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,
-                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains)
+                        const PlanningScene::Map& map, const Pose& now, const Belt& belt, const std::vector<Bin>& bins, ItemSource& source, const std::map<std::string, double>& gains, SharedMiddle& middle)
     : model(arms, side, packages, world_from_robot),
-      scene(model.scene(map, open_hands(now))),
-      planner(model, check, scene, map, belt, bins, stretch(side, world_from_robot), now),
+      own(model, check, middle.own(map, world_from_robot, side == "left"), now, belt, bins, stretch(side, world_from_robot, 0.0)),
+      whole(middle.half() > 0.0 ? std::make_unique<const Room>(model, check, middle.whole(map, world_from_robot, side == "left"), now, belt, bins, stretch(side, world_from_robot, middle.half())) : nullptr),
       client(context, side, model.joints(), sag_of(model, gains)),
-      picker(context.name() + " " + side, client, planner, source) {}
+      picker(context.name() + " " + side, client, own.planner, source, middle, whole ? &whole->planner : nullptr) {}
 
 RobotPicker::RobotPicker(srf_engine::Context& context, const srf_engine::Json& arms, const std::map<std::string, std::string>& packages, const openarm::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot, const PlanningScene::Map& map, const Pose& now, const Belt& belt,
-                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains) {
-  for (const auto& [side, own] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, own_half(map, world_from_robot, side == "left"), now, belt, own, source, gains));
+                         const std::map<std::string, std::vector<Bin>>& bins, ItemSource& source, const std::map<std::string, double>& gains, double middle)
+    : middle_(middle) {
+  for (const auto& [side, bins_of] : bins) sides_.push_back(std::make_unique<Side>(context, arms, side, packages, check, world_from_robot, map, now, belt, bins_of, source, gains, middle_));
 }
 
 void RobotPicker::start() {
