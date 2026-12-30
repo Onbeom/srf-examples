@@ -23,6 +23,7 @@ const char* name_of(Doing doing) {
     case Doing::Keeps: return "waits to leave";
     case Doing::NoItem: return "no item of its kinds";
     case Doing::OtherArm: return "the other arm";
+    case Doing::TooWide: return "too wide";
     case Doing::NoWay: return "no way";
   }
   return "";

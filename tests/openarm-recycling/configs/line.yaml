@@ -18,6 +18,9 @@ pace:                      # 팔의 빠르기 [rad/s, rad/s²]. 시뮬레이터�
   empty: [0.8, 3.0]        # 빈손
   holding: [0.8, 3.0]      # 쥐고 옮길 때
   following: 0.9           # rad/s: 벨트의 물건과 함께 가며 내려가 쥐고 드는 동안. 더 빨라야 되는 길은 버린다
+wrist: false               # 내려가는 손이 제 손목 카메라의 깊이로 물건의 자리를 고친다
+wrist_noise: true          # 그 깊이에 진짜 카메라의 흠 (가장자리의 구멍 · 번쩍이는 데 · 떨림) 을 넣는다
+place_error: 0.0           # m: 물건의 자리를 이만큼 틀리게 말한다 (눈의 오차. 시험)
 bins:                      # 종류 → 통 → 팔. 로봇마다 한 벌: 월드에서의 이름은 뒤에 _1 (첫 로봇) · _2. inside = 안쪽 크기
   metal_bin: {kinds: [metal], arm: left, inside: [0.35, 0.35]}
   paper_bin: {kinds: [paper, carton], arm: left, inside: [0.35, 0.35]}

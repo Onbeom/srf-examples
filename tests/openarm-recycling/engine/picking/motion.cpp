@@ -7,6 +7,23 @@ namespace openarm_recycling {
 
 using srf_manipulation::Joints;
 
+Joints Motion::at(double time) const {
+  const auto next = static_cast<std::size_t>(std::lower_bound(times.begin(), times.end(), time) - times.begin());
+  if (next == 0) return points.front();
+  if (next == times.size()) return points.back();
+  Joints q = points[next - 1];
+  const double done = (time - times[next - 1]) / (times[next] - times[next - 1]);
+  for (std::size_t j = 0; j < q.size(); ++j) q[j] += (points[next][j] - q[j]) * done;
+  return q;
+}
+
+std::pair<double, Motion> Motion::after(double time) const {
+  const auto first = static_cast<std::size_t>(std::lower_bound(times.begin(), times.end(), time - 1e-6) - times.begin());
+  std::pair<double, Motion> out{first < times.size() ? times[first] : end(), {}};
+  for (std::size_t k = first; k < points.size(); ++k) out.second.add(times[k] - out.first, points[k]);
+  return out;
+}
+
 double Motion::fastest() const {
   double out = 0.0;
   for (std::size_t k = 1; k < points.size(); ++k)

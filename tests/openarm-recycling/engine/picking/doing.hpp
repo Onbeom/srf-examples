@@ -15,7 +15,8 @@ enum class Doing {
   Keeps,      // 정한 길이 떠날 때를 기다린다
   NoItem,     // 제 종류가 오지 않는다
   OtherArm,   // 다른 팔이 가운데에 있다
-  NoWay       // 제 종류는 있는데 닿지 않거나 쥘 데가 없다
+  TooWide,    // 제 종류는 있는데 모두 손보다 넓다
+  NoWay       // 손에 들어오는 것이 있는데 닿지 않거나 때가 안 맞는다
 };
 
 }  // namespace openarm_recycling

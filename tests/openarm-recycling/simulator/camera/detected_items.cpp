@@ -8,7 +8,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <future>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -16,9 +15,6 @@
 #include "srf_engine/math.hpp"
 #include "srf_engine/util/http.hpp"
 #include "srf_engine/util/json.hpp"
-#include "srf_simulator/render/gpu_renderer.hpp"
-#include "srf_simulator/render/scene_source.hpp"
-#include "srf_simulator/runner.hpp"
 
 namespace openarm_recycling {
 
@@ -60,7 +56,7 @@ std::string jpeg(const render::Frame& frame) {
 }  // namespace
 
 DetectedItems::DetectedItems(srf_simulator::Simulator& simulator, const std::vector<std::unique_ptr<RobotStation>>& robots, RobotStation& robot, const RobotFigure& figure, LinkCamera camera, const ItemSource& known, Settings settings, const DetectedItems* upstream)
-    : simulator_(simulator), robots_(robots), robot_(robot), figure_(figure), camera_(std::move(camera)), known_(known), settings_(std::move(settings)), seen_(robot.body().name, robot.base().t.x, settings_.grip, upstream != nullptr ? &upstream->seen_ : nullptr) {}
+    : robot_(robot), eye_(simulator, robots, robot, figure, std::move(camera), known), known_(known), settings_(std::move(settings)), seen_(robot.body().name, robot.base().t.x, settings_.grip, upstream != nullptr ? &upstream->seen_ : nullptr) {}
 
 void DetectedItems::start() {
   thread_ = std::jthread([this](const std::stop_token& stop) { run(stop); });
@@ -74,32 +70,13 @@ void DetectedItems::stop() {
 void DetectedItems::run(const std::stop_token& stop) {
   while (!stop.stop_requested()) {
     const auto next = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(kEvery));
-    ask(look());
+    if (const auto scene = eye_.look()) ask(*scene);
     std::this_thread::sleep_until(next);
   }
 }
 
-DetectedItems::Scene DetectedItems::look() {
-  auto taken = std::make_shared<std::promise<Scene>>();
-  auto scene = taken->get_future();
-  simulator_.runner().post([this, taken](srf_simulator::World& world) {
-    Scene now;
-    render::add_basic_world_instances(world, now.instances);
-    for (const auto& robot : robots_) figure_.add_instances(robot->base(), robot->body().joint_positions(), now.instances);
-    now.camera = camera_.at(figure_.links(robot_.base(), robot_.body().joint_positions()).at(camera_.link()));
-    now.items = known_.items();
-    taken->set_value(std::move(now));
-  });
-  if (scene.wait_for(std::chrono::seconds(1)) != std::future_status::ready) return {};  // 시뮬레이션이 멈췄다
-  return scene.get();
-}
-
-void DetectedItems::ask(const Scene& scene) {
-  if (scene.instances.empty()) return;
-  render::Frame frame;
-  render::RenderOptions options;
-  options.vignette = 0.0F;  // 학습 그림 (data-make) 과 같게
-  render::render_camera(scene.camera, scene.instances, settings_.light, frame, options);
+void DetectedItems::ask(const SceneEye::Scene& scene) {
+  const auto frame = SceneEye::draw(scene, settings_.light);
   const std::string body = "--x\r\nContent-Disposition: form-data; name=\"info\"\r\n\r\n{\"encoding\":\"jpeg\"}\r\n--x\r\nContent-Disposition: form-data; name=\"image\"\r\n\r\n" + jpeg(frame) + "\r\n--x--\r\n";
   const auto answer = srf_engine::http::post(settings_.url, "multipart/form-data; boundary=x", body, 2.0);
   ++asked_;

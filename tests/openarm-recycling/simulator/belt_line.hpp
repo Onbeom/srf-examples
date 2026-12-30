@@ -11,11 +11,13 @@
 #include "arm_times.hpp"
 #include "belt_line_options.hpp"
 #include "camera/detected_items.hpp"
+#include "camera/wrist_camera.hpp"
 #include "hand_watch.hpp"
 #include "items/belt_watch.hpp"
 #include "items/item_counter.hpp"
 #include "items/item_feeder.hpp"
 #include "items/known_items.hpp"
+#include "items/shifted_items.hpp"
 #include "openarm_srf/arms/arm_check.hpp"
 #include "robot_station.hpp"
 #include "srf_engine/app_config.hpp"
@@ -71,6 +73,8 @@ class BeltLine {
   std::unique_ptr<const RobotFigure> figure_;  // 카메라에 보이는 로봇
   std::vector<std::unique_ptr<RobotStation>> robots_;
   std::vector<std::unique_ptr<DetectedItems>> detected_;  // 로봇마다
+  std::vector<std::unique_ptr<HandEye>> eyes_;     // 로봇마다 팔마다
+  std::vector<std::unique_ptr<ShiftedItems>> shifted_;
   std::vector<std::unique_ptr<RobotPicker>> pickers_;  // 로봇의 App 보다 먼저 없어진다
 };
 

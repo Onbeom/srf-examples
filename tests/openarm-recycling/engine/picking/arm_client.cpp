@@ -28,6 +28,10 @@ ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std:
   arm_state_ = context.topics().subscribe<State>(side + "_joint_trajectory_controller/state", [this](const State& state) {
     const std::lock_guard lock(mutex_);
     state_ = state;
+    Joints behind(state.error.positions.begin(), state.error.positions.end());
+    const auto known = weight_({state.actual.positions.begin(), state.actual.positions.end()});
+    for (std::size_t j = 0; j < behind.size() && j < known.size(); ++j) behind[j] -= known[j];
+    if (behind.size() == joints_.size()) lag_.update(state.header.stamp, {state.desired.positions.begin(), state.desired.positions.end()}, behind);
   });
   e_stop_ = context.topics().subscribe<srf_engine::msgs::Bool>(opencr_srf::E_STOP_TOPIC_NAME, [this](const srf_engine::msgs::Bool& on) {
     const std::lock_guard lock(mutex_);
@@ -58,6 +62,11 @@ Joints ArmClient::begin() {
   return out;
 }
 
+double ArmClient::lag() const {
+  const std::lock_guard lock(mutex_);
+  return lag_.seconds();
+}
+
 double ArmClient::finger() const {
   const std::lock_guard lock(mutex_);
   return pose_.at(finger_);
@@ -75,13 +84,14 @@ std::string ArmClient::move(const Motion& motion, double when) {
   constexpr double kFirst = 0.15;  // s: 첫 점. 제어기는 시킨 자리에서 첫 점까지 곧게 잇는다
   constexpr double kCheck = 0.05;  // s: 제어기가 길을 보는 시간
   constexpr double kBlend = 0.6;   // s: 새로 잰 처짐으로 옮겨 가는 시간
-  if (when - kLag < context_.now() + kCheck) when = 0.0;  // 이미 늦었다: 지금 있는 데서, 갈 수 있는 빠르기로
+  const double early = lag();
+  if (when - early < context_.now() + kCheck) when = 0.0;  // 이미 늦었다: 지금 있는 데서, 갈 수 있는 빠르기로
   auto from = motion.points.front();  // 첫 점까지의 빠르기를 셀 자리: 때를 정한 길은 앞의 길이 데려다 놓을 곳, 아니면 지금 잰 곳
   const auto begins = weight_(from);
   const auto measured = pose();
   for (std::size_t j = 0; j < joints_.size(); ++j) from[j] = when > 0.0 ? from[j] + begins[j] + sent_sag_[j] : measured.at(joints_[j]);
   openarm_srf::ArmGoals::Goal goal;
-  if (when > 0.0) goal.trajectory.header.stamp = when - kLag;
+  if (when > 0.0) goal.trajectory.header.stamp = when - early;
   goal.trajectory.joint_names = joints_;
   for (std::size_t k = 0; k < motion.points.size(); ++k) {
     const double t = motion.times[k];

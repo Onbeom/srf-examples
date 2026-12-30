@@ -107,9 +107,9 @@ void BeltLine::pick() {
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;
     const auto& config = *std::find_if(settings().robots.begin(), settings().robots.end(), [&](const auto& one) { return one.object.name == robot->body().name; });
+    if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
     ItemSource* seen = &known_;
     if (!detector_.empty()) {
-      if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
       DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), line_["detector"]["grip"].as_double(), {}};
       if (const auto& light = settings().lighting; light.key) look.light.key = static_cast<float>(*light.key);
       if (const auto& light = settings().lighting; light.fill) look.light.fill = static_cast<float>(*light.fill);
@@ -117,9 +117,12 @@ void BeltLine::pick() {
       detected_.back()->start();
       seen = detected_.back().get();
     }
+    if (const double error = line_["place_error"].as_double(); error > 0.0) seen = shifted_.emplace_back(std::make_unique<ShiftedItems>(*seen, error)).get();
+    std::map<std::string, HandEye*> eyes;
+    if (line_["wrist"].as_bool()) for (const std::string side : {"left", "right"}) eyes[side] = eyes_.emplace_back(std::make_unique<WristCamera>(SceneEye(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"][side + "_wrist"]), known_), "openarm_" + side + "_hand_tcp", line_["wrist_noise"].as_bool())).get();
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, gains, PickStyle::named(line_["picking"].as_string()), pace()));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace()));
     pickers_.back()->start();
   }
 }
