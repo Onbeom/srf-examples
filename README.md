@@ -20,6 +20,7 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 |---|---|
 | [recycling-ws](examples/recycling-ws/README.md) | Recycling-sorting robot: a TurtleBot3 Manipulation (Waffle Pi + OpenMANIPULATOR-X) with a wrist RealSense D435 finds cans, PET bottles and paper cartons in a maze, picks them up and drops each into the right bin. Mission skills, object detection, web viewer, MuJoCo simulator, ML tooling. |
 | [default-ws](examples/default-ws/README.md) | Base TurtleBot3 workspace: OpenCR + LDS-03 on the Pi, SLAM, navigation, arm control, Qt and web viewers. A starting point for your own robot. |
+| [multi-snake-formation-driving](examples/multi-snake-formation-driving/README.md) | Several robots in one line: number n follows number n−1. When one leaves to charge the others close the gap, and it comes back at the end. One control room on the PC gives the order, goals and chargers. |
 | [multi-control-ws](examples/multi-control-ws/README.md) | Several real robots (two Raspberry Pi TurtleBots) driven from one PC web viewer: robots connect out to the PC, each keeps its own state; 2D / 3D map views draw them over one floor map with a per-robot table of displays, maps (with origin · id) can be copied between robots, markers are per robot. Simulators run several on one PC. |
 | [physical-ai-ws](examples/physical-ai-ws/README.md) | Leader and follower: a person moves one TurtleBot with an arm by hand, a second one does the same, and it is recorded. Also a digital twin of the robot (srf-twin). Simulator only so far, not yet run on the real robots. |
 
@@ -78,6 +79,7 @@ libs/                     the libraries and tools these examples use, as git sub
 examples/recycling-ws/      example: recycling-sorting robot
 examples/default-ws/        example: base TurtleBot3 workspace
 examples/multi-control-ws/  example: several robots, one web viewer
+examples/multi-snake-formation-driving/  example: robots driving in one line
 examples/physical-ai-ws/    example: leader and follower robot, digital twin
 tests/                    test apps and scenarios that use several libraries (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator, swarm, arm-planning, iphone-slam, robot-cameras, openarm, openarm-recycling)
 templates/my-app/         starting point for your own app — see "Start your own robot project"

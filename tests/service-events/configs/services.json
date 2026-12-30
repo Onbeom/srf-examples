@@ -188,6 +188,11 @@
    "action srf_nav::FOLLOW_PATH_ACTION": "a path on the map"
   }
  },
+ "libs/srf-nav/src/nodes/costmap_node.cpp": {
+  "shown": {
+   "this->name() + \"/clear_entirely_\" + this->name()": "nothing asked, done or not"
+  }
+ },
  "libs/srf-nav/src/nodes/planner_server_node.cpp": {
   "shown": {
    "srf_nav::IS_PATH_VALID_SERVICE": "a path on the map",

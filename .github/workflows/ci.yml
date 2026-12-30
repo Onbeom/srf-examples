@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [examples/default-ws, examples/multi-control-ws, examples/recycling-ws, examples/physical-ai-ws, tests/manipulator, templates/my-app]
+        app: [examples/default-ws, examples/multi-control-ws, examples/multi-snake-formation-driving, examples/recycling-ws, examples/physical-ai-ws, tests/manipulator, templates/my-app]
     steps:
       - uses: actions/checkout@v4
         with:

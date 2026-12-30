@@ -20,6 +20,7 @@ ROS 2식 C++ 로봇 framework인 [srf](https://github.com/dooboostore-robotics/s
 |---|---|
 | [recycling-ws](examples/recycling-ws/README_KO.md) | 분리수거 로봇: 손목에 RealSense D435를 단 TurtleBot3 Manipulation(Waffle Pi + OpenMANIPULATOR-X)이 미로에서 캔, 페트병, 종이팩을 찾아 집고 맞는 통에 넣는다. 임무 skill, 물체 검출, 웹 뷰어, MuJoCo 시뮬레이터, ML 도구. |
 | [default-ws](examples/default-ws/README.md) | 기본 TurtleBot3 workspace: Pi에 OpenCR + LDS-03, SLAM, 내비게이션, 팔 제어, Qt와 웹 뷰어. 내 로봇의 출발점. |
+| [multi-snake-formation-driving](examples/multi-snake-formation-driving/README_KO.md) | 로봇 여러 대가 한 줄로: n번은 n−1번을 따라간다. 충전하러 빠지면 뒤가 당겨 오고, 복귀는 맨 뒤. 순서 · 목표 · 충전소는 PC 의 통제실 하나가 정한다. |
 | [multi-control-ws](examples/multi-control-ws/README_KO.md) | 진짜 로봇 여러 대(Raspberry Pi TurtleBot 두 대)를 PC의 웹 뷰어 하나로 몬다: 로봇이 PC로 붙어 오고, 저마다 자기 상태를 갖는다. 2D / 3D 지도 화면은 바닥 지도 하나 위에 로봇들을 그리고 로봇마다 표시를 켜고 끄는 표가 있다. 지도(origin · id 있음)를 로봇끼리 복사할 수 있고, 마커는 로봇마다 있다. 시뮬레이터로는 PC 한 대에서 여러 대를 돌린다. |
 | [physical-ai-ws](examples/physical-ai-ws/README_KO.md) | 리더와 팔로워: 사람이 팔 달린 TurtleBot 한 대를 손으로 움직이면 둘째 로봇이 똑같이 하고, 그것을 녹화한다. 로봇의 디지털 트윈(srf-twin)도 있다. 아직 시뮬레이터에서만 돌렸고 진짜 로봇에서는 돌려 보지 않았다. |
 
@@ -78,6 +79,7 @@ libs/                     이 예제들이 쓰는 라이브러리와 도구, git
 examples/recycling-ws/      예제: 분리수거 로봇
 examples/default-ws/        예제: 기본 TurtleBot3 workspace
 examples/multi-control-ws/  예제: 로봇 여러 대, 웹 뷰어 하나
+examples/multi-snake-formation-driving/  예제: 한 줄로 달리는 로봇들
 examples/physical-ai-ws/    예제: 리더와 팔로워 로봇, 디지털 트윈
 tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator, swarm, arm-planning, iphone-slam, robot-cameras, openarm, openarm-recycling)
 templates/my-app/         내 앱의 출발점 — "내 로봇 프로젝트 시작하기" 참고
