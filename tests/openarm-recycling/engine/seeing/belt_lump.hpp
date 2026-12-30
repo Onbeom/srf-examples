@@ -16,7 +16,4 @@ struct BeltLump {
   [[nodiscard]] static std::optional<BeltLump> find(const DepthPicture& picture, const srf_engine::msgs::Vector3& near, double closing, double top, const srf_engine::msgs::Transform& hand, double finger);
 };
 
-// 벌린 두 손가락 사이에 무엇이 남아 있나
-[[nodiscard]] bool holds(const DepthPicture& picture, const srf_engine::msgs::Transform& hand);
-
 }  // namespace openarm_recycling

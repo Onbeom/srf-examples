@@ -52,7 +52,8 @@ class ArmPicker {
   [[nodiscard]] const PickPlanner& here() const { return whole_ ? *whole_ : planner_; }  // 어디에 서 있든 거기서 가는 길
   [[nodiscard]] ArmWay way(const std::vector<ArmWay::Leg>& legs) const;
   bool enter(const std::vector<ArmWay::Leg>& legs);  // 다른 팔의 길과 안 만나면 적는다
-  bool enter(const Pick& pick) { return enter({{pick.start, pick.approach}, {pick.grasp_at, pick.grasp}}); }
+  bool enter(const Pick& pick);
+  [[nodiscard]] std::vector<ArmWay::Leg> onward(ArmWay::Leg leg) const;  // 가던 길이 아직 안 끝났으면 그것과, 이어 갈 길
   void stand();  // at_ 에 서 있다고 적는다
   [[nodiscard]] srf_engine::msgs::Vector3 drift(const Pick& pick) const;  // m: 손이 grasp 의 길에서 벗어난 만큼 (있어야 할 자리 − 있는 자리)
   [[nodiscard]] std::optional<BeltItem> see(const std::string& name, double closing) const;  // 그 물건을 지금 아는 대로. 손목 카메라가 있으면 자리는 거기서 잰 것으로
@@ -74,7 +75,8 @@ class ArmPicker {
   std::atomic<Doing> doing_ = Doing::NoItem;
   double worked_ = 0.0;          // s
   double free_at_ = 0.0;         // s: 하던 일을 마치고 at_ 에서 떠날 수 있는 때
-  double arrives_ = 0.0;         // s: 마지막에 시킨 길이 끝나는 때
+  ArmWay::Leg going_{};          // 마지막에 시킨 길
+  double arrives_ = 0.0;         // s: 그 길이 끝나는 때. 거절되어 선 뒤에는 선 때
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리
   std::string last_;             // 마지막에 집으려던 것
   std::string landed_;           // 손가락이 위에 내려앉았던 것: 한 번만 더 집는다

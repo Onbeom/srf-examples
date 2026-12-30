@@ -24,6 +24,7 @@ ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std:
   joint_states_ = context.topics().subscribe<srf_engine::msgs::JointState>("joint_states", [this](const srf_engine::msgs::JointState& state) {
     const std::lock_guard lock(mutex_);
     for (std::size_t i = 0; i < state.name.size() && i < state.position.size(); ++i) pose_[state.name[i]] = state.position[i];
+    for (std::size_t i = 0; i < state.name.size() && i < state.velocity.size(); ++i) velocity_[state.name[i]] = state.velocity[i];
   });
   arm_state_ = context.topics().subscribe<State>(side + "_joint_trajectory_controller/state", [this](const State& state) {
     const std::lock_guard lock(mutex_);
@@ -54,6 +55,12 @@ std::map<std::string, double> ArmClient::pose() const {
   return pose_;
 }
 
+bool ArmClient::still() const {
+  constexpr double kStill = 0.03;  // rad/s: 무게에 흔들리는 만큼은 봐준다
+  const std::lock_guard lock(mutex_);
+  return std::all_of(joints_.begin(), joints_.end(), [&](const auto& joint) { const auto found = velocity_.find(joint); return found == velocity_.end() || std::abs(found->second) < kStill; });
+}
+
 Joints ArmClient::begin() {
   const std::lock_guard lock(mutex_);
   Joints out{state_.desired.positions.begin(), state_.desired.positions.end()};
@@ -79,19 +86,22 @@ void ArmClient::measure_sag() {
   for (std::size_t j = 0; j < sag_.size(); ++j) sag_[j] -= known[j];
 }
 
+bool ArmClient::late(double when) const {
+  constexpr double kCheck = 0.05;  // s: 제어기가 길을 보는 시간
+  return when - lag() < context_.now() + kCheck;
+}
+
 std::string ArmClient::move(const Motion& motion, double when) {
   if (!trouble().empty()) return trouble_;  // 보내기 직전에 선 것을 버리지 않는다
   constexpr double kFirst = 0.15;  // s: 첫 점. 제어기는 시킨 자리에서 첫 점까지 곧게 잇는다
-  constexpr double kCheck = 0.05;  // s: 제어기가 길을 보는 시간
   constexpr double kBlend = 0.6;   // s: 새로 잰 처짐으로 옮겨 가는 시간
-  const double early = lag();
-  if (when - early < context_.now() + kCheck) when = 0.0;  // 이미 늦었다: 지금 있는 데서, 갈 수 있는 빠르기로
+  if (late(when)) when = 0.0;  // 이미 늦었다: 지금 있는 데서, 갈 수 있는 빠르기로
   auto from = motion.points.front();  // 첫 점까지의 빠르기를 셀 자리: 때를 정한 길은 앞의 길이 데려다 놓을 곳, 아니면 지금 잰 곳
   const auto begins = weight_(from);
   const auto measured = pose();
   for (std::size_t j = 0; j < joints_.size(); ++j) from[j] = when > 0.0 ? from[j] + begins[j] + sent_sag_[j] : measured.at(joints_[j]);
   openarm_srf::ArmGoals::Goal goal;
-  if (when > 0.0) goal.trajectory.header.stamp = when - early;
+  if (when > 0.0) goal.trajectory.header.stamp = when - lag();
   goal.trajectory.joint_names = joints_;
   for (std::size_t k = 0; k < motion.points.size(); ++k) {
     const double t = motion.times[k];

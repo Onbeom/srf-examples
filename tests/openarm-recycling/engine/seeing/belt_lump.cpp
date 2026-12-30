@@ -96,17 +96,4 @@ std::optional<BeltLump> BeltLump::find(const DepthPicture& picture, const Vector
   return out;
 }
 
-bool holds(const DepthPicture& picture, const srf_engine::msgs::Transform& hand) {
-  constexpr int kEnough = 60;  // 점
-  const auto hand_from_world = math::inverse(hand);
-  int inside = 0;
-  for (int v = 0; v < picture.height; v += kEvery) for (int u = 0; u < picture.width; u += kEvery) {
-    Vector3 p;
-    if (!point(picture, u, v, p)) continue;
-    const auto own = math::apply(hand_from_world, p);
-    inside += std::abs(own.x) < 0.05 && std::abs(own.y) < 0.036 && own.z > -0.08 && own.z < 0.03;
-  }
-  return inside >= kEnough;
-}
-
 }  // namespace openarm_recycling

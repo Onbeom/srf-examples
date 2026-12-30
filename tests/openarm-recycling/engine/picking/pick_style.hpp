@@ -8,7 +8,7 @@ namespace openarm_recycling {
 struct PickStyle {
   static constexpr double kWidest = 0.078;  // m: 이보다 넓으면 어느 쪽도 안 집는다. 다 벌린 손끝의 사이는 82.6 mm 다 (메시로 잰 값: 손가락은 88 mm 를 가지만 끝이 안으로 나와 있다). 80 mm 부터는 벌려도 턱에 걸려 안 떨어지는 것이 있다
 
-  double middle;     // m: 로봇의 앞 가운데에서 양쪽으로 이만큼은 두 팔이 번갈아 빌려 쓴다. 0 = 저마다 제 반쪽에만
+  double middle;     // m: 로봇의 앞 가운데에서 양쪽으로 이만큼은 두 팔이 함께 쓴다: 때를 보고 비킨다. 0 = 저마다 제 반쪽에만
   bool keep;         // 아직 이른 길을 잡아 두었다가 떠날 때 다시 보고 간다
   bool early;        // 길이 있으면 바로 떠나 물건 위의 자리에서 기다린다. 그 손이 흘러오는 것에 걸리면 그 자리에서 기다렸다 떠난다
   bool retry;        // 놓친 것을 닿는 동안 다시 집는다

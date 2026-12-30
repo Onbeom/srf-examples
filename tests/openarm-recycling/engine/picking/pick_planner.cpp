@@ -367,10 +367,11 @@ std::optional<Pick> PickPlanner::again(const Pick& pick, const BeltItem& item, c
   return out;
 }
 
-std::optional<Pick> PickPlanner::correct(const Pick& pick, const BeltItem& item, const Vector3& off, double from, const Pose& now) const {
+std::optional<Pick> PickPlanner::correct(const Pick& pick, const BeltItem& item, const Vector3& drift, double from, const Pose& now) const {
   constexpr double kMost = 0.04;  // m: 이보다 더는 고치지 않는다: 손이 무엇에 걸렸거나, 물건이 넘어졌다
   const auto gone = moved(pick, item);
-  if (std::hypot(gone.x, gone.y) > kMost || std::hypot(off.x, off.y, off.z) > kMost) return std::nullopt;
+  if (std::hypot(gone.x, gone.y) > kMost || std::hypot(drift.x, drift.y, drift.z) > kMost) return std::nullopt;
+  const Vector3 off{drift.x, drift.y, std::max(drift.z, 0.0)};  // 물건에 걸려 높이 있는 손을 더 누르지 않는다
   const int first = static_cast<int>(std::ceil(from / kStep));
   Pick out = pick;
   out.item = item, out.aside = off;

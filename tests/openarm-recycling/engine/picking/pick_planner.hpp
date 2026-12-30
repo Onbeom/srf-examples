@@ -41,7 +41,7 @@ class PickPlanner {
   // 물건 위에서 다시 본 자리로 내려가는 길을 고친다. 너무 옮겨 갔거나 넘어졌으면 없다
   [[nodiscard]] std::optional<Pick> again(const Pick& pick, const BeltItem& item, const srf_manipulation::Pose& now) const;
   // 내려가는 동안: 물건과 손을 다시 본 것으로 남은 길을 고친다. off: 손이 시킨 데서 벗어난 만큼 (시킨 자리 − 있는 자리), from: grasp 의 이 시간 (s) 부터 고친다. grasp 의 그 앞은 그대로다
-  [[nodiscard]] std::optional<Pick> correct(const Pick& pick, const BeltItem& item, const srf_engine::msgs::Vector3& off, double from, const srf_manipulation::Pose& now) const;
+  [[nodiscard]] std::optional<Pick> correct(const Pick& pick, const BeltItem& item, const srf_engine::msgs::Vector3& drift, double from, const srf_manipulation::Pose& now) const;
   // 떠나기 전의 pick 이 지금의 장면에서도 되나: 옮겨 간 물건 · 옆의 물건들 · 다른 팔의 자세로 처음부터 다시 본다. from 에 선 채여야 한다
   [[nodiscard]] std::optional<Pick> still(const Pick& pick, const std::vector<BeltItem>& all_items, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now) const;
   // 쥔 물건을 from 에서 통 위로. 곧게 못 가면 기다리는 자세를 거쳐서

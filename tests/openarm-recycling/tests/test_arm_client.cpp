@@ -59,6 +59,12 @@ int main() {
   wait("the client hears the arm", [&] { return context.topics().publish("joint_states", measured), context.topics().publish("left_joint_trajectory_controller/state", now), arm.ready(); });
 
   check(arm.trouble().empty(), "no path, no trouble");
+  auto moving = measured;
+  moving.velocity.assign(moving.name.size(), 0.2);
+  wait("an arm that moves is not still", [&] { return context.topics().publish("joint_states", moving), !arm.still(); });
+  moving.velocity.assign(moving.name.size(), 0.0);
+  wait("an arm that stands is still", [&] { return context.topics().publish("joint_states", moving), arm.still(); });
+  check(arm.late(arm.now()) && !arm.late(arm.now() + 1.0), "too late to leave now, not in a second");
   check(arm.move(Motion::straight({0.0}, {10.0}, kPace)) == "too far", "a refusal comes back at once");
   check(arm.trouble().empty(), "a refused path is not a stopped one");
   check(arm.move(Motion::straight({0.0}, {0.5}, kPace)).empty() && arm.trouble().empty(), "a path on its way is no trouble");

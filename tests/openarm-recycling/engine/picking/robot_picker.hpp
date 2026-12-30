@@ -31,7 +31,7 @@ class RobotPicker {
   struct Side {  // 팔 하나에 딸린 것. 차례가 곧 만드는 차례다
     ArmModel model;
     Room own;                           // 가운데를 안 빌렸을 때
-    std::unique_ptr<const Room> whole;  // 빌렸을 때. 빌려주지 않는 로봇에는 없다
+    std::unique_ptr<const Room> whole;  // 가운데까지. 함께 쓰지 않는 로봇에는 없다
     ArmClient client;
     ArmPicker picker;
     Side(srf_engine::Context& context, const openarm_srf::ArmsConfig& arms, const std::string& side, const openarm_srf::ArmCheck& check, const srf_engine::msgs::Transform& world_from_robot,

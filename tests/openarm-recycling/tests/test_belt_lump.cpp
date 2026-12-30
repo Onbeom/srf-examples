@@ -42,7 +42,5 @@ int main() {
   check(!BeltLump::find(one, {0.03, -0.12, 0.0}, 0.0, 0.0, far_hand, 0.044), "nothing where nobody knows of a thing");
   const auto cut = BeltLump::find(picture({{0.33, 0.0, 0.08, 0.03, 0.06}}, 0.4), {0.3, 0.0, 0.0}, 0.0, 0.0, far_hand, 0.044);
   check(cut && !cut->wide_seen && cut->along_seen, "a box over the edge of the picture");
-  const Transform hand{{0.0, 0.0, 0.25}, far_hand.rotation};
-  check(holds(picture({{0.0, 0.0, 0.02, 0.02, 0.27}}, 0.4), hand) && !holds(one, hand), "a thing between the fingers, and none");
   std::puts("ok");
 }
