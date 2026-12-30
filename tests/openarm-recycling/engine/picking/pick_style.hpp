@@ -16,12 +16,14 @@ struct PickStyle {
   double fast;       // m/s: 이보다 빠르게 구르는 것은 못 따라간다
   double falling;    // m/s: 위아래로 이보다 빠르면 아직 튀거나 떨어진다
 
-  static constexpr PickStyle careful() { return {0.0, false, false, false, false, 0.080, false, 0.15, 0.02}; }  // 될 것만
-  static constexpr PickStyle bold() { return {0.12, true, true, true, true, 0.086, true, 0.25, 0.05}; }       // 많이 뻗고 많이 놓친다
+  static constexpr PickStyle careful() { return {0.0, false, false, false, false, 0.080, false, 0.15, 0.02}; }  // 제 반쪽에서, 될 것만
+  static constexpr PickStyle bold() { return {0.12, true, false, false, false, 0.086, false, 0.25, 0.05}; }    // 가운데까지, 더 넓고 빠른 것도: 가장 많이 넣는다
+  static constexpr PickStyle eager() { return {0.12, true, true, true, true, 0.086, true, 0.25, 0.05}; }       // 바쁘게: 많이 뻗고 많이 놓친다
   static PickStyle named(const std::string& name) {
     if (name == "careful") return careful();
     if (name == "bold") return bold();
-    throw std::runtime_error("picking: takes bold or careful, not " + name);
+    if (name == "eager") return eager();
+    throw std::runtime_error("picking: takes careful, bold or eager, not " + name);
   }
 };
 
