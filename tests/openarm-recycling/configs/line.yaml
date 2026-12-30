@@ -17,7 +17,7 @@ bins:                      # 종류 → 통 → 팔. 로봇마다 한 벌: 월�
   metal_bin: {kinds: [metal], arm: left, inside: [0.35, 0.35]}
   paper_bin: {kinds: [paper, carton], arm: left, inside: [0.35, 0.35]}
   plastic_bin: {kinds: [plastic], arm: right, inside: [0.35, 0.35]}
-  film_bin: {kinds: [film], arm: right, inside: [0.35, 0.35]}
+  film_bin: {kinds: [film], limp: [film], arm: right, inside: [0.35, 0.35]}   # limp = 손보다 넓어도 위에서 누르며 그러모으는 종류. 종이에는 단단한 상자와 책도 있어 안 적는다
   rest_bin: {kinds: [glass, styrofoam, other], inside: [0.47, 0.41]}   # 집지 않는다: 벨트 끝에서 떨어진다
 bin_top: 0.6
 detector: {look: 0.4, grip: 0.55}   # --detector 의 답: look 보다 낮으면 버리고, 한 번은 grip 보다 높게 들은 종류여야 집는다

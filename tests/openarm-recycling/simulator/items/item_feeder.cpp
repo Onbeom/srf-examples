@@ -25,19 +25,21 @@ ItemShop shop(const srf_engine::Json& line, const srf_simulator::Paths& paths, c
 }
 }  // namespace
 
-ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), top_(line["belt"]["top"].as_double()), shop_(shop(line, paths, prints_.path().toStdString())), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
+ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), top_(line["belt"]["top"].as_double()), half_(line["belt"]["half"].as_double()), shop_(shop(line, paths, prints_.path().toStdString())), seed_(seed), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
 
 void ItemFeeder::update(srf_simulator::World& world) {
   if (world.time() < next_) return;
   clear(world);
   next_ = world.time() + dice_.range(feed_["every"]);
-  LineItem one{"item_" + std::to_string(items_.size()), shop_.make(dice_), {}};
+  Dice own(seed_ + 7919U * static_cast<std::uint32_t>(items_.size() + 1));  // 물건마다 제 주사위: 한 물건의 모양을 바꿔도 뒤의 물건은 그대로다
+  LineItem one{"item_" + std::to_string(items_.size()), shop_.make(own), {}};
   const auto& necks = feed_["necks"].as_array();
   if (std::any_of(necks.begin(), necks.end(), [&](const auto& kind) { return kind.as_string() == one.item.kind; })) NeckFit::add(one.item);
-  const double y = dice_.range(feed_["y"]);
+  double y = dice_.range(feed_["y"]);
   ItemPlacement placement;
   placement.yaw = dice_.angle();
   if (dice_.chance(feed_["lying"])) placement.tip = ItemPlacement::lying(one.item);
+  y = placement.between_rails(one.item, y, half_);
   one.item.config.pose = placement.pose(one.item, {feed_["x"].as_double(), y, top_ + 0.02 + placement.middle_height(one.item)});
   one.item.config.name = one.name;
   one.item.config.physics.grip_stiffness = feed_["grip_stiffness"].as_double();

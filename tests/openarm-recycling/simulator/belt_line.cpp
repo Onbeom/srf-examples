@@ -37,6 +37,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
       bins_(LineBin::all(line_, names(settings_.config()))),
       counter_(bins_),
       watch_(settings_.belt_speed()),
+      pierced_(line_["belt"]["top"].as_double()),
       known_(line_["belt"]["top"].as_double()),
       detector_(options.detector) {
   check_ = std::make_unique<const openarm_srf::ArmCheck>(arms_);
@@ -56,6 +57,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
     counter_.update(world, feeder_.items());
     known_.update(world, feeder_.items());
     gap_.update(world);
+    pierced_.update(world, feeder_.items());
     const auto items = known_.items();
     watch_.update(world.time(), items, BeltWatch::touching(world, items));
     hands_.update(world.time(), items, HandWatch::touched(world, items));
@@ -85,7 +87,7 @@ void BeltLine::pick() {
   for (const auto& bin : bins_) {
     const auto* body = world_.find(bin.name);
     if (body == nullptr) throw std::runtime_error("the world has no bin named " + bin.name);
-    if (!bin.arm.empty()) bins[bin.robot][bin.arm].push_back({bin.name, bin.kinds, body->pose.x, body->pose.y, bin.top, bin.inside});
+    if (!bin.arm.empty()) bins[bin.robot][bin.arm].push_back({bin.name, bin.kinds, body->pose.x, body->pose.y, bin.top, bin.inside, bin.limp});
   }
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;

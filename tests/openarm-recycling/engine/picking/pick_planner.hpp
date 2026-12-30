@@ -25,6 +25,8 @@ class PickPlanner {
 
   [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
   [[nodiscard]] bool takes(const std::string& kind) const;  // 이 팔이 맡은 종류
+  [[nodiscard]] bool limp(const std::string& kind) const;  // 그 가운데 무른 종류
+  [[nodiscard]] bool gathers(const BeltItem& item) const;  // 손보다 넓어도 눌러 모아 볼 것: 무른 종류, 또는 벨트 위로 얇은 것 (종이인지 책인지는 집어 봐야 안다)
   [[nodiscard]] bool allows(const srf_manipulation::Joints& q) const { return scene_.why_invalid(q).empty(); }  // 여기 서 있어도 된다
   [[nodiscard]] srf_manipulation::Joints of(const srf_manipulation::Pose& pose) const { return arm_.of(pose); }
   // from 에 선 팔이 earliest 부터 움직여 item 을 집는 길. all_items: 손가락이 건드리면 안 되는 것들, early: 바로 떠나 위에서 기다린다, daring: 얕게 걸치거나 솟은 데를 꼬집는 것도

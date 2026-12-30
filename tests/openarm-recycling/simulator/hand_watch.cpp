@@ -49,8 +49,9 @@ std::set<std::string> HandWatch::touched(const srf_simulator::World& world, cons
   };
   for (int i = 0; i < data->ncon; ++i) {
     const int a = model->geom_bodyid[data->contact[i].geom1], b = model->geom_bodyid[data->contact[i].geom2];
-    if (names.contains(a) && open_hand(b)) out.insert(*names[a]);
-    if (names.contains(b) && open_hand(a)) out.insert(*names[b]);
+    const int one = model->body_rootid[a], other = model->body_rootid[b];  // 무른 물건은 몸이 여럿이다
+    if (names.contains(one) && open_hand(b)) out.insert(*names[one]);
+    if (names.contains(other) && open_hand(a)) out.insert(*names[other]);
   }
   return out;
 }

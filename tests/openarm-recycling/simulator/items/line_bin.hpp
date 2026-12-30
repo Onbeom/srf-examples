@@ -14,6 +14,7 @@ struct LineBin {
   std::vector<std::string> kinds;
   double top = 0.0;                 // m
   std::array<double, 2> inside{};   // m: 안쪽의 크기 (통의 x, y)
+  std::vector<std::string> limp;    // 그 가운데 무른 종류
 
   [[nodiscard]] bool takes(const std::string& kind) const;
   [[nodiscard]] static std::vector<LineBin> all(const srf_engine::Json& line, const std::vector<std::string>& robots);  // robots: 월드에 적힌 차례. 두 통이 같은 종류를 말하면 던진다

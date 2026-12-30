@@ -107,7 +107,7 @@ std::optional<Pick> ArmPicker::depart(const std::stop_token& stop) {
 }
 
 std::vector<BeltItem> ArmPicker::wanted(std::vector<BeltItem> items) const {
-  std::erase_if(items, [&](const auto& item) { return !planner_.takes(item.kind) || !planner_.near(item) || (item.name == last_ && !style_.retry); });
+  std::erase_if(items, [&](const auto& item) { return !planner_.takes(item.kind) || firm_.contains(item.name) || !planner_.near(item) || (item.name == last_ && !style_.retry); });
   std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { return a.center.translation.x > b.center.translation.x; });
   return items;
 }
@@ -162,6 +162,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   if (!wait_until(pick->grasp_at + pick->grasp.end(), stop)) return;
   if (arm_.finger() < kEmpty) {
     ++count.empty;
+    if (!planner_.limp(pick->item.kind) && planner_.gathers(pick->item)) firm_.insert(last_);
     arm_.grip(ArmClient::kOpen);
     return;
   }

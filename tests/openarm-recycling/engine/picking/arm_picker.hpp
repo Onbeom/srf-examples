@@ -3,6 +3,7 @@
 //   고르기 → 물건 위로 → 처짐을 다시 재고 내려가 닫기 → 쥐었나 보기 → 통 위에서 놓기. 못 쥐었으면 다음 것으로
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -60,6 +61,7 @@ class ArmPicker {
   double arrives_ = 0.0;         // s: 마지막에 시킨 길이 끝나는 때
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리
   std::string last_;             // 마지막에 집으려던 것
+  std::set<std::string> firm_;   // 얇아서 눌러 봤지만 모이지 않은 것 (책): 다시 안 한다
   std::map<std::string, PickCount> counts_;
   int refused_ = 0, stopped_ = 0, borrowed_ = 0, kept_picks_ = 0, dropped_ = 0;
   std::optional<Kept> kept_;

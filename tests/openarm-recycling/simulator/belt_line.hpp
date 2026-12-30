@@ -13,6 +13,7 @@
 #include "items/item_counter.hpp"
 #include "items/item_feeder.hpp"
 #include "items/known_items.hpp"
+#include "items/pierce_watch.hpp"
 #include "openarm_srf/arms/arm_check.hpp"
 #include "robot_station.hpp"
 #include "srf_engine/app_config.hpp"
@@ -59,6 +60,7 @@ class BeltLine {
   BeltWatch watch_;
   ArmGap gap_;
   HandWatch hands_;
+  PierceWatch pierced_;
   KnownItems known_;
   const std::string detector_;
   std::unique_ptr<const RobotFigure> figure_;  // 카메라에 보이는 로봇

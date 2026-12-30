@@ -19,6 +19,7 @@ class ShapeBuilder {
   void warp(const Map& map);                                                     // 지금까지 쌓은 부품을 모두 같은 식으로 옮긴다
   [[nodiscard]] Item finish(const std::string& kind, const std::string& variant, bool crushed, bool rolls, double mass);  // 바닥과 가운데를 맞추고, 무게와 부딪히는 모양 (rolls: 원기둥, 아니면 상자) 을 단다
   [[nodiscard]] double height() const;  // 지금까지 쌓은 것의 꼭대기
+  [[nodiscard]] double narrow() const;  // 위에서 본 좁은 쪽의 폭
 
   static bool taken(const srf_engine::Json& values, double across, double height);  // test_new 에 있는 크기인가 (설정의 avoid · apart)
   static srf_simulator::Surface surface(const Print& print);                     // 한 바퀴 감는 그림
