@@ -87,7 +87,7 @@ void ArmClient::measure_sag() {
 }
 
 bool ArmClient::late(double when) const {
-  constexpr double kCheck = 0.05;  // s: 제어기가 길을 보는 시간
+  constexpr double kCheck = 0.15;  // s: 제어기가 길을 보는 시간. 이보다 늦게 보내면 거절되어 1 초 넘게 선다
   return when - lag() < context_.now() + kCheck;
 }
 

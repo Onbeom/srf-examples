@@ -59,7 +59,7 @@ class ArmPicker {
   [[nodiscard]] srf_engine::msgs::Vector3 drift(const Pick& pick) const;  // m: 손이 grasp 의 길에서 벗어난 만큼 (있어야 할 자리 − 있는 자리)
   [[nodiscard]] std::optional<BeltItem> see(const std::string& name, double closing) const;  // 그 물건을 지금 아는 대로. 손목 카메라가 있으면 자리는 거기서 잰 것으로
   bool correct(Pick& pick);  // 내려가는 길을 지금 본 것으로 고친다. false: 더 고칠 수 없다
-  void let_go(const std::stop_token& stop);  // 손을 벌리고, 손가락이 쥐던 데서 벌어져 물건이 떨어질 때까지
+  void let_go(double falls, const std::stop_token& stop);  // 손을 벌리고, 손가락이 쥐던 데서 벌어져 물건이 떨어질 때까지 (falls 초)
   void carry_out(const Pick& pick, const std::stop_token& stop);
   bool wait_until(double time, const std::stop_token& stop) const;  // false: 그만두라거나 가던 길이 끊겼다
   void refuse(const std::string& why, const std::stop_token& stop);
