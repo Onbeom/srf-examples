@@ -18,7 +18,7 @@ constexpr double kLook = 0.45;       // s: 내려가기 이만큼 앞에 물건�
 constexpr double kStill = 0.3;       // s: 길이 끝나고 이만큼 지나면 팔이 섰다. 처짐은 선 팔에서 잰다: 가는 팔에서 재면 늦음이 섞인다
 constexpr double kPlanning = 0.35;   // s: 길을 찾는 시간. 이보다 늦으면 다시 고른다
 constexpr double kSoon = 1.0;        // s: 떠날 때가 이보다 멀면 아직 정하지 않고 잡아만 둔다: 그사이 물건은 구르고, 팔은 다른 것을 집을 수 있다. 만날 자리는 4 cm 걸음이라 느린 캔 (0.05 m/s) 의 한 걸음 0.8 s 보다 길어야 한다
-constexpr double kRecheck = 0.25;    // s: 잡아 둔 길을 떠나기 이만큼 앞에 다시 본다
+constexpr double kRecheck = 0.4;     // s: 잡아 둔 길을 떠나기 이만큼 앞에 다시 본다
 constexpr double kEmpty = 0.0005;    // m: 이보다 더 닫혔으면 쥔 것이 없다. 빈손은 0.0001 안, 찌그러진 병의 접힌 데는 0.0014 부터 (시뮬레이터에서 잰 값)
 constexpr double kEasy = 0.075;      // m: 이보다 넓으면 절반이 빈손이다 (시뮬레이터에서 잰 값): 다른 것이 없을 때만
 constexpr double kReact = 0.3;       // s: 내려가며 고친 길은 이만큼 뒤부터: 찾고 제어기가 보는 시간과 팔의 늦음
@@ -263,6 +263,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     free_at_ = lifted;
     return;
   }
+  const bool wide = planner_.narrowest(pick->item).value_or(1.0) >= kEasy;
   double leaves = lifted;
   const auto enters = [&] { return bring && enter(onward({leaves, *bring})); };
   bool free = enters();
@@ -275,7 +276,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     if (!wait_until(leaves, stop)) return;
     doing_ = Doing::Carries;
     middle_.stand(this, way({{leaves, *bring}}));  // 다 들었다: 그 자리는 이제 떠난다
-    const double opens = leaves + here().opens(pick->item.kind, *bring);
+    const double opens = wide ? arrives_ : leaves + here().opens(pick->item.kind, *bring);  // 넓은 것은 늦게 떨어진다: 통 위에 선 뒤에
     free_at_ = opens + kLetGo;
     Doing why;
     static_cast<void>(choose(why, free_at_));  // 가는 동안 다음 것을 정해 둔다 (kept_)
@@ -290,16 +291,16 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   } else {
     ++count.stuck;
   }
-  let_go(stop);  // 길이 없으면 벨트 위에서 놓는다: 다음 로봇이 집는다
+  let_go(wide ? 0.6 : 0.1, stop);  // 길이 없으면 벨트 위에서 놓는다: 다음 로봇이 집는다
 }
 
-void ArmPicker::let_go(const std::stop_token& stop) {
-  constexpr double kPatient = 1.0, kFalls = 0.1;  // s: 이만큼 기다려도 안 벌어지면 그냥 간다, 벌어진 뒤 떨어질 때까지
+void ArmPicker::let_go(double falls, const std::stop_token& stop) {
+  constexpr double kPatient = 1.0;  // s: 이만큼 기다려도 안 벌어지면 그냥 간다
   doing_ = Doing::LetsGo;
   const double began = arm_.now(), held = arm_.finger();
   arm_.grip(ArmClient::kOpen);
   while (arm_.finger() < held + kFree && arm_.now() < began + kPatient) if (!wait_until(arm_.now() + 0.01, stop)) return;
-  free_at_ = std::max(arrives_, arm_.now() + kFalls);
+  free_at_ = std::max(arrives_, arm_.now() + falls);
   wait_until(free_at_, stop);
 }
 

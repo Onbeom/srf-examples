@@ -141,7 +141,10 @@ std::vector<PickPlanner::Grasp> PickPlanner::grasps(const BeltItem& item) const 
   for (int k = 0; k < 12; ++k) {
     const double closing = main + k * math::kPi / 12;
     for (std::size_t lean = 0; lean < GraspSeeds::kLeans.size(); ++lean) {
-      const double width = 2 * half_extent(item, math::rotate(arm_.downward(closing, GraspSeeds::kLeans[lean].tilt, GraspSeeds::kLeans[lean].toward), {0.0, 1.0, 0.0}));  // 기운 손은 비스듬히 닫힌다: 서 있는 캔은 거기서 더 넓다
+      const auto closes = math::rotate(arm_.downward(closing, GraspSeeds::kLeans[lean].tilt, GraspSeeds::kLeans[lean].toward), {0.0, 1.0, 0.0});
+      const double extent = 2 * half_extent(item, closes), skew = std::abs(axis.x * closes.x + axis.y * closes.y + axis.z * closes.z), straight = std::sqrt(1.0 - std::min(skew * skew, 0.99));
+      // 긴 것을 비스듬히 쥐면 손가락이 덮는 만큼만 넓다. 기운 손은 비스듬히 닫힌다: 서 있는 캔은 거기서 더 넓다
+      const double width = std::min(extent, (extent - item.size[2] * skew) / (straight * straight) + kFingerWide * skew / straight);
       if (width <= PickStyle::kWidest) for (const double turn : {0.0, math::kPi}) out.push_back({closing + turn, width, lean});
     }
   }
