@@ -44,8 +44,8 @@ ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.
 ./run-real.sh --replay F.mcap    # 카메라 대신 기록한 걸음을 같은 SLAM · 화면으로 다시 돌린다 (한 장이 ICP → 지도 → loop 까지 끝나야 다음 장을 준다: PC 가 바빠도 결과가 같다. 끝에 [replay] COUNT)
 ./run-real.sh --variant b        # 견줌용 설정 B. 안 주면 A (아래 표). 녹화 이름이 <시각>-A · -B · -G.mcap, 준비 화면에도 [A] · [B] · [G]
 ./run-real.sh --variant g --phone   # 설정 G: B + 묶은 아이폰의 자이로. 시작하고 흔들면 폰의 각도를 찾아 쓰기 시작한다
-BUILD=../build ./run-real.sh --splats configs/gaussian_splatting_real.yaml   # + 색 사진으로 스플랫을 배운다 (기본 끔, GPU). 지도를 저장하면 면이 들어간 뒤 splats.ply 도 적고, 불러오면 웹 3D 지도의 Splats 로 보인다. 저장은 그때까지 배운 것을 적는다 (진행: 진단의 gaussian_splatting)
-PIN=1222 ./run-real.sh           # 고정판을 고른다 (없으면 가장 새것). BUILD=../build ./run-real.sh 는 직접 빌드한 것
+BUILD=build ./run-real.sh --splats configs/gaussian_splatting_real.yaml   # + 색 사진으로 스플랫을 배운다 (기본 끔, GPU). 지도를 저장하면 면이 들어간 뒤 splats.ply 도 적고, 불러오면 웹 3D 지도의 Splats 로 보인다. 저장은 그때까지 배운 것을 적는다 (진행: 진단의 gaussian_splatting)
+PIN=1222 ./run-real.sh           # 고정판을 고른다 (없으면 가장 새것). BUILD=build ./run-real.sh 는 직접 빌드한 것
 ```
 | 설정 | 파일 | ICP |
 |---|---|---|
@@ -54,7 +54,7 @@ PIN=1222 ./run-real.sh           # 고정판을 고른다 (없으면 가장 새�
 | G | `configs/real_gyro.yaml` → `icp_odometry_real_gyro.yaml` | B + 폰의 자이로 (`enable_imu_fusion`). 각도를 찾기 전 · 폰이 끊긴 동안은 B 와 같다 |
 
 - 고정판 (`artifacts/pinned/<이름>`, git 밖): 바이너리 · 설정 · URDF · www 를 한 폴더에. 작업 트리를 고쳐도 그대로 돈다. run-real.sh 는 빌드하지 않는다.
-  새로 받은 저장소에는 고정판이 없다: `./build.sh real && ./build.sh viz-web` 뒤 `BUILD=../build ./run-real.sh` (librealsense2 가 있어야 한다).
+  새로 받은 저장소에는 고정판이 없다: `./build.sh real && ./build.sh viz-web` 뒤 `BUILD=build ./run-real.sh` (librealsense2 가 있어야 한다).
 - 기록에 담는 것: tf · tf_static · odom (그날 돈 SLAM 의 결과 — `--replay` 는 쓰지 않고 새로 셈한다) · 깊이 (16UC1, 2×2 를 가운데 값 하나로 줄인 424×240) · 색 (848×480, 기본은 rgb8 그대로 — `--color-encoding jpeg --jpeg-quality 90` 이면 JPEG) · 구름 · 폰의 IMU · 렌즈 값 · 빌드 커밋 · 설정 전문. 깊이 · 색 · 렌즈 값이 있으면 `--replay` 가 구름부터 다시 만든다 (옛 녹화는 담긴 구름을 쓴다).
   폰의 원래 시각 = IMU 의 stamp − diagnostics 의 `clock_offset`, 도착 시각 = mcap 의 log time.
 - SLAM 패널: 지금 도는 SLAM 의 구성 (노드 · 플러그인 · 받는 값과 Hz). 지도 패널: 저장된 지도와 저장할 때의 채우기 (3D 면 · 2D 지도). [시작] 전에도 "시작 전" 으로 보이고, 고른 채우기는 다음 SLAM 들에 먹힌다 — 앱이 쥐고 있어 브라우저를 닫아도 남고, 앱을 끄면 설정 파일 값으로 돌아간다.
@@ -64,8 +64,8 @@ PIN=1222 ./run-real.sh           # 고정판을 고른다 (없으면 가장 새�
 카메라 (ICP) 의 회전과 폰의 회전만으로 폰이 묶인 각도 (base_link → imu_link 의 rpy) 와 시각 차이를 한 번에 푼다. 어떤 각도로 묶어도 된다.
 폰을 단단히 묶고, 벽 · 가구가 1 – 4 m 앞에 보이는 곳에서 **좌우 · 위아래 · 옆으로 (갸우뚱) 세 번씩, 한 번에 2 초쯤, ±25 – 30°** 로 돌린다. 이 18 초면 된다. 좌우로만 돌면 그 축 둘레의 각도를 모른다.
 ```
-<빌드>/rgbd-slam/rgbd_slam_phone_align --server 127.0.0.1:9000                                       # 실시간: run-real.sh --phone 에서 시작을 누른 뒤 붙는다. 3 초마다 답을 내고 믿을 만하면 끝난다
-<빌드>/rgbd-slam/rgbd_slam_phone_align --bag artifacts/real/F.mcap --config configs/real.yaml       # 녹화. --seconds S: 앞 S 초만
+<빌드>/rgbd_slam_phone_align --server 127.0.0.1:9000                                       # 실시간: run-real.sh --phone 에서 시작을 누른 뒤 붙는다. 3 초마다 답을 내고 믿을 만하면 끝난다
+<빌드>/rgbd_slam_phone_align --bag artifacts/real/F.mcap --config configs/real.yaml       # 녹화. --seconds S: 앞 S 초만
 ```
 못 믿을 때는 까닭과 할 일을 말한다 (끝 값 2): 덜 돌렸다 (각도 σ > 1°) · 카메라와 폰이 다르게 움직였다 (안 맞는 회전 > 12 %) · 돌리는 동안 각도가 달라졌다 (> 1.5°). 2° 까지의 헐거움은 못 알아챈다 — 답도 그만큼 (1 – 2°) 빗나간다.
 

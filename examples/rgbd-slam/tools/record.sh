@@ -6,7 +6,7 @@
 #   한 기록은 손 몸 카메라 하나에 300 초 ≈ 3.2 GB (424×240 구름 30 Hz, zstd). 30 Hz 를 다 담으려면 SPEED=0.4 (렌더 한 쌍 40 ~ 60 ms).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-build="${BUILD:-$here/../build}"
+build="${BUILD:-$here/build}"
 [ -n "${BUILD:-}" ] || "$here/build.sh" simulator > /dev/null
 dir="$here/artifacts/bench/recordings"
 mkdir -p "$dir"
@@ -18,7 +18,7 @@ for world in ${WORLDS:-office coworking maze}; do
     if [ -f "$dir/$name.mcap" ]; then echo "있다: $name.mcap"; continue; fi
     port=$((port + 1))
     part="$dir/$name.$(date +%Y%m%d-%H%M%S).mcap.part"  # 녹화는 덮어쓰지 않는다: 끊긴 것이 있어도 새 이름
-    "$build/rgbd-slam/rgbd_slam_simulator" --security off --headless --port "$port" --maps "$(mktemp -d)" --world "$world" --body "$body" --seed "${SEED:-42}" \
+    "$build/rgbd_slam_simulator" --security off --headless --port "$port" --maps "$(mktemp -d)" --world "$world" --body "$body" --seed "${SEED:-42}" \
       --speed "${SPEED:-1}" --duration "${DURATION:-300}" --record "$part" > "$dir/$name.log" 2>&1 \
       && [ "$(stat -c %s "$part")" -gt 1000000 ] `# 1 MB 아래 = 구름이 없다 (예: maze 는 물리가 없어 3D 라이다가 쏠 형상이 없다)` \
       && mv -n "$part" "$dir/$name.mcap" && echo "담음: $name ($(grep -o '메시지.*' "$dir/$name.log"))" || echo "[FAIL] $name (로그: $dir/$name.log)" &

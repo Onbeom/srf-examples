@@ -1,4 +1,4 @@
-# cartographer_node 파라미터 — 폰의 점 구름. 값은 tests/rgbd-slam 실기 (cartographer_real.yaml) 에서 가져왔다: 장마다 매칭은 거의 끄고 (ICP odom 을 믿는다) loop 만 고친다
+# cartographer_node 파라미터 — 폰의 점 구름. 값은 examples/rgbd-slam 실기 (cartographer_real.yaml) 에서 가져왔다: 장마다 매칭은 거의 끄고 (ICP odom 을 믿는다) loop 만 고친다
 sampler:
   plugin: srf_cartographer::UniformSampler
 num_matching_points: 600

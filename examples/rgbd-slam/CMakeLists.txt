@@ -1,9 +1,29 @@
 # rgbd-slam ws: 손에 든 RealSense (+ 라즈베리파이) 로 큰 사무실을 걸으며 SLAM — recycling-ws · default-ws 와 무관한 독립 프로젝트 (라이브러리는 libs/ 만 쓴다)
-set(_libs ${PROJECT_SOURCE_DIR}/../libs)
+cmake_minimum_required(VERSION 3.25)
+project(rgbd_slam LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(_libs ${CMAKE_CURRENT_SOURCE_DIR}/../../libs)
+
+set(SRF_BUILD_TESTS OFF)
+set(SRF_BUILD_BENCH OFF)
+set(SRF_BUILD_EXAMPLES OFF)
+set(SRF_BUILD_VIZ OFF)  # 웹 뷰어만 쓴다
+set(SRF_BUILD_VIZ_TUI OFF)
+set(SRF_BUILD_TOOLS OFF)  # srf::bag (MCAP 기록 · 재생) 만
+foreach(lib srf-engine srf-mux srf-control srf-tf srf-viz srf-teleop srf-map srf-localization srf-nav srf-point-cloud srf-point-cloud-reconstruction srf-cartographer
+    iphone-srf android-srf realsense-srf srf-simulator iphone-srf/simulator android-srf/simulator srf)  # srf-simulator: 첫 빌드는 MuJoCo 를 받아 빌드한다 (몇 분)
+  string(REPLACE "/" "_" _dir ${lib})
+  add_subdirectory(${_libs}/${lib} ${CMAKE_CURRENT_BINARY_DIR}/${_dir})
+endforeach()
+enable_testing()
 
 # 1) ctest: 걷는 사람 (웨이포인트 따라가기) · 사무실 문이 길을 막지 않는지 — 엔진 없이
-srf_examples_test(rgbd_slam tests/rgbd_slam.cpp tests/phone_align_test.cpp)
-target_include_directories(rgbd_slam PRIVATE simulator real)
+add_executable(rgbd_slam tests/rgbd_slam.cpp tests/phone_align_test.cpp ${_libs}/srf-engine/tests/test_main.cpp)
+target_include_directories(rgbd_slam PRIVATE ${_libs}/srf-engine/tests simulator real)
+target_compile_options(rgbd_slam PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME rgbd_slam COMMAND rgbd_slam)
 target_link_libraries(rgbd_slam PRIVATE srf_engine::srf_engine srf_simulator::assets srf_simulator::robots)
 target_compile_definitions(rgbd_slam PRIVATE RGBD_SLAM_CONFIGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/configs")
 
@@ -35,7 +55,7 @@ target_compile_options(rgbd_slam_simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 # 3-1) 실기: 손에 든 RealSense D435 하나 — librealsense2 가 있을 때만 (./run-real.sh)
 #   흐름 (real_app.cpp) 은 장치와 따로 묶는다: 가짜 카메라 · 가짜 폰으로 같은 코드를 시험한다 (rgbd_slam_real_test)
-add_custom_target(rgbd_slam_build_info COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}/.. -DOUT=${CMAKE_CURRENT_BINARY_DIR}/build_info.cpp -P ${CMAKE_CURRENT_SOURCE_DIR}/real/build_info.cmake
+add_custom_target(rgbd_slam_build_info COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}/../.. -DOUT=${CMAKE_CURRENT_BINARY_DIR}/build_info.cpp -P ${CMAKE_CURRENT_SOURCE_DIR}/real/build_info.cmake
   BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/build_info.cpp VERBATIM)
 add_library(rgbd_slam_real_app STATIC real/real_app.cpp ${CMAKE_CURRENT_BINARY_DIR}/build_info.cpp)
 add_dependencies(rgbd_slam_real_app rgbd_slam_build_info)

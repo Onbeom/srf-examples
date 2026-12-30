@@ -23,6 +23,9 @@ ROS 2식 C++ 로봇 framework인 [srf](https://github.com/dooboostore-robotics/s
 | [multi-snake-formation-driving](examples/multi-snake-formation-driving/README_KO.md) | 로봇 여러 대가 한 줄로: n번은 n−1번을 따라간다. 충전하러 빠지면 뒤가 당겨 오고, 복귀는 맨 뒤. 순서 · 목표 · 충전소는 PC 의 통제실 하나가 정한다. |
 | [multi-control-ws](examples/multi-control-ws/README_KO.md) | 진짜 로봇 여러 대(Raspberry Pi TurtleBot 두 대)를 PC의 웹 뷰어 하나로 몬다: 로봇이 PC로 붙어 오고, 저마다 자기 상태를 갖는다. 2D / 3D 지도 화면은 바닥 지도 하나 위에 로봇들을 그리고 로봇마다 표시를 켜고 끄는 표가 있다. 지도(origin · id 있음)를 로봇끼리 복사할 수 있고, 마커는 로봇마다 있다. 시뮬레이터로는 PC 한 대에서 여러 대를 돌린다. |
 | [physical-ai-ws](examples/physical-ai-ws/README_KO.md) | 리더와 팔로워: 사람이 팔 달린 TurtleBot 한 대를 손으로 움직이면 둘째 로봇이 똑같이 하고, 그것을 녹화한다. 로봇의 디지털 트윈(srf-twin)도 있다. 아직 시뮬레이터에서만 돌렸고 진짜 로봇에서는 돌려 보지 않았다. |
+| [swarm](examples/swarm/README_KO.md) | 드론 48대, 조장 둘, 조작하는 사람 하나: 조장이 죽으면 그 드론들이 다른 조장에게 옮겨 가고 공연이 이어진다. 시뮬레이터에서만 돌렸고 실물 드론은 날려 보지 않았다. |
+| [rgbd-slam](examples/rgbd-slam/README_KO.md) | 손에 든 깊이 카메라(RealSense)로 걸으면 지도가 나온다: 바퀴도 라이다도 없다. 진짜 카메라, 시뮬레이터, 녹화로 돈다. |
+| [iphone-slam](examples/iphone-slam/README_KO.md) | 아이폰 하나만으로 SLAM: 위치, 2D 지도, 색 있는 3D 지도를 브라우저에서 본다. |
 
 ## 흐름
 
@@ -81,7 +84,10 @@ examples/default-ws/        예제: 기본 TurtleBot3 workspace
 examples/multi-control-ws/  예제: 로봇 여러 대, 웹 뷰어 하나
 examples/multi-snake-formation-driving/  예제: 한 줄로 달리는 로봇들
 examples/physical-ai-ws/    예제: 리더와 팔로워 로봇, 디지털 트윈
-tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator, swarm, arm-planning, iphone-slam, robot-cameras, openarm, openarm-recycling)
+examples/swarm/             예제: 함께 나는 드론 48대
+examples/rgbd-slam/         예제: 손에 든 깊이 카메라로 SLAM
+examples/iphone-slam/       예제: 아이폰으로 SLAM
+tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rl_recycling, points-map-surface, simulator, twin, manipulator, arm-planning, robot-cameras, openarm, openarm-recycling)
 templates/my-app/         내 앱의 출발점 — "내 로봇 프로젝트 시작하기" 참고
 ```
 

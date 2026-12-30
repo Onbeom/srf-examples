@@ -10,7 +10,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 bag="${1:?녹화 파일 (.mcap)}"
-replay="${BUILD:-$here/../build}/rgbd-slam/rgbd_slam_visual_replay"
+replay="${BUILD:-$here/build}/rgbd_slam_visual_replay"
 out="${OUT:-$here/artifacts/visual/$(basename "$bag" .mcap)}"
 mkdir -p "$out"
 printf 'imu_gravity_removed: %s\n' "${GRAVITY_REMOVED:-false}" > "$out/rgb-imu.yaml"

@@ -3,13 +3,13 @@
 #   ./tools/bench.sh configs/variants/*.yaml            기록 전부 × 변형 (동시에 JOBS 개, 기본 6)
 #   RECORDINGS="a.mcap b.mcap" ./tools/bench.sh v.yaml   기록을 골라서     SECONDS_LIMIT=60 ./tools/bench.sh …  기록마다 앞 60 초만
 #   ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.yaml" ./tools/bench.sh configs/variants/baseline.yaml   ICP 변형까지 (기록 × 변형 × ICP, 이름 = 변형+ICP, 바퀴 몸은 ICP 를 안 쓴다)
-#   BUILD=<빌드 폴더> (기본 ../build — ./build.sh replay 로 만든다)     OUT=<결과 폴더> (기본 artifacts/bench/results/<시각>)
+#   BUILD=<빌드 폴더> (기본 build — ./build.sh replay 로 만든다)     OUT=<결과 폴더> (기본 artifacts/bench/results/<시각>)
 #   표: 월드 · 몸 · 변형마다 지도 오차 (평균 · 최대 · 끝, m) · 처음 1 m 넘은 시각 · odom 밀림 % · odom z 최대 (m) · 최대 회전 속도 · 360° 회전 구간 yaw 오차 · 구름 Hz · 구름마다 ms.
 #   재생은 결정적이다 (같은 기록 · 같은 yaml = 같은 오차) — 시간 칸 (ms · cpu) 만 매번 다르다. 돌리는 동안 GPU 사용률 · CPU 사용률을 재 끝에 적는다.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-build="${BUILD:-$here/../build}"
-replay="$build/rgbd-slam/rgbd_slam_replay"
+build="${BUILD:-$here/build}"
+replay="$build/rgbd_slam_replay"
 [ -n "${BUILD:-}" ] || "$here/build.sh" replay > /dev/null
 [ $# -gt 0 ] || { echo "usage: ./tools/bench.sh <variant.yaml>..." >&2; exit 2; }
 recordings="${RECORDINGS:-$(ls "$here"/artifacts/bench/recordings/*.mcap 2> /dev/null || true)}"

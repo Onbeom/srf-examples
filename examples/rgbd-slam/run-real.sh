@@ -7,7 +7,7 @@
 #   ./run-real.sh --variant b      견줌용 설정 B (ICP 의 photometric · level_to_planes 를 켠다, configs/real_b.yaml). 안 주면 A. 녹화 이름이 <시각>-A · -B · -G.mcap 이 된다
 #   ./run-real.sh --variant g --phone   B + 묶은 아이폰의 자이로 (configs/real_gyro.yaml). 시작하고 좌우 · 위아래 · 옆으로 흔들면 폰의 각도를 찾아 쓰기 시작한다. 그 전 · 못 찾은 때 · 폰이 끊긴 동안은 B 와 같다
 #   빌드하지 않는다. 그냥 켜면 가장 새 고정판 (artifacts/pinned/<이름>, 그 폴더의 바이너리 · 설정만 쓴다), PIN=1222 면 그 고정판.
-#   BUILD=<빌드 폴더> 면 그 바이너리 + 작업 트리의 설정 (빌드: ./build.sh real && ./build.sh viz-web → BUILD=../build)
+#   BUILD=<빌드 폴더> 면 그 바이너리 + 작업 트리의 설정 (빌드: ./build.sh real && ./build.sh viz-web → BUILD=build)
 #   PORT=9000 WEB_PORT=8090 MAPS=<폴더> (MAPS 는 BUILD 일 때만)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -34,8 +34,8 @@ esac
 build="$(cd "$BUILD" && pwd)"
 port="${PORT:-9000}"
 web_port="${WEB_PORT:-8090}"
-"$build/rgbd-slam/rgbd_slam_viz_web" --handheld --server "127.0.0.1:$port" --port "$web_port" --bind 127.0.0.1 --config "$here/configs/real.yaml" > /tmp/rgbd_slam_viz_web_real.log 2>&1 &
+"$build/rgbd_slam_viz_web" --handheld --server "127.0.0.1:$port" --port "$web_port" --bind 127.0.0.1 --config "$here/configs/real.yaml" > /tmp/rgbd_slam_viz_web_real.log 2>&1 &
 viz_pid=$!
 trap 'kill "$viz_pid" 2> /dev/null || true' EXIT
 echo "[run-real] http://localhost:$web_port/"
-"$build/rgbd-slam/rgbd_slam_real" --config "$here/configs/$config" --label "$label" --port "$port" --maps "${MAPS:-$here/artifacts/maps}" ${args[@]+"${args[@]}"}
+"$build/rgbd_slam_real" --config "$here/configs/$config" --label "$label" --port "$port" --maps "${MAPS:-$here/artifacts/maps}" ${args[@]+"${args[@]}"}

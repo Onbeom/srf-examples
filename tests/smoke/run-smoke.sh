@@ -10,7 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 build="${BUILD:-$here/../build/smoke}"
 port="${PORT:-9500}"
-bag="${BAG:-$root/tests/rgbd-slam/artifacts/real/20261223-134922-G.mcap}"
+bag="${BAG:-$root/examples/rgbd-slam/artifacts/real/20261223-134922-G.mcap}"
 keep="${OUT:-}"
 out="${OUT:-$(mktemp -d)}"
 mkdir -p "$build" "$out"
@@ -40,7 +40,7 @@ compile_app() {
     physical-ai-ws) compile physical-ai-ws "$root/examples/physical-ai-ws" physical_ai_truth physical_ai_twin ;;
     recycling-ws) compile recycling-ws "$root/examples/recycling-ws" srf_recycling_ws_simulator ;;
     rl_recycling-*) compile tests "$root/tests" rl_recycling rl_recycling_object_detector rl_recycling_trial ;;
-    rgbd-slam) compile tests "$root/tests" rgbd_slam_real ;;
+    rgbd-slam) compile rgbd-slam "$root/examples/rgbd-slam" rgbd_slam_real ;;
   esac
 }
 
@@ -164,7 +164,7 @@ run_rl_recycling-stop() {  # 미션 없이 앱만: YOLO · GPU 를 안 쓴다
 }
 run_rgbd-slam() {
   [ -f "$bag" ] || fail "녹화가 없다: $bag (BAG=)"
-  start app "$port" "$build/tests/rgbd-slam/rgbd_slam_real" --replay "$bag" --config "$root/tests/rgbd-slam/configs/real.yaml" --maps "$dir/maps" --records "$dir/records" --port "$port"
+  start app "$port" "$build/rgbd-slam/rgbd_slam_real" --replay "$bag" --config "$root/examples/rgbd-slam/configs/real.yaml" --maps "$dir/maps" --records "$dir/records" --port "$port"
   wait_log app '다시 돌리기 끝' 240
   grep -aoE '넣은 장 [1-9][0-9]*' "$dir/app.log" || fail "녹화에서 구름이 하나도 안 나왔다"
   ask save --server "127.0.0.1:$port" --seconds 90

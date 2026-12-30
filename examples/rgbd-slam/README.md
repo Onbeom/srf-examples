@@ -44,8 +44,8 @@ ICP_PARAMS="configs/icp_variants/icp_default.yaml configs/icp_variants/icp_lego.
 ./run-real.sh --replay F.mcap    # plays a recorded walk instead of the camera through the same SLAM and page (the next frame is given only after ICP → map → loop are done: same result even on a busy PC. Ends with [replay] COUNT)
 ./run-real.sh --variant b        # setup B, for comparison. Without it: A (table below). Recordings are named <time>-A · -B · -G.mcap, the ready page shows [A] · [B] · [G] too
 ./run-real.sh --variant g --phone   # setup G: B + the gyro of the strapped iPhone. After the start, wave it: the phone's angle is found and the gyro is used from then on
-BUILD=../build ./run-real.sh --splats configs/gaussian_splatting_real.yaml   # + learns splats from the colour photos (off by default, GPU). Saving the map also writes splats.ply once the faces are in; after loading, the web 3D map shows them as Splats. A save writes what was learned so far (progress: gaussian_splatting in the diagnostics)
-PIN=1222 ./run-real.sh           # picks a pinned build (without it: the newest). BUILD=../build ./run-real.sh runs your own build
+BUILD=build ./run-real.sh --splats configs/gaussian_splatting_real.yaml   # + learns splats from the colour photos (off by default, GPU). Saving the map also writes splats.ply once the faces are in; after loading, the web 3D map shows them as Splats. A save writes what was learned so far (progress: gaussian_splatting in the diagnostics)
+PIN=1222 ./run-real.sh           # picks a pinned build (without it: the newest). BUILD=build ./run-real.sh runs your own build
 ```
 | Setup | File | ICP |
 |---|---|---|
@@ -54,7 +54,7 @@ PIN=1222 ./run-real.sh           # picks a pinned build (without it: the newest)
 | G | `configs/real_gyro.yaml` → `icp_odometry_real_gyro.yaml` | B + the phone's gyro (`enable_imu_fusion`). Before the angle is found, and while the phone is gone, the same as B |
 
 - Pinned build (`artifacts/pinned/<name>`, outside git): binaries · configs · URDF · www in one folder. It keeps running as it is while the working tree changes. run-real.sh does not build.
-  A fresh clone has no pinned build: `./build.sh real && ./build.sh viz-web`, then `BUILD=../build ./run-real.sh` (needs librealsense2).
+  A fresh clone has no pinned build: `./build.sh real && ./build.sh viz-web`, then `BUILD=build ./run-real.sh` (needs librealsense2).
 - What is recorded: tf · tf_static · odom (the result of that day's SLAM — `--replay` does not use it and computes it anew) · depth (16UC1, 424×240: each 2×2 reduced to one median value) · colour (848×480, plain rgb8 by default — JPEG with `--color-encoding jpeg --jpeg-quality 90`) · clouds · the phone's IMU · lens values · build commit · the full configuration. If depth, colour and lens values are there, `--replay` starts from making the clouds again (old recordings use the clouds inside them).
   The phone's own time = stamp of the IMU − `clock_offset` of diagnostics; arrival time = log time of the mcap.
 - SLAM panel: what the running SLAM is made of (nodes · plugins · inputs with their Hz). Map panel: saved maps and how holes are filled on saving (3D faces · 2D map). They show "시작 전" (not started) before [start] too, and the filling you choose applies to the next SLAM runs — the app keeps it, so it stays when the browser is closed, and goes back to the config file's value when the app is closed.
@@ -64,8 +64,8 @@ PIN=1222 ./run-real.sh           # picks a pinned build (without it: the newest)
 From the rotation of the camera (ICP) and of the phone alone, it solves the angle at which the phone is strapped (rpy of base_link → imu_link) and the time offset together. Any angle will do.
 Strap the phone tightly, stand where walls or furniture are 1 – 4 m ahead, and turn **left-right · up-down · sideways (tilting) three times each, about 2 s a turn, ±25 – 30°**. These 18 s are enough. With left-right turns only, the angle about that axis stays unknown.
 ```
-<build>/rgbd-slam/rgbd_slam_phone_align --server 127.0.0.1:9000                                       # live: attach after pressing start in run-real.sh --phone. Answers every 3 s and ends once the answer can be trusted
-<build>/rgbd-slam/rgbd_slam_phone_align --bag artifacts/real/F.mcap --config configs/real.yaml       # a recording. --seconds S: only the first S s
+<build>/rgbd_slam_phone_align --server 127.0.0.1:9000                                       # live: attach after pressing start in run-real.sh --phone. Answers every 3 s and ends once the answer can be trusted
+<build>/rgbd_slam_phone_align --bag artifacts/real/F.mcap --config configs/real.yaml       # a recording. --seconds S: only the first S s
 ```
 When the answer cannot be trusted it says why and what to do (exit code 2): turned too little (angle σ > 1°) · camera and phone moved differently (rotation that does not match > 12 %) · the angle changed while turning (> 1.5°). A looseness of up to 2° goes unnoticed — and the answer is off by as much (1 – 2°).
 

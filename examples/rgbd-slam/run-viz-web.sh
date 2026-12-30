@@ -5,7 +5,7 @@
 #   ./run-viz-web.sh --bind 0.0.0.0        휴대폰 등 다른 기기에서도 (터미널에 나온 주소와 PIN 6 자리)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-build="$here/../build"
+build="$here/build"
 "$here/build.sh" viz-web
 echo "[run-viz-web] http://localhost:${WEB_PORT:-8080}/  (server ${SERVER:-127.0.0.1:9000})"
-exec "$build/rgbd-slam/rgbd_slam_viz_web" --server "${SERVER:-127.0.0.1:9000}" --port "${WEB_PORT:-8080}" "$@"
+exec "$build/rgbd_slam_viz_web" --server "${SERVER:-127.0.0.1:9000}" --port "${WEB_PORT:-8080}" "$@"

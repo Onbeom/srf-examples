@@ -8,6 +8,6 @@
 #   PORT=9000 MAPS=<폴더> (기본 ./artifacts/maps — 지도 패널에서 저장하면 여기에 map.yaml · map.pgm · surface.ply)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-build="$here/../build"
+build="$here/build"
 "$here/build.sh" simulator
-exec "$build/rgbd-slam/rgbd_slam_simulator" --port "${PORT:-9000}" --maps "${MAPS:-$here/artifacts/maps}" --config "$here/configs/app.yaml" "$@"
+exec "$build/rgbd_slam_simulator" --port "${PORT:-9000}" --maps "${MAPS:-$here/artifacts/maps}" --config "$here/configs/app.yaml" "$@"

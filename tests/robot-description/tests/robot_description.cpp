@@ -24,7 +24,7 @@ const App kApps[] = {
     {"tests/twin/engine/description/twin_description", "tests/twin/configs/app.yaml"},
     {"tests/rl_recycling/engine/description/rl_recycling_description", "tests/rl_recycling/configs/app.yaml"},
     {"tests/points-map-surface/engine/description/points_map_surface_description", "tests/points-map-surface/configs/app.yaml"},
-    {"tests/rgbd-slam/engine/description/rgbd_slam_description", "tests/rgbd-slam/configs/app.yaml"},
+    {"examples/rgbd-slam/engine/description/rgbd_slam_description", "examples/rgbd-slam/configs/app.yaml"},
 };
 }  // namespace
 

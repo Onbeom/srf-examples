@@ -5,7 +5,7 @@
 #   PORT=9000 WEB_PORT=8080 MAPS=<폴더>   로그: /tmp/rgbd_slam_simulator.log · /tmp/rgbd_slam_viz_web.log
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-build="$here/../build"
+build="$here/build"
 port="${PORT:-9000}"
 web_port="${WEB_PORT:-8080}"
 "$here/build.sh" simulator
@@ -20,12 +20,12 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-"$build/rgbd-slam/rgbd_slam_simulator" --security off --port "$port" --maps "${MAPS:-$here/artifacts/maps}" "$@" > /tmp/rgbd_slam_simulator.log 2>&1 &
+"$build/rgbd_slam_simulator" --security off --port "$port" --maps "${MAPS:-$here/artifacts/maps}" "$@" > /tmp/rgbd_slam_simulator.log 2>&1 &
 sim_pid=$!
 for _ in $(seq 1 150); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break; sleep 0.2; done  # 로봇 포트가 열릴 때까지
 
 echo "[run-simulator-vizweb] http://localhost:$web_port/  (simulator 127.0.0.1:$port)"
-"$build/rgbd-slam/rgbd_slam_viz_web" --server "127.0.0.1:$port" --port "$web_port" --bind "${BIND:-127.0.0.1}" > /tmp/rgbd_slam_viz_web.log 2>&1 &
+"$build/rgbd_slam_viz_web" --server "127.0.0.1:$port" --port "$web_port" --bind "${BIND:-127.0.0.1}" > /tmp/rgbd_slam_viz_web.log 2>&1 &
 viz_pid=$!
 
 status=0

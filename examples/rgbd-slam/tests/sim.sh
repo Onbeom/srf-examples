@@ -4,7 +4,7 @@
 #   SECONDS_TO_WALK=300 ./tests/sim.sh   재는 시간      SIM_ARGS="--no-visual --speed 2" ./tests/sim.sh   시뮬레이터에 넘기는 인자 (비교용)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-build="$here/../build"
+build="$here/build"
 "$here/build.sh" simulator > /dev/null
 "$here/build.sh" tests > /dev/null
 port="${PORT:-9310}"
@@ -13,7 +13,7 @@ mkdir -p "$log"
 maps="$(mktemp -d)"
 
 # shellcheck disable=SC2086
-"$build/rgbd-slam/rgbd_slam_simulator" --port "$port" --maps "$maps" --headless --config "$here/configs/app.yaml" ${SIM_ARGS:-} > "$log/simulator.log" 2>&1 &
+"$build/rgbd_slam_simulator" --port "$port" --maps "$maps" --headless --config "$here/configs/app.yaml" ${SIM_ARGS:-} > "$log/simulator.log" 2>&1 &
 pid=$!
 cleanup() {
   kill "$pid" 2> /dev/null || true
@@ -24,5 +24,5 @@ trap cleanup EXIT
 
 status=0
 # shellcheck disable=SC2086
-"$build/rgbd-slam/rgbd_slam_walk_check" --server "127.0.0.1:$port" --seconds "${SECONDS_TO_WALK:-120}" ${CHECK_ARGS:-} || status=$?
+"$build/rgbd_slam_walk_check" --server "127.0.0.1:$port" --seconds "${SECONDS_TO_WALK:-120}" ${CHECK_ARGS:-} || status=$?
 exit $status

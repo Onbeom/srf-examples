@@ -23,6 +23,9 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 | [multi-snake-formation-driving](examples/multi-snake-formation-driving/README.md) | Several robots in one line: number n follows number n−1. When one leaves to charge the others close the gap, and it comes back at the end. One control room on the PC gives the order, goals and chargers. |
 | [multi-control-ws](examples/multi-control-ws/README.md) | Several real robots (two Raspberry Pi TurtleBots) driven from one PC web viewer: robots connect out to the PC, each keeps its own state; 2D / 3D map views draw them over one floor map with a per-robot table of displays, maps (with origin · id) can be copied between robots, markers are per robot. Simulators run several on one PC. |
 | [physical-ai-ws](examples/physical-ai-ws/README.md) | Leader and follower: a person moves one TurtleBot with an arm by hand, a second one does the same, and it is recorded. Also a digital twin of the robot (srf-twin). Simulator only so far, not yet run on the real robots. |
+| [swarm](examples/swarm/README.md) | 48 drones, two leaders, one operator: when a leader dies its drones move to the other one and the show goes on. Simulator only, no real drone has flown it. |
+| [rgbd-slam](examples/rgbd-slam/README.md) | Walk with a depth camera (RealSense) in the hand and get a map: no wheels, no lidar. Real camera, simulator or a recording. |
+| [iphone-slam](examples/iphone-slam/README.md) | SLAM with nothing but an iPhone: position, 2D map and colored 3D map in the browser. |
 
 ## Flow
 
@@ -81,7 +84,10 @@ examples/default-ws/        example: base TurtleBot3 workspace
 examples/multi-control-ws/  example: several robots, one web viewer
 examples/multi-snake-formation-driving/  example: robots driving in one line
 examples/physical-ai-ws/    example: leader and follower robot, digital twin
-tests/                    test apps and scenarios that use several libraries (rgbd-slam, rl_recycling, points-map-surface, simulator, twin, manipulator, swarm, arm-planning, iphone-slam, robot-cameras, openarm, openarm-recycling)
+examples/swarm/             example: 48 drones flying together
+examples/rgbd-slam/         example: SLAM with a depth camera in the hand
+examples/iphone-slam/       example: SLAM with an iPhone
+tests/                    test apps and scenarios that use several libraries (rl_recycling, points-map-surface, simulator, twin, manipulator, arm-planning, robot-cameras, openarm, openarm-recycling)
 templates/my-app/         starting point for your own app — see "Start your own robot project"
 ```
 

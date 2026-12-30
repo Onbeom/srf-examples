@@ -289,7 +289,7 @@
    "\"sim/edit\"": "objects of the simulated world"
   }
  },
- "tests/rgbd-slam/real/real_app.cpp": {
+ "examples/rgbd-slam/real/real_app.cpp": {
   "shown": {
    "\"planned_nodes\"": "names of topics and services",
    "\"handheld/start\"": "empty",

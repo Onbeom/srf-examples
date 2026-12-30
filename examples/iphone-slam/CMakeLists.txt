@@ -1,5 +1,5 @@
-# iphone-slam: 아이폰 하나만으로 SLAM (RealSense · 바퀴 · 라이다 없이). tests/rgbd-slam 의 실기 구성을 본떴다.
-#   독립 프로젝트: tests/CMakeLists.txt 에 넣지 않고 이 폴더만으로 빌드한다 (./build.sh)
+# iphone-slam: 아이폰 하나만으로 SLAM (RealSense · 바퀴 · 라이다 없이). examples/rgbd-slam 의 실기 구성을 본떴다.
+#   독립 프로젝트: 이 폴더만으로 빌드한다 (./build.sh)
 cmake_minimum_required(VERSION 3.25)
 project(iphone_slam LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)

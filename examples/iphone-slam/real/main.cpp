@@ -1,5 +1,5 @@
 // 아이폰 하나만으로 SLAM: USB 로 꽂은 아이폰 (SensorStream 앱) 의 깊이 영상 → 점 구름 → ICP odom → 3D 재구성 → cartographer 지도.
-//   tests/rgbd-slam 의 실기 구성에서 RealSense 자리를 폰으로 바꾼 것. 노드 설정은 configs/app.yaml 이 가리키는 <노드 이름>.yaml
+//   examples/rgbd-slam 의 실기 구성에서 RealSense 자리를 폰으로 바꾼 것. 노드 설정은 configs/app.yaml 이 가리키는 <노드 이름>.yaml
 //   사용: iphone_slam [--config configs/app.yaml] [--port 9000] [--maps DIR] [--no-slam]     (./run-real.sh 가 웹 Viz 와 함께 띄운다)
 #include <pthread.h>
 
