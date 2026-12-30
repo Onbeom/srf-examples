@@ -34,9 +34,9 @@ int main() {
   second.add(at("a", 1.75, 17.0), "other", 0.9);
   told = second.items({at("a", 1.75, 17.0)}, 17.0);
   check(told.size() == 1 && told[0].name == "one/a" && told[0].kind == "other", "the own camera wins, the name stays");
-  for (int k = 0; k < 5; ++k) second.in_picture("a"), second.in_picture("missed");
-  second.in_picture("corner");
-  check(second.report() == "items metal as other 1, never named 1, first named 0.25 m before the robot (median), told by the robot before and met 1, another item taken for it 0", second.report().c_str());
+  for (int k = 0; k < 5; ++k) second.in_picture(at("a", 1.75, 17.0)), second.in_picture(at("missed", 1.6, 17.0));
+  second.in_picture(at("corner", 1.6, 17.0));
+  check(second.report() == "items metal as other 1, never named 1, sure of 1 of 3, before the robot (medians): in the picture 0.40 m, named 0.25 m, sure 0.25 m, told by the robot before and met 1, another item taken for it 0", second.report().c_str());
 
   SeenItems unsure("three", 0.0, 0.55, nullptr);
   for (const double t : {0.0, 5.0}) unsure.add(at("c", 0.1 * t, t), "paper", 0.5);

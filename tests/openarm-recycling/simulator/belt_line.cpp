@@ -13,15 +13,16 @@
 namespace openarm_recycling {
 
 namespace {
-LineWorld placed(LineWorld world, const srf_engine::Json& line) {
-  world.raise_robots(line["raise"].as_double()), world.widen_belt(line["wide"].as_double());
-  return world;
-}
-
 std::vector<std::string> names(const srf_simulator::WorldConfig& world) {
   std::vector<std::string> out;
   for (const auto& robot : world.robots) out.push_back(robot.object.name);
   return out;
+}
+
+LineWorld placed(LineWorld world, const srf_engine::Json& line) {
+  world.raise_robots(line["raise"].as_double()), world.widen_belt(line["wide"].as_double());
+  for (const auto& robot : names(world.config())) world.turn_robot(robot, line["turn"][robot].as_double() * srf_engine::math::kPi / 180.0);
+  return world;
 }
 }  // namespace
 
@@ -42,6 +43,8 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
       detector_(options.detector) {
   check_ = std::make_unique<const openarm_srf::ArmCheck>(arms_);
   for (const auto& robot : settings().robots) {
+    auto& torque = torque_.emplace_back();
+    for (const auto& [joint, motor] : robot.arm.value().joints) torque[joint] = motor.max_force;
     srf_engine::Context::Options app;
     app.name = app.network.name = robot.object.name;
     app.packages = config.packages();
@@ -58,6 +61,8 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
     known_.update(world, feeder_.items());
     gap_.update(world);
     pierced_.update(world, feeder_.items());
+    for (std::size_t i = 0; i < robots_.size(); ++i) load_.update(robots_[i]->body(), torque_[i]);
+    for (std::size_t i = 0; i < pickers_.size(); ++i) times_.update(robots_[i]->body(), *pickers_[i]);
     const auto items = known_.items();
     watch_.update(world.time(), items, BeltWatch::touching(world, items));
     hands_.update(world.time(), items, HandWatch::touched(world, items));
@@ -76,6 +81,18 @@ void BeltLine::set_speed(double speed) { simulator_.runner().set_speed(speed); }
 
 Belt BeltLine::belt() const { return {settings_.belt_speed(), line_["belt"]["top"].as_double(), line_["belt"]["rail"].as_double(), line_["belt"]["half"].as_double()}; }
 
+ArmPace BeltLine::pace() const {
+  const auto read = [&](const char* hand) {
+    const auto values = line_["pace"][hand].as_array();
+    const Pace out{values.at(0).as_double(), values.at(1).as_double()};
+    if (out.speed <= 0.0 || out.acceleration <= 0.0) throw std::runtime_error(std::string("pace: ") + hand + " takes [rad/s, rad/s2], both above 0");
+    return out;
+  };
+  const ArmPace out{read("empty"), read("holding"), line_["pace"]["following"].as_double()};
+  if (std::max({out.most(), out.holding.speed, out.following}) > arms_.max_speed()) throw std::runtime_error("pace: faster than the limit of the arms");
+  return out;
+}
+
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
   std::vector<std::string> fingers;  // 물건의 grip_stiffness 가 듣는 몸
@@ -92,9 +109,9 @@ void BeltLine::pick() {
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;
     const auto& config = *std::find_if(settings().robots.begin(), settings().robots.end(), [&](const auto& one) { return one.object.name == robot->body().name; });
+    if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
     ItemSource* seen = &known_;
     if (!detector_.empty()) {
-      if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
       DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), line_["detector"]["grip"].as_double(), {}};
       if (const auto& light = settings().lighting; light.key) look.light.key = static_cast<float>(*light.key);
       if (const auto& light = settings().lighting; light.fill) look.light.fill = static_cast<float>(*light.fill);
@@ -102,15 +119,18 @@ void BeltLine::pick() {
       detected_.back()->start();
       seen = detected_.back().get();
     }
+    if (const double error = line_["place_error"].as_double(); error > 0.0) seen = shifted_.emplace_back(std::make_unique<ShiftedItems>(*seen, error)).get();
+    std::map<std::string, HandEye*> eyes;
+    if (line_["wrist"].as_bool()) for (const std::string side : {"left", "right"}) eyes[side] = eyes_.emplace_back(std::make_unique<WristCamera>(SceneEye(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"][side + "_wrist"]), known_), "openarm_" + side + "_hand_tcp", line_["wrist_noise"].as_bool())).get();
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, gains, PickStyle::named(line_["picking"].as_string())));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace()));
     pickers_.back()->start();
   }
 }
 
 std::string BeltLine::report() {
-  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + hands_.report();
+  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + load_.report() + times_.report() + hands_.report();
   for (const auto& detected : detected_) out += detected->report();
   return out;
 }

@@ -8,11 +8,10 @@
 #include <thread>
 #include <vector>
 
-#include "camera/link_camera.hpp"
+#include "camera/scene_eye.hpp"
 #include "camera/seen_items.hpp"
 #include "engine/picking/item_source.hpp"
 #include "robot_station.hpp"
-#include "view/robot_figure.hpp"
 
 namespace openarm_recycling {
 
@@ -33,21 +32,12 @@ class DetectedItems : public ItemSource {
   [[nodiscard]] std::string report() const;  // 영어
 
  private:
-  struct Scene {  // 한 순간
-    std::vector<srf_simulator::render::Instance> instances;
-    srf_simulator::render::Camera camera;
-    std::vector<BeltItem> items;
-  };
   static constexpr double kEvery = 0.2;   // s
   void run(const std::stop_token& stop);
-  [[nodiscard]] Scene look();  // 시뮬레이션 스레드에서 베껴 온다
-  void ask(const Scene& scene);
+  void ask(const SceneEye::Scene& scene);
 
-  srf_simulator::Simulator& simulator_;
-  const std::vector<std::unique_ptr<RobotStation>>& robots_;
   RobotStation& robot_;
-  const RobotFigure& figure_;
-  const LinkCamera camera_;
+  const SceneEye eye_;
   const ItemSource& known_;
   const Settings settings_;
   SeenItems seen_;

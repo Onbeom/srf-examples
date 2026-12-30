@@ -62,12 +62,12 @@ bool ArmModel::follow(const srf_engine::msgs::Transform& world_tip, const Joints
   return chain_.ik(math::compose(math::inverse(world_from_robot_), world_tip), seed, q, error, true);
 }
 
-srf_engine::msgs::Quaternion ArmModel::downward(double closing, double tilt, bool outward) const {
+srf_engine::msgs::Quaternion ArmModel::downward(double closing, double tilt, Toward toward) const {
   // hand_tcp 는 +z 로 다가가고 ±y 로 닫힌다: 뒤집으면 (x 둘레 π) 아래를 보고, −y 가 closing 쪽이다
   const double facing = math::yaw_of(world_from_robot_.rotation);
   const auto down = math::multiply(math::from_yaw(closing - facing - math::kPi / 2), math::from_axis_angle({1.0, 0.0, 0.0}, math::kPi));
-  const auto toward = outward ? math::from_axis_angle({1.0, 0.0, 0.0}, side_ == "left" ? tilt : -tilt) : math::from_axis_angle({0.0, 1.0, 0.0}, -tilt);
-  return math::multiply(math::from_yaw(facing), math::multiply(toward, down));
+  const auto axis = toward == Toward::kFront ? srf_engine::msgs::Vector3{0.0, -1.0, 0.0} : toward == Toward::kOutward ? srf_engine::msgs::Vector3{side_ == "left" ? 1.0 : -1.0, 0.0, 0.0} : srf_engine::msgs::Vector3{std::cos(closing - facing), std::sin(closing - facing), 0.0};
+  return math::multiply(math::from_yaw(facing), math::multiply(math::from_axis_angle(axis, tilt), down));
 }
 
 PlanningScene ArmModel::scene(const PlanningScene::Map& map, Pose now, const std::vector<PlanningScene::Box>& allowed) const {

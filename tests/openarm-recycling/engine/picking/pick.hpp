@@ -3,6 +3,7 @@
 #include "engine/picking/belt_item.hpp"
 #include "engine/picking/meeting.hpp"
 #include "engine/picking/motion.hpp"
+#include "srf_engine/msgs.hpp"
 
 namespace openarm_recycling {
 
@@ -13,7 +14,9 @@ struct Pick {
   double grasp_at = 0.0;  // s: grasp 를 보낼 때
   Motion grasp;           // 내려가고, 따라가며 닫고, 든다
   double close_at = 0.0;  // s: 손가락을 닫기 시작할 때
+  double lift_at = 0.0;   // s: 들기 시작할 때
   Meeting meeting;
+  srf_engine::msgs::Vector3 aside;  // m: 손은 시킨 자리에 꼭 가지 않는다 (처짐). 그만큼 meeting.at 보다 더 시킨다
 };
 
 }  // namespace openarm_recycling

@@ -1,19 +1,24 @@
 #pragma once
 // 벨트 줄 전체: 월드 · 물리 · 로봇 두 대 · 물건 내기 · 세기. 걸음마다 물건을 내고 끝난 자리를 적는다
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "engine/picking/robot_picker.hpp"
 #include "arm_gap.hpp"
+#include "arm_load.hpp"
+#include "arm_times.hpp"
 #include "belt_line_options.hpp"
 #include "camera/detected_items.hpp"
+#include "camera/wrist_camera.hpp"
 #include "hand_watch.hpp"
 #include "items/belt_watch.hpp"
 #include "items/item_counter.hpp"
 #include "items/item_feeder.hpp"
 #include "items/known_items.hpp"
 #include "items/pierce_watch.hpp"
+#include "items/shifted_items.hpp"
 #include "openarm_srf/arms/arm_check.hpp"
 #include "robot_station.hpp"
 #include "srf_engine/app_config.hpp"
@@ -42,6 +47,7 @@ class BeltLine {
   [[nodiscard]] const openarm_srf::ArmCheck& check() const { return *check_; }
   [[nodiscard]] const srf_engine::Json& values() const { return line_; }  // configs/line.yaml
   [[nodiscard]] Belt belt() const;
+  [[nodiscard]] ArmPace pace() const;
   [[nodiscard]] const std::vector<LineItem>& items() { return feeder_.items(); }
   [[nodiscard]] std::string report();
 
@@ -59,6 +65,9 @@ class BeltLine {
   ItemCounter counter_;
   BeltWatch watch_;
   ArmGap gap_;
+  ArmLoad load_;
+  ArmTimes times_;
+  std::vector<std::map<std::string, double>> torque_;  // 로봇마다 관절 → 힘의 한계
   HandWatch hands_;
   PierceWatch pierced_;
   KnownItems known_;
@@ -66,6 +75,8 @@ class BeltLine {
   std::unique_ptr<const RobotFigure> figure_;  // 카메라에 보이는 로봇
   std::vector<std::unique_ptr<RobotStation>> robots_;
   std::vector<std::unique_ptr<DetectedItems>> detected_;  // 로봇마다
+  std::vector<std::unique_ptr<HandEye>> eyes_;     // 로봇마다 팔마다
+  std::vector<std::unique_ptr<ShiftedItems>> shifted_;
   std::vector<std::unique_ptr<RobotPicker>> pickers_;  // 로봇의 App 보다 먼저 없어진다
 };
 

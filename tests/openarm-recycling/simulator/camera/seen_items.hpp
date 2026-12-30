@@ -2,6 +2,7 @@
 // 카메라가 본 물건들의 기억: 무엇이라고 들었나, 어디로 가고 있나. 앞 로봇이 본 것은 그때의 빠르기로 옮겨 가며 믿는다
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,7 @@ class SeenItems {
   SeenItems(std::string robot, double x, double sure, const SeenItems* before) : robot_(std::move(robot)), x_(x), sure_(sure), before_(before) {}
 
   void add(const BeltItem& item, const std::string& said, double score);  // item 을 보고 said 라고 들었다
-  void in_picture(const std::string& name);                                // 그림 안에 있었다 (들었든 못 들었든)
+  void in_picture(const BeltItem& item);                                   // 그림 안에 있었다 (들었든 못 들었든)
   void tried(const std::string& name);                                     // 손이 건드렸다: 뒤 로봇에게 더 말하지 않는다
   // known 가운데 확실히 들은 것에, 앞 로봇에게 들은 것을 더한다. 제 카메라가 볼 자리까지 온 것은 제가 본 것만 믿는다
   [[nodiscard]] std::vector<BeltItem> items(std::vector<BeltItem> known, double now) const;
@@ -29,6 +30,7 @@ class SeenItems {
   struct Seen {
     std::string truth, name;  // name: 이 물건을 부르는 이름. 앞 로봇에게 들은 것이면 그 이름 그대로 둔다: 집으러 가던 팔이 잃지 않는다
     BeltItem first, last;
+    std::optional<double> sure;  // m: 집어도 된다고 들은 자리
     struct Vote {
       double sum = 0.0, best = 0.0;
     };
@@ -44,7 +46,11 @@ class SeenItems {
   const SeenItems* before_;
   mutable std::mutex mutex_;
   std::map<std::string, Seen> seen_;  // 시뮬레이터의 이름으로
-  std::map<std::string, int> pictures_;
+  struct Pictured {
+    int times = 0;
+    double x = 0.0;  // 처음 그림에 든 자리
+  };
+  std::map<std::string, Pictured> pictures_;
   int matched_ = 0, mixed_up_ = 0;    // mixed_up: 앞 로봇이 말한 것과 다른 물건을 그것으로 알았다
 };
 
