@@ -13,8 +13,8 @@ objects:
   pet_bin_2: {extends: ../objects/pet_bin.yaml, pose: {x: 1.42, y: -0.68}}
   rest_bin: {extends: ../objects/rest_bin.yaml, pose: {x: 2.2, y: 0.0, yaw: 1.5708}}   # 벨트 끝 (x = 2.0) 밑
 robots:   # 처음 자세: 팔꿈치를 굽혀 손을 물건 (0.3 m 까지) 과 난간보다 높이 든다
-  openarm_1: {extends: ../../../openarm/configs/robots/openarm_v1.yaml, pose: {x: -0.95, y: -0.44, yaw: 1.5708}, objects: {openarm_right_link4: {joint: {position: 2.2}}, openarm_left_link4: {joint: {position: 2.2}}}}
-  openarm_2: {extends: ../../../openarm/configs/robots/openarm_v1.yaml, pose: {x: 0.95, y: -0.44, yaw: 1.5708}, objects: {openarm_right_link4: {joint: {position: 2.2}}, openarm_left_link4: {joint: {position: 2.2}}}}
+  openarm_1: {extends: ../../../../examples/openarm/configs/robots/openarm_v1.yaml, pose: {x: -0.95, y: -0.44, yaw: 1.5708}, objects: {openarm_right_link4: {joint: {position: 2.2}}, openarm_left_link4: {joint: {position: 2.2}}}}
+  openarm_2: {extends: ../../../../examples/openarm/configs/robots/openarm_v1.yaml, pose: {x: 0.95, y: -0.44, yaw: 1.5708}, objects: {openarm_right_link4: {joint: {position: 2.2}}, openarm_left_link4: {joint: {position: 2.2}}}}
 one_of:   # 견줘 보는 다른 배치 (--layout 이름)
   opposite:   # 둘째 로봇이 벨트 건너편에: 먼 쪽 절반은 그 로봇의 가까운 쪽이 된다
     objects:

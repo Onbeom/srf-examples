@@ -14,7 +14,7 @@ Now: the simulator of the belt with both robots, items that come at random, and 
 | `data-make/` | training pictures of the belt |
 | `ml/` | training of the detector |
 
-Each robot is its own App and runs the nodes of [tests/openarm](../openarm) (controllers, limits, collision check, E-STOP), compiled from there.
+Each robot is its own App and runs the nodes of [examples/openarm](../../examples/openarm) (controllers, limits, collision check, E-STOP), compiled from there.
 
 ## Build and run
 

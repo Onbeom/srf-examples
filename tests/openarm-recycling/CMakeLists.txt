@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(_libs ${CMAKE_CURRENT_SOURCE_DIR}/../../libs)
-set(_openarm ${CMAKE_CURRENT_SOURCE_DIR}/../openarm)
+set(_openarm ${CMAKE_CURRENT_SOURCE_DIR}/../../examples/openarm)
 
 foreach(option SRF_BUILD_TESTS SRF_BUILD_BENCH SRF_BUILD_EXAMPLES SRF_BUILD_VIZ SRF_BUILD_VIZ_TUI SRF_BUILD_TOOLS BUILD_TESTING SRF_SIMULATOR_USD OPENARM_SRF_BUILD_HARDWARE)
   set(${option} OFF)
@@ -17,7 +17,7 @@ foreach(lib srf-engine srf-tf srf-control srf-manipulation opencr-srf openarm-sr
 endforeach()
 add_subdirectory(${_libs}/openarm-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/openarm-srf_simulator)
 
-# 팔 하나의 노드들과 충돌 검사: tests/openarm 의 것을 그대로
+# 팔 하나의 노드들과 충돌 검사: examples/openarm 의 것을 그대로
 add_library(openarm_engine STATIC ${_openarm}/engine/arm_check.cpp ${_openarm}/engine/arm_controller.cpp ${_openarm}/engine/robot.cpp)
 target_include_directories(openarm_engine PUBLIC ${_openarm})
 target_link_libraries(openarm_engine PUBLIC openarm_srf::openarm_srf srf_control::srf_control srf_manipulation::srf_manipulation PRIVATE opencr_srf::opencr_srf srf_tf::srf_tf)

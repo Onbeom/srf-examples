@@ -48,10 +48,8 @@ endfunction()
 
 add_test(NAME service_events_are_sorted COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/service-events/tests/check.py)  # 새 서비스는 "내용을 보여도 됨 / 뺌" 을 정해야 한다
 
-add_subdirectory(points-map-surface)
 add_subdirectory(simulator)
 add_subdirectory(arm-planning)
-add_subdirectory(rl_recycling)
 add_subdirectory(robot-description)
 add_subdirectory(robot-cameras)
 add_subdirectory(smoke)

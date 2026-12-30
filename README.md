@@ -26,6 +26,11 @@ Complete robot applications built on [srf](https://github.com/dooboostore-roboti
 | [swarm](examples/swarm/README.md) | 48 drones, two leaders, one operator: when a leader dies its drones move to the other one and the show goes on. Simulator only, no real drone has flown it. |
 | [rgbd-slam](examples/rgbd-slam/README.md) | Walk with a depth camera (RealSense) in the hand and get a map: no wheels, no lidar. Real camera, simulator or a recording. |
 | [iphone-slam](examples/iphone-slam/README.md) | SLAM with nothing but an iPhone: position, 2D map and colored 3D map in the browser. |
+| [openarm](examples/openarm/README.md) | The two arms of OpenArm: looked at and moved by hand, or followed from two phones. In the simulator; the real arms have not been run yet. |
+| [manipulator](examples/manipulator/README.md) | One arm on a bench with a wrist camera: compares planners, swaps learned policies while running, finds the physical values of the arm. Simulator only so far. |
+| [twin](examples/twin/README.md) | Digital twin: measures a robot and its world, then runs them in the simulator. |
+| [rl_recycling](examples/rl_recycling/README.md) | The recycling robot with driving it learned, compared with the original controller. Simulator only. |
+| [points-map-surface](examples/points-map-surface/README.md) | 2D and 3D maps from lidar scans and point clouds, and driving on them. Simulator only. |
 
 ## Flow
 
@@ -87,7 +92,12 @@ examples/physical-ai-ws/    example: leader and follower robot, digital twin
 examples/swarm/             example: 48 drones flying together
 examples/rgbd-slam/         example: SLAM with a depth camera in the hand
 examples/iphone-slam/       example: SLAM with an iPhone
-tests/                    test apps and scenarios that use several libraries (rl_recycling, points-map-surface, simulator, twin, manipulator, arm-planning, robot-cameras, openarm, openarm-recycling)
+examples/openarm/           example: the two arms of OpenArm
+examples/manipulator/       example: one arm on a bench
+examples/twin/              example: digital twin
+examples/rl_recycling/      example: the recycling robot with learned driving
+examples/points-map-surface/example: 2D and 3D maps, and driving on them
+tests/                    test apps and scenarios that use several libraries (simulator, arm-planning, robot-cameras, robot-description, service-events, smoke, openarm-recycling)
 templates/my-app/         starting point for your own app — see "Start your own robot project"
 ```
 

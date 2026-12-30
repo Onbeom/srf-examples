@@ -14,7 +14,7 @@ OpenArm 두 대로 하는 벨트 분리수거. 로봇마다 한 팔은 캔 (노�
 | `data-make/` | 벨트의 학습 그림 |
 | `ml/` | 검출기 학습 |
 
-로봇마다 App 이 따로이고, [tests/openarm](../openarm) 의 노드 (제어기 · 한계 · 충돌 검사 · E-STOP) 를 거기 소스 그대로 빌드해 돌린다.
+로봇마다 App 이 따로이고, [examples/openarm](../../examples/openarm) 의 노드 (제어기 · 한계 · 충돌 검사 · E-STOP) 를 거기 소스 그대로 빌드해 돌린다.
 
 ## 빌드와 실행
 

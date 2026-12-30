@@ -6,7 +6,7 @@ rgbd-slam 이 쓰는 몸들: 손에 든 카메라 (`handheld*.urdf`) 와 간단�
 
 | 여기 | 복사해 온 곳 |
 |---|---|
-| `meshes/mount/D435_body.stl` · `RealSense-LICENSE` | `tests/rl_recycling/engine/description/rl_recycling_description/meshes/mount/`, 그대로 (Intel realsense2_description, Apache License 2.0) |
+| `meshes/mount/D435_body.stl` · `RealSense-LICENSE` | `examples/rl_recycling/engine/description/rl_recycling_description/meshes/mount/`, 그대로 (Intel realsense2_description, Apache License 2.0) |
 
 `camera_link` 는 realsense2_description 이 두는 자리 (왼쪽 적외선 렌즈, x 가 앞) 에 있어서, 메시의 visual 원점도 그 패키지의 것이다. 그리기만 한다: 카메라에는 충돌 형상이 없다.
 

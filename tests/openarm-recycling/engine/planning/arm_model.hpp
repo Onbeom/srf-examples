@@ -14,7 +14,7 @@ namespace openarm_recycling {
 
 class ArmModel {
  public:
-  // arms: tests/openarm 의 configs/arms.yaml, side: left · right, world_from_robot: 로봇이 선 자리 (바닥)
+  // arms: examples/openarm 의 configs/arms.yaml, side: left · right, world_from_robot: 로봇이 선 자리 (바닥)
   ArmModel(const srf_engine::Json& arms, const std::string& side, const std::map<std::string, std::string>& packages, const srf_engine::msgs::Transform& world_from_robot);
 
   [[nodiscard]] const std::string& side() const { return side_; }

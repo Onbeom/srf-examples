@@ -1,5 +1,5 @@
 #pragma once
-// 로봇 한 대의 자리: 그 로봇의 App 과 물리 속의 두 팔 위에, tests/openarm 의 노드들 (제어기 · 충돌 검사 · E-STOP) 을 그대로 돌린다
+// 로봇 한 대의 자리: 그 로봇의 App 과 물리 속의 두 팔 위에, examples/openarm 의 노드들 (제어기 · 충돌 검사 · E-STOP) 을 그대로 돌린다
 #include <memory>
 #include <string>
 

@@ -26,6 +26,11 @@ ROS 2식 C++ 로봇 framework인 [srf](https://github.com/dooboostore-robotics/s
 | [swarm](examples/swarm/README_KO.md) | 드론 48대, 조장 둘, 조작하는 사람 하나: 조장이 죽으면 그 드론들이 다른 조장에게 옮겨 가고 공연이 이어진다. 시뮬레이터에서만 돌렸고 실물 드론은 날려 보지 않았다. |
 | [rgbd-slam](examples/rgbd-slam/README_KO.md) | 손에 든 깊이 카메라(RealSense)로 걸으면 지도가 나온다: 바퀴도 라이다도 없다. 진짜 카메라, 시뮬레이터, 녹화로 돈다. |
 | [iphone-slam](examples/iphone-slam/README_KO.md) | 아이폰 하나만으로 SLAM: 위치, 2D 지도, 색 있는 3D 지도를 브라우저에서 본다. |
+| [openarm](examples/openarm/README_KO.md) | OpenArm의 두 팔: 화면에서 보고 손으로 움직이거나, 휴대폰 두 대를 따라 움직인다. 시뮬레이터에서 돌고, 진짜 팔은 아직 돌려 보지 않았다. |
+| [manipulator](examples/manipulator/README_KO.md) | 작업대에 고정된 팔 하나와 손목 카메라: 계획기를 견주고, 배운 정책을 도는 중에 바꿔 끼우고, 팔의 물리값을 찾는다. 아직 시뮬레이터에서만 돌렸다. |
+| [twin](examples/twin/README_KO.md) | 디지털 트윈: 로봇과 그 세상을 재고 시뮬레이터에서 돌린다. |
+| [rl_recycling](examples/rl_recycling/README_KO.md) | 분리수거 로봇에 배운 주행을 꽂아 원래 제어기와 견준다. 시뮬레이터에서만 돈다. |
+| [points-map-surface](examples/points-map-surface/README_KO.md) | 라이다 스캔과 점구름으로 2D, 3D 지도를 만들고 그 위에서 주행한다. 시뮬레이터에서만 돈다. |
 
 ## 흐름
 
@@ -87,7 +92,12 @@ examples/physical-ai-ws/    예제: 리더와 팔로워 로봇, 디지털 트윈
 examples/swarm/             예제: 함께 나는 드론 48대
 examples/rgbd-slam/         예제: 손에 든 깊이 카메라로 SLAM
 examples/iphone-slam/       예제: 아이폰으로 SLAM
-tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (rl_recycling, points-map-surface, simulator, twin, manipulator, arm-planning, robot-cameras, openarm, openarm-recycling)
+examples/openarm/           예제: OpenArm의 두 팔
+examples/manipulator/       예제: 작업대 위의 팔 하나
+examples/twin/              예제: 디지털 트윈
+examples/rl_recycling/      예제: 배운 주행을 꽂은 분리수거 로봇
+examples/points-map-surface/예제: 2D, 3D 지도와 그 위의 주행
+tests/                    라이브러리 여럿을 함께 쓰는 시험용 앱과 시나리오 (simulator, arm-planning, robot-cameras, robot-description, service-events, smoke, openarm-recycling)
 templates/my-app/         내 앱의 출발점 — "내 로봇 프로젝트 시작하기" 참고
 ```
 
