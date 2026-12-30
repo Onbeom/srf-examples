@@ -127,6 +127,10 @@ In the app: **Settings › Network** → Wi-Fi, the address of this computer in 
 - "waiting for the iPhone" stays: a firewall on this computer may block the port. With ufw: `sudo ufw allow from <your network, such as 192.168.0.0/24> to any port 5678:5679 proto tcp`.
 - **Only in a Wi-Fi you trust.** What the phones send is not encrypted, and any device there can connect in place of a phone. While the phones steer, it would steer the arms.
 
+### Any phone or computer, from its browser
+
+The tab **Input** of the web viewer ([browser-srf](https://github.com/dooboostore-robotics/browser-srf)) sends the motion, touches, buttons, camera, microphone … of the device that shows the page to the chosen App, as `<prefix>/…`. A phone has to open the page over https. Nothing here listens to it yet, so the arms do not move by it, **unless the prefix is `iphone_left` or `iphone_right`**: `<prefix>/imu/data` is then what [steers the arms](#steer-the-arms-with-the-phones) once a person pressed Start.
+
 ### Steer the arms with the phones
 
 The node `iphone_imu_arm_teleop` moves the hand of an arm as its phone is **turned**. It begins switched off. Press **Start** in the tab **Move the arms by phone** and do what the page shows, step by step:
