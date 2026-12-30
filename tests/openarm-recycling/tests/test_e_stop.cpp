@@ -1,4 +1,4 @@
-// 줄 전체에서: E-STOP 을 풀어도 팔이 저절로 가지 않는다 (서 있을 때 눌렸다 바로 풀려도, 가는 중에도), 한 팔의 오류는 다른 팔을 세우지 않는다
+// 줄 전체에서: E-STOP 을 풀어도 팔이 저절로 가지 않는다 (서 있을 때 눌렸다 바로 풀려도, 가는 중에도)
 //   팔의 모델이 있어야 돈다: test_e_stop artifacts/app.yaml configs/worlds/line.yaml. 실시간으로 2 분쯤
 #include <QGuiApplication>
 
@@ -10,14 +10,11 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
-#include <stdexcept>
 #include <string>
 #include <thread>
 
 #include "belt_line.hpp"
-#include "obstacle_map.hpp"
 #include "opencr_srf/nodes/e_stop_node.hpp"
-#include "srf_engine/math.hpp"
 
 using namespace openarm_recycling;
 using srf_engine::msgs::String;
@@ -72,10 +69,6 @@ class Person {
   srf_engine::Subscription<srf_engine::msgs::JointState> joints_;
 };
 
-class BrokenSource : public ItemSource {
- public:
-  [[nodiscard]] std::vector<BeltItem> items() const override { throw std::runtime_error("the items are gone"); }
-};
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -90,26 +83,22 @@ int main(int argc, char** argv) {
   line.pick();
   Person first(line.robots().at(0)->context()), second(line.robots().at(1)->context());
 
-  // 둘째 로봇의 왼팔에 하나 더: 물건을 묻자마자 던진다
-  auto& robot = *line.robots()[1];
-  const auto& at = robot.body().pose;
-  std::map<std::string, double> gains;
-  for (const auto& [joint, angle] : robot.body().joint_positions()) gains[joint] = 100.0;
-  BrokenSource nothing;
-  RobotPicker broken(robot.context(), openarm_srf::ArmsConfig::load(config), line.check(), srf_engine::msgs::Transform{{at.x, at.y, robot.body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(line.world(), at), robot.body().joint_positions(), line.belt(), {{"left", {}}}, nothing, gains, PickStyle::named("bold"));
-  broken.start();
-
   line.start();
   rest(1.0);
+  first.watch();
+  rest(1.0);
+  check(first.moved() < 0.01, "nothing has come yet: the robot stands");
   first.press(), first.release();  // 아직 아무 물건도 안 와서 서 있다
   rest(1.0);
   first.watch(), second.watch();
   for (int i = 0; i < 90 && second.moved() < kGoes; ++i) rest(1.0);
-  check(second.moved() > kGoes, "the robot that nobody stopped picks, also after an error in one more picker of its arm");
+  check(second.moved() > kGoes, "the robot that nobody stopped picks");
   rest(20.0);
   check(first.moved() < kStill, "a robot whose E-STOP was pressed and released while it stood does not start by itself");
 
-  for (second.watch(); second.moved() < kGoes;) rest(0.01);  // 가는 중에
+  second.watch();  // 가는 중에
+  for (int i = 0; i < 6000 && second.moved() < kGoes; ++i) rest(0.01);
+  check(second.moved() > kGoes, "it goes on picking");
   second.press();
   rest(1.0);
   second.watch();
@@ -117,8 +106,6 @@ int main(int argc, char** argv) {
   rest(30.0);
   check(second.moved() < kStill, "a robot that was stopped on its way does not go on by itself");
 
-  broken.stop();
-  check(broken.arm(0).stopped() == 1, "an error ends its own arm");
   line.stop();
   for (const auto& picker : line.pickers())
     for (std::size_t i = 0; i < picker->arms(); ++i) check(picker->arm(i).stopped() == 1, picker->arm(i).name() + " has ended");

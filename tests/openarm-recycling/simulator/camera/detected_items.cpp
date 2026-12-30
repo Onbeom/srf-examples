@@ -107,7 +107,7 @@ void DetectedItems::ask(const Scene& scene) {
     if (++failed_ == 1) std::fprintf(stderr, "[detector] no answer: %s\n", answer.error.c_str());
     return;
   }
-  for (const auto& item : scene.items) if (const auto box = box_of(item, scene.camera); box && (*box)[2] - (*box)[0] > 0.02 && (*box)[3] - (*box)[1] > 0.02) seen_.in_picture(item.name);
+  for (const auto& item : scene.items) if (const auto box = box_of(item, scene.camera); box && (*box)[2] - (*box)[0] > 0.02 && (*box)[3] - (*box)[1] > 0.02) seen_.in_picture(item);
   std::vector<std::pair<double, std::pair<const BeltItem*, std::size_t>>> pairs;  // 겹친 만큼 → 물건, 답의 번호
   const auto parsed = srf_engine::Json::parse(answer.body);
   if (!parsed) return void(++failed_);

@@ -1,11 +1,13 @@
 #pragma once
 // 벨트 줄 전체: 월드 · 물리 · 로봇 두 대 · 물건 내기 · 세기. 걸음마다 물건을 내고 끝난 자리를 적는다
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "engine/picking/robot_picker.hpp"
 #include "arm_gap.hpp"
+#include "arm_load.hpp"
 #include "belt_line_options.hpp"
 #include "camera/detected_items.hpp"
 #include "hand_watch.hpp"
@@ -41,6 +43,7 @@ class BeltLine {
   [[nodiscard]] const openarm_srf::ArmCheck& check() const { return *check_; }
   [[nodiscard]] const srf_engine::Json& values() const { return line_; }  // configs/line.yaml
   [[nodiscard]] Belt belt() const;
+  [[nodiscard]] ArmPace pace() const;
   [[nodiscard]] const std::vector<LineItem>& items() { return feeder_.items(); }
   [[nodiscard]] std::string report();
 
@@ -58,6 +61,8 @@ class BeltLine {
   ItemCounter counter_;
   BeltWatch watch_;
   ArmGap gap_;
+  ArmLoad load_;
+  std::vector<std::map<std::string, double>> torque_;  // 로봇마다 관절 → 힘의 한계
   HandWatch hands_;
   KnownItems known_;
   const std::string detector_;

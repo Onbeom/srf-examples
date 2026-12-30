@@ -1,6 +1,7 @@
 #include "world/line_world.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <stdexcept>
 
@@ -28,6 +29,13 @@ void LineWorld::move_back_robots(double by) {
   const auto back = [by](auto& pose) { pose.y += pose.y < 0.0 ? -by : by; };
   for (auto& object : config_.objects) if (object.name.starts_with("stand_") || object.name.find("_bin_") != std::string::npos) back(object.pose);
   for (auto& robot : config_.robots) back(robot.object.pose);
+}
+
+void LineWorld::turn_robot(const std::string& name, double by) {
+  const auto robot = std::find_if(config_.robots.begin(), config_.robots.end(), [&](const auto& one) { return one.object.name == name; });
+  if (robot == config_.robots.end()) throw std::runtime_error("turn: the world has no robot named " + name);
+  auto& facing = robot->object.pose.yaw;
+  facing += std::sin(facing) > 0.0 ? by : -by;  // 벨트를 사이에 두고 마주 선다: 도는 쪽이 서로 반대다
 }
 
 void LineWorld::widen_belt(double by) {

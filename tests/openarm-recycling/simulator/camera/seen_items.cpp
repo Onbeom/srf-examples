@@ -30,11 +30,13 @@ void SeenItems::add(const BeltItem& item, const std::string& said, double score)
   seen.last = item;
   auto& vote = seen.votes[said];
   vote.sum += score, vote.best = std::max(vote.best, score);
+  if (!seen.sure && seen.score() >= sure_) seen.sure = item.center.translation.x;
 }
 
-void SeenItems::in_picture(const std::string& name) {
+void SeenItems::in_picture(const BeltItem& item) {
   const std::lock_guard lock(mutex_);
-  ++pictures_[name];
+  auto& seen = pictures_[item.name];
+  if (seen.times++ == 0) seen.x = item.center.translation.x;
 }
 
 void SeenItems::tried(const std::string& name) {
@@ -73,18 +75,24 @@ std::vector<BeltItem> SeenItems::passed_on(double now) const {
 std::string SeenItems::report() const {
   const std::lock_guard lock(mutex_);
   std::map<std::string, int> said;
-  std::vector<double> ahead;  // m: 처음 들은 때 로봇의 가운데까지
-  for (const auto& [name, seen] : seen_) ++said[seen.truth + " as " + seen.kind()], ahead.push_back(x_ - seen.first.center.translation.x);
-  const auto never = std::count_if(pictures_.begin(), pictures_.end(), [&](const auto& one) { return one.second >= 5 && !seen_.contains(one.first); });
+  std::vector<double> pictured, named, sure;  // m: 그때 로봇의 가운데까지
+  for (const auto& [name, seen] : pictures_) pictured.push_back(x_ - seen.x);
+  for (const auto& [name, seen] : seen_) {
+    ++said[seen.truth + " as " + seen.kind()], named.push_back(x_ - seen.first.center.translation.x);
+    if (seen.sure) sure.push_back(x_ - *seen.sure);
+  }
+  const auto middle = [](std::vector<double>& all) {
+    if (all.empty()) return 0.0;
+    std::nth_element(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(all.size() / 2), all.end());
+    return all[all.size() / 2];
+  };
+  const auto never = std::count_if(pictures_.begin(), pictures_.end(), [&](const auto& one) { return one.second.times >= 5 && !seen_.contains(one.first); });
   std::string out = "items";
   for (const auto& [text, count] : said) out += " " + text + " " + std::to_string(count) + ",";
   out += " never named " + std::to_string(never) + ",";
-  if (!ahead.empty()) {
-    std::nth_element(ahead.begin(), ahead.begin() + static_cast<std::ptrdiff_t>(ahead.size() / 2), ahead.end());
-    char text[64];
-    std::snprintf(text, sizeof(text), " first named %.2f m before the robot (median),", ahead[ahead.size() / 2]);
-    out += text;
-  }
+  char text[160];
+  std::snprintf(text, sizeof(text), " sure of %zu of %zu, before the robot (medians): in the picture %.2f m, named %.2f m, sure %.2f m,", sure.size(), pictures_.size(), middle(pictured), middle(named), middle(sure));
+  out += text;
   if (before_ != nullptr) out += " told by the robot before and met " + std::to_string(matched_) + ", another item taken for it " + std::to_string(mixed_up_) + ",";
   out.pop_back();
   return out;

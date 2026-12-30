@@ -20,8 +20,8 @@ class ArmClient {
   static constexpr double kOpen = 0.044;  // m: 손가락 하나가 다 벌린 자리
 
   using Sag = std::function<srf_manipulation::Joints(const srf_manipulation::Joints&)>;
-  // side: left · right, sag: 그 자세에서 무게에 처지는 만큼 (rad). 비면 잰 것만 쓴다
-  ArmClient(srf_engine::Context& context, const std::string& side, std::vector<std::string> joints, Sag sag = {});
+  // side: left · right, most: 가장 빠른 관절 (rad/s), sag: 그 자세에서 무게에 처지는 만큼 (rad). 비면 잰 것만 쓴다
+  ArmClient(srf_engine::Context& context, const std::string& side, std::vector<std::string> joints, double most, Sag sag = {});
 
   [[nodiscard]] double now() const { return context_.now(); }
   [[nodiscard]] bool ready() const;                          // 두 제어기와 모든 관절의 소식이 왔다
@@ -58,6 +58,7 @@ class ArmClient {
   std::optional<std::string> press_;   // 마지막으로 들은 누름의 이름. 누를 때마다 새것이고 풀려도 남는다
   std::map<std::string, double> pose_;
   State state_;
+  const double most_;
   const Sag weight_;
   srf_manipulation::Joints sag_, sent_sag_, last_sag_;  // 잰 나머지 · 마지막에 보낸 점에 든 나머지 · 그 앞의 길의 것
   srf_engine::Subscription<srf_engine::msgs::JointState> joint_states_;  // 마지막에: 콜백이 위의 것을 만진다

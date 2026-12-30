@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/picking/arm_pace.hpp"
 #include "engine/picking/belt.hpp"
 #include "engine/picking/belt_item.hpp"
 #include "engine/picking/bin.hpp"
@@ -21,7 +22,7 @@ namespace openarm_recycling {
 class PickPlanner {
  public:
   // map: scene 의 지도 (쥔 물건도 여기에 안 닿아야 한다), bins: 이 팔의 통들, along: 만나는 x 의 처음과 끝, now: 지금 자세. arm · check · scene 이 이것보다 오래 산다
-  PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const srf_manipulation::Pose& now);
+  PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const ArmPace& pace, const srf_manipulation::Pose& now);
 
   [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
   [[nodiscard]] bool takes(const std::string& kind) const;  // 이 팔이 맡은 종류
@@ -36,9 +37,10 @@ class PickPlanner {
   [[nodiscard]] std::optional<Pick> still(const Pick& pick, const std::vector<BeltItem>& all_items, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now) const;
   // 쥔 물건을 from 에서 통 위로. 곧게 못 가면 기다리는 자세를 거쳐서
   [[nodiscard]] std::optional<Motion> deliver(const Pick& pick, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now) const;
-  [[nodiscard]] std::optional<Motion> go(const srf_manipulation::Joints& from, const srf_manipulation::Joints& to, const srf_manipulation::Pose& now) const;  // 곧게, 닿는 것이 없으면
+  [[nodiscard]] std::optional<Motion> go(const srf_manipulation::Joints& from, const srf_manipulation::Joints& to, const srf_manipulation::Pose& now) const;  // 빈손으로 곧게, 닿는 것이 없으면
 
  private:
+  [[nodiscard]] std::optional<Motion> go(const srf_manipulation::Joints& from, const srf_manipulation::Joints& to, const srf_manipulation::Pose& now, const Pace& pace) const;
   struct Grasp {
     double closing = 0.0, width = 0.0;
     std::size_t lean = 0;  // GraspSeeds::kLeans 의 번호
@@ -62,6 +64,7 @@ class PickPlanner {
   const std::vector<Bin> bins_;
   const std::array<double, 2> along_;  // m: 이 팔은 제 쪽에서만 집는다: 두 팔이 서로의 자리에 안 든다
   const PickStyle style_;
+  const ArmPace pace_;
   const srf_manipulation::Joints wait_;
   const GraspSeeds seeds_;
   std::vector<std::vector<srf_manipulation::Joints>> drops_;  // 통마다, 그 위에서 놓는 자세들

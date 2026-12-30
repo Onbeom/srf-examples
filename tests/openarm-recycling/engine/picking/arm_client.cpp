@@ -10,12 +10,13 @@ namespace openarm_recycling {
 
 using srf_manipulation::Joints;
 
-ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std::vector<std::string> joints, Sag sag)
+ArmClient::ArmClient(srf_engine::Context& context, const std::string& side, std::vector<std::string> joints, double most, Sag sag)
     : context_(context),
       joints_(std::move(joints)),
       finger_("openarm_" + side + "_finger_joint1"),
       arm_(context, side + "_joint_trajectory_controller", joints_),
       gripper_(context, side + "_gripper_controller", {finger_}),
+      most_(most),
       weight_(sag ? std::move(sag) : [n = joints_.size()](const Joints&) { return Joints(n, 0.0); }),
       sag_(joints_.size(), 0.0),
       sent_sag_(joints_.size(), 0.0),
@@ -73,7 +74,6 @@ std::string ArmClient::move(const Motion& motion) {
   if (!trouble().empty()) return trouble_;  // 보내기 직전에 선 것을 버리지 않는다
   constexpr double kFirst = 0.15;  // s: 첫 점. 제어기는 시킨 자리에서 첫 점까지 곧게 잇는다
   constexpr double kBlend = 0.6;   // s: 새로 잰 처짐으로 옮겨 가는 시간
-  constexpr double kSpeed = 0.9;   // rad/s: 제어기는 잰 자리에서 첫 점까지의 빠르기도 본다. 처진 만큼이 더 들어 있다
   const auto measured = pose();
   openarm_srf::ArmGoals::Goal goal;
   goal.trajectory.joint_names = joints_;
@@ -85,7 +85,7 @@ std::string ArmClient::move(const Motion& motion) {
     double soonest = kFirst;
     for (std::size_t j = 0; j < joints_.size(); ++j) {
       point.positions[j] += known[j] + sent_sag_[j] + (sag_[j] - sent_sag_[j]) * std::min(1.0, t / kBlend);
-      soonest = std::max(soonest, std::abs(point.positions[j] - measured.at(joints_[j])) / kSpeed);
+      soonest = std::max(soonest, std::abs(point.positions[j] - measured.at(joints_[j])) / most_);  // 제어기는 잰 자리에서 첫 점까지의 빠르기도 본다. 처진 만큼이 더 들어 있다
     }
     if (goal.trajectory.points.empty() && t < soonest && k + 1 < motion.points.size()) continue;
     point.time_from_start = goal.trajectory.points.empty() ? std::max(t, soonest) : t;
