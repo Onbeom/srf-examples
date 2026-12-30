@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.008
+parts:
+  bag: {shape: mesh, mesh: ./meshes/lump_black_bag.obj, color: [0.06, 0.06, 0.07], gloss: 1, roughness: 0.2}
+  solid: {shape: box, size: [0.1500, 0.1400, 0.0680], visible: false}

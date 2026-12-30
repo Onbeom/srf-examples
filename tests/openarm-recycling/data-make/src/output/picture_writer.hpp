@@ -1,5 +1,5 @@
 #pragma once
-// 그림 (images/000001.png) 과 정답 (labels.jsonl, 한 줄에 한 장) 을 폴더에 쓴다
+// 그림 (images/000001.png) · 물건의 번호를 화소로 가진 마스크 (masks/000001.png) 와 정답 (labels.jsonl, 한 줄에 한 장) 을 폴더에 쓴다
 #include <filesystem>
 #include <fstream>
 #include <string>

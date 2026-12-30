@@ -1,0 +1,8 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.3
+parts:
+  mesh_9: {shape: mesh, mesh: ./meshes/glass_jar_mesh_9.obj, color: [0.78, 0.86, 0.84], gloss: 1.8, opacity: 0.45, roughness: 0.04}
+  mesh_2: {shape: mesh, mesh: ./meshes/glass_jar_mesh_2.obj, color: [1, 1, 1], texture: ./prints/sun.png, gloss: 1, roughness: 0.35}
+  mesh_4: {shape: mesh, mesh: ./meshes/glass_jar_mesh_4.obj, color: [0.75, 0.6, 0.25], gloss: 0.8, metallic: 0.8}
+  solid: {shape: cylinder, radius: 0.036, height: 0.095, visible: false}

@@ -35,7 +35,7 @@ Json label_of(const std::string& image, const Shot& shot, const Picture& picture
     for (const int x : {one.x0, one.y0, one.x1, one.y1}) box.push(x);
     object["variant"] = thing.kind, object["item"] = thing.variant, object["crushed"] = thing.crushed, object["visible"] = one.pixels >= 40, object["bbox"] = box;
     object["pixels"] = one.pixels, object["visible_ratio"] = std::round(1000.0 * one.pixels / std::max(one.whole, 1)) / 1000, object["truncated"] = one.cut;
-    object["lying"] = thing.lying(), object["axis_deg"] = thing.kind == "other" || !thing.lying() ? Json() : PictureWriter::axis_deg(lens, thing);
+    object["lying"] = thing.lying(), object["axis_deg"] = !thing.lying() || !thing.longish() ? Json() : PictureWriter::axis_deg(lens, thing);
     object["center"] = list(thing.center), object["axis"] = list(thing.axis), object["distance"] = std::round(std::hypot(d.x, d.y, d.z) * 1000) / 1000;
     objects.push(object);
   }
@@ -46,16 +46,22 @@ Json label_of(const std::string& image, const Shot& shot, const Picture& picture
 }  // namespace
 
 PictureWriter::PictureWriter(const std::string& folder) : folder_(folder) {
-  std::filesystem::create_directories(folder_ / "images");
+  for (const char* kind : {"images", "masks"}) std::filesystem::create_directories(folder_ / kind);
   labels_.open(folder_ / "labels.jsonl");
 }
 
 void PictureWriter::write(const Shot& shot, const Picture& picture, const Json& scene) {
-  char name[32];
-  std::snprintf(name, sizeof(name), "images/%06d.png", ++written_);
-  const QImage image(picture.rgb.data(), picture.width, picture.height, picture.width * 3, QImage::Format_RGB888);
-  if (!image.save(QString::fromStdString((folder_ / name).string()))) throw std::runtime_error(std::string("cannot write ") + name);
-  labels_ << label_of(name, shot, picture, scene).dump() << "\n";
+  char file[16];
+  std::snprintf(file, sizeof(file), "%06d.png", ++written_);
+  const std::string name = std::string("images/") + file, mask = std::string("masks/") + file;
+  const auto save = [this](const QImage& image, const std::string& to) {
+    if (!image.save(QString::fromStdString((folder_ / to).string()))) throw std::runtime_error("cannot write " + to);
+  };
+  save(QImage(picture.rgb.data(), picture.width, picture.height, picture.width * 3, QImage::Format_RGB888), name);
+  save(QImage(picture.mask.data(), picture.width, picture.height, picture.width, QImage::Format_Grayscale8), mask);
+  Json label = label_of(name, shot, picture, scene);
+  label["mask"] = mask;  // objects 의 i 번째 물건 = 화소의 값 i + 1
+  labels_ << label.dump() << "\n";
   if (!labels_.flush()) throw std::runtime_error("cannot write labels.jsonl");
 }
 

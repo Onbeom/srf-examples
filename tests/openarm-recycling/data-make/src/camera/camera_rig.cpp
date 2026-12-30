@@ -18,20 +18,21 @@ namespace {
 constexpr double kDegree = 3.14159265358979 / 180.0;
 }
 
-Shot CameraRig::aim(const std::string& camera, const OpenArm& robot, const Pose& base, const OpenArm::Joints& joints, double raised, Dice& dice) const {
+CameraRig::CameraRig(const Json& cameras, const Json& line, const Json& light) : cameras_(cameras), light_(light), top_(line["belt"]["top"].as_double()) {
+  for (const auto& [name, values] : cameras.as_object()) mounted_.emplace(name, LinkCamera(line["cameras"][name]));
+}
+
+Shot CameraRig::aim(const std::string& camera, const RobotFigure& robot, const Pose& base, const RobotFigure::Joints& joints, double raised, Dice& dice) const {
   const Json& c = cameras_[camera];
-  Shot shot;
-  shot.camera = camera;
-  shot.lens.width = static_cast<int>(c["width"].as_int()), shot.lens.height = static_cast<int>(c["height"].as_int());
-  shot.lens.fx = c["fx"].as_double(), shot.lens.fy = c["fy"].as_double(), shot.lens.cx = c["cx"].as_double(), shot.lens.cy = c["cy"].as_double();
-  shot.lens.near = 0.02;
+  const LinkCamera& mounted = mounted_.at(camera);
   const double off = c["pose_error"]["m"].as_double(), turn = c["pose_error"]["deg"].as_double() * kDegree;
   const auto& tilts = c["tilt_deg"].as_array();
   const double tilt = tilts.at(0).as_double() + raised * (tilts.at(1).as_double() - tilts.at(0).as_double());
-  const auto wobble = [&](double most) { return dice.range(-most, most); };
-  const Pose error = Pose::rpy({wobble(off), wobble(off), wobble(off)}, {wobble(turn), tilt * kDegree + wobble(turn), wobble(turn)});
-  // 링크 (x 앞 · y 왼쪽 · z 위) → 색 센서의 자리 → 광학 좌표 (z 앞 · x 오른쪽 · y 아래)
-  shot.lens.world_from_optical = robot.link(base, joints, c["link"].as_string()) * error * Pose::rpy({0.0, c["color_y"].as_double(), 0.0}, {-90 * kDegree, 0.0, -90 * kDegree});
+  const auto wobble = [&](double most) { return Vec3{dice.range(-most, most), dice.range(-most, most), dice.range(-most, most)}; };
+  const Vec3 turned = wobble(turn), moved = wobble(off);
+  Shot shot;
+  shot.camera = camera;
+  shot.lens = mounted.at(robot.links(base, joints).at(mounted.link()), tilt, moved, turned);
   shot.light = lighting(dice);
   shot.exposure = dice.range(c["exposure"]);
   return shot;
@@ -56,6 +57,20 @@ void CameraRig::draw(const Shot& shot, const std::vector<Instance>& instances, F
   backend_ = srf_simulator::render::render_camera(shot.lens, instances, shot.light, frame, options);
 }
 
+int CameraRig::whole(const Shot& shot, const std::vector<Instance>& thing, int id) const {
+  Frame alone;
+  draw(shot, thing, alone, true);
+  const auto w = static_cast<std::size_t>(alone.width);
+  bool leaves = false;
+  for (std::size_t i = 0; i < alone.ids.size() && !leaves; ++i) leaves = alone.ids[i] == id && (i < w || i + w >= alone.ids.size() || i % w == 0 || i % w == w - 1);
+  if (leaves) {
+    Shot wide = shot;
+    wide.lens.cx += wide.lens.width, wide.lens.cy += wide.lens.height, wide.lens.width *= 3, wide.lens.height *= 3;
+    draw(wide, thing, alone, true);
+  }
+  return static_cast<int>(std::count(alone.ids.begin(), alone.ids.end(), id));
+}
+
 Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vector<Instance>& robots) const {
   // 번호는 속이 비치지 않게 그린 것에서: 그리는 쪽은 맑은 곳 (병의 몸통) 에 뒤의 것의 번호를 남긴다
   auto solid = scene.instances();
@@ -63,11 +78,11 @@ Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vec
   for (auto& instance : solid) if (instance.material.see_through) instance.material.opacity = 1.0F, instance.material.see_through = false;
   Frame frame;
   draw(shot, solid, frame, true);
-  Picture picture{frame.width, frame.height, {}, {}};
+  Picture picture{frame.width, frame.height, {}, {}, {}};
   if (static_cast<double>(std::count(frame.ids.begin(), frame.ids.end(), kRobot)) > cameras_[shot.camera]["cover"].as_double() * static_cast<double>(frame.ids.size())) return picture;
 
   // 벨트가 흐른 만큼 옮겨 여러 번 그려 섞는다: 서 있는 틀 · 로봇은 번지지 않는다. 정답은 노출의 한가운데
-  const double moved = scene.speed() * shot.exposure, near = std::max(0.1, shot.lens.world_from_optical.t.z - 0.95);
+  const double moved = scene.speed() * shot.exposure, near = std::max(0.1, shot.lens.world_from_optical.t.z - top_ - 0.09);
   const int steps = std::min(9, static_cast<int>(shot.lens.fx * moved / near / 1.5) / 2 * 2 + 1);
   std::vector<float> sum(frame.rgb.size(), 0.0F);
   Frame color;
@@ -89,17 +104,21 @@ Picture CameraRig::take(const Shot& shot, const BeltScene& scene, const std::vec
       one.x0 = std::min(one.x0, x), one.x1 = std::max(one.x1, x + 1), one.y0 = std::min(one.y0, y), one.y1 = std::max(one.y1, y + 1), ++one.pixels;
     }
   }
-  Frame alone;
+  std::map<int, std::uint8_t> number;
   for (const auto& thing : scene.things()) {
     const auto it = seen.find(thing.id);
     if (it == seen.end()) continue;
     Seen& one = it->second;
     std::vector<Instance> self;
     for (const auto& instance : solid) if (instance.id == thing.id) self.push_back(instance);
-    draw(shot, self, alone, true);
-    one.whole = static_cast<int>(std::count(alone.ids.begin(), alone.ids.end(), thing.id));
+    one.whole = std::max(one.pixels, whole(shot, self, thing.id));
     one.thing = &thing, one.cut = one.x0 == 0 || one.y0 == 0 || one.x1 == frame.width || one.y1 == frame.height;
     picture.seen.push_back(one);
+    number[thing.id] = static_cast<std::uint8_t>(picture.seen.size());
+  }
+  for (const int id : frame.ids) {
+    const auto it = number.find(id);
+    picture.mask.push_back(it == number.end() ? std::uint8_t{0} : it->second);
   }
   return picture;
 }

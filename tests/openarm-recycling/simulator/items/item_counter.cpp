@@ -1,8 +1,10 @@
 #include "items/item_counter.hpp"
 
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <map>
 #include <stdexcept>
+#include <utility>
 
 namespace openarm_recycling {
 
@@ -10,34 +12,43 @@ namespace {
 constexpr double kFloor = 0.25;  // m: 통 밖에서 이보다 낮으면 바닥에 떨어진 것이다 (벨트는 0.86)
 }
 
-ItemCounter::ItemCounter(const srf_engine::Json& line) {
-  for (const auto& [name, kind] : line["bins"].as_object()) bins_[name] = kind.as_string();
-  for (std::size_t i = 0; i < 3; ++i) inside_[i] = line["bin_inside"].as_array().at(i).as_double();
-}
+ItemCounter::ItemCounter(std::vector<LineBin> bins) : bins_(std::move(bins)) {}
 
 void ItemCounter::update(const srf_simulator::World& world, std::vector<LineItem>& items) const {
   for (auto& one : items) {
     if (!one.ended.empty()) continue;
     const auto* body = world.find(one.name);
     if (body == nullptr) continue;
-    if (body->z > inside_[2]) continue;
-    for (const auto& [name, kind] : bins_) {
-      const auto* bin = world.find(name);
-      if (bin == nullptr) throw std::runtime_error("the world has no bin named " + name);
+    for (const auto& one_bin : bins_) {
+      if (body->z > one_bin.top) continue;
+      const auto* bin = world.find(one_bin.name);
+      if (bin == nullptr) throw std::runtime_error("the world has no bin named " + one_bin.name);
       const double dx = body->pose.x - bin->pose.x, dy = body->pose.y - bin->pose.y, c = std::cos(bin->pose.theta), s = std::sin(bin->pose.theta);
-      if (std::abs(c * dx + s * dy) < inside_[0] / 2 && std::abs(c * dy - s * dx) < inside_[1] / 2) one.ended = name;
+      if (std::abs(c * dx + s * dy) < one_bin.inside[0] / 2 && std::abs(c * dy - s * dx) < one_bin.inside[1] / 2) one.ended = one_bin.name;
     }
     if (one.ended.empty() && body->z < kFloor) one.ended = "floor";
   }
 }
 
 std::string ItemCounter::report(const std::vector<LineItem>& items) const {
-  std::map<std::string, std::map<std::string, int>> table;  // 종류 → 자리 → 수
-  for (const auto& one : items) ++table[one.item.kind][one.ended.empty() ? "line" : one.ended];
+  struct Score {
+    int right = 0, wrong = 0, missed = 0;  // 제 통 · 남의 통 · 팔이 맡은 종류인데 벨트 끝이나 바닥으로
+    std::map<std::string, int> places;
+  };
+  std::map<std::string, Score> table;
+  for (const auto& one : items) {
+    auto& score = table[one.item.kind];
+    ++score.places[one.ended.empty() ? "line" : one.ended];
+    if (one.ended.empty()) continue;
+    const auto bin = std::find_if(bins_.begin(), bins_.end(), [&](const LineBin& bin) { return bin.name == one.ended; });
+    if (bin != bins_.end() && bin->takes(one.item.kind)) ++score.right;
+    else if (bin != bins_.end() && !bin->arm.empty()) ++score.wrong;
+    else ++score.missed;
+  }
   std::string out;
-  for (const auto& [kind, places] : table) {
-    out += kind + ":";
-    for (const auto& [place, count] : places) out += " " + place + " " + std::to_string(count);
+  for (const auto& [kind, score] : table) {
+    out += kind + ": right " + std::to_string(score.right) + ", wrong " + std::to_string(score.wrong) + ", missed " + std::to_string(score.missed) + " |";
+    for (const auto& [place, count] : score.places) out += " " + place + " " + std::to_string(count);
     out += "\n";
   }
   return out;

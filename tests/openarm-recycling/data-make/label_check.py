@@ -1,7 +1,8 @@
 """정답의 검사와 셈."""
+import numpy as np
 from PIL import Image
 
-CLASSES = ("can", "pet", "other")
+CLASSES = ("metal", "paper", "carton", "plastic", "film", "glass", "styrofoam", "other")
 
 
 def faults(label, folder):
@@ -13,6 +14,14 @@ def faults(label, folder):
                 out.append(f"the picture is {image.size}")
     except OSError as error:
         out.append(str(error))
+    if "mask" in label:
+        try:
+            with Image.open(folder / label["mask"]) as mask:
+                count = np.bincount(np.asarray(mask).ravel(), minlength=len(label["objects"]) + 1)[1:]
+            if count.tolist() != [o["pixels"] for o in label["objects"]]:
+                out.append("the mask does not fit the objects")
+        except OSError as error:
+            out.append(str(error))
     for o in label["objects"]:
         x0, y0, x1, y1 = o["bbox"]
         if o["variant"] not in CLASSES:
@@ -21,7 +30,7 @@ def faults(label, folder):
             out.append(f"box {o['bbox']}")
         if not 0 <= o["visible_ratio"] <= 1:  # 한두 화소만 보이면 0 으로 줄어든다
             out.append(f"visible_ratio {o['visible_ratio']}")
-        if o["axis_deg"] is not None and (o["variant"] == "other" or not o["lying"] or not -90 <= o["axis_deg"] <= 90):
+        if o["axis_deg"] is not None and (not o["lying"] or not -90 <= o["axis_deg"] <= 90):
             out.append(f"axis_deg {o['axis_deg']} of {o['variant']}")
     return out
 

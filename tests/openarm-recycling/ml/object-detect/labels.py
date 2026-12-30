@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-MIN_RATIO = 0.3  # 이보다 많이 가려진 것은 정답에서 뺀다. 그래도 찾으면 맞지도 틀리지도 않다 (hidden)
+MIN_RATIO = 0.3  # 이보다 덜 보이는 것 (가려서나 화면 끝에 잘려서) 과 몇 화소뿐인 것은 hidden: 가르치지도, 배경이라 하지도 않고, 찾아도 맞지도 틀리지도 않다
 
 
 def load(folder, classes, limit=0):
@@ -14,8 +14,9 @@ def load(folder, classes, limit=0):
     with (Path(folder) / "labels.jsonl").open(encoding="utf-8") as lines:
         for line in lines:
             label = json.loads(line)
-            seen = [o for o in label["objects"] if o["visible"]]
-            things, hidden = [o for o in seen if o["visible_ratio"] >= MIN_RATIO], [o for o in seen if o["visible_ratio"] < MIN_RATIO]
+            things, hidden = [], []
+            for o in label["objects"]:
+                (things if o["visible"] and o["visible_ratio"] >= MIN_RATIO else hidden).append(o)
             rows.append({"image": str(Path(folder) / label["image"]), "size": (label["width"], label["height"]), "camera": label["camera"]["name"], "raised": label["scene"]["raised"], "scene": label["scene"]["seed"],
                          "cls": np.array([classes.index(o["variant"]) for o in things], int), "box": np.array([o["bbox"] for o in things], np.float32).reshape(-1, 4),
                          "angle": np.array([math.nan if o["axis_deg"] is None else math.radians(o["axis_deg"]) for o in things], np.float32),

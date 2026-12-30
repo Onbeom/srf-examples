@@ -1,34 +1,46 @@
 #include "items/item_feeder.hpp"
 
-#include <cmath>
+#include <algorithm>
+#include <stdexcept>
 #include <utility>
 
+#include "items/item_placement.hpp"
+#include "items/neck_fit.hpp"
 #include "srf_engine/util/yaml.hpp"
 
 namespace openarm_recycling {
 
 namespace {
-data_make::ItemShop shop(const std::string& items, const srf_simulator::Paths& paths, const std::string& prints) {
-  const auto file = srf_engine::yaml::resolve_path(items, {}, paths);
-  return data_make::ItemShop(srf_engine::yaml::load(file)["items"], file, paths, prints);
+// 나오는 몫은 벨트 줄의 것 (feed.shares): 물건 설정의 share 는 검출기가 배우는 몫이다. 안 적힌 종류는 안 나온다
+ItemShop shop(const srf_engine::Json& line, const srf_simulator::Paths& paths, const std::string& prints) {
+  const auto file = srf_engine::yaml::resolve_path(line["items"].as_string(), {}, paths);
+  auto items = srf_engine::yaml::load(file);
+  const auto& shares = line["feed"]["shares"];
+  const std::string where = file + ": no kind named ";
+  for (const auto& [kind, share] : shares.as_object()) if (!items["kinds"].contains(kind)) throw std::runtime_error(where + kind);
+  std::vector<std::string> kinds;
+  for (const auto& [kind, values] : items["kinds"].as_object()) kinds.push_back(kind);
+  for (const auto& kind : kinds) items["kinds"][kind]["share"] = shares.contains(kind) ? shares[kind] : srf_engine::Json(0.0);
+  return ItemShop(items, file, paths, prints);
 }
 }  // namespace
 
-ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), shop_(shop(line["items"].as_string(), paths, prints_.path().toStdString())), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
+ItemFeeder::ItemFeeder(const srf_engine::Json& line, const srf_simulator::Paths& paths, std::uint32_t seed) : feed_(line["feed"]), top_(line["belt"]["top"].as_double()), shop_(shop(line, paths, prints_.path().toStdString())), dice_(seed), keep_(static_cast<std::size_t>(line["feed"]["keep"].as_int())) {}
 
 void ItemFeeder::update(srf_simulator::World& world) {
   if (world.time() < next_) return;
   clear(world);
   next_ = world.time() + dice_.range(feed_["every"]);
   LineItem one{"item_" + std::to_string(items_.size()), shop_.make(dice_), {}};
-  const double y = dice_.range(feed_["y"]), yaw = dice_.angle(), above = feed_["top"].as_double() + 0.02;
-  auto& pose = one.item.config.pose;
-  pose = {feed_["x"].as_double(), y, above, 0.0, 0.0, yaw};
-  if (dice_.chance(feed_["lying"])) {  // x 둘레로 눕히면 긴 축이 (sin yaw, −cos yaw) 를 본다. pose 는 밑면의 가운데
-    pose.roll = 1.5707963, pose.z = above + one.item.radius;
-    pose.x -= std::sin(yaw) * one.item.height / 2, pose.y += std::cos(yaw) * one.item.height / 2;
-  }
+  const auto& necks = feed_["necks"].as_array();
+  if (std::any_of(necks.begin(), necks.end(), [&](const auto& kind) { return kind.as_string() == one.item.kind; })) NeckFit::add(one.item);
+  const double y = dice_.range(feed_["y"]);
+  ItemPlacement placement;
+  placement.yaw = dice_.angle();
+  if (dice_.chance(feed_["lying"])) placement.tip = ItemPlacement::lying(one.item);
+  one.item.config.pose = placement.pose(one.item, {feed_["x"].as_double(), y, top_ + 0.02 + placement.middle_height(one.item)});
   one.item.config.name = one.name;
+  one.item.config.physics.grip_stiffness = feed_["grip_stiffness"].as_double();
   world.add(one.item.config);
   items_.push_back(std::move(one));
 }

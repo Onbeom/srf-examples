@@ -3,11 +3,11 @@ import math
 import cv2
 import numpy as np
 
-COLORS = {"can": (0, 200, 255), "pet": (255, 160, 0), "other": (200, 200, 200)}  # BGR
+COLORS = {"metal": (0, 200, 255), "paper": (90, 140, 190), "carton": (60, 100, 255), "plastic": (255, 160, 0), "film": (255, 80, 220), "glass": (80, 220, 60), "styrofoam": (255, 255, 160), "other": (170, 170, 170)}  # BGR
 
 
 def draw_sheet(folder, labels, path, columns=4):
-    """앞의 그림들에 정답을 그린 격자: 노랑 캔 · 파랑 페트 · 회색 나머지, 선 = 긴 축, 가는 상자 = 30 % 도 안 보여 가르치지 않는 것"""
+    """앞의 그림들에 정답을 그린 격자: 색 = 종류 (이름도 적는다), 선 = 긴 축, 가는 상자 = 30 % 도 안 보여 가르치지 않는 것"""
     out = np.zeros((-(-len(labels) // columns) * 360, columns * 640, 3), np.uint8)
     for k, label in enumerate(labels):
         image = cv2.imread(str(folder / label["image"]))

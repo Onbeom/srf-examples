@@ -4,8 +4,10 @@
 #include <string>
 
 #include "engine/robot.hpp"
+#include "openarm_srf/arms/arms_config.hpp"
 #include "openarm_srf/simulator/simulated_openarm_hardware.hpp"
 #include "srf_engine/app.hpp"
+#include "srf_simulator/render/scene_renderer.hpp"
 #include "srf_simulator/robots/arm_robot.hpp"
 #include "srf_simulator/simulator.hpp"
 
@@ -14,9 +16,11 @@ namespace openarm_recycling {
 class RobotStation {
  public:
   // body: 월드에 이미 선 로봇. check · simulator 가 이것보다 오래 산다
-  RobotStation(srf_simulator::Simulator& simulator, srf_simulator::robots::ArmRobot& body, const srf_engine::Json& arms, const std::string& urdf, const openarm::ArmCheck& check, srf_engine::Context::Options options);
+  RobotStation(srf_simulator::Simulator& simulator, srf_simulator::robots::ArmRobot& body, const openarm_srf::ArmsConfig& arms, const openarm_srf::ArmCheck& check, srf_engine::Context::Options options);
 
   [[nodiscard]] const srf_simulator::robots::ArmRobot& body() const { return body_; }
+  [[nodiscard]] srf_simulator::render::Pose base() const { return srf_simulator::render::Pose::rpy({body_.pose.x, body_.pose.y, body_.z}, {0.0, 0.0, body_.pose.theta}); }  // 선 자리. z: 받침과 단이 URDF 보다 높인 만큼
+  [[nodiscard]] srf_engine::Context& context() { return app_.context(); }
   [[nodiscard]] const openarm_srf::OpenArmBaseHardware& device() const { return device_; }
 
  private:

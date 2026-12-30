@@ -14,6 +14,7 @@ struct Thing {
   srf_simulator::render::Vec3 center, axis;  // 가운데 · 긴 축 (밑 → 위)
   double height = 0.0, radius = 0.0;
   [[nodiscard]] bool lying() const { return std::abs(axis.z) < 0.7; }
+  [[nodiscard]] bool longish() const { return height > 2.3 * radius; }  // 긴 축이라 부를 것이 있다: 납작하게 눌린 캔 · 봉지 · 네모난 상자는 없다
 };
 
 }  // namespace openarm_recycling::data_make

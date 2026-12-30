@@ -1,0 +1,4 @@
+# 로봇의 건너편 벽. 벨트 줄에는 없고 학습 그림에만 선다: 카메라의 뒤가 늘 빈 하늘이면 망이 그것을 외운다
+extends: package://srf_simulator/objects/box.yaml
+size: [9.0, 0.05, 3.0]
+color: [0.75, 0.75, 0.73]

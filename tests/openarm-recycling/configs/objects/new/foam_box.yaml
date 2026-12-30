@@ -1,0 +1,6 @@
+# make.py 가 만든다
+body_type: dynamic
+mass: 0.006
+parts:
+  foam: {shape: mesh, mesh: ./meshes/foam_box_foam.obj, color: [0.7, 0.7, 0.69], gloss: 0.05, roughness: 0.85}
+  solid: {shape: box, size: [0.1300, 0.0700, 0.0450], visible: false}

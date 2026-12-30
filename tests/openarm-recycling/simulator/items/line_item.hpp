@@ -8,7 +8,7 @@ namespace openarm_recycling {
 
 struct LineItem {
   std::string name;  // 월드에서의 이름
-  data_make::Item item;
+  Item item;
   std::string ended;  // 들어간 통의 이름 · "floor". 비면 아직 벨트 위 (또는 손 안)
 };
 

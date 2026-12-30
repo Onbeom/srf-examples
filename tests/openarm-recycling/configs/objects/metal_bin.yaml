@@ -1,0 +1,13 @@
+# 캔 · 고철 통 (노랑)
+extends: ./small_bin.yaml
+parts:
+  floor: {color: [0.443, 0.284, 0.028]}
+  front: {color: [0.738, 0.473, 0.046]}
+  back: {color: [0.738, 0.473, 0.046]}
+  left: {color: [0.738, 0.473, 0.046]}
+  right: {color: [0.738, 0.473, 0.046]}
+  rim_front: {color: [0.849, 0.544, 0.053]}
+  rim_back: {color: [0.849, 0.544, 0.053]}
+  rim_left: {color: [0.849, 0.544, 0.053]}
+  rim_right: {color: [0.849, 0.544, 0.053]}
+  label: {texture: package://srf_simulator/textures/label_can.png}

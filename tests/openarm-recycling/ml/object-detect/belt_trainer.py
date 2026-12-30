@@ -20,4 +20,4 @@ class BeltTrainer(DetectorTrainer):
         values = {"val/mAP50": ap["picked"]["mAP50"], "val/mAP50-95": ap["picked"]["mAP50-95"], "val/precision": at["precision"], "val/recall": at["recall"]} | {f"val/AP50_{name}": v["AP50"] for name, v in ap["classes"].items()}
         if angle["median"] is not None:  # 맞춘 누운 것이 있을 때만
             values["val/angle_median"] = angle["median"]
-        return values["val/mAP50-95"], values, "can + pet mAP50 {val/mAP50:.3f} mAP50-95 {val/mAP50-95:.3f} · precision {val/precision:.3f} recall {val/recall:.3f}".format(**values)
+        return values["val/mAP50-95"], values, "picked mAP50 {val/mAP50:.3f} mAP50-95 {val/mAP50-95:.3f} · precision {val/precision:.3f} recall {val/recall:.3f}".format(**values)
