@@ -19,7 +19,8 @@ done
 "$here/build.sh" viz-web
 if [ ! -e "$certificate" ]; then  # 한 번만. 새로 만들면 휴대폰에도 새로 깔아야 한다
   mkdir -p "$(dirname "$certificate")"
-  "$here/build/viz_web" --make-certificate "$certificate"
+  "$here/build/viz_web" --make-certificate "$certificate" > /dev/null  # 지문과 받을 주소는 아래에서 화면 (viz_web) 이 켜지며 보인다
+  echo "[run-phone-input] 이 컴퓨터의 인증서를 만들었습니다: $certificate"
 fi
 config() {  # <만들 파일> [simulator]
   "$here/make-config.sh" "$1.all" "${@:2}"
@@ -64,9 +65,8 @@ name="$(hostname | tr '[:upper:]' '[:lower:]')"
 address="https://${name%.local}.local:$web_port"
 cat <<TEXT
 
-휴대폰에서 처음 한 번: Safari 로 $address/certificate 를 열어 인증서를 받고
-  설정 › 일반 › VPN 및 기기 관리 에서 설치, 설정 › 일반 › 정보 › 인증서 신뢰 설정 에서 켜기. 켜기 전에 지문이 같은지 본다:
-  $(openssl x509 -in "$certificate/authority.crt" -noout -fingerprint -sha256)
+휴대폰에서 처음 한 번: 위의 …/certificate 를 Safari 로 열어 인증서를 받고
+  설정 › 일반 › VPN 및 기기 관리 에서 지문을 보고 설치, 설정 › 일반 › 정보 › 인증서 신뢰 설정 에서 켜기
 그다음부터:
   $address/?view=input&prefix=phone_left&left=0&right=0
   위의 PIN 여섯 자리를 넣고, 오른쪽 위에서 openarm 을 골랐는지 보고, "입력하기"
