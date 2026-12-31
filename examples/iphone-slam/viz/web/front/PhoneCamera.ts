@@ -94,7 +94,7 @@ export default (w: Window) => {
     private redraw() {
       if (this.waiting) return;
       this.waiting = true;
-      requestAnimationFrame(() => { this.waiting = false; this.draw(); });
+      w.requestAnimationFrame(() => { this.waiting = false; this.draw(); });
     }
 
     // 카메라 축 (x 영상 오른쪽 · y 아래 · z 앞) → 세운 화면 (오른쪽 = −y, 아래 = x)
