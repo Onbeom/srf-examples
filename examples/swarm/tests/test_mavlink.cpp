@@ -76,15 +76,19 @@ SRF_TEST(the_driver_arms_only_when_it_may_and_does_not_take_back_from_a_person) 
         pause(18);
       }
     };
+    CHECK(!flight.flying());
     CHECK(!flight.position());  // RTK 가 없다: 모른다
     fly(0.2, 400);
     CHECK(targets > 3 && commands == 0);  // 뜨라는 말이 아니다
     fly(1.0, 2600);
-    CHECK(armed == allowed && (commands != 0) == allowed);
+    CHECK(armed == allowed && (commands != 0) == allowed && flight.flying() == allowed);
     if (!allowed) continue;
     offboard = false, person = true;  // 사람이 조종기로 가져갔다
     fly(1.0, 200);
     fly(1.0, 1500);
     CHECK(commands == 0);
+    armed = false;  // 사람이 시동을 껐다
+    fly(0.0, 200);
+    CHECK(!flight.flying());
   }
 }

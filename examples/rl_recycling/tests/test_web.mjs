@@ -1,21 +1,14 @@
 // The web panels and the tab of this app (artifacts/viz/web/rl_recycling.js) in a real Chrome, only the host is played: what goes to the robot for each press, and what does not: for a goal that was given up, for a switch the robot told nothing about, what belongs to the robot before when another one is chosen, when the tabs are left.
 //   node tests/test_web.mjs [rl_recycling.js]
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { hasChrome, open } from '../../../libs/srf-viz/tests/web/browser.mjs';
+import { playPage } from '../../../libs/srf-viz/tests/web/play_page.mjs';
 
-const viz = fileURLToPath(new URL('../../../libs/srf-viz/artifacts/web', import.meta.url));
 const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/rl_recycling.js', import.meta.url));
-if (!hasChrome()) { console.log('no Chrome: skipped'); process.exit(0); }
 
 // runs in the browser. sent = what would move the robot or stop it
 const PAGE = async () => {
-  const sent = [], topics = {}, references = [], wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), words = (what) => (typeof what === 'function' ? what(words) : String(what)), app = document.createElement('div');  // no texts here: the keys are seen
-  app.id = 'app';
-  app.simpleApplication = { sim: () => ({ t: words, tr: words, say: (node, text, shown = 'textContent') => { node[shown] = words(text); return node; } }) };
-  document.body.append(app);
+  const sent = [], topics = {}, references = [];
   let chosen = '', reference = 'ant', late = 0, plan;  // the targets in the address · the robot that is looked at · a path takes (ms) · the last plan of Nav2
   const policies = { ant: ['plain', 'second'], bee: ['other', 'second'] }, slow = { ant: 0, bee: 0 };  // of each robot, the default first · its answer takes (ms)
   const answers = { 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/preview': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
@@ -138,16 +131,9 @@ const PAGE = async () => {
   await step('all the tabs are left', () => { diagnose('true'); for (const { main, menu } of Object.values(shown)) for (const screen of [main, menu].flat()) screen?.disconnected?.(host, screen.factory); }, 600);
   return got;
 };
-const server = createServer(async (request, response) => {
-  const path = request.url.split('?')[0], html = path === '/t.html';
-  const text = html ? '<!doctype html><body>' : await readFile(path === '/panel.js' ? js : viz + path).catch(() => null);
-  response.writeHead(text === null ? 404 : 200, { 'content-type': html ? 'text/html' : 'text/javascript' }).end(text);
-}).listen(0, '127.0.0.1');
-await new Promise((ok) => server.once('listening', ok));
-const page = await open('http://127.0.0.1:' + server.address().port + '/t.html');
+const page = await playPage({ '/panel.js': js });
 const got = await page.evaluate('(' + PAGE + ')()');
 await page.close();
-server.close();
 assert.deepEqual(got, {
   'nobody chose an App: the one with the mission': ['reference ant', 'target detector false'],
   'the status of a second robot with a mission': [],
@@ -185,4 +171,3 @@ assert.deepEqual(got, {
   'all the tabs are left': [],
 });
 console.log('ok');
-process.exit(0);

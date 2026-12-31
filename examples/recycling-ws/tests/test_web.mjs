@@ -1,21 +1,15 @@
 // The web panels and tabs of this app (artifacts/viz/web/recycling_ws.js) in a real Chrome, only the host is played: what goes to the robot for each press, and what does not: after a stop, for a goal that was given up, when the tabs are left.
 //   node tests/test_web.mjs [recycling_ws.js]
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { hasChrome, open, sleep } from '../../../libs/srf-viz/tests/web/browser.mjs';
+import { sleep } from '../../../libs/srf-viz/tests/web/browser.mjs';
+import { playPage } from '../../../libs/srf-viz/tests/web/play_page.mjs';
 
-const viz = fileURLToPath(new URL('../../../libs/srf-viz/artifacts/web', import.meta.url));
 const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/recycling_ws.js', import.meta.url));
-if (!hasChrome()) { console.log('no Chrome: skipped'); process.exit(0); }
 
 // runs in the browser. sent = what would move the robot or stop it, joints of a move only by their count
 const PAGE = async () => {
-  const sent = [], topics = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), words = (what) => (typeof what === 'function' ? what(words) : String(what)), app = document.createElement('div');  // no texts here: the keys are seen
-  app.id = 'app';
-  app.simpleApplication = { sim: () => ({ t: words, tr: words, say: (node, text, shown = 'textContent') => { node[shown] = words(text); return node; } }) };
-  document.body.append(app);
+  const sent = [], topics = {};
   const note = (name) => (...what) => { sent.push([name, ...what].join(' ')); }, answers = { 'moveit/send_goal': { accepted: true, goal_id: 'g1' }, 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
   const tip = [{ name: 'end_effector_link', point: [0.2, 0, 0.15] }];
   let robot = 'one';
@@ -109,13 +103,7 @@ const PAGE = async () => {
   await step('all the tabs are left', () => { for (const { main, menu } of Object.values(shown)) { main?.disconnected?.(host, main.factory); menu?.disconnected?.(host, menu.factory); } }, 600);
   return got;
 };
-const server = createServer(async (request, response) => {
-  const path = request.url.split('?')[0], html = path === '/t.html';
-  const text = html ? '<!doctype html><body>' : await readFile(path === '/panel.js' ? js : viz + path).catch(() => null);
-  response.writeHead(text === null ? 404 : 200, { 'content-type': html ? 'text/html' : 'text/javascript' }).end(text);
-}).listen(0, '127.0.0.1');
-await new Promise((ok) => server.once('listening', ok));
-const page = await open('http://127.0.0.1:' + server.address().port + '/t.html');
+const page = await playPage({ '/panel.js': js });
 const got = await page.evaluate('(' + PAGE + ')()');
 assert.deepEqual(got, {
   'nothing is open': [],
@@ -171,6 +159,4 @@ await mouse('mousePressed', 0.7);  // pressed anew
 await mouse('mouseReleased', 0.7);
 assert.deepEqual(await goes(), ['arm_joint_command_teleop']);
 await page.close();
-server.close();
 console.log('ok');
-process.exit(0);

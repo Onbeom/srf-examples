@@ -51,7 +51,7 @@ A tree, Santa, Rudolph and a present are ready as buttons:
 
 ![four Christmas pictures](docs/images/christmas.png)
 
-**A show.** Put scenes in a row, and set how long each stays. A leader first flies the show in calculation. `LAUNCH` works only when every line of the checklist is green or yellow, and only when it is held down.
+**A show.** Put scenes in a row, and set how long each stays. A leader first flies the show in calculation. `LAUNCH` works only when every line of the checklist is green or yellow, and only when it is held down. A stop, another tab or another window drops what is still held or chosen: a take-off, an order button, a line, and the move or patrol mode. A stop goes to every leader the screen knows, also to one that is silent. On a touch screen a move is sent when the finger is lifted, and two fingers only zoom and turn.
 
 | Checked before take-off | Limit |
 |---|---|

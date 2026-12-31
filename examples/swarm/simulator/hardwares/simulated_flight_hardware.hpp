@@ -42,7 +42,7 @@ class SimulatedFlightHardware final : public FlightBaseHardware {
     std::lock_guard<std::mutex> lock(mutex_);
     return moved_;
   }
-  [[nodiscard]] bool flying() const { return flying_; }
+  [[nodiscard]] bool flying() const override { return flying_; }
 
  private:
   void step(double time) {

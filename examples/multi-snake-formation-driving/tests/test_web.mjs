@@ -1,21 +1,14 @@
 // The web panel and map of the formation (artifacts/viz/web/multi_snake_formation_driving.js) in a real Chrome, only the host is played: a press is one command to one robot, and nothing goes out by itself, for a pick that was given up, or when a tab is left.
 //   node tests/test_web.mjs [multi_snake_formation_driving.js]
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { hasChrome, open } from '../../../libs/srf-viz/tests/web/browser.mjs';
+import { playPage } from '../../../libs/srf-viz/tests/web/play_page.mjs';
 
-const viz = fileURLToPath(new URL('../../../libs/srf-viz/artifacts/web', import.meta.url));
 const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/multi_snake_formation_driving.js', import.meta.url));
-if (!hasChrome()) { console.log('no Chrome: skipped'); process.exit(0); }
 
 // runs in the browser. sent = the commands that went out (map and status are only asked)
 const PAGE = async () => {
-  const sent = [], wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), words = (what) => (typeof what === 'function' ? what(words) : String(what)), app = document.createElement('div');  // no texts here: the keys are seen
-  app.id = 'app';
-  app.simpleApplication = { sim: () => ({ t: words, tr: words, say: (node, text, shown = 'textContent') => { node[shown] = words(text); return node; } }) };
-  document.body.append(app);
+  const sent = [];
   const lab = { name: 'lab', width: 100, height: 100, resolution: 0.1, x: 0, y: 0, cells: [0, 10000], zones: [] };
   const robot = (id, name, number) => ({ app: id, name, number, map: true, pose: { x: 5, y: 5, yaw: 0 }, home: { x: 5, y: 5, yaw: 0 }, state: 'waiting', automatic: false });
   const status = { running: false, blocked: '', note: '', robots: [robot('1', 'ant', 1), robot('2', 'bee', 2)], chargers: [], map_errors: {}, batteries: {} };
@@ -66,16 +59,9 @@ const PAGE = async () => {
   }
   return got;
 };
-const server = createServer(async (request, response) => {
-  const path = request.url.split('?')[0], html = path === '/t.html';
-  const text = html ? '<!doctype html><body>' : await readFile(path === '/panel.js' ? js : viz + path).catch(() => null);
-  response.writeHead(text === null ? 404 : 200, { 'content-type': html ? 'text/html' : 'text/javascript' }).end(text);
-}).listen(0, '127.0.0.1');
-await new Promise((ok) => server.once('listening', ok));
-const page = await open('http://127.0.0.1:' + server.address().port + '/t.html');
+const page = await playPage({ '/panel.js': js });
 const got = await page.evaluate('(' + PAGE + ')()');
 await page.close();
-server.close();
 assert.deepEqual(got, {
   'picked before the map was opened': ['go_to 1 5 5'],
   'a press on the map': [],
@@ -95,4 +81,3 @@ assert.deepEqual(got, {
   'the tabs are left and shown again': [],
 });
 console.log('ok');
-process.exit(0);

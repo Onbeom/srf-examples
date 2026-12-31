@@ -40,6 +40,11 @@ std::optional<Battery> MavlinkFlightHardware::battery() const {
   return running_ && steady() - powered_ < 5.0 ? std::optional(battery_) : std::nullopt;
 }
 
+bool MavlinkFlightHardware::flying() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return armed_;
+}
+
 void MavlinkFlightHardware::set_velocity(const Vec3& velocity) {
   std::lock_guard<std::mutex> lock(mutex_);
   asked_ = velocity, asked_when_ = steady();

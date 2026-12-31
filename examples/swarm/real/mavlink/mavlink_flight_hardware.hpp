@@ -36,6 +36,7 @@ class MavlinkFlightHardware final : public FlightBaseHardware {
   void disconnect() override { stop(); }
   [[nodiscard]] bool is_connected() const override;  // 비행 컨트롤러의 소식이 1 초 안에 있다
   [[nodiscard]] std::optional<Vec3> position() const override;
+  [[nodiscard]] bool flying() const override;  // 시동이 걸려 있다: 비행 컨트롤러가 마지막으로 한 말
   void set_velocity(const Vec3& velocity) override;
   [[nodiscard]] std::optional<Battery> battery() const;
 
