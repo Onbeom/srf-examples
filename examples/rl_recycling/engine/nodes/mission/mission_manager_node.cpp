@@ -804,7 +804,7 @@ MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generati
   for (int attempt = 0;; ++attempt) {
     const Drive d = drive_once(handle, generation, goals, look, error, aim, axis, heading);
     // 물건은 비키지 않으니 기다리지 않는다: 피해 갈 길이 없으면 이번에는 전처럼 지나간다
-    if (d == Drive::Failed && error.find("경로 계획 실패") != std::string::npos && !known_items(aim).empty()) {
+    if (d == Drive::Failed && error.find("Path planning failed") != std::string::npos && !known_items(aim).empty()) {
       logger().warn("MissionManager: [주행] 물건을 피해 갈 길이 없다 → 물건을 빼고 다시");
       pass_items_ = true;
       show_items({});
@@ -815,11 +815,11 @@ MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generati
     }
     // 상자가 길을 막아 길이 없다 (치우지 않는다): 비킬 때까지 서서 기다리며 다시 해 본다. 시간이 다 되면 부른 쪽이 이 목표를 뒤로 미룬다.
     //   몸이 지도 벽에 닿아 있으면 상자 탓이 아니다 — 아래의 벽에서 빠져나가기로
-    if (d == Drive::Failed && !path_blocked_ && (error.find("경로 계획 실패") != std::string::npos || error.find("벽에 닿는다") != std::string::npos) &&
-        !beside_wall() && box_blocks(error.find("벽에 닿는다") != std::string::npos)) {
+    if (d == Drive::Failed && !path_blocked_ && (error.find("Path planning failed") != std::string::npos || error.find("hits a wall") != std::string::npos) &&
+        !beside_wall() && box_blocks(error.find("hits a wall") != std::string::npos)) {
       if (wait_blocked("상자가 길을 막아 돌아갈 길이 없다")) {
         // 길은 있는데 상자에 붙어 돌 자리가 없다 (controller 가 거부): 한 번은 물러나서 다시 — 같은 자리에서 되풀이하면 늘 같은 답이다
-        if (error.find("벽에 닿는다") != std::string::npos) {
+        if (error.find("hits a wall") != std::string::npos) {
           if (last_stand_) refused_stands_.push_back(*last_stand_);  // 다음에는 다른 설 자리로 — 다른 쪽에는 넓은 길이 있을 수 있다
           if (!backed && !make_room(handle, generation, 0.20)) back_out(handle, generation, 0.20);
           backed = true;
@@ -839,11 +839,11 @@ MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generati
     if (d == Drive::Arrived && last_stand_) settle(handle, generation, *last_stand_);  // nav2 는 20 cm 안에서 선다 — 설 자리까지 곧게 마저
     // 구석에서 앞이 막혀 (충돌 감시가 세움) 제자리였다: 뒤로 조금 빼서 돌 자리를 내고 길을 다시 낸다
     if (d != Drive::Failed || attempt >= pol_.drive.stuck_retries || path_blocked_) return d;
-    // 길 계획 실패 ("시작이 벽 안" — 몸이 지도 벽 팽창 안, 미션이 받는 문구는 bt_navigator 의 "경로 계획 실패" 뿐이다): 아래 벽 반대쪽으로 빠져나가기로
-    if (error.find("경로 계획 실패") != std::string::npos && error.find("벽에 닿는다") == std::string::npos) error += " (몸이 벽에 닿는다)";
-    // 몸이 지도 벽에 붙어 컨트롤러가 첫 걸음부터 거부했다 ("…벽에 닿는다" — 칸막이 옆에서 집고 넣으러 갈 때, seed 42 2026-12-13):
+    // 길 계획 실패 ("시작이 벽 안" — 몸이 지도 벽 팽창 안, 미션이 받는 문구는 bt_navigator 의 "Path planning failed" 뿐이다): 아래 벽 반대쪽으로 빠져나가기로
+    if (error.find("Path planning failed") != std::string::npos && error.find("hits a wall") == std::string::npos) error += " (the body hits a wall)";
+    // 몸이 지도 벽에 붙어 컨트롤러가 첫 걸음부터 거부했다 ("… hits a wall" — 칸막이 옆에서 집고 넣으러 갈 때, seed 42 2026-12-13):
     //   가장 가까운 지도 벽 (40 cm 안) 의 반대쪽으로 돌아 12 cm 나간 뒤 다시. back_out 은 몸 방향으로만 물러나 옆 벽에서는 못 벗어났다
-    if (error.find("벽에 닿는다") != std::string::npos) {
+    if (error.find("hits a wall") != std::string::npos) {
       if (make_room(handle, generation, 0.20)) {  // 돌 자리부터: 붙은 채로는 벽 반대쪽으로도 못 돈다
         error.clear();
         continue;
@@ -909,7 +909,7 @@ MissionManagerNode::Drive MissionManagerNode::drive(Handle& handle, int generati
       error.clear();
       continue;
     }
-    if (error.find("움직이지 못했다") == std::string::npos) return d;
+    if (error.find("did not move") == std::string::npos) return d;
     double rear = 10.0;
     {
       std::lock_guard<std::mutex> lock(mutex_);

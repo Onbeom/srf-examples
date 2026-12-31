@@ -62,10 +62,10 @@ class Bench {
   std::string look_around() {
     for (const auto began = Clock::now(); since(began) < 180.0; std::this_thread::sleep_for(std::chrono::milliseconds(100))) {
       std::unique_lock<std::mutex> lock(mutex_);
-      if (status_.rfind("둘러보기 끝", 0) == 0) return status_;
-      const bool failed = status_.rfind("둘러보기 실패", 0) == 0;
-      if (failed && status_.find(": 0 자세") == std::string::npos) return status_;
-      if (!failed && status_.rfind("둘러보기", 0) == 0) continue;  // 도는 중
+      if (status_.rfind("Look around done", 0) == 0) return status_;
+      const bool failed = status_.rfind("Look around failed", 0) == 0;
+      if (failed && status_.find(": 0 poses") == std::string::npos) return status_;
+      if (!failed && status_.rfind("Look around", 0) == 0) continue;  // 도는 중
       status_.clear(), lock.unlock();  // 켠 직후에는 관절 · 3D 지도가 아직 없다: 다시 부른다
       (void)node_.call_service<srf_engine::msgs::SetBoolRequest, srf_engine::msgs::SetBoolResponse>("move_group/look_around", {true});
     }

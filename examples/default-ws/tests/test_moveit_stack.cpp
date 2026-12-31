@@ -237,7 +237,7 @@ SRF_TEST(moveit_control_real_arm_pipeline) {
     const auto result = handle->result(20.0);
     CHECK(result.status == srf_engine::GoalStatus::Succeeded);
   }
-  CHECK(wait_until([&] { return status_contains("Execute 완료"); }, 20.0));
+  CHECK(wait_until([&] { return status_contains("Execute done"); }, 20.0));
   CHECK(std::abs(hardware->command("joint2") - before) > 1e-3);
   for (const auto& joint : {"joint1", "joint2", "joint3", "joint4"}) {
     CHECK(std::isfinite(hardware->command(joint)));

@@ -31,9 +31,10 @@ export class MoveItPlugin implements SrfViz.PluginDefinition {
     host.subscribe('moveit_status', ({ data }) => {
       const text = data || '-';
       // 위치는 가까운데 pitch만 안 맞는 경우가 많다 — 4DOF wrist 한계.
-      const ik = /IK 도달 불가 \(pos err ([\d.]+) m, pitch err ([\d.]+)°\)/.exec(text);
+      const ik = /IK out of reach \(pos err ([\d.]+) m, pitch err ([\d.]+)°\)/.exec(text);
       const close = ik && Number(ik[1]) < 0.06 && Number(ik[2]) > 1;
-      panel.tell('status', t((tr) => `${text}${close ? ` — ${tr('recycling-ws.moveit.position_reached_pose_pitch_limit_lower_the_pitch_or_pick_a')}` : ''}`), /fail|error|reject|abort/i.test(text) ? 'bad' : /ok|done|succeed|ready|완료/i.test(text) ? 'ok' : 'warn');
+      const said = (tr: (words: string) => string) => text.split(/(: | \(|\)|\n| → | \/ )/).map((piece, i) => (i % 2 ? piece : tr(piece))).join('');  // the robot says it in English
+      panel.tell('status', t((tr) => `${said(tr)}${close ? ` — ${tr('recycling-ws.moveit.position_reached_pose_pitch_limit_lower_the_pitch_or_pick_a')}` : ''}`), /fail|error|reject|abort/i.test(text) ? 'bad' : /\b(ok|done|succeeded|ready)\b/i.test(text) ? 'ok' : 'warn');
     });
     host.subscribe('moveit/planner_list', ({ data }) => { goals.planner.take(data); panel.showChoice('planner'); });
     host.subscribe('moveit/controller_list', ({ data }) => { goals.controller.take(data); panel.showChoice('controller'); });

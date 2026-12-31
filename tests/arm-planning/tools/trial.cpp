@@ -1222,7 +1222,7 @@ bool Trial::run_nodes(unsigned seed, int goals, const std::string& config) {
   const auto wait_look = [&](double seconds) {  // 둘러보기가 끝난 말을 기다린다
     for (const auto end = Clock::now() + std::chrono::duration<double>(seconds); Clock::now() < end; std::this_thread::sleep_for(std::chrono::milliseconds(20))) {
       std::lock_guard<std::mutex> lock(status_mutex);
-      for (const char* word : {"둘러보기 끝", "둘러보기 멈춤", "둘러보기 실패"}) if (status.rfind(word, 0) == 0) return status;
+      for (const char* word : {"Look around done", "Look around stopped", "Look around failed"}) if (status.rfind(word, 0) == 0) return status;
     }
     return std::string("시간 초과");
   };
@@ -1242,13 +1242,13 @@ bool Trial::run_nodes(unsigned seed, int goals, const std::string& config) {
   const Joints there = now_joints();
   std::this_thread::sleep_for(std::chrono::milliseconds(1500));
   std::printf("[노드] 멈추라 → %.0f ms 뒤 '%s', 간 각 %.2f rad, 그 뒤 1.5 s 에 %.3f rad\n", took, stopped.c_str(), spread(start, there), spread(there, now_joints()));
-  good = stopped.rfind("둘러보기 멈춤", 0) == 0 && spread(there, now_joints()) < 0.05 && good;
+  good = stopped.rfind("Look around stopped", 0) == 0 && spread(there, now_joints()) < 0.05 && good;
   { std::lock_guard<std::mutex> lock(status_mutex); status.clear(); }
   good = look_around(true) && good;
   const auto t0 = Clock::now();
   const auto looked = wait_look(500.0);
   std::printf("[노드] %s (%.0f s)\n", looked.c_str(), ms_since(t0) / 1000);
-  good = looked.rfind("둘러보기 끝", 0) == 0 && good;
+  good = looked.rfind("Look around done", 0) == 0 && good;
   // 목표
   srf_engine::ActionClient<manip::MoveGroupGoal, manip::MoveGroupFeedback, manip::MoveGroupResult> client(world, manip::MOVE_ACTION);
   int arrived = 0, refused = 0, made = 0;

@@ -14,7 +14,7 @@ SRF_TEST(planners_reach_the_goal_and_the_policy_takes_over_and_gives_back) {
   options.config = folder + "/configs/app.yaml", options.noisy = false;
   tools::Bench bench(options, 1.0);  // 빨리 감으면 3D 지도에 없는 물체가 생긴다 (tools/compare.cpp)
   const Joints a{0.6, -0.4, 0.4, 0.6}, b{-0.6, 0.1, 0.0, 0.5};
-  CHECK_EQ(0U, bench.look_around().rfind("둘러보기 끝", 0));  // 3D 지도: 아래 둘은 이것이 있어야 계획한다
+  CHECK_EQ(0U, bench.look_around().rfind("Look around done", 0));  // 3D 지도: 아래 둘은 이것이 있어야 계획한다
   bench.see(true);
   for (const char* planner : {"srf_moveit/JointSpacePlanner", "srf_moveit/RRTConnectPlanner", "srf_moveit/TrajOptPlanner"}) {
     const auto& to = std::string(planner).find("RRT") == std::string::npos ? a : b;
