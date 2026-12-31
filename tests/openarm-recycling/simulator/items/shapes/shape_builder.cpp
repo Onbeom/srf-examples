@@ -29,6 +29,12 @@ double ShapeBuilder::height() const {
   return top;
 }
 
+double ShapeBuilder::narrow() const {
+  std::array<float, 2> low{1.0F, 1.0F}, high{-1.0F, -1.0F};
+  for (const auto& [name, part] : parts_) for (const auto& p : part.mesh->positions) for (std::size_t k = 0; k < 2; ++k) low[k] = std::min(low[k], p[k]), high[k] = std::max(high[k], p[k]);
+  return std::min(high[0] - low[0], high[1] - low[1]);
+}
+
 ShapeBuilder::Mesh ShapeBuilder::faceted(const srf_simulator::Mesh& mesh) {
   auto out = std::make_shared<srf_simulator::Mesh>();
   for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {

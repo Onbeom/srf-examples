@@ -9,7 +9,7 @@ namespace openarm_recycling {
 
 struct Recipe {
   std::string kind, name;          // 검출기의 종류 · 설정의 items/shapes 에서의 이름 (정답의 item)
-  srf_engine::Json values, crush;  // items/shapes/<이름> · 찌그러뜨리는 값 (그 안의 crush, 없으면 items/shapes 의 crush)
+  srf_engine::Json values, crush, crumple;  // items/shapes/<이름> · 찌그러뜨리는 값 (그 안의 crush, 없으면 items/shapes 의 crush) · 무른 판을 구기는 값 (items/shapes 의 crumple)
   PrintSource& prints;
 };
 

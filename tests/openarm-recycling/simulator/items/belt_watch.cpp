@@ -44,8 +44,8 @@ BeltWatch::Pairs BeltWatch::touching(const srf_simulator::World& world, const st
   const auto* model = physics->model();
   const auto* data = physics->data();
   for (int i = 0; i < data->ncon; ++i) {
-    const auto [a, b] = std::minmax(model->geom_bodyid[data->contact[i].geom1], model->geom_bodyid[data->contact[i].geom2]);
-    if (names.contains(a) && names.contains(b) && once.emplace(std::pair{a, b}, true).second) out.emplace_back(*names[a], *names[b]);
+    const auto [a, b] = std::minmax(model->body_rootid[model->geom_bodyid[data->contact[i].geom1]], model->body_rootid[model->geom_bodyid[data->contact[i].geom2]]);
+    if (a != b && names.contains(a) && names.contains(b) && once.emplace(std::pair{a, b}, true).second) out.emplace_back(*names[a], *names[b]);
   }
   return out;
 }

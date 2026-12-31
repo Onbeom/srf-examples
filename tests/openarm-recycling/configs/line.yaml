@@ -14,6 +14,7 @@ feed:                      # 벨트 앞 끝에 하나씩 떨어뜨린다
   necks: []                # 이 종류의 물건은 위의 좁은 데 (병의 목) 를 따로 부딪히게 한다. 물건의 굵기 · 키 · 무게는 그대로이고, 손보다 굵은 병도 목을 쥔다
   keep: 8                  # 끝난 물건은 새것부터 이만큼만 남기고 치운다 (세기는 남는다): 통에 쌓인 것은 서로 닿아 물리가 점점 느려진다
 picking: bold              # careful: 제 반쪽에서 될 것만 · bold: 앞 가운데를 때를 보고 함께 쓰고 더 넓고 빠른 것도 · eager: 바쁘게, 많이 뻗고 많이 놓친다 (engine/picking/pick_style.hpp)
+press_thin: false          # 손보다 넓고 얇은 것 (3 cm 아래) 은 무른 종류가 아니어도 한 번 눌러 모아 본다. 끈 까닭: 시뮬레이터에서 종이는 거의 안 모이고 (43 번에 1 번 들림) 그동안 다른 것을 놓친다
 pace:                      # 팔의 빠르기 [rad/s, rad/s²]. 시뮬레이터만의 값: 진짜 팔의 한계는 1.0 rad/s 다 (examples/openarm/configs/arms.yaml)
   empty: [0.8, 3.0]        # 빈손
   holding: [0.8, 3.0]      # 쥐고 옮길 때
@@ -28,7 +29,7 @@ bins:                      # 종류 → 통 → 팔. 로봇마다 한 벌: 월�
   metal_bin: {kinds: [metal], arm: left, inside: [0.35, 0.35]}
   paper_bin: {kinds: [paper, carton], arm: left, inside: [0.35, 0.35]}
   plastic_bin: {kinds: [plastic], arm: right, inside: [0.35, 0.35]}
-  film_bin: {kinds: [film], arm: right, inside: [0.35, 0.35]}
+  film_bin: {kinds: [film], limp: [film], arm: right, inside: [0.35, 0.35]}   # limp = 무른 종류: 손보다 넓어도 눌러 모으고, 놓쳐도 다시 해 본다. 다른 종류는 press_thin
   rest_bin: {kinds: [glass, styrofoam, other], inside: [0.47, 0.41]}   # 집지 않는다: 벨트 끝에서 떨어진다
 bin_top: 0.6
 detector:                  # --detector 의 답

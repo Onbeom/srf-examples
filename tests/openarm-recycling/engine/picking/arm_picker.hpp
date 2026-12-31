@@ -4,6 +4,7 @@
 #include <atomic>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -79,6 +80,7 @@ class ArmPicker {
   double arrives_ = 0.0;         // s: 그 길이 끝나는 때. 거절되어 선 뒤에는 선 때
   srf_manipulation::Joints at_;  // 처짐을 뺀, 마지막에 시킨 자리
   std::string last_;             // 마지막에 집으려던 것
+  std::set<std::string> firm_;   // 얇아서 눌러 봤지만 모이지 않은 것 (책): 다시 안 한다
   std::string landed_;           // 손가락이 위에 내려앉았던 것: 한 번만 더 집는다
   std::map<std::string, PickCount> counts_;
   int refused_ = 0, stopped_ = 0, into_middle_ = 0, yielded_ = 0, corrected_ = 0, kept_picks_ = 0, dropped_ = 0;

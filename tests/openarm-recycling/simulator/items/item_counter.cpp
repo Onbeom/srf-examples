@@ -32,22 +32,26 @@ void ItemCounter::update(const srf_simulator::World& world, std::vector<LineItem
 
 std::string ItemCounter::report(const std::vector<LineItem>& items) const {
   struct Score {
-    int right = 0, wrong = 0, missed = 0;  // 제 통 · 남의 통 · 팔이 맡은 종류인데 벨트 끝이나 바닥으로
+    int right = 0, wrong = 0, missed = 0, pierced = 0;  // 제 통 · 남의 통 · 팔이 맡은 종류인데 벨트 끝이나 바닥으로
     std::map<std::string, int> places;
   };
   std::map<std::string, Score> table;
   for (const auto& one : items) {
-    auto& score = table[one.item.kind];
-    ++score.places[one.ended.empty() ? "line" : one.ended];
-    if (one.ended.empty()) continue;
     const auto bin = std::find_if(bins_.begin(), bins_.end(), [&](const LineBin& bin) { return bin.name == one.ended; });
-    if (bin != bins_.end() && bin->takes(one.item.kind)) ++score.right;
-    else if (bin != bins_.end() && !bin->arm.empty()) ++score.wrong;
-    else ++score.missed;
+    std::vector<std::string> rows{one.item.kind};  // 종류마다, 그 안의 물건마다
+    if (!one.item.variant.empty()) rows.push_back(one.item.kind + " " + one.item.variant);
+    for (const auto& row : rows) {
+      auto& score = table[row];
+      ++score.places[one.ended.empty() ? "line" : one.ended];
+      if (one.ended.empty()) continue;
+      if (bin != bins_.end() && bin->takes(one.item.kind)) ++(one.pierced ? score.pierced : score.right);
+      else if (bin != bins_.end() && !bin->arm.empty()) ++score.wrong;
+      else ++score.missed;
+    }
   }
   std::string out;
   for (const auto& [kind, score] : table) {
-    out += kind + ": right " + std::to_string(score.right) + ", wrong " + std::to_string(score.wrong) + ", missed " + std::to_string(score.missed) + " |";
+    out += kind + ": right " + std::to_string(score.right) + ", wrong " + std::to_string(score.wrong) + ", missed " + std::to_string(score.missed) + (score.pierced > 0 ? ", pierced " + std::to_string(score.pierced) : "") + " |";
     for (const auto& [place, count] : score.places) out += " " + place + " " + std::to_string(count);
     out += "\n";
   }

@@ -38,6 +38,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
       bins_(LineBin::all(line_, names(settings_.config()))),
       counter_(bins_),
       watch_(settings_.belt_speed()),
+      pierced_(line_["belt"]["top"].as_double()),
       known_(line_["belt"]["top"].as_double()),
       detector_(options.detector) {
   check_ = std::make_unique<const openarm_srf::ArmCheck>(arms_);
@@ -59,6 +60,7 @@ BeltLine::BeltLine(const srf_engine::AppConfig& config, const BeltLineOptions& o
     counter_.update(world, feeder_.items());
     known_.update(world, feeder_.items());
     gap_.update(world);
+    pierced_.update(world, feeder_.items());
     for (std::size_t i = 0; i < robots_.size(); ++i) load_.update(robots_[i]->body(), torque_[i]);
     for (std::size_t i = 0; i < pickers_.size(); ++i) times_.update(robots_[i]->body(), *pickers_[i]);
     const auto items = known_.items();
@@ -108,7 +110,7 @@ void BeltLine::pick() {
   for (const auto& bin : bins_) {
     const auto* body = world_.find(bin.name);
     if (body == nullptr) throw std::runtime_error("the world has no bin named " + bin.name);
-    if (!bin.arm.empty()) bins[bin.robot][bin.arm].push_back({bin.name, bin.kinds, body->pose.x, body->pose.y, bin.top, bin.inside});
+    if (!bin.arm.empty()) bins[bin.robot][bin.arm].push_back({bin.name, bin.kinds, body->pose.x, body->pose.y, bin.top, bin.inside, bin.limp});
   }
   for (const auto& robot : robots_) {
     const auto& at = robot->body().pose;
@@ -131,7 +133,9 @@ void BeltLine::pick() {
     if (line_["wrist"].as_bool()) for (const std::string side : {"left", "right"}) eyes[side] = eyes_.emplace_back(std::make_unique<WristCamera>(SceneEye(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"][side + "_wrist"]), known_), "openarm_" + side + "_hand_tcp", line_["wrist_noise"].as_bool())).get();
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace(), ready(robot->body().name)));
+    auto style = PickStyle::named(line_["picking"].as_string());
+    style.presses = line_["press_thin"].as_bool();
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, style, pace(), ready(robot->body().name)));
     pickers_.back()->start();
   }
 }

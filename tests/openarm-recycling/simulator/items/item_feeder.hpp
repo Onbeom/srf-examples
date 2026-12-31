@@ -28,7 +28,8 @@ class ItemFeeder {
   double half_;            // m: 벨트의 가운데에서 난간까지
   QTemporaryDir prints_;  // 그린 겉그림
   ItemShop shop_;
-  Dice dice_;
+  std::uint32_t seed_;
+  Dice dice_;              // 언제 · 어디에
   std::size_t keep_;
   double next_ = 0.0;  // s
   std::vector<LineItem> items_;

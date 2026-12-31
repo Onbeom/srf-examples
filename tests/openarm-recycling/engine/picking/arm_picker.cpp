@@ -154,7 +154,7 @@ std::optional<Pick> ArmPicker::depart(const std::stop_token& stop) {
 }
 
 std::vector<BeltItem> ArmPicker::wanted(std::vector<BeltItem> items) const {
-  std::erase_if(items, [&](const auto& item) { return !planner_.takes(item.kind) || !here().near(item) || (item.name == last_ && !style_.retry); });
+  std::erase_if(items, [&](const auto& item) { return !planner_.takes(item.kind) || firm_.contains(item.name) || !here().near(item) || (item.name == last_ && !style_.retry); });
   std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { return a.center.translation.x > b.center.translation.x; });
   std::stable_partition(items.begin(), items.end(), [&](const auto& item) { return planner_.narrowest(item).value_or(1.0) < kEasy; });
   return items;
@@ -262,6 +262,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   if (!wait_until(lifted - kLook, stop)) return;  // 손은 다 닫혔다
   if (arm_.finger() < kEmpty) {
     ++count.empty;
+    if (!planner_.limp(pick->item.kind) && pick->width > PickStyle::kWidest) firm_.insert(last_);
     arm_.grip(ArmClient::kOpen);
     free_at_ = lifted;
     return;

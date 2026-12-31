@@ -17,6 +17,7 @@
 #include "items/item_counter.hpp"
 #include "items/item_feeder.hpp"
 #include "items/known_items.hpp"
+#include "items/pierce_watch.hpp"
 #include "items/shifted_items.hpp"
 #include "openarm_srf/arms/arm_check.hpp"
 #include "robot_station.hpp"
@@ -69,6 +70,7 @@ class BeltLine {
   ArmTimes times_;
   std::vector<std::map<std::string, double>> torque_;  // 로봇마다 관절 → 힘의 한계
   HandWatch hands_;
+  PierceWatch pierced_;
   KnownItems known_;
   const std::string detector_;
   std::unique_ptr<const RobotFigure> figure_;  // 카메라에 보이는 로봇

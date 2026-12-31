@@ -32,7 +32,7 @@ std::unique_ptr<PrintSource> prints_of(const Json& prints, const std::string& fi
 std::unique_ptr<ItemMaker> shape_of(const std::string& name, const std::string& kind, const Json& shapes, PrintSource& prints) {
   if (!shapes.contains(name)) throw std::runtime_error("items: no shape named " + name);
   const Json& values = shapes[name];
-  Recipe recipe{kind, name, values, values.contains("crush") ? values["crush"] : shapes["crush"], prints};
+  Recipe recipe{kind, name, values, values.contains("crush") ? values["crush"] : shapes["crush"], shapes["crumple"], prints};
   const std::string form = values["form"].as_string();
   if (form == "can") return std::make_unique<CanShape>(std::move(recipe));
   if (form == "bottle") return std::make_unique<BottleShape>(std::move(recipe));
