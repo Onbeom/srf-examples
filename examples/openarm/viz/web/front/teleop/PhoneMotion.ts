@@ -40,6 +40,7 @@ export default (w: Window) => {
     private at = 0;
     private countedAt = performance.now();
     private drawnAt = 0;
+    private degrees = '-';
 
     @onConnectedBody
     render() {
@@ -72,6 +73,7 @@ export default (w: Window) => {
       const stage = this.querySelector('.stage')!;
       stage.before(this.guide);
       stage.append(this.attitude);
+      this.turned(this.degrees);
       this.tick();
     }
 
@@ -89,6 +91,7 @@ export default (w: Window) => {
     }
 
     turned(degrees: string) {
+      this.degrees = degrees;
       const box = this.querySelector('.turned');
       if (box) say(box as HTMLElement, degrees === '-' ? '-' : `${degrees}°`);
     }
