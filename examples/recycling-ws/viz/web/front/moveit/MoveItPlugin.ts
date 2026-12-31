@@ -28,7 +28,6 @@ export class MoveItPlugin implements SrfViz.PluginDefinition {
 
   private listen(panel: MoveIt, target: Target, goals: Goals) {
     const { host } = this;
-    host.onEvent('moveit/feedback', ({ state, progress }) => panel.tell('status', `MoveIt: ${state || '-'} ${Math.round((progress || 0) * 100)}%`, 'warn'));
     host.onTopic('moveit_status', ({ data }) => {
       const text = data || '-';
       // 위치는 가까운데 pitch만 안 맞는 경우가 많다 — 4DOF wrist 한계.

@@ -1,8 +1,10 @@
+import type { Progress } from '../moveit/MoveItHost.ts';
+
 export type ManipulatorHost = {
   onTopic(name: 'joint_states', callback: (message: SrfViz.Messages[7]) => void): () => void;
   onTopic(name: 'arm_status' | 'skills/status', callback: (message: SrfViz.Messages[2]) => void, options?: SrfViz.TopicOptions): () => void;
   rpc(method: 'arm/set_torque_joints', params: { mask: string }): Promise<unknown>;
-  rpc(method: 'moveit/send_goal', params: { preset: string; plan_only: boolean; cartesian: boolean; grip: number }): Promise<{ accepted: boolean; error?: string }>;
+  sendGoal(action: 'moveit/send_goal', goal: { preset: string; plan_only: boolean; cartesian: boolean; grip: number }, options: SrfViz.GoalOptions<Progress>): Promise<SrfViz.Goal>;
   setArmTorque(on: boolean): unknown;
   /** 'all', or one motor */
   resetArm(motor: string): unknown;

@@ -1,7 +1,7 @@
 import { t } from 'srf-viz/i18n';
 import { parseFields } from 'srf-viz/util';
 import { Choice } from './Choice.ts';
-import type { MoveItHost } from './MoveItHost.ts';
+import { progressText, type MoveItHost } from './MoveItHost.ts';
 import type { Target } from './Target.ts';
 
 type Point = { x: number; y: number; z: number };
@@ -30,13 +30,14 @@ export class Goals {
     }
     target.follow = false;
     try {
-      const { accepted, goal_id, error } = await this.host.rpc('moveit/send_goal', {
+      const { accepted, goal_id, error, result } = await this.host.sendGoal('moveit/send_goal', {
         x: Number(values.x), y: Number(values.y), z: Number(values.z), pitch: Number(values.pitch), grip: Number(values.grip), speed: Number(values.speed) || 1.0,
         planner_id: this.planner.value, controller: this.controller.value, cartesian: this.cartesian, plan_only: planOnly, ...(preset && { preset }),
-      });
+      }, { feedback: (now) => this.tell(`MoveIt: ${progressText(now)}`, 'warn') });
       if (!accepted) return this.tell(t((tr) => `MoveIt: ${error || tr(key('goal_refused'))}`), 'warn');
       this.goal = goal_id;
       this.tell(t(key(planOnly ? 'plan_request' : 'execute_request')), 'warn');
+      result.catch((failure: Error) => { if (goal_id === this.goal) this.tell(`MoveIt: ${failure.message}`, 'bad'); });
     } catch (error) {
       this.tell(t((tr) => `${tr('recycling-ws.manipulator.moveit_failed')}: ${(error as Error).message}`), 'bad');
     }
@@ -70,7 +71,7 @@ export class Goals {
 
   async cancel() {
     try {
-      const { ok } = await this.host.rpc('moveit/cancel', { goal_id: this.goal });
+      const { ok } = await this.host.cancelGoal('moveit/cancel', { goal_id: this.goal });
       this.tell(t(key(ok ? 'cancel_request' : 'no_goal_to_cancel')), ok ? 'warn' : 'bad');
     } catch (error) {
       this.tell(t((tr) => `${tr(key('cancel_failed'))}: ${(error as Error).message}`), 'bad');

@@ -60,7 +60,7 @@ export class CellRoutes {
 
   /** Nav2 와 셀 이동을 멈춘다 */
   stop() {
-    this.host.rpc('nav/cancel').catch(() => {});
+    this.host.cancelGoal('nav/cancel').catch(() => {});
     this.host.rpc('nav_cell/cancel', {}).catch(() => {});
     this.tell(t('recycling-ws.mission.nav2_stopped'));
   }

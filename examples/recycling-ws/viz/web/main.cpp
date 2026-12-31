@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -19,6 +21,7 @@
 #include "srf_engine/app_config.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_engine/msgs.hpp"
+#include "srf_manipulation/move_failure.hpp"
 #include "srf_manipulation/msgs.hpp"
 #include "srf_viz/web/viz_web.hpp"
 #include "srf_viz/web/viz_web_cli.hpp"
@@ -55,9 +58,9 @@ struct MoveState {
 
 void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   auto state = std::make_shared<MoveState>(context);
-  rpc.add("moveit/send_goal",
+  rpc.add_action("moveit/send_goal",
           [state, &context](const srf_engine::Json& params,
-                            const srf_viz::web::WebRpc::Notify& notify) {
+                            const srf_viz::web::WebRpc::Feedback& feedback) -> srf_viz::web::WebRpc::Goal {
             std::lock_guard<std::mutex> lock(state->mutex);
             // result 이벤트가 늦게 와도 다음 요청에서 상태를 정리한다.
             if (state->active &&
@@ -70,7 +73,7 @@ void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) 
               srf_engine::Json result = srf_engine::Json::object();
               result["accepted"] = false;
               result["error"] = "busy";
-              return result;
+              return {result, {}};
             }
             srf_manipulation::MoveGroupGoal goal;
             goal.preset = params["preset"].as_string();
@@ -93,18 +96,24 @@ void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) 
               goal.target_pose.pose.orientation = srf_engine::math::from_rpy(0.0, pitch, yaw);
             }
             state->handle = state->client->send_goal(
-                goal, [notify](const srf_manipulation::MoveGroupFeedback& feedback) {
-                  srf_engine::Json event = srf_engine::Json::object();
-                  event["progress"] = feedback.progress;
-                  event["state"] = feedback.state;
-                  notify("moveit/feedback", event);
+                goal, [feedback](const srf_manipulation::MoveGroupFeedback& now) {
+                  srf_engine::Json json = srf_engine::Json::object();
+                  json["progress"] = now.progress;
+                  json["state"] = now.state;
+                  feedback(json);
                 });
             srf_engine::Json result = srf_engine::Json::object();
             result["goal_id"] = state->handle->goal_id();
             result["accepted"] = state->handle->status() != srf_engine::GoalStatus::Rejected;
             state->active = state->handle->status() == srf_engine::GoalStatus::Accepted;
             state->active_since = std::chrono::steady_clock::now();
-            return result;
+            if (!result["accepted"].as_bool()) return {result, {}};
+            return {result, [handle = state->handle]() -> std::optional<srf_engine::Json> {
+              const auto end = handle->result(0.0);
+              if (end.status == srf_engine::GoalStatus::Accepted) return std::nullopt;
+              if (const std::string why = srf_manipulation::move_failure(end); !why.empty()) throw std::runtime_error(why);
+              return srf_engine::Json::object();
+            }};
           });
 
   rpc.add_stop("moveit/cancel",

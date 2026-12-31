@@ -26,6 +26,7 @@ const PAGE = async () => {
       if (['nav_cell/plan', 'nav_cell/preview'].includes(method)) await wait(late);
       return answers[method] ?? { ok: true };
     },
+    cancelGoal: (action, params) => host.rpc(action, params),
   };
   const say = (name, message, origin) => { for (const heard of topics[name] ?? []) heard(message, origin); }, text = (name, data) => say(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
   const diagnose = (enable) => say('diagnostics', { status: ['rl_controller_server: FollowPath', 'rl_pick: pick'].map((name) => ({ level: 0, name, message: '', values: [{ key: 'enable', value: enable }] })) });

@@ -1,4 +1,5 @@
 import { t } from 'srf-viz/i18n';
+import { progressText } from '../moveit/MoveItHost.ts';
 import { GRIPPER, MOTORS, NAMES, DEG, type Joint } from './joints.ts';
 import type { ManipulatorHost } from './ManipulatorHost.ts';
 import type { Torque } from './Torque.ts';
@@ -77,7 +78,8 @@ export class HandControl {
   async pose(name: string) {
     this.torque.all(true);
     try {
-      const { accepted, error } = await this.host.rpc('moveit/send_goal', { preset: name, plan_only: false, cartesian: false, grip: -1 });
+      const { accepted, error } = await this.host.sendGoal('moveit/send_goal', { preset: name, plan_only: false, cartesian: false, grip: -1 },
+        { feedback: (now) => this.tell(`${name} → MoveIt: ${progressText(now)}`, '') });
       this.moving = false;
       this.tell(t((tr) => (accepted ? `${name} → ${tr(key('moveit_running'))}` : `${tr(key('moveit_refused'))}: ${error || 'busy'}`)), accepted ? '' : 'warn');
     } catch (error) {
