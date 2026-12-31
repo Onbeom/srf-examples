@@ -48,6 +48,7 @@ class BeltLine {
   [[nodiscard]] const srf_engine::Json& values() const { return line_; }  // configs/line.yaml
   [[nodiscard]] Belt belt() const;
   [[nodiscard]] ArmPace pace() const;
+  [[nodiscard]] std::map<std::string, srf_manipulation::Joints> ready(const std::string& robot) const;  // 팔 → 기다리는 자세
   [[nodiscard]] const std::vector<LineItem>& items() { return feeder_.items(); }
   [[nodiscard]] std::string report();
 

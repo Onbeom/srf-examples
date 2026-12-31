@@ -18,12 +18,12 @@ Start the app with `--relay`. The object-detector is also a program that connect
 
 | Page | File | What it shows | Where it comes from |
 |---|---|---|---|
-| Learned policy (RL) panel | `Policy.ts` | Whether the policy or the base controller (RPP) is driving, the name of the driving model, how often it handed over and why, picking state, two on/off buttons | `rl_controller_server: …` · `rl_pick: …` in `diagnostics`, the parameter `FollowPath.policy_folder` |
-| Detection server panel | `Detection.ts` | Whether the detection app is connected, whether the server is alive, the model in use, detection speed | `object_detector/status` (every 3 s) |
-| Recycling panel | `Recycle.ts` | Start · stop, the current step, whether it is blocked and waiting | `recycle/status` |
-| Mission panel · mission-marker tab | `Skills.ts` · `MissionMap.ts` | Skill state · running skills, placing bins · cells · search points | `skills/status` · map markers |
+| Learned policy (RL) panel | `rl/Policy.ts` | Whether the policy or the base controller (RPP) is driving, the name of the driving model, how often it handed over and why, picking state, two on/off buttons | `rl_controller_server: …` · `rl_pick: …` in `diagnostics`, the parameter `FollowPath.policy_folder` |
+| Detection server panel | `rl/Detection.ts` | Whether the detection app is connected, whether the server is alive, the model in use, detection speed | `object_detector/status` (every 3 s) |
+| Recycling panel | `recycle/Recycle.ts` | Start · stop, the current step, whether it is blocked and waiting | `recycle/status` |
+| Mission panel · mission-marker tab | `mission/Skills.ts` · `mission/MissionMap.ts` | Skill state · running skills, placing bins · cells · search points | `skills/status` · map markers |
 
-The panels are TypeScript (SWC) in `front/`: `index.ts` puts them on the page, and `build.mjs` bundles them into `artifacts/viz/web/rl_recycling.js`, the one file the viewer loads. Change the `.ts`, never the `.js`; the build of the viewer runs `build.mjs` when a source changed.
+The panels are TypeScript (SWC) in `front/`: `index.ts` names the plugins (a folder each, `<Name>Plugin.ts` puts it together), and `build.mjs` bundles them into `artifacts/viz/web/rl_recycling.js`, the one file the viewer loads. Change the `.ts`, never the `.js`; the build of the viewer runs `build.mjs` when a source changed. `node tests/test_web.mjs` tests them in a Chrome.
 
 The other panels (map · SLAM · Navigation · MoveIt · Manipulator · Teleop · Diagnostics · drivers …) come from the `viz/` of each library.
 
@@ -31,3 +31,4 @@ The other panels (map · SLAM · Navigation · MoveIt · Manipulator · Teleop �
 - The button text follows the state the robot reports, not what was pressed.
 - In the handover counts, "틱" (ticks) is the number of control cycles the base controller drove instead, and "번" (times) is how often the policy handed over.
 - Layers switched off in the mission-marker tab stay in `mission_layers` in the address.
+- Choosing another robot (★) forgets the goal that was set or typed, the markers, the paths and the policy list of the robot before, and asks the new one. When the same robot was only started again, the policy that was picked stays picked. With no target in the address, the first App with a mission is chosen, once.

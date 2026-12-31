@@ -1,5 +1,5 @@
 // <openarm-calibration-guide>: what the person does with one phone so that the node learns which way is ahead, one step at a time (engine/teleop/phone_calibration.hpp)
-import { elementDefine, onConnectedBody } from '@dooboostore/simple-web-component';
+import { elementDefine, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { t } from 'srf-viz/i18n';
 
 const STEPS = ['still', 'raise', 'lower'] as const, DONE_MS = 4000;
@@ -16,6 +16,7 @@ export default (w: Window) => {
   @elementDefine(tagName, { window: w })
   class CalibrationGuideImpl extends w.HTMLElement implements CalibrationGuide {
     private doneAt = -Infinity;
+    private now: [step: string, left: number] = ['-', 0];
 
     @onConnectedBody
     render() {
@@ -63,7 +64,12 @@ export default (w: Window) => {
       `;
     }
 
+    /** also what was said before there was a body */
+    @onConnectedAfter
+    fill() { this.show(...this.now); }
+
     show(step: string, left: number) {
+      this.now = [step, left];
       const before = this.dataset.step, now = performance.now();
       if (step === 'done' && before && before !== 'done') this.doneAt = now;
       if (step === '-' || (step === 'done' && now - this.doneAt > DONE_MS)) delete this.dataset.step;

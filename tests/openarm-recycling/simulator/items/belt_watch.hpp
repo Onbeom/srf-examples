@@ -24,6 +24,7 @@ class BeltWatch {
   struct Seen {
     double x = 0.0, since = 0.0, low = 1e9;
     double stood = 0.0, beside = 0.0;  // s
+    double at[2] = {0.0, 0.0};         // m: 마지막으로 선 자리 (x, y)
   };
   const double slow_;  // m/s: 이보다 느리면 막힌 것이다
   double last_ = 0.0;

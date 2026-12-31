@@ -10,6 +10,12 @@ std::string SeenItems::Seen::kind() const {
   return std::max_element(votes.begin(), votes.end(), [](const auto& a, const auto& b) { return a.second.sum < b.second.sum; })->first;
 }
 
+bool SeenItems::sure(const Seen& seen) const {
+  const auto kind = seen.kind();
+  const auto least = sure_.find(kind);
+  return least != sure_.end() && seen.votes.at(kind).best >= least->second;
+}
+
 bool SeenItems::named(const std::string& name) const {
   return std::any_of(seen_.begin(), seen_.end(), [&](const auto& one) { return one.second.name == name; });
 }
@@ -30,7 +36,7 @@ void SeenItems::add(const BeltItem& item, const std::string& said, double score)
   seen.last = item;
   auto& vote = seen.votes[said];
   vote.sum += score, vote.best = std::max(vote.best, score);
-  if (!seen.sure && seen.score() >= sure_) seen.sure = item.center.translation.x;
+  if (!seen.sure && sure(seen)) seen.sure = item.center.translation.x;
 }
 
 void SeenItems::in_picture(const BeltItem& item) {
@@ -49,7 +55,7 @@ std::vector<BeltItem> SeenItems::items(std::vector<BeltItem> known, double now) 
   const std::lock_guard lock(mutex_);
   for (auto& item : known) {
     const auto seen = seen_.find(item.name);
-    if (seen == seen_.end() || seen->second.score() < sure_) continue;
+    if (seen == seen_.end() || !sure(seen->second)) continue;
     item.kind = seen->second.kind(), item.name = seen->second.name;
     out.push_back(std::move(item));
   }
@@ -62,7 +68,7 @@ std::vector<BeltItem> SeenItems::passed_on(double now) const {
   const std::lock_guard lock(mutex_);
   for (const auto& [truth, seen] : seen_) {
     const double watched = seen.last.time - seen.first.time;
-    if (seen.tried || watched < kWatched || seen.score() < sure_) continue;
+    if (seen.tried || watched < kWatched || !sure(seen)) continue;
     auto item = seen.last;
     item.velocity = {(item.center.translation.x - seen.first.center.translation.x) / watched, 0.0, 0.0};  // 옆으로 구르던 것은 난간에서 멎는다
     item.center.translation.x += item.velocity.x * (now - item.time), item.time = now;

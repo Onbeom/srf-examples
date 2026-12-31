@@ -34,12 +34,13 @@ export default (w: Window) => {
   class PhoneMotionImpl extends w.HTMLElement implements PhoneMotion {
     phone = '';
     arm: SrfViz.Said = '';
-    private readonly attitude = w.document.createElement('srf-attitude');
+    private readonly attitude = w.document.createElement('srf-viz-attitude');
     private readonly guide = w.document.createElement(defineCalibrationGuide(w)) as CalibrationGuide;
     private count = 0;
     private at = 0;
     private countedAt = performance.now();
     private drawnAt = 0;
+    private degrees = '-';
 
     @onConnectedBody
     render() {
@@ -72,6 +73,7 @@ export default (w: Window) => {
       const stage = this.querySelector('.stage')!;
       stage.before(this.guide);
       stage.append(this.attitude);
+      this.turned(this.degrees);
       this.tick();
     }
 
@@ -89,6 +91,7 @@ export default (w: Window) => {
     }
 
     turned(degrees: string) {
+      this.degrees = degrees;
       const box = this.querySelector('.turned');
       if (box) say(box as HTMLElement, degrees === '-' ? '-' : `${degrees}°`);
     }

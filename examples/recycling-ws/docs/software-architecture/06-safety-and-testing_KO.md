@@ -35,7 +35,7 @@ AI 의 답, 지도 마커, 검출이 틀려도 로봇이 다치거나 엉뚱한 
 - App 고르는 창의 **E-STOP** 은 로봇을 통째로 세우고 토크를 모두 푼다. 팔은 떨어지고, 그리퍼는 놓고, 바퀴는 그냥 구르고, 모든 goal 이 끝난다 (미션, 스킬, viz 에서 보낸 것까지 Nav2, `vla_pick`). 사람이 풀 때까지 명령을 받지 않는다. 풀면 그때의 자세로 토크가 들어온다. 저절로 다시 시작하는 것은 없다 ([opencr-srf](https://github.com/dooboostore-robotics/opencr-srf/blob/main/README_KO.md#e-stop)). 앱이 다시 켜질 때 팔 토크를 켜지 않는다 (`robot_status` 의 `arm_torque_on_start`, 기본 `false`): 보드가 켜질 때 스스로 켠다.
 - 그 옆의 **E-PAUSE** 는 똑같이 세우되 토크를 쥔다: 팔은 있던 자세로 버티고, 그리퍼는 쥔 채로 있다.
 - Manipulator 탭의 **팔 멈추기** 는 `arm/stop` 을 부른다. MoveIt 궤적을 취소하고, 미션과 모든 스킬을 끝내고, 팔을 잡아 둔다. **이 단추는 E-STOP 이 아니다**: 팔과 미션을 멈추고 잠그지 않는다. viz 에서 보낸 Nav2 goal 은 계속 간다.
-- **이 웹 화면은 답을 확인하지 않는다**: 로봇이 끊겨 있어도 "팔 멈추기: 현재 자세 유지" 라고 보이니 로봇을 눈으로 확인해야 한다 (`viz/web/front/Manipulator.ts`). srf-manipulation 의 `manipulator` 패널 (웹 · Qt) 은 답이 없으면 빨간 글로 "멈췄는지 확인 못 했다" 라고 한다.
+- **이 웹 화면은 답을 확인하지 않는다**: 로봇이 끊겨 있어도 "팔 멈추기: 현재 자세 유지" 라고 보이니 로봇을 눈으로 확인해야 한다 (`viz/web/front/manipulator/HandControl.ts`). srf-manipulation 의 `manipulator` 패널 (웹 · Qt) 은 답이 없으면 빨간 글로 "멈췄는지 확인 못 했다" 라고 한다.
 
 ### 시간 한도
 

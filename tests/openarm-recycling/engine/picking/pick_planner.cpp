@@ -92,7 +92,7 @@ std::vector<BeltItem> beside(const BeltItem& item, const std::vector<BeltItem>& 
 
 }  // namespace
 
-PickPlanner::PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const ArmPace& pace, const Pose& now)
+PickPlanner::PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const PlanningScene& scene, PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const ArmPace& pace, const Pose& now, const Joints& ready)
     : arm_(arm),
       check_(check),
       scene_(scene),
@@ -102,10 +102,13 @@ PickPlanner::PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check
       along_(along),
       style_(style),
       pace_(pace),
-      wait_(find_wait(now)),
-      seeds_(arm, scene, along_, belt.top, wait_),
+      hub_(find_hub(now)),
+      ready_(ready.empty() ? hub_ : ready),
+      seeds_(arm, scene, along_, belt.top, hub_),
       drops_() {
   for (const auto& bin : bins_) drops_.push_back(find_drops(bin, now));
+  if (ready_.size() != hub_.size()) throw std::runtime_error("the ready pose of the " + arm_.side() + " arm takes " + std::to_string(hub_.size()) + " joints");
+  if (!go(hub_, ready_, now, pace_.empty)) throw std::runtime_error("the " + arm_.side() + " arm finds no way to its ready pose " + scene_.why_invalid(ready_));
 }
 
 bool PickPlanner::takes(const std::string& kind) const {
@@ -228,7 +231,14 @@ bool PickPlanner::clear(const Motion& motion, const Held& held) const {
   });
 }
 
-std::optional<Motion> PickPlanner::go(const Joints& from, const Joints& to, const Pose& now) const { return go(from, to, now, pace_.empty); }
+std::optional<Motion> PickPlanner::back(const Joints& from, const Joints& ready, const Pose& now) const {
+  if (auto direct = go(from, ready, now, pace_.empty)) return direct;
+  auto out = go(from, hub_, now, pace_.empty);
+  const auto rest = out ? go(hub_, ready, now, pace_.empty) : std::nullopt;
+  if (!rest) return std::nullopt;
+  out->then(*rest);
+  return out;
+}
 
 std::optional<Motion> PickPlanner::go(const Joints& from, const Joints& to, const Pose& now, const Pace& pace) const {
   auto motion = Motion::straight(from, to, pace);
@@ -445,20 +455,19 @@ std::optional<Motion> PickPlanner::deliver(const Pick& pick, const Joints& from,
   for (const auto& drop : drops_[static_cast<std::size_t>(mine - bins_.begin())]) if (over_bin(drop)) near.emplace_back(Motion::straight(from, drop, pace_.holding).end(), &drop);
   std::sort(near.begin(), near.end());
   for (const auto& [time, drop] : near) if (auto direct = carry(from, *drop)) return direct;
-  auto back = carry(from, wait_);
+  auto back = carry(from, hub_);
   if (!back) return std::nullopt;
   for (const auto& [time, drop] : near) {
-    const auto out = carry(wait_, *drop);
+    const auto out = carry(hub_, *drop);
     if (!out) continue;
-    const double turned = back->end();
-    for (std::size_t i = 1; i < out->points.size(); ++i) back->add(turned + out->times[i], out->points[i]);
+    back->then(*out);
     return back;
   }
   return std::nullopt;
 }
 
 // 벨트 위, 제 쪽의 가운데에서 물건보다 높이. 지금 자세에서 갈 수 있는 것 중 가까운 것
-Joints PickPlanner::find_wait(const Pose& now) const {
+Joints PickPlanner::find_hub(const Pose& now) const {
   const Joints from = arm_.of(now);
   std::vector<std::pair<double, Joints>> found;
   for (const double tilt : {0.0, 0.35, 0.7}) for (int k = 0; k < 12; ++k) {
@@ -466,7 +475,7 @@ Joints PickPlanner::find_wait(const Pose& now) const {
     if (arm_.solve({{(along_[0] + along_[1]) / 2, 0.0, belt_.top + 0.33}, arm_.downward(k * math::kPi / 6, tilt)}, from, q) && scene_.why_invalid(q).empty()) found.emplace_back(Motion::straight(from, q, pace_.empty).end(), std::move(q));
   }
   std::sort(found.begin(), found.end());
-  for (auto& [time, q] : found) if (go(from, q, now)) return std::move(q);
+  for (auto& [time, q] : found) if (go(from, q, now, pace_.empty)) return std::move(q);
   throw std::runtime_error("the " + arm_.side() + " arm finds no way to a place to wait above the belt");
 }
 
@@ -480,7 +489,7 @@ std::vector<Joints> PickPlanner::find_drops(const Bin& bin, const Pose& now) con
   for (int i = 0; i < 30000 && out.size() < 100; ++i) {
     Joints over;
     const Transform tip{{bin.x + between(-wide, wide), bin.y + between(-deep, deep), bin.top + between(0.05, 0.35)}, math::multiply(math::from_yaw(between(-math::kPi, math::kPi)), arm_.downward(between(-math::kPi, math::kPi), between(0.0, 1.2)))};
-    if (arm_.follow(tip, wait_, over) && go(wait_, over, now)) out.push_back(std::move(over));
+    if (arm_.follow(tip, hub_, over) && go(hub_, over, now, pace_.empty)) out.push_back(std::move(over));
   }
   if (out.empty()) throw std::runtime_error("the " + arm_.side() + " arm cannot reach over " + bin.name);
   return out;

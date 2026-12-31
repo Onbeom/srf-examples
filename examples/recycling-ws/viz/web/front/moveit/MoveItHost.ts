@@ -1,0 +1,17 @@
+type Point = { x: number; y: number; z: number };
+
+export type MoveItHost = {
+  onTopic(name: 'moveit_status' | 'moveit_state' | 'moveit/planner_list' | 'moveit/controller_list', callback: (message: SrfViz.Messages[2]) => void): () => void;
+  onEvent(name: 'moveit/feedback', callback: (params: { state?: string; progress?: number }) => void): () => void;
+  latest(name: 'moveit_state'): SrfViz.Messages[2] | undefined;
+  latest(name: 'moveit_path' | 'moveit_arm'): SrfViz.Messages[9] | undefined;
+  latest(name: 'moveit_target_pose'): SrfViz.Messages[12] | undefined;
+  rpc(method: 'moveit/send_goal', params: Record<string, unknown>): Promise<{ accepted: boolean; goal_id: string; error?: string }>;
+  rpc(method: 'moveit/cancel', params: { goal_id: string }): Promise<{ ok: boolean }>;
+  rpc(method: 'moveit/scrub', params: { index: number }): Promise<unknown>;
+  setArmTorque(on: boolean): unknown;
+  /** joint1 회전축의 base_link 좌표 */
+  urdfArmOrigin(): Point;
+  /** where the tip gets with this pitch */
+  urdfWorkspace(pitch: number, q1: number, steps: number): number[][];
+} & SrfViz.Host;

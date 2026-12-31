@@ -1,10 +1,4 @@
-import { t } from 'srf-viz/i18n';
-import defineSwarm, { type SwarmConsole, type SwarmHost } from './Swarm.ts';
+import type { SwarmHost } from './SwarmHost.ts';
+import { SwarmPlugin } from './SwarmPlugin.ts';
 
-export const plugins = {
-  swarm(host: SwarmHost) {
-    const view = host.addView({ id: 'swarm', title: t('swarm.main.swarm'), apps: 'none', closable: false });
-    view.panel.append(Object.assign(document.createElement(defineSwarm(window)) as SwarmConsole, { host }));
-    view.activate();
-  },
-};
+export default { swarm: (host: SwarmHost) => new SwarmPlugin(host) };

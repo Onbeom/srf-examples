@@ -55,8 +55,10 @@ std::string jpeg(const render::Frame& frame) {
 
 }  // namespace
 
-DetectedItems::DetectedItems(srf_simulator::Simulator& simulator, const std::vector<std::unique_ptr<RobotStation>>& robots, RobotStation& robot, const RobotFigure& figure, LinkCamera camera, const ItemSource& known, Settings settings, const DetectedItems* upstream)
-    : robot_(robot), eye_(simulator, robots, robot, figure, std::move(camera), known), known_(known), settings_(std::move(settings)), seen_(robot.body().name, robot.base().t.x, settings_.grip, upstream != nullptr ? &upstream->seen_ : nullptr) {}
+DetectedItems::DetectedItems(srf_simulator::Simulator& simulator, const std::vector<std::unique_ptr<RobotStation>>& robots, RobotStation& robot, const RobotFigure& figure, std::vector<LinkCamera> cameras, const ItemSource& known, Settings settings, const DetectedItems* upstream)
+    : robot_(robot), known_(known), settings_(std::move(settings)), seen_(robot.body().name, robot.base().t.x, settings_.grip, upstream != nullptr ? &upstream->seen_ : nullptr) {
+  for (auto& camera : cameras) eyes_.emplace_back(simulator, robots, robot, figure, std::move(camera), known);
+}
 
 void DetectedItems::start() {
   thread_ = std::jthread([this](const std::stop_token& stop) { run(stop); });
@@ -70,7 +72,7 @@ void DetectedItems::stop() {
 void DetectedItems::run(const std::stop_token& stop) {
   while (!stop.stop_requested()) {
     const auto next = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(kEvery));
-    if (const auto scene = eye_.look()) ask(*scene);
+    for (const auto& eye : eyes_) if (const auto scene = eye.look()) ask(*scene);
     std::this_thread::sleep_until(next);
   }
 }

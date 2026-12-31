@@ -12,8 +12,8 @@ namespace openarm_recycling {
 
 class SeenItems {
  public:
-  // robot: 이 카메라의 로봇, x: 그 가운데, sure: 집어도 되는 점수 (한 번은 이만큼 확실하게 들어야 한다), before: 벨트의 앞쪽 로봇이 본 것 (없으면 nullptr). 이것보다 오래 산다
-  SeenItems(std::string robot, double x, double sure, const SeenItems* before) : robot_(std::move(robot)), x_(x), sure_(sure), before_(before) {}
+  // robot: 이 카메라의 로봇, x: 그 가운데, sure: 종류마다 집어도 되는 점수 (한 번은 이만큼 확실하게 들어야 한다. 없는 종류는 집지 않는다), before: 벨트의 앞쪽 로봇이 본 것 (없으면 nullptr). 이것보다 오래 산다
+  SeenItems(std::string robot, double x, std::map<std::string, double> sure, const SeenItems* before) : robot_(std::move(robot)), x_(x), sure_(std::move(sure)), before_(before) {}
 
   void add(const BeltItem& item, const std::string& said, double score);  // item 을 보고 said 라고 들었다
   void in_picture(const BeltItem& item);                                   // 그림 안에 있었다 (들었든 못 들었든)
@@ -37,12 +37,13 @@ class SeenItems {
     std::map<std::string, Vote> votes;  // 종류 → 들은 점수들
     bool tried = false;
     [[nodiscard]] std::string kind() const;
-    [[nodiscard]] double score() const { return votes.at(kind()).best; }
   };
+  [[nodiscard]] bool sure(const Seen& seen) const;
   [[nodiscard]] bool named(const std::string& name) const;
 
   const std::string robot_;
-  const double x_, sure_;
+  const double x_;
+  const std::map<std::string, double> sure_;
   const SeenItems* before_;
   mutable std::mutex mutex_;
   std::map<std::string, Seen> seen_;  // 시뮬레이터의 이름으로

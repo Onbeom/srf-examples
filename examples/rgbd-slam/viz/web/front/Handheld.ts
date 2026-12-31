@@ -1,8 +1,8 @@
-// <rgbd-slam-handheld>: start · stop, the state in big letters, what the recording does and how to turn the phone. The three topics come from index.ts as they are (JSON)
+// <rgbd-slam-handheld>: start · stop, the state in big letters, what the recording does and how to turn the phone. The three topics come from HandheldPlugin.ts as they are (JSON)
 //   카메라를 들고 노트북에서 떨어져 있으므로 소리로도 알린다: 셀 때마다 짧게, 시작할 때 길게
-import { elementDefine, eventClickDelegateLight, onConnectedBody, query } from '@dooboostore/simple-web-component';
+import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { element } from 'srf-viz/util';
+import { elementOf } from 'srf-viz/util';
 
 /** handheld/session */
 interface Session { state: string; text?: string; seconds?: number }
@@ -23,23 +23,26 @@ const COLOR: Record<string, string> = { countdown: WAIT, running: GOOD, stopped:
 const AXES = [['rgbd-slam.handheld.axis_yaw', 'yaw'], ['rgbd-slam.handheld.axis_pitch', 'pitch'], ['rgbd-slam.handheld.axis_roll', 'roll']];
 
 const parse = <T>(data: string): T | null => { try { return JSON.parse(data || '{}'); } catch { return null; } };
-const line = (words: SrfViz.Said, color: string, size = '') => {
-  const one = element('div', '', words);
-  Object.assign(one.style, { color, fontSize: size });
-  return one;
-};
 
 export default (w: Window) => {
   const tagName = 'rgbd-slam-handheld';
   if (w.customElements.get(tagName)) return tagName;
+  const element = elementOf(w.document);
+
+  function line(words: SrfViz.Said, color: string, size = '') {
+    const one = element('div', '', words);
+    Object.assign(one.style, { color, fontSize: size });
+    return one;
+  }
 
   @elementDefine(tagName, { window: w })
   class HandheldImpl extends w.HTMLElement implements Handheld {
     call!: Handheld['call'];
-    @query('.big') private big!: HTMLElement;
-    @query('.rates') private rate!: HTMLElement;
-    @query('.align') private turn!: HTMLElement;
-    @query('.text') private text!: HTMLElement;
+    // 처음 보이기 전에 온 것도 담아 둔다
+    private readonly big = element('div', 'big');
+    private readonly rate = element('div', 'rates');
+    private readonly turn = element('div', 'align');
+    private readonly text = element('div', 'text');
     private audio?: AudioContext;
     private lastSession = '';
     private lastAlign = '';
@@ -53,19 +56,18 @@ export default (w: Window) => {
           rgbd-slam-handheld .big { font-size: 44px; font-weight: 700; text-align: center; padding: 10px 0 2px; min-height: 56px; }
           rgbd-slam-handheld .rates { font-variant-numeric: tabular-nums; padding: 4px 0; }
           rgbd-slam-handheld .record { padding: 12px 0; border-top: 1px solid #1e2734; }
-          rgbd-slam-handheld .align { padding: 8px 0; line-height: 1.35; font-size: 24px; font-weight: 700; overflow-wrap: anywhere; }
+          rgbd-slam-handheld .align { display: none; padding: 8px 0; line-height: 1.35; font-size: 24px; font-weight: 700; overflow-wrap: anywhere; }
           rgbd-slam-handheld .text { padding: 4px 0 8px; line-height: 1.5; overflow-wrap: anywhere; }
         </style>
         <div class="btn-row">
           <button type="button" class="start">${t('rgbd-slam.handheld.start')}</button>
           <button type="button" class="stop">${t('rgbd-slam.handheld.stop')}</button>
         </div>
-        <div class="big"></div>
-        <div class="rates"></div>
-        <div class="align" style="display: none"></div>
-        <div class="text"></div>
       `;
     }
+
+    @onConnectedAfter
+    place() { this.append(this.big, this.rate, this.turn, this.text); }
 
     @eventClickDelegateLight('.start')
     onStart() { this.press('start'); }
@@ -108,15 +110,15 @@ export default (w: Window) => {
       this.lastAlign = data;
       if (!now.gyro) return;  // 폰을 SLAM 에 쓰지 않는 설정: 흔들라고 하지 않는다
       const found = now.state === 'found', turning = now.state === 'turning', done = (key: string) => now.turned[key] >= now.enough;
-      this.turn.style.display = '';
+      this.turn.style.display = 'block';
       this.turn.replaceChildren(
         turning ? line(t('rgbd-slam.handheld.turn_still_wait'), WAIT) : found ? line(t('rgbd-slam.handheld.now_walk'), GOOD) : line(t('rgbd-slam.handheld.walking_without_phone'), BAD),
         ...(turning ? [] : [line(now.text, found ? GOOD : BAD, '15px')]),
         ...(found ? [] : [line(t('rgbd-slam.handheld.turn_hint'), QUIET, '15px'),
           ...AXES.map(([name, key]) => line(t((tr) => `${tr(name)} ${now.turned[key]}° ${done(key) ? '✓' : ''}`), done(key) ? GOOD : QUIET, '18px'))]),
         ...(turning && now.text ? [line(now.text, BAD, '15px')] : []));
-      if (found) this.beep(1000, 0.15), setTimeout(() => this.beep(1320, 0.4), 200);
-      else if (now.state === 'failed' && before?.state !== 'failed') this.beep(300, 0.3), setTimeout(() => this.beep(300, 0.6), 450);
+      if (found) this.beep(1000, 0.15), w.setTimeout(() => this.beep(1320, 0.4), 200);
+      else if (now.state === 'failed' && before?.state !== 'failed') this.beep(300, 0.3), w.setTimeout(() => this.beep(300, 0.6), 450);
       else if (before?.turned && AXES.some(([, key]) => before.turned[key] < now.enough && done(key))) this.beep(880, 0.15);  // 한 축을 다 돌렸다
     }
 

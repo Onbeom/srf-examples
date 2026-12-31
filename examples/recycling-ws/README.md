@@ -44,6 +44,7 @@ New machine? Install the system packages and clone with the submodules first: [s
 ```bash
 ./build.sh                       # mac: build-mac/, Linux: build/  (targets: all real data-engine simulator tests viz-web data-maker tools)
 ./run-tests.sh                   # unit tests for srf + this workspace
+node tests/test_web.mjs          # the web panels, needs Chrome
 ./run-simulator-vizweb.sh        # simulator + web Viz → http://localhost:8080/ (Ctrl-C stops both)
 ```
 

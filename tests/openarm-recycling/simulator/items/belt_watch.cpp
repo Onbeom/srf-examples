@@ -17,7 +17,7 @@ void BeltWatch::update(double time, const std::vector<BeltItem>& items, const Pa
     seen.low = std::min(seen.low, at.z);
     if (at.z > seen.low + 0.04) seen.x = at.x, seen.since = time;  // 손에 들려 있다
     if (time - seen.since < kLong) continue;
-    if (at.x - seen.x < slow_ * (time - seen.since)) seen.stood += time - seen.since;
+    if (at.x - seen.x < slow_ * (time - seen.since)) seen.stood += time - seen.since, seen.at[0] = at.x, seen.at[1] = at.y;
     seen.x = at.x, seen.since = time;
   }
   for (const auto& [a, b] : touching) seen_[a].beside += dt, seen_[b].beside += dt;
@@ -25,10 +25,11 @@ void BeltWatch::update(double time, const std::vector<BeltItem>& items, const Pa
 
 std::string BeltWatch::report() const {
   int stood = 0, beside = 0;
-  double longest = 0.0;
-  for (const auto& [name, seen] : seen_) stood += seen.stood > 0.0, beside += seen.beside >= kLong, longest = std::max(longest, seen.stood);
-  char out[128];
-  std::snprintf(out, sizeof(out), "belt: %zu items, stood still %d (longest %.0f s), against another item %d\n", seen_.size(), stood, longest, beside);
+  const auto longest = std::max_element(seen_.begin(), seen_.end(), [](const auto& a, const auto& b) { return a.second.stood < b.second.stood; });
+  for (const auto& [name, seen] : seen_) stood += seen.stood > 0.0, beside += seen.beside >= kLong;
+  char where[128] = "", out[256];
+  if (stood > 0) std::snprintf(where, sizeof(where), " (longest %.0f s, %s at x %.2f y %.2f)", longest->second.stood, longest->first.c_str(), longest->second.at[0], longest->second.at[1]);
+  std::snprintf(out, sizeof(out), "belt: %zu items, stood still %d%s, against another item %d\n", seen_.size(), stood, where, beside);
   return out;
 }
 

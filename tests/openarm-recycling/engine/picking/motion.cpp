@@ -7,6 +7,11 @@ namespace openarm_recycling {
 
 using srf_manipulation::Joints;
 
+void Motion::then(const Motion& next) {
+  const double from = end();
+  for (std::size_t k = 1; k < next.points.size(); ++k) add(from + next.times[k], next.points[k]);
+}
+
 Joints Motion::at(double time) const {
   const auto next = static_cast<std::size_t>(std::lower_bound(times.begin(), times.end(), time) - times.begin());
   if (next == 0) return points.front();

@@ -26,7 +26,7 @@ constexpr double kAgain = 0.05;      // s: 고친 뒤 다시 볼 때까지
 constexpr double kLanded = 0.025;     // m: 손이 시킨 데보다 이만큼 위에 걸려 있으면 손가락이 물건 위에 앉았다. 손바닥이 닿은 것은 이보다 낮다
 constexpr double kStands = 5.0;      // s: 길을 거둔 팔은 이 안에 선다. 아니면 무언가 잘못됐다: 이 팔은 그만둔다
 constexpr double kPatience = 4.0;    // s: 통으로 가는 길이 막혔을 때 기다리는 시간
-constexpr double kLetGo = 0.35;      // s: 손을 벌리고 물건이 떨어질 때까지, 미리 셀 때. 정말 놓았는지는 손가락을 본다
+constexpr double kOpens = 0.25;      // s: 손가락이 벌어질 때까지, 미리 셀 때. 정말 놓았는지는 손가락을 본다
 constexpr double kFree = 0.004;      // m: 손가락이 쥐고 있던 데서 저마다 이만큼 벌어지면 놓은 것이다
 }  // namespace
 
@@ -50,7 +50,7 @@ bool ArmPicker::wait_until(double time, const std::stop_token& stop) const {
 bool ArmPicker::move(const Motion& motion, const std::stop_token& stop, double when) {
   const auto why = arm_.move(motion, when);
   if (why.empty()) {
-    at_ = motion.points.back(), going_ = {std::max(when, arm_.now()), motion}, arrives_ = going_.start + motion.end();
+    at_ = motion.points.back(), going_ = {arm_.left(), motion}, arrives_ = going_.start + motion.end();
     return true;
   }
   if (!arm_.stopped()) refuse(why, stop);
@@ -105,9 +105,12 @@ void ArmPicker::work(const std::stop_token& stop) {
       continue;
     }
     if (!kept_ && at_ != planner_.wait()) {
-      const double leaves = std::max(free_at_, arm_.now());
-      const auto back = here().go(at_, planner_.wait(), arm_.pose());
-      if (back && enter(onward({leaves, *back})) && move(*back, stop, leaves)) doing_ = Doing::Returns, wait_until(arrives_, stop);
+      const auto back = here().back(at_, planner_.wait(), arm_.pose());
+      const double leaves = std::max(free_at_, arm_.soonest(back ? back->end() : 0.0));
+      if (back && enter(onward({leaves, *back})) && move(*back, stop, leaves)) {
+        doing_ = Doing::Returns;
+        if (wait_until(going_.start, stop)) middle_.stand(this, way({going_})), wait_until(arrives_, stop);
+      }
     }
     doing_ = stands;
     wait_until(arm_.now() + 0.1, stop);
@@ -265,10 +268,11 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     return;
   }
   const bool wide = planner_.narrowest(pick->item).value_or(1.0) >= kEasy;
-  double leaves = lifted;
+  const double falls = wide ? 0.6 : 0.1;  // s: 벌어진 뒤 떨어질 때까지
+  double leaves = std::max(lifted, arm_.soonest());
   const auto enters = [&] { return bring && enter(onward({leaves, *bring})); };
   bool free = enters();
-  for (const double until = lifted + kPatience; !free && arm_.now() < until; leaves = std::max(lifted, arm_.now()), bring = here().deliver(*pick, at_, arm_.pose()), free = enters()) {  // 다른 팔이 비킬 때까지
+  for (const double until = lifted + kPatience; !free && arm_.now() < until; leaves = std::max(lifted, arm_.soonest()), bring = here().deliver(*pick, at_, arm_.pose()), free = enters()) {  // 다른 팔이 비킬 때까지
     if (arm_.now() > lifted) doing_ = Doing::OtherArm;
     if (!wait_until(arm_.now() + 0.1, stop)) return;
   }
@@ -278,7 +282,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
     doing_ = Doing::Carries;
     middle_.stand(this, way({{leaves, *bring}}));  // 다 들었다: 그 자리는 이제 떠난다
     const double opens = wide ? arrives_ : leaves + here().opens(pick->item.kind, *bring);  // 넓은 것은 늦게 떨어진다: 통 위에 선 뒤에
-    free_at_ = opens + kLetGo;
+    free_at_ = opens + kOpens + falls;
     Doing why;
     static_cast<void>(choose(why, free_at_));  // 가는 동안 다음 것을 정해 둔다 (kept_)
     while (arm_.now() < opens && arm_.finger() >= kEmpty) if (!wait_until(std::min(opens, arm_.now() + 0.05), stop)) return;
@@ -292,7 +296,7 @@ void ArmPicker::carry_out(const Pick& planned, const std::stop_token& stop) {
   } else {
     ++count.stuck;
   }
-  let_go(wide ? 0.6 : 0.1, stop);  // 길이 없으면 벨트 위에서 놓는다: 다음 로봇이 집는다
+  let_go(falls, stop);  // 길이 없으면 벨트 위에서 놓는다: 다음 로봇이 집는다
 }
 
 void ArmPicker::let_go(double falls, const std::stop_token& stop) {

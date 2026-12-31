@@ -1,30 +1,37 @@
-// 무른 물건은 난간 사이에 놓인다: 들어가면 그대로, 길면 돌려서
+// 넓은 물건을 난간 사이에: 길게 돌리고, 안쪽으로 당기고, 그래도 넓으면 안 내보낸다
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "items/item_placement.hpp"
-#include "srf_simulator/mesh/mesh.hpp"
 
 using namespace openarm_recycling;
 
 namespace {
-Item sheet(double half_x, double half_y) {
+void check(bool ok, const char* what) {
+  if (!ok) std::fprintf(stderr, "failed: %s\n", what), std::exit(1);
+}
+
+Item box(double a, double b, double height) {
   Item item;
-  srf_simulator::SolidPart part;
-  part.shape = srf_simulator::SolidShape::Mesh, part.mesh = srf_simulator::rounded_box(half_x, half_y, 0.01, 0.001), part.z0 = 0.01;
-  item.config.parts.emplace_back("sheet", part);
-  item.height = 0.02;
+  item.height = height, item.radius = std::max(a, b);
+  auto& part = item.config.parts.emplace_back("body", srf_simulator::SolidPart{}).second;
+  part.shape = srf_simulator::SolidShape::Box, part.a = a, part.b = b, part.height = height, part.collides = true;
   return item;
 }
 }  // namespace
 
 int main() {
   constexpr double kHalf = 0.17;
-  ItemPlacement small, slides, turns;
-  const double same = small.between_rails(sheet(0.04, 0.04), 0.05, kHalf), moved = slides.between_rails(sheet(0.1, 0.1), 0.1, kHalf);
-  const double turned = turns.between_rails(sheet(0.05, 0.2), 0.0, kHalf);
-  if (same != 0.05 || small.yaw != 0.0) return std::fprintf(stderr, "failed: a small one went to %.3f, turned %.2f\n", same, small.yaw), 1;
-  if (moved + 0.1 > kHalf || moved < 0.04 || slides.yaw != 0.0) return std::fprintf(stderr, "failed: a wide one went to %.3f, turned %.2f\n", moved, slides.yaw), 1;
-  if (0.2 * std::abs(std::cos(turns.yaw)) + 0.05 * std::abs(std::sin(turns.yaw)) + std::abs(turned) > kHalf) return std::fprintf(stderr, "failed: a long one at %.3f, turned %.2f\n", turned, turns.yaw), 1;
-  return 0;
+  ItemPlacement placement;
+  double y = 0.1;
+  const auto bag = box(0.10, 0.20, 0.02);
+  check(std::abs(placement.across(bag) - 0.40) < 1e-6, "the width across the belt is the item's own");
+  check(placement.fit(bag, kHalf, y) && placement.across(bag) < 0.21 && y < 0.071, "a wide bag turns along the belt and lies between the rails");
+  placement = {}, y = 0.1;
+  check(placement.fit(box(0.05, 0.12, 0.02), kHalf, y) && placement.yaw == 0.0 && std::abs(y - 0.05) < 1e-6, "a flat item does not lie on a rail");
+  placement = {}, y = 0.1;
+  check(placement.fit(box(0.12, 0.12, 0.3), kHalf, y) && placement.yaw == 0.0 && y == 0.1, "other items stay where the dice put them");
+  check(!placement.fit(box(0.2, 0.2, 0.02), kHalf, y), "an item wider than the belt in every way is not fed");
+  std::puts("ok");
 }
