@@ -28,6 +28,10 @@ export class ManipulatorPlugin implements SrfViz.PluginDefinition {
       try { ({ poses } = JSON.parse(data)); } catch { return; }
       panel.showPoses(Array.isArray(poses) ? poses : []);
     }, { kind: 2, qos: 'latched' });
+    host.references.subscribe(() => {
+      this.control.release();
+      panel.letGo();
+    });
     host.onTopic('joint_states', (message) => this.hearJoints(message));
     host.onTopic('arm_status', (message) => {
       const text = String(message?.data || ''), error = this.motors.hear(text);

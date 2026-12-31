@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { hasChrome, open } from '../../../libs/srf-viz/tests/web/browser.mjs';
+import { hasChrome, open, sleep } from '../../../libs/srf-viz/tests/web/browser.mjs';
 
 const viz = fileURLToPath(new URL('../../../libs/srf-viz/artifacts/web', import.meta.url));
 const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/recycling_ws.js', import.meta.url));
@@ -18,8 +18,10 @@ const PAGE = async () => {
   document.body.append(app);
   const note = (name) => (...what) => { sent.push([name, ...what].join(' ')); }, answers = { 'moveit/send_goal': { accepted: true, goal_id: 'g1' }, 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
   const tip = [{ name: 'end_effector_link', point: [0.2, 0, 0.15] }];
+  let robot = 'one';
+  const chosen = [], choose = (name) => { robot = name; for (const heard of chosen) heard(name); };
   const host = {
-    window, settings: {}, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, onEvent() {}, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: () => undefined, robotPose: () => null, toast() {},
+    window, settings: {}, reference: () => robot, references: { subscribe: (heard) => { chosen.push(heard); } }, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, onEvent() {}, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: () => undefined, robotPose: () => null, toast() {},
     urdfArmOrigin: () => ({ x: 0, y: 0, z: 0.1 }), urdfLinkFrames: () => tip, urdfWorkspace: () => [], urdfPrimitives: () => [], urdfMeshItems: () => [], armPoints: () => [], isArmLink: () => false, urdfJointAxes: () => [],
     setArmTorque: note('torque'), resetArm: note('reset'), stopArm: note('stopArm'), beep() {},
     sendJointState: (topic) => { if (!sent.includes(topic)) sent.push(topic); },
@@ -68,6 +70,20 @@ const PAGE = async () => {
   await step('torque off on the way', async () => { arm(0); slide(0, 170); await wait(150); hand.querySelector('.torque-all').click(); sent.splice(0, sent.length - 1); });
   await step('a slider switches its joint on', async () => { slide(1, 1); }, 500);
   await step('servo until the arm is there', async () => { hand.querySelector('.servo').click(); arm(0); slide(0, 20); await wait(150); say('joint_states', { names: ['joint1', 'joint2'], positions: [20 * Math.PI / 180, 1 * Math.PI / 180] }); await wait(100); sent.push('there'); });
+  await step('servo, and another robot', async () => { slide(0, 100); await wait(150); sent.length = 0; choose('two'); });
+  hand.querySelector('.servo').click();
+  await step('a slider before that robot said where its arm is', () => slide(0, 50));
+  await step('a slider, and another robot', async () => { arm(0); slide(0, 170); await wait(150); sent.length = 0; choose('one'); arm(1); });
+  await step('a slider of that one', () => slide(0, 60));
+  await step('reset, and another robot', async () => { arm(0); hand.querySelector('.reset-motor').click(); choose('two'); arm(0); }, 2300);
+  await step('an angle typed for the robot before', async () => {
+    hand.querySelector('.joint[data-index="0"] > .value').click();
+    const { form, input } = { form: hand.querySelector('dialog form'), input: hand.querySelector('dialog input') };
+    choose('one'); arm(0);
+    input.value = '90'; form.requestSubmit();
+  });
+  await step('an angle typed', async () => { hand.querySelector('.joint[data-index="0"] > .value').click(); hand.querySelector('dialog input').value = '30'; hand.querySelector('dialog form').requestSubmit(); }, 1900);  // until it is there
+  Object.assign(globalThis, { choose, arm, sent });  // for the mouse, below
 
   const mission = shown.mission, status = { now: 1, skills: [{ name: 'goto', title: 'goto', state: '사용중', since: 0 }, { name: 'home', title: 'home', state: '대기', since: 0 }] };
   text('skills/status', status);
@@ -101,8 +117,6 @@ const server = createServer(async (request, response) => {
 await new Promise((ok) => server.once('listening', ok));
 const page = await open('http://127.0.0.1:' + server.address().port + '/t.html');
 const got = await page.evaluate('(' + PAGE + ')()');
-await page.close();
-server.close();
 assert.deepEqual(got, {
   'nothing is open': [],
   'the target is dragged, the panel was never open': [],
@@ -117,6 +131,13 @@ assert.deepEqual(got, {
   'torque off on the way': ['torque false'],
   'a slider switches its joint on': ['arm/set_torque_joints mask=,1,,,', 'arm_joint_command_teleop'],
   'servo until the arm is there': ['arm/set_torque_joints mask=1,,,,', 'arm_servo/joint_target', 'arm_joint_command_teleop', 'there'],
+  'servo, and another robot': [],
+  'a slider before that robot said where its arm is': [],
+  'a slider, and another robot': [],
+  'a slider of that one': ['arm_joint_command_teleop'],
+  'reset, and another robot': ['reset all'],
+  'an angle typed for the robot before': [],
+  'an angle typed': ['arm_joint_command_teleop'],
   'go nowhere': [],
   'go to a marker, the map was never open': ['recycle/start skill=goto marker=dock'],
   'a skill': ['recycle/start skill=home'],
@@ -132,5 +153,24 @@ assert.deepEqual(got, {
   'stop recycling': ['recycle/stop'],
   'all the tabs are left': [],
 });
+// the mouse holds a slider while another robot is chosen
+await page.evaluate("document.querySelector('.joint[data-index=\"0\"] > input').scrollIntoView(); arm(0); 0");
+const box = await page.evaluate("(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('.joint[data-index=\"0\"] > input').getBoundingClientRect())");
+const mouse = (type, part) => page.send('Input.dispatchMouseEvent', { type, x: box.x + box.width * part, y: box.y + box.height / 2, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+const goes = async () => { await page.evaluate('sent.length = 0'); await sleep(200); return page.evaluate('sent.slice()'); };
+await mouse('mousePressed', 0.5);
+await mouse('mouseMoved', 0.9);
+assert.deepEqual(await goes(), ['arm_joint_command_teleop']);
+await page.evaluate("choose('one'); arm(0); 0");
+await mouse('mouseMoved', 0.95);
+await mouse('mouseMoved', 0.8);
+assert.deepEqual(await goes(), [], 'the slider is still held');
+await mouse('mouseReleased', 0.8);
+assert.deepEqual(await goes(), []);
+await mouse('mousePressed', 0.7);  // pressed anew
+await mouse('mouseReleased', 0.7);
+assert.deepEqual(await goes(), ['arm_joint_command_teleop']);
+await page.close();
+server.close();
 console.log('ok');
 process.exit(0);

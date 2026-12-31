@@ -15,6 +15,8 @@ export class HandControl {
   /** of the sliders, rad/s */
   speed = 0.35;
   private moving = false;
+  /** another robot was chosen, and it has not said yet where its arm is */
+  private unheard = false;
   readonly output = [0, 0, 0, 0, 0];
   readonly measured = [0, 0, 0, 0];
   private readonly target = [0, 0, 0, 0, 0];
@@ -31,7 +33,17 @@ export class HandControl {
   }
 
   /** the next move of a slider starts here */
-  follow(joints: Joint[]) { joints.forEach(({ value }, index) => { if (Number.isFinite(value)) this.output[index] = this.target[index] = value; }); }
+  follow(joints: Joint[]) {
+    this.unheard = false;
+    joints.forEach(({ value }, index) => { if (Number.isFinite(value)) this.output[index] = this.target[index] = value; });
+  }
+
+  /** 다른 로봇을 골랐다: 앞 로봇의 자세로 가던 것이 새 로봇의 팔로 가지 않게 한다 (사용자 2026-12-31) */
+  release() {
+    this.moving = false;
+    this.servoUntil = 0;
+    this.unheard = true;
+  }
 
   switchServo(on: boolean) {
     this.servo = on;
@@ -41,6 +53,7 @@ export class HandControl {
   // 컨트롤러는 바꿔 끼우지 않는다: 손 조작은 arm_joint_command_teleop (joint_state_mux 우선순위 100) 으로 보내 MoveIt (10) 을 잠깐 이긴다
   /** value: degrees, the gripper mm */
   slide(index: number, value: number) {
+    if (this.unheard) return;
     if (!this.torque.held[index]) this.torque.one(index, true);  // 이 관절만 켠다
     this.target[index] = index === GRIPPER ? value / 1000 : value / DEG;
     if (this.servo && index !== GRIPPER) this.servoUntil = Date.now() + 8000;
@@ -74,21 +87,21 @@ export class HandControl {
 
   /** clears the errors of the motor ('all', or one), then the torque of all is switched on again */
   async reset(motor: string) {
-    await this.clearErrors(motor);
-    this.torque.all(true);
+    if (await this.clearErrors(motor)) this.torque.all(true);
   }
 
   /** 그 모터만 (에러 난 관절만 — 사용자 2026-12-14) */
   async resetOne(index: number) {
-    await this.clearErrors(MOTORS[index]);
-    this.torque.one(index, true);
+    if (await this.clearErrors(MOTORS[index])) this.torque.one(index, true);
   }
 
+  /** whether it is still the same robot when that is done */
   private clearErrors(motor: string) {
+    const robot = this.host.reference();
     this.moving = false;
     this.host.resetArm(motor);
     this.tell(t((tr) => `reset(${motor}${tr(key('request'))}`), 'warn');
-    return new Promise<void>((done) => { this.host.window.setTimeout(done, RESET_MS); });
+    return new Promise<boolean>((done) => { this.host.window.setTimeout(() => done(this.host.reference() === robot), RESET_MS); });
   }
 
   private tick() {

@@ -2,31 +2,31 @@
 //   경로는 따로 없다: 셀 순서 (셀 properties.order) 대로 셀 가운데를 지나면 벽·게이트 때문에 Nav2 는 게이트로만 간다
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { button, element, setLevel } from 'srf-viz/util';
+import { button, elementOf, setLevel } from 'srf-viz/util';
+import type { CellRoutes } from './CellRoutes.ts';
+import type { Layers } from './Layers.ts';
+import type { MarkerBook } from './MarkerBook.ts';
 import { MarkerCanvas, type Scene } from './MarkerCanvas.ts';
-import { AREAS, BINS, BIN_HEIGHT, SPOTS, TARGET, areaOf, searchNo, searchPoints, towards, yawOf, zoneName, type Area, type Bin, type CellPath, type MapMarkers, type Marker, type Picking, type Place, type Point, type Preview, type Spot, type Zone } from './markers.ts';
-
-type Plan = SrfViz.Messages[9];
-interface Reply { ok: boolean; error?: { message?: string } }
-/** markers/upsert 가 받는 것: 나머지 칸은 노드가 채운다 */
-type NewMarker = Pick<Marker, 'name' | 'kind' | 'pose' | 'scale' | 'properties'>;
-type NewZone = Pick<Zone, 'name' | 'kind' | 'shape' | 'pose' | 'size' | 'properties'> & Partial<Pick<Zone, 'polygon'>>;
-export type MissionMapHost = {
-  onTopic(name: 'map_markers', callback: (message: MapMarkers | null) => void): () => void;
-  latest(name: 'map'): SrfViz.Messages[8] | undefined;
-  latest(name: 'plan'): Plan | undefined;
-  rpc(method: 'markers/save', params: object): Promise<{ ok: boolean }>;
-  rpc(method: 'markers/upsert', params: { markers?: NewMarker[]; zones?: NewZone[] }): Promise<Reply>;
-  rpc(method: 'markers/remove', params: { names: string[] }): Promise<Reply>;
-  rpc(method: 'nav_cell/plan' | 'nav_cell/goto', params: Place | { poses: Place[] }): Promise<CellPath>;
-  rpc(method: 'nav_cell/preview', params: { poses: Place[] } | { start: Place; goal: Place }): Promise<CellPath>;
-} & SrfViz.Host;
+import { AREAS, BINS, SPOTS, TARGET, areaOf, searchNo, searchPoints, towards, yawOf, zoneName, type Marker, type Picking, type Point, type Spot, type Zone } from './markers.ts';
+import type { MissionHost } from './MissionHost.ts';
 
 export interface MissionMap extends HTMLElement {
-  host: MissionMapHost;
-  readonly markers: Marker[];
-  /** [목표 찍기] 로 찍은 셀 이동의 목표 */
-  readonly target: Place | null;
+  book: MarkerBook;
+  routes: CellRoutes;
+  layers: Layers;
+  /** the map under the markers */
+  grid: () => ReturnType<Scene['grid']>;
+  robot: MissionHost['robotPose'];
+  /** what the next presses on the map give */
+  readonly picking: Picking | null;
+  tell(text: SrfViz.Said, level?: string): void;
+  /** the lists and the map say what the book has now */
+  showBook(): void;
+  /** another robot is looked at: gives up what is being set */
+  forget(): void;
+  /** this layer was switched */
+  showLayer(layer: string, on: boolean): void;
+  draw(): void;
 }
 
 const SEARCH = '#c38bff', BIN = 'rgba(92, 200, 120, 0.95)';
@@ -45,40 +45,32 @@ const TITLES = {
 const at = ({ x, y }: Point) => `(${x.toFixed(2)}, ${y.toFixed(2)})`;
 const sizeOf = ({ size }: Zone) => `${size.x.toFixed(2)}×${size.y.toFixed(2)} m`;
 const degrees = ({ pose }: Marker) => ((yawOf(pose.orientation) * 180) / Math.PI).toFixed(0);
-const poseAt = ({ x, y }: Point, yaw = 0, z = 0) => ({ position: { x, y, z }, orientation: { x: 0, y: 0, z: Math.sin(yaw / 2), w: Math.cos(yaw / 2) } });
-const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const none = { cells: [], gates: [], waypoints: [] };
-const failed = (error: Error): CellPath => ({ ok: false, error: error.message, ...none });
 
-export default (w: Window) => {
+export default (w: SrfViz.Host['window']) => {
   const tagName = 'rl-recycling-mission-map';
   if (w.customElements.get(tagName)) return tagName;
+  const element = elementOf(w.document);
 
   @elementDefine(tagName, { window: w })
   class MissionMapImpl extends w.HTMLElement implements MissionMap, Scene {
-    host!: MissionMapHost;
-    private map!: MarkerCanvas;
+    book!: MarkerBook;
+    routes!: CellRoutes;
+    layers!: Layers;
+    grid!: MissionMap['grid'];
+    robot!: MissionMap['robot'];
+    private map: MarkerCanvas | null = null;
     @query('canvas') private canvas!: HTMLCanvasElement;
-    @query('.status') private status!: HTMLElement;
+    @query('.status') private status!: HTMLElement | null;
     @query('.legend') private legend!: HTMLElement;
     @query('.places') private placeBox!: HTMLElement;
     @query('.area-title') private areaTitle!: HTMLElement;
     @query('.areas') private areaBox!: HTMLElement;
     private readonly rows = new Map<string, Record<'name' | 'where' | 'line2', HTMLElement>>();
-    zones: Zone[] = [];
-    markers: Marker[] = [];
-    target: Place | null = null;
+    private told: [text: SrfViz.Said, level: string] | null = null;  // said before the tab was opened
     picking: Picking | null = null;
     hover: Point | null = null;
-    cellPlan: CellPath | null = null;
-    searchPreview: Preview | null = null;
-    goalPreview: Preview | null = null;
-    private hiddenPlan?: Plan;  // [지우기] 한 Nav2 plan · 예상 경로 계산이 낸 plan
-    private quietUntil = 0;     // 이때까지 오는 plan 은 예상 경로 계산 것
     private drag: (Point & { moved: boolean }) | null = null;
     private moved = false;      // 사용자가 끌거나 확대했으면 크기가 바뀌어도 맞추지 않는다
-    private routeKey = '';
-    private routeTimer = 0;
 
     @onConnectedBody
     render() {
@@ -145,7 +137,7 @@ export default (w: Window) => {
       for (const [name, key] of Object.entries(TITLES)) say(this.querySelector<HTMLElement>(`.${name}`)!, t(`rl_recycling.mission.${key}`), 'title');
       for (const bin of BINS) {
         const spot = SPOTS.find(({ key }) => key === `a${bin.tag}`)!;
-        this.rows.set(String(bin.tag), this.row(this.placeBox, BIN, () => this.removeNames([zoneName(bin)], t('rl_recycling.mission.bin_3', bin.label)),
+        this.rows.set(String(bin.tag), this.row(this.placeBox, BIN, () => this.book.remove([zoneName(bin)], t('rl_recycling.mission.bin_3', bin.label)),
           { label: t('rl_recycling.mission.bin_2', bin.label), title: t('rl_recycling.mission.press_then_click_two_corners'), pick: () => this.startPick({ bin }) }));
         this.placeRow(spot, t('rl_recycling.mission.where_nav2_drives_to_press'));
       }
@@ -154,8 +146,7 @@ export default (w: Window) => {
 
     @onConnectedAfter
     start() {
-      const { canvas, host } = this;
-      this.map = new MarkerCanvas(canvas, this);
+      const { canvas } = this, map = this.map = new MarkerCanvas(canvas, this);
       this.showPlaces();
       this.showLegend();
       canvas.addEventListener('pointerdown', (event) => {
@@ -167,30 +158,24 @@ export default (w: Window) => {
       canvas.addEventListener('pointerup', (event) => {
         const click = this.drag && !this.drag.moved;
         this.drag = null;
-        if (click && this.picking) this.onPicked(this.picking, this.map.toWorld(event.offsetX, event.offsetY));
+        if (click && this.picking) this.onPicked(this.picking, map.toWorld(event.offsetX, event.offsetY));
       });
       canvas.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
-      new ResizeObserver(() => { if (!this.moved) this.map.cam.fitted = false; this.map.draw(); }).observe(canvas);  // 처음 보일 때 (크기가 정해질 때) 지도에 맞춘다
-      host.onTopic('map', () => this.map.draw());
-      host.app.observeMessage('viz:lang-changed').subscribe(() => this.map.draw());  // 캔버스의 글
-      host.onTopic('plan', () => {
-        if (Date.now() < this.quietUntil) this.hiddenPlan = host.latest('plan');  // 예상 경로 계산이 낸 plan 은 로봇 경로가 아니다
-        this.map.draw();
-      });
-      this.show([], []);  // 토픽 전에 빈 칸 — 등록 뒤에 부르면 바로 받은 (latched) 값을 지운다
-      host.onTopic('map_markers', (message) => { if (message) this.onMarkers(message); });
+      new w.ResizeObserver(() => { if (!this.moved) map.cam.fitted = false; map.draw(); }).observe(canvas);  // 처음 보일 때 (크기가 정해질 때) 지도에 맞춘다
+      this.showBook();
+      if (this.told) this.tell(...this.told);
     }
 
-    grid() { return this.host.latest('map'); }
-    robot() { return this.host.robotPose(); }
-    plan() {
-      const plan = this.host.latest('plan');
-      return plan === this.hiddenPlan ? undefined : plan;
+    tell(text: SrfViz.Said, level = '') {
+      this.told = [text, level];
+      if (this.status) setLevel(this.status, text, level);
     }
+
+    draw() { this.map?.draw(); }
 
     // ---- 지도: 끌기 = 이동 · 휠 = 확대 · 클릭 = 찍기 ----
     private onMove({ offsetX, offsetY }: PointerEvent) {
-      const { drag, map } = this;
+      const { drag } = this, map = this.map!;
       this.hover = map.toWorld(offsetX, offsetY);
       if (drag) {
         const dx = offsetX - drag.x, dy = offsetY - drag.y;
@@ -209,69 +194,72 @@ export default (w: Window) => {
     private onWheel(event: WheelEvent) {
       event.preventDefault();
       this.moved = true;
-      const { cam } = this.map, before = this.map.toWorld(event.offsetX, event.offsetY);
+      const map = this.map!, { cam } = map, before = map.toWorld(event.offsetX, event.offsetY);
       cam.scale = Math.min(2000, Math.max(5, cam.scale * Math.exp(-event.deltaY * 0.0015)));
-      const after = this.map.toWorld(event.offsetX, event.offsetY);
+      const after = map.toWorld(event.offsetX, event.offsetY);
       cam.x += before.x - after.x;
       cam.y += before.y - after.y;
-      this.map.draw();
+      this.draw();
     }
 
     private startPick(what: Omit<Picking, 'first'>) {
       this.picking = { ...what, first: null };
       this.canvas.classList.add('picking');
-      setLevel(this.status, what.search ? t('rl_recycling.mission.search_point_click_the_place', searchPoints(this.markers).length + 1) : what.preview ? t('rl_recycling.mission.path_to_a_goal_click_4')
+      this.tell(what.search ? t('rl_recycling.mission.search_point_click_the_place', searchPoints(this.book.markers).length + 1) : what.preview ? t('rl_recycling.mission.path_to_a_goal_click_4')
         : what.area ? (what.area === AREAS.gate ? t('rl_recycling.mission.gate_click_the_first_point') : t('rl_recycling.mission.click_the_first_corner_on', what.area.label))
           : what.bin ? t('rl_recycling.mission.bin_click_the_first_corner', what.bin.label) : t('rl_recycling.mission.click_the_place_on_the_2', (what.spot ?? TARGET).label), 'warn');
-      this.map.draw();
+      this.draw();
     }
 
     private stopPick(message?: SrfViz.Said) {
       this.picking = null;
       this.canvas.classList.remove('picking');
-      if (message) setLevel(this.status, message);
-      this.map.draw();
+      if (message) this.tell(message);
+      this.draw();
+    }
+
+    forget() {
+      if (!this.map) return;
+      this.stopPick();
+      this.showBook();
     }
 
     private onPicked(picking: Picking, world: Point) {
       const { first } = picking;
       if (!first) {
         picking.first = world;
-        setLevel(this.status, picking.preview ? (picking.start ? t('rl_recycling.mission.path_to_a_goal_click') : t('rl_recycling.mission.path_to_a_goal_click_2')) : picking.search ? t('rl_recycling.mission.search_point_click_where_to')
+        this.tell(picking.preview ? (picking.start ? t('rl_recycling.mission.path_to_a_goal_click') : t('rl_recycling.mission.path_to_a_goal_click_2')) : picking.search ? t('rl_recycling.mission.search_point_click_where_to')
           : picking.area ? (picking.area === AREAS.gate ? t('rl_recycling.mission.gate_click_the_end_point') : t('rl_recycling.mission.click_the_opposite_corner', picking.area.label))
             : picking.bin ? t('rl_recycling.mission.bin_click_the_opposite_corner', picking.bin.label) : t('rl_recycling.mission.click_where_to_look', (picking.spot ?? TARGET).label), 'warn');
-        this.map.draw();
+        this.draw();
         return;
       }
       const place = { x: first.x, y: first.y, yaw: towards(first, world) };
       if (picking.preview && !picking.start) {  // 시작 자리 → 시작 방향 → 끝 자리 → 끝 방향
         picking.start = place;
         picking.first = null;
-        setLevel(this.status, t('rl_recycling.mission.path_to_a_goal_click_3'), 'warn');
+        this.tell(t('rl_recycling.mission.path_to_a_goal_click_3'), 'warn');
       } else if (picking.search) {  // 저장하고 다음 점을 이어 찍는다
-        this.saveSearch(place);
+        this.book.saveSearch(place);
         picking.first = null;
-        setLevel(this.status, t('rl_recycling.mission.search_point_click_the_next'), 'warn');
+        this.tell(t('rl_recycling.mission.search_point_click_the_next'), 'warn');
       } else {
-        if (picking.preview) this.previewCells(picking.start!, place);
-        else if (picking.area) this.saveArea(picking.area, first, world);
-        else if (picking.bin) this.saveBin(picking.bin, first, world);
-        else if (picking.spot) this.saveSpot(picking.spot, place);
-        else this.planCells(place);
+        if (picking.preview) this.routes.previewCells(picking.start!, place);
+        else if (picking.area) this.book.saveArea(picking.area, first, world);
+        else if (picking.bin) this.book.saveBin(picking.bin, first, world);
+        else if (picking.spot) this.book.saveSpot(picking.spot, place);
+        else this.routes.planCells(place);
         this.stopPick();
       }
-      this.map.draw();
+      this.draw();
     }
 
     // ---- 위쪽 단추 ----
     @eventClickDelegateLight('.save')
-    async onSave() {
-      const { ok } = await this.host.rpc('markers/save', {}).catch(() => ({ ok: false }));
-      setLevel(this.status, ok ? t('rl_recycling.mission.saved_markers_yaml_of_the') : t('rl_recycling.mission.not_saved_load_a_map'), ok ? 'ok' : 'bad');
-    }
+    onSave() { this.book.save(); }
 
     @eventClickDelegateLight('.fit')
-    onFit() { this.map.fit(); this.map.draw(); }
+    onFit() { this.map!.fit(); this.draw(); }
 
     @eventClickDelegateLight('.cancel')
     onCancel() { this.stopPick(t('rl_recycling.mission.cancel')); }
@@ -287,175 +275,59 @@ export default (w: Window) => {
 
     @eventClickDelegateLight('.remove-last')
     onRemoveLast() {
-      const last = searchPoints(this.markers).at(-1);
-      if (last) this.removeNames([last.name], last.name);
+      const last = searchPoints(this.book.markers).at(-1);
+      if (last) this.book.remove([last.name], last.name);
     }
 
     @eventClickDelegateLight('.remove-all')
     onRemoveAll() {
-      const names = searchPoints(this.markers).map(({ name }) => name);
-      if (names.length) this.removeNames(names, t('rl_recycling.mission.search_route'));
+      const names = searchPoints(this.book.markers).map(({ name }) => name);
+      if (names.length) this.book.remove(names, t('rl_recycling.mission.search_route'));
     }
 
     @eventClickDelegateLight('.show-route')
-    onShowRoute() {
-      this.showLayers('search_path', 'search_wp', 'search');
-      this.previewRoute();
-    }
+    onShowRoute() { this.routes.showRoute(); }
 
     @eventClickDelegateLight('.drive-route')
-    async onDriveRoute() {
-      const poses = this.route();
-      if (!poses.length) return;
-      const reply = await this.host.rpc('nav_cell/goto', { poses }).catch(failed);
-      setLevel(this.status, !reply.ok ? t('rl_recycling.mission.search_route_failed', reply.error) : reply.accepted ? t('rl_recycling.mission.driving_the_search_route_places', poses.length) : t('rl_recycling.mission.bt_navigator_refused_it'), reply.ok && reply.accepted ? 'ok' : 'bad');
-    }
+    onDriveRoute() { this.routes.driveRoute(); }
 
     @eventClickDelegateLight('.stop')
-    onStop() {
-      this.host.rpc('nav/cancel').catch(() => {});
-      this.host.rpc('nav_cell/cancel', {}).catch(() => {});
-      setLevel(this.status, t('rl_recycling.mission.nav2_stopped'));
-    }
+    onStop() { this.routes.stop(); }
 
     @eventClickDelegateLight('.set-goal')
     onSetGoal() { this.startPick({ target: true }); }
 
     @eventClickDelegateLight('.drive-cells')
-    async onDriveCells() {
-      if (!this.target) { setLevel(this.status, t('rl_recycling.mission.set_a_goal_first_with'), 'warn'); return; }
-      const reply = await this.host.rpc('nav_cell/goto', this.target).catch(failed);
-      if (reply.ok) this.cellPlan = reply;
-      setLevel(this.status, reply.ok ? (reply.accepted ? t('rl_recycling.mission.driving_the_cell_path', reply.cells.join(' → ')) : t('rl_recycling.mission.nav2_refused_it')) : t('rl_recycling.mission.cell_path_failed', reply.error), reply.ok && reply.accepted ? 'ok' : 'bad');
-      this.map.draw();
-    }
+    onDriveCells() { this.routes.drive(); }
 
     @eventClickDelegateLight('.preview-goal')
     onPreviewGoal() { this.startPick({ preview: true }); }
 
     @eventClickDelegateLight('.clear')
-    onClear() {
-      this.goalPreview = this.cellPlan = null;
-      this.hiddenPlan = this.host.latest('plan');
-      this.map.draw();
-    }
+    onClear() { this.routes.clear(); }
 
     // ---- 범례 ----
-    private off() { return this.host.router.getSearchParams().getAll('mission_layers'); }
-    readonly on = (layer: string) => !this.off().includes(`-${layer}`);
-    private turn(layer: string, on: boolean) {
-      this.host.router.replaceUpsertSearchParam({ mission_layers: [...this.off().filter((item) => item !== `-${layer}`), ...(on ? [] : [`-${layer}`])] });
-      this.legend.querySelector(`[data-layer=${layer}]`)!.classList.toggle('off', !on);
-    }
-    private showLayers(...layers: string[]) { for (const layer of layers) this.turn(layer, true); }  // 결과를 보여 줄 때 꺼 둔 층을 켠다
+    showLayer(layer: string, on: boolean) { this.querySelector(`.legend > [data-layer=${layer}]`)?.classList.toggle('off', !on); }
 
     private showLegend() {
+      const { layers } = this;
       this.legend.append(...LEGEND.map(([layer, color, label, look]) => {
         const item = element('span', 'muted'), sample = element('span', look);
         sample.style.setProperty('--of', color);
         item.append(sample, element('span', '', label));
         if (!layer) return item;
         item.classList.add('layer');
-        item.classList.toggle('off', !this.on(layer));
+        item.classList.toggle('off', !layers.on(layer));
         item.dataset.layer = layer;
-        item.addEventListener('click', () => { this.turn(layer, !this.on(layer)); this.map.draw(); });
+        item.addEventListener('click', () => { layers.turn(layer, !layers.on(layer)); this.draw(); });
         return say(item, t('rl_recycling.mission.press_to_show_or_hide'), 'title');
       }));
     }
 
-    // ---- 저장 (map_marker 노드) ----
-    private reply({ ok, error }: Reply, done: SrfViz.Said) { setLevel(this.status, ok ? done : t('rl_recycling.mission.failed', error?.message || ''), ok ? 'ok' : 'bad'); }
-
-    private async upsert(what: { markers?: NewMarker[]; zones?: NewZone[] }, done: SrfViz.Said) {
-      this.reply(await this.host.rpc('markers/upsert', what).catch((error: Error): Reply => ({ ok: false, error })), done);
-    }
-
-    private saveBin(bin: Bin, a: Point, b: Point) {
-      const name = zoneName(bin);
-      return this.upsert({ zones: [{
-        name, kind: 'bin', shape: 'box', pose: poseAt(middle(a, b), 0, BIN_HEIGHT / 2), size: { x: Math.abs(b.x - a.x), y: Math.abs(b.y - a.y), z: BIN_HEIGHT }, properties: { tag: String(bin.tag), category: bin.category },
-      }] }, t('rl_recycling.mission.is_set_press_save_to', name));
-    }
-
-    private saveSpot(spot: Spot, place: Place) {
-      const old = spot.find(this.markers), name = old?.name || spot.name;
-      return this.upsert({ markers: [{ name, kind: old?.kind || spot.kind, pose: poseAt(place, place.yaw), scale: { x: 0, y: 0, z: 0 }, properties: { ...old?.properties, ...spot.properties } }] }, t('rl_recycling.mission.is_set_press_save_to', name));
-    }
-
-    private saveArea({ kind }: Area, a: Point, b: Point) {
-      const used = new Set(this.zones.map((zone) => zone.name)), gate = kind === 'gate';
-      let n = 1;
-      while (used.has(`${kind}_${n}`)) ++n;
-      const name = `${kind}_${n}`;
-      return this.upsert({ zones: [{
-        name, kind, shape: gate ? 'path' : 'box', pose: poseAt(middle(a, b)), size: gate ? { x: 0, y: 0, z: 0 } : { x: Math.abs(b.x - a.x), y: Math.abs(b.y - a.y), z: 0 },
-        ...(gate ? { polygon: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }] } : {}), properties: {},
-      }] }, t('rl_recycling.mission.is_set_press_save_to', name));
-    }
-
-    private saveSearch(place: Place) {
-      const n = Math.max(0, ...searchPoints(this.markers).map(searchNo)) + 1;
-      return this.upsert({ markers: [{ name: `search_${n}`, kind: 'search', pose: poseAt(place, place.yaw), scale: { x: 0, y: 0, z: 0 }, properties: { role: 'search' } }] }, t('rl_recycling.mission.search_point_click_the_next_2', n));
-    }
-
-    private async removeNames(names: string[], label: SrfViz.Said) {
-      this.reply(await this.host.rpc('markers/remove', { names }).catch((): Reply => ({ ok: false })), t('rl_recycling.mission.is_removed_press_save_to', label));
-    }
-
     private removeSpot(spot: Spot) {
-      const marker = spot.find(this.markers);
-      if (marker) this.removeNames([marker.name], marker.name);
-      else setLevel(this.status, t('rl_recycling.mission.not_there', spot.label), 'warn');
-    }
-
-    // ---- 경로 (nav_cell_planner) ----
-    private route(): Place[] {
-      const poses = searchPoints(this.markers).map(({ pose }) => ({ x: pose.position.x, y: pose.position.y, yaw: yawOf(pose.orientation) }));
-      if (!poses.length) setLevel(this.status, t('rl_recycling.mission.no_search_points_add_them'), 'warn');
-      return poses;
-    }
-
-    // 예상 경로는 bt_navigator 가 계산한다: 그동안 오는 plan 은 로봇의 것이 아니다 (끝난 뒤 늦게 오는 것까지)
-    private async preview(what: { poses: Place[] } | { start: Place; goal: Place }) {
-      this.quietUntil = Date.now() + 60000;
-      const reply = await this.host.rpc('nav_cell/preview', what).catch(failed);
-      this.quietUntil = Date.now() + 1500;
-      return reply;
-    }
-
-    // 탐색 점을 1번부터 도는 예상 경로
-    private async previewRoute() {
-      const poses = this.route();
-      if (!poses.length) return;
-      const reply = await this.preview({ poses });
-      this.searchPreview = reply.ok ? { ...reply, start: poses[0] } : null;
-      this.showPreview(reply, t('rl_recycling.mission.search_route_places', poses.length));
-    }
-
-    private async previewCells(start: Place, goal: Place) {
-      this.showLayers('goal_path', 'goal_wp');
-      setLevel(this.status, t('rl_recycling.mission.finding_the_path'), 'warn');
-      const reply = await this.preview({ start, goal });
-      this.goalPreview = reply.ok ? { ...reply, start } : null;
-      this.showPreview(reply, t('rl_recycling.mission.cells', reply.cells?.join(' → ')));
-    }
-
-    // 결과 한 줄: bt_navigator 경로 길이 · 웨이포인트 수, 막혔으면 어느 구간에서 왜
-    private showPreview({ ok, error, path = [], path_error, blocked, waypoints }: CellPath, what: SrfViz.Said) {
-      const length = path.reduce((sum, [x, y], i) => (i ? sum + Math.hypot(x - path[i - 1][0], y - path[i - 1][1]) : 0), 0);
-      if (!ok) setLevel(this.status, t('rl_recycling.mission.path_preview_failed', error), 'bad');
-      else setLevel(this.status, t((tr) => `${tr(what)} · ${blocked ? tr('rl_recycling.mission.blocked_red_dashes_make_the', path_error) : tr('rl_recycling.mission.waypoints_path_of_bt_navigator', waypoints.length, length.toFixed(2))}`), blocked ? 'bad' : 'ok');
-      this.map.draw();
-    }
-
-    // 목표 → 지나는 셀·게이트 · 웨이포인트. 가기는 노드가 navigate_through_poses 로 보낸다
-    private async planCells(target: Place) {
-      this.target = target;
-      const reply = await this.host.rpc('nav_cell/plan', target).catch(failed);
-      this.cellPlan = reply.ok ? reply : null;
-      setLevel(this.status, reply.ok ? t((tr) => `${tr('rl_recycling.mission.cell_path', reply.cells.join(' → '))}${reply.gates.length ? ` (${tr('rl_recycling.mission.gates', reply.gates.join(', '))})` : ''} · [${tr('rl_recycling.mission.drive_the_cell_path')}]`)
-        : t('rl_recycling.mission.cell_path_failed', reply.error), reply.ok ? 'ok' : 'bad');
-      this.map.draw();
+      const marker = spot.find(this.book.markers);
+      if (marker) this.book.remove([marker.name], marker.name);
+      else this.tell(t('rl_recycling.mission.not_there', spot.label), 'warn');
     }
 
     // ---- 목록: [항목 단추] 이름 (저장되는 name) · 자리 / 둘째 줄 kind·tag·category — [×] ----
@@ -483,19 +355,9 @@ export default (w: Window) => {
       row.line2.textContent = line2.filter(Boolean).join(' · ');
     }
 
-    private onMarkers({ zones, markers }: MapMarkers) {
-      this.show(zones ?? [], markers ?? []);
-      // 탐색 경로는 늘 bt_navigator 예상 경로로: 탐색 점·셀·게이트가 바뀌면 다시 뽑는다
-      const points = searchPoints(this.markers), key = JSON.stringify([points.map(({ pose }) => pose), this.zones.filter(areaOf).map(({ name, pose, size, polygon }) => [name, pose, size, polygon])]);
-      if (key === this.routeKey || !points.length || this.picking?.preview) return;
-      this.routeKey = key;
-      clearTimeout(this.routeTimer);
-      this.routeTimer = window.setTimeout(() => this.previewRoute(), 400);  // 점을 이어 찍는 동안 몰아서 한 번
-    }
-
-    private show(zones: Zone[], markers: Marker[]) {
-      this.zones = zones;
-      this.markers = markers;
+    showBook() {
+      if (!this.map) return;  // the tab was not opened yet: start() shows it
+      const { zones, markers } = this.book;
       const unset = t('rl_recycling.mission.not_set');
       for (const bin of BINS) {
         const zone = zones.find(({ name }) => name === zoneName(bin));
@@ -510,7 +372,7 @@ export default (w: Window) => {
       say(this.areaTitle, t('rl_recycling.mission.cells_gates_2', areas.filter(({ kind }) => kind === 'cell').length, areas.filter(({ kind }) => kind === 'gate').length));
       this.areaBox.replaceChildren();
       const line = (names: string, color: string, label: SrfViz.Said, where: string, kind: string) => {
-        const row = this.row(this.areaBox, color, () => this.removeNames([names], names));
+        const row = this.row(this.areaBox, color, () => this.book.remove([names], names));
         setLevel(row.name, label, 'ok');
         setLevel(row.where, where, 'ok');
         row.line2.textContent = kind;
@@ -518,7 +380,7 @@ export default (w: Window) => {
       for (const zone of areas) line(zone.name, areaOf(zone)!.stroke, zone.name, `${at(zone.pose.position)} ${sizeOf(zone)}`, `kind=${zone.kind}`);
       if (!areas.length) this.areaBox.append(element('div', 'muted', t('rl_recycling.mission.none_add_them_with_cell')));
       for (const marker of searchPoints(markers)) line(marker.name, SEARCH, t('rl_recycling.mission.search', searchNo(marker)), `${at(marker.pose.position)} · ${degrees(marker)}°`, `${marker.name} · kind=search`);
-      this.map.draw();
+      this.draw();
     }
   }
 

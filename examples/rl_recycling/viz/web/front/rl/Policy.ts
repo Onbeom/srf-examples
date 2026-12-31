@@ -3,21 +3,27 @@
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
-import { field } from './field.ts';
+import { field } from '../field.ts';
+import type { PolicySwitch } from './PolicySwitch.ts';
 
-type Diagnostics = SrfViz.Messages[10];
+export type Diagnostics = SrfViz.Messages[10];
 type Status = Diagnostics['status'][number];
-export type PolicyHost = { onTopic(name: 'diagnostics', callback: (message: Diagnostics) => void): () => void } & SrfViz.Host;
 
-export interface Policy extends HTMLElement { host: PolicyHost }
+export interface Policy extends HTMLElement {
+  /** the folder of the driving policy: 진단에는 실렸는지만 온다. null = not told */
+  askFolder(): Promise<string | null>;
+  switches: Record<'nav' | 'pick', PolicySwitch>;
+  hear(diagnostics: Diagnostics): void;
+  /** another robot is looked at */
+  forget(): void;
+  /** shown: asks for the folder and says when there is no news */
+  run(): void;
+  pause(): void;
+}
 
-const NAV = 'rl_controller_server', PICK = 'rl_pick';
+/** the nodes of the learned policies */
+export const NAV = 'rl_controller_server', PICK = 'rl_pick';
 const STALE_MS = 5000;
-const SWITCHES = {
-  nav: { label: t('rl_recycling.rl.driving_policy'), node: NAV, parameter: 'FollowPath.enable' },
-  pick: { label: t('rl_recycling.rl.picking'), node: PICK, parameter: 'enable' },
-};
-
 const values = (status: Status) => new Map(status.values.map(({ key, value }) => [key, value]));
 // 정책 폴더 → 보일 이름: 학습은 <시각>/policy 에 내보내므로 뒤의 두 칸
 const modelName = (folder: string) => folder.split('/').filter(Boolean).slice(-2).join('/');
@@ -33,23 +39,25 @@ function driver(status: Status, before: Status | null): [SrfViz.Said, string] {
   return status.level > 0 ? [t('rl_recycling.rl.not_following_a_path_on', status.message), 'warn'] : [t('rl_recycling.rl.not_following_a_path_on_2'), 'ok'];
 }
 
-export default (w: Window) => {
+export default (w: SrfViz.Host['window']) => {
   const tagName = 'rl-recycling-policy';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
   class PolicyImpl extends w.HTMLElement implements Policy {
-    host!: PolicyHost;
-    @query('.nav-state') private navState!: HTMLElement;
+    askFolder!: Policy['askFolder'];
+    @query('.nav-state') private navState!: HTMLElement | null;
     @query('.nav-model') private navModel!: HTMLElement;
     @query('.nav-handover') private navHandover!: HTMLElement;
-    @query('.pick-state') private pickState!: HTMLElement;
+    @query('.pick-state') private pickState!: HTMLElement | null;
     @query('.pick-count') private pickCount!: HTMLElement;
     @query('.nav') private navButton!: HTMLButtonElement;
     @query('.pick') private pickButton!: HTMLButtonElement;
-    private folder: string | null = null;  // FollowPath.policy_folder — 진단에는 실렸는지만 온다
+    switches!: Policy['switches'];
+    private folder: string | null = null;
     private readonly last: Record<'nav' | 'pick', { status: Status; at: number } | null> = { nav: null, pick: null };
-    private readonly on: Record<'nav' | 'pick', boolean | null> = { nav: null, pick: null };
+    private driving: ReturnType<typeof driver> = ['-', ''];
+    private timers: number[] = [];
 
     @onConnectedBody
     render() {
@@ -67,24 +75,44 @@ export default (w: Window) => {
     @onConnectedAfter
     start() {
       say(this.navHandover, t('rl_recycling.rl.how_often_the_policy_was'), 'title');
-      this.host.onTopic('diagnostics', ({ status: all }) => {
-        for (const status of all) {
-          if (status.name.startsWith(`${NAV}: `)) {
-            const before = this.fresh('nav')?.status ?? null;
-            this.last.nav = { status, at: performance.now() };
-            if (this.folder === null || !before) this.readFolder();
-            this.showNav(before);
-          } else if (status.name.startsWith(`${PICK}: `)) {
-            this.last.pick = { status, at: performance.now() };
-            this.showPick();
-          }
+      this.showNav();
+      this.showPick();
+    }
+
+    hear({ status: all }: Diagnostics) {
+      for (const status of all) {
+        if (status.name.startsWith(`${NAV}: `)) {
+          const before = this.fresh('nav')?.status ?? null;
+          this.last.nav = { status, at: performance.now() };
+          this.driving = driver(status, before);
+          if (this.folder === null || !before) this.readFolder();
+          this.showNav();
+        } else if (status.name.startsWith(`${PICK}: `)) {
+          this.last.pick = { status, at: performance.now() };
+          this.showPick();
         }
-      });
-      const reset = () => { this.last.nav = this.last.pick = this.folder = null; this.showNav(); this.showPick(); };
-      window.addEventListener('app-reference', reset);
-      setInterval(() => { if (!this.fresh('nav')) this.showNav(); if (!this.fresh('pick')) this.showPick(); }, 1000);
-      setInterval(() => { if (this.fresh('nav')) this.readFolder(); }, 5000);  // 실행 중에 폴더를 바꿀 수 있다
-      reset();
+      }
+    }
+
+    forget() {
+      this.last.nav = this.last.pick = this.folder = null;
+      this.showNav();
+      this.showPick();
+    }
+
+    run() {
+      this.showSilence();
+      this.timers = [
+        w.setInterval(() => this.showSilence(), 1000),
+        w.setInterval(() => { if (this.fresh('nav')) this.readFolder(); }, 5000),  // 실행 중에 폴더를 바꿀 수 있다
+      ];
+    }
+
+    pause() { for (const timer of this.timers) w.clearInterval(timer); }
+
+    private showSilence() {
+      if (!this.fresh('nav')) this.showNav();
+      if (!this.fresh('pick')) this.showPick();
     }
 
     private fresh(what: 'nav' | 'pick') {
@@ -92,48 +120,34 @@ export default (w: Window) => {
       return last && performance.now() - last.at < STALE_MS ? last : null;
     }
 
-    private async readFolder() {
-      const reply = await this.host.getParameters(NAV, ['FollowPath.policy_folder']).catch(() => null);
-      this.folder = (reply?.values?.['FollowPath.policy_folder'] as string | undefined) ?? null;
-    }
+    private async readFolder() { this.folder = await this.askFolder(); }
 
     @eventClickDelegateLight('.nav')
-    onNav() { this.turn('nav'); }
+    onNav() { this.switches.nav.turn(); }
 
     @eventClickDelegateLight('.pick')
-    onPick() { this.turn('pick'); }
-
-    private async turn(what: 'nav' | 'pick') {
-      if (this.on[what] === null) return;
-      const next = !this.on[what], { label, node, parameter } = SWITCHES[what];
-      try {
-        const reply = await this.host.setParameters(node, { [parameter]: next });
-        const failed = reply.results?.find(({ successful }) => !successful);
-        this.host.toast(failed ? t('rl_recycling.rl.not_changed', label, failed.reason) : next ? t('rl_recycling.rl.asked_to_turn_on', label) : t('rl_recycling.rl.asked_to_turn_off', label));
-      } catch (error) {
-        this.host.toast(t('rl_recycling.rl.not_changed', label, (error as Error).message));
-      }
-    }
+    onPick() { this.switches.pick.turn(); }
 
     private showSwitch(what: 'nav' | 'pick', on: boolean | null) {
-      const button = what === 'nav' ? this.navButton : this.pickButton, { label } = SWITCHES[what];
-      this.on[what] = on;
+      const button = what === 'nav' ? this.navButton : this.pickButton, policy = this.switches[what], { label } = policy;
+      policy.on = on;
       say(button, on === null ? label : t((tr) => `${tr(label)}: ${on ? tr('rl_recycling.rl.turn_off') : tr('rl_recycling.rl.turn_on')}`));
       button.className = `${what} ${on ? 'danger' : 'primary'}`;
       button.disabled = on === null;
     }
 
-    private showNav(before?: Status | null) {
-      const last = this.fresh('nav'), { folder } = this;
+    private showNav() {
+      const last = this.fresh('nav'), { folder, navState } = this;
+      if (!navState) return;  // the panel was not opened yet: start() shows it
       if (!last) {
-        setLevel(this.navState, t((tr) => `${tr('rl_recycling.rl.no_news')} (${NAV})`));
+        setLevel(navState, t((tr) => `${tr('rl_recycling.rl.no_news')} (${NAV})`));
         setLevel(this.navModel, '-');
         setLevel(this.navHandover, '-');
         this.showSwitch('nav', null);
         return;
       }
       const now = values(last.status), loaded = now.get('policy') === 'loaded', enabled = now.get('enable') === 'true';
-      if (before !== undefined) setLevel(this.navState, ...driver(last.status, before));
+      setLevel(navState, ...this.driving);
       setLevel(this.navModel, folder ? t((tr) => `${modelName(folder)} · ${loaded ? tr('rl_recycling.rl.loaded') : tr('rl_recycling.rl.not_loaded')}`) : folder === '' ? t('rl_recycling.rl.no_policy_folder_chosen') : '-', loaded ? 'ok' : enabled ? 'warn' : '');
       this.navModel.title = folder || '';
       const events = now.get('handover_events'), ticks = now.get('handovers'), reason = now.get('last_handover');
@@ -142,15 +156,16 @@ export default (w: Window) => {
     }
 
     private showPick() {
-      const last = this.fresh('pick');
+      const last = this.fresh('pick'), { pickState } = this;
+      if (!pickState) return;
       if (!last) {
-        setLevel(this.pickState, t((tr) => `${tr('rl_recycling.rl.no_news')} (${PICK})`));
+        setLevel(pickState, t((tr) => `${tr('rl_recycling.rl.no_news')} (${PICK})`));
         setLevel(this.pickCount, '-');
         this.showSwitch('pick', null);
         return;
       }
       const now = values(last.status), on = now.get('enable') === 'true';
-      setLevel(this.pickState, last.status.message || '-', last.status.level > 0 ? 'warn' : on ? 'ok' : '');
+      setLevel(pickState, last.status.message || '-', last.status.level > 0 ? 'warn' : on ? 'ok' : '');
       setLevel(this.pickCount, t('rl_recycling.rl.times_failed', now.get('attempts'), now.get('failed')), Number(now.get('failed')) > 0 ? 'warn' : '');
       this.showSwitch('pick', on);
     }

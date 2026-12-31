@@ -3,29 +3,34 @@
 import { elementDefine, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
-import { field } from './field.ts';
+import { field } from '../field.ts';
 
 interface Status {
   server?: { ok: boolean; url?: string; ms: number; error?: string }; chosen?: string; model?: string; watching?: boolean; error?: string;
   rate?: { realsense?: number }; round_ms?: { realsense?: number };
 }
-export type DetectionHost = { onTopic(name: 'object_detector/status', callback: (message: SrfViz.Messages[2]) => void, options: SrfViz.TopicOptions): () => void } & SrfViz.Host;
 
-export interface Detection extends HTMLElement { host: DetectionHost }
+export interface Detection extends HTMLElement {
+  /** object_detector/status */
+  hear(data: string): void;
+  /** shown: the time since the last news goes on */
+  run(): void;
+  pause(): void;
+}
 
-export default (w: Window) => {
+export default (w: SrfViz.Host['window']) => {
   const tagName = 'rl-recycling-detection';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
   class DetectionImpl extends w.HTMLElement implements Detection {
-    host!: DetectionHost;
-    @query('.app') private app!: HTMLElement;
+    @query('.app') private app!: HTMLElement | null;
     @query('.server') private server!: HTMLElement;
     @query('.model') private model!: HTMLElement;
     @query('.rate') private rate!: HTMLElement;
     @query('.error') private error!: HTMLElement;
     private seen: { status: Status; at: number } | null = null;
+    private timer = 0;
 
     @onConnectedBody
     render() {
@@ -39,26 +44,30 @@ export default (w: Window) => {
       `;
     }
 
-    @onConnectedAfter
-    start() {
-      // 내는 쪽이 로봇이 아니라 object-detector 앱이라 보는 로봇으로 거르지 않는다
-      this.host.onTopic('object_detector/status', ({ data }) => {
-        try { this.seen = { status: JSON.parse(data), at: performance.now() }; } catch { return; }
-        this.show();
-      }, { allOrigins: true });
-      setInterval(() => this.show(), 1000);
+    hear(data: string) {
+      try { this.seen = { status: JSON.parse(data), at: performance.now() }; } catch { return; }
       this.show();
     }
 
-    private show() {
-      const { seen } = this, silent = seen ? performance.now() - seen.at : 0;
+    run() {
+      this.show();
+      this.timer = w.setInterval(() => this.show(), 1000);
+    }
+
+    pause() { w.clearInterval(this.timer); }
+
+    @onConnectedAfter
+    show() {
+      const { seen, app } = this;
+      if (!app) return;  // the panel was not opened yet: it is shown when it has its body
+      const silent = seen ? performance.now() - seen.at : 0;
       if (!seen || silent > 10000) {
-        setLevel(this.app, seen ? t('rl_recycling.common.lost_no_news_for_s', Math.round(silent / 1000)) : t((tr) => `${tr('rl_recycling.rl.no_news')} (${tr('rl_recycling.rl.the_object_detector_app_is')})`), 'bad');
+        setLevel(app, seen ? t('rl_recycling.common.lost_no_news_for_s', Math.round(silent / 1000)) : t((tr) => `${tr('rl_recycling.rl.no_news')} (${tr('rl_recycling.rl.the_object_detector_app_is')})`), 'bad');
         for (const node of [this.server, this.model, this.rate, this.error]) setLevel(node, '-');
         return;
       }
       const { server, chosen, model, watching, error, rate, round_ms } = seen.status;
-      setLevel(this.app, t('rl_recycling.rl.connected'), 'ok');
+      setLevel(app, t('rl_recycling.rl.connected'), 'ok');
       const address = String(server?.url || chosen || '-').replace(/^https?:\/\//, '');
       if (!server) setLevel(this.server, t((tr) => `${address} · ${tr('rl_recycling.rl.not_measured_yet')}`));
       else setLevel(this.server, server.ok ? t((tr) => `${tr('rl_recycling.rl.alive')} · ${address} · ${Math.round(server.ms)} ms`) : t((tr) => `${tr('rl_recycling.rl.cannot_be_reached')} · ${address} (${server.error || '?'})`), server.ok ? 'ok' : 'bad');

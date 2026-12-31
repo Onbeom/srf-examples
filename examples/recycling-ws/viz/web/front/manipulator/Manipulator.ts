@@ -24,6 +24,8 @@ export interface Manipulator extends HTMLElement, RecordSheet {
   showTorque(): void;
   showPoses(poses: Pose[]): void;
   showArm(lines: ArmLines): void;
+  /** a slider that is held is let go: the hand has to press it anew */
+  letGo(): void;
 }
 
 export default (w: SrfViz.Host['window']) => {
@@ -51,6 +53,8 @@ export default (w: SrfViz.Host['window']) => {
     private readonly buttons = new Map<string, HTMLButtonElement>();
     private poses: Pose[] = [];
     private arm: ArmLines | null = null;
+    /** how often another robot was chosen */
+    private gone = 0;
 
     @onConnectedBody
     render() {
@@ -161,6 +165,15 @@ export default (w: SrfViz.Host['window']) => {
       if (w.document.activeElement !== now) now.value = lines.now;  // 누르고 있는 동안은 안 바꾼다
     }
 
+    letGo() {
+      ++this.gone;
+      for (const slider of this.querySelectorAll<HTMLInputElement>('.joint > input')) {  // the hand has one that is not on the page any more
+        const next = slider.cloneNode() as HTMLInputElement;
+        next.value = slider.value;
+        slider.replaceWith(next);
+      }
+    }
+
     @eventClickDelegateLight('.torque-all')
     onTorqueAll() { this.control.switchTorque(); }
 
@@ -202,9 +215,9 @@ export default (w: SrfViz.Host['window']) => {
 
     @eventClickDelegateLight('.joint > .value')
     async onValue(event: Event) {
-      const index = this.jointOf(event), range = this.jointPart<HTMLInputElement>(index, 'input'), [least, most] = RANGES[index];
+      const index = this.jointOf(event), range = this.jointPart<HTMLInputElement>(index, 'input'), [least, most] = RANGES[index], { gone } = this;
       const value = await this.ask(index === GRIPPER ? t(key('gripper_opening_mm_0_27')) : t((tr) => `${MOTORS[index]} ${tr(key('angle_deg'))}, ${least} ~ ${most})`), Number(range.value));
-      if (value === null) return;
+      if (value === null || gone !== this.gone) return;  // it was meant for the robot before
       range.value = String(value);  // 범위 밖이면 슬라이더 끝으로
       this.slide(index);
     }
