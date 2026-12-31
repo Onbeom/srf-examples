@@ -3,17 +3,22 @@ import defineRecycle, { type Recycle } from './Recycle.ts';
 import type { RecycleHost } from './RecycleHost.ts';
 import { RecycleMission } from './RecycleMission.ts';
 
+const nameOf = (origin: string) => origin.split('#')[0];
+
 /** 분리수거 패널: 시작 · 중지와 미션 정책 */
 export class RecyclePlugin implements SrfViz.PluginDefinition {
   private readonly panel: Recycle;
   private known = false;
   private followed = false;
+  private robot: string;  // the name of the ★: 다시 켜면 꼬리표 (이름#id) 는 바뀌어도 이름은 그대로다
+  private chosen = '';    // the policy to pick again when the list of the same robot comes
   readonly menu: SrfViz.PluginMenu<Recycle>;
 
   constructor(private readonly host: RecycleHost) {
     const { window } = host, panel = this.panel = window.document.createElement(defineRecycle(window)) as Recycle;
     panel.mission = new RecycleMission(host, (text, level) => panel.tell(text, level));
     this.menu = { title: t('rl_recycling.recycle.recycling'), factory: panel, connected: () => panel.run(), disconnected: () => panel.pause() };
+    this.robot = nameOf(host.reference());
     window.setInterval(() => { if (!this.known) this.loadPolicies(); }, 3000);
     this.loadPolicies();
     this.followMission();
@@ -22,7 +27,10 @@ export class RecyclePlugin implements SrfViz.PluginDefinition {
     });
     // 상태는 바뀔 때만 온다 → 살아 있는지는 그 로봇이 1 초마다 내는 diagnostics 로 안다
     host.onTopic('diagnostics', () => panel.alive());
-    host.references.subscribe(() => {
+    host.references.subscribe((origin) => {
+      const name = nameOf(origin);
+      this.chosen = name === this.robot ? panel.chosen || this.chosen : '';
+      this.robot = name;
       panel.forget();
       this.known = false;
       panel.showPolicies({ policies: [], default: '' });  // 앞 로봇의 정책 이름을 새 로봇에 보내지 않는다
@@ -46,6 +54,7 @@ export class RecyclePlugin implements SrfViz.PluginDefinition {
     const { host } = this, asked = host.reference(), reply = await host.rpc('recycle/policies', {}).catch(() => null);  // 로봇이 아직 안 붙었다 — 다음에 다시
     if (host.reference() !== asked || !Array.isArray(reply?.policies)) return;  // 늦게 온 앞 로봇의 답은 버린다
     this.known = true;
-    this.panel.showPolicies({ policies: reply.policies, default: reply.default ?? '' });
+    this.panel.showPolicies({ policies: reply.policies, default: reply.default ?? '' }, this.chosen);
+    this.chosen = '';
   }
 }

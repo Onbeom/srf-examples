@@ -16,20 +16,21 @@ const PAGE = async () => {
   app.id = 'app';
   app.simpleApplication = { sim: () => ({ t: words, tr: words, say: (node, text, shown = 'textContent') => { node[shown] = words(text); return node; } }) };
   document.body.append(app);
-  let chosen = '', reference = 'ant';  // the targets in the address · the robot that is looked at
-  const policies = { ant: 'plain', bee: 'second' }, slow = { ant: 0, bee: 0 };  // of each robot · its answer takes (ms)
+  let chosen = '', reference = 'ant', late = 0, plan;  // the targets in the address · the robot that is looked at · a path takes (ms) · the last plan of Nav2
+  const policies = { ant: ['plain', 'second'], bee: ['other', 'second'] }, slow = { ant: 0, bee: 0 };  // of each robot, the default first · its answer takes (ms)
   const answers = { 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/preview': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
   const host = {
-    window, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: () => undefined, robotPose: () => null, toast() {},
+    window, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: (name) => (name === 'plan' ? plan : undefined), robotPose: () => null, toast() {},
     references: { subscribe: (heard) => { references.push(heard); } }, router: { getSearchParams: () => new URLSearchParams(chosen), replaceUpsertSearchParam() {} }, targets: () => ['ant', 'detector'], reference: () => reference, setReference: (origin) => sent.push('reference ' + origin), setTarget: (origin, on) => sent.push(`target ${origin} ${on}`), getParameters: async () => ({}),
     setParameters: async (node, values) => { sent.push([node, JSON.stringify(values)].join(' ')); return { results: [{ successful: true }] }; },
     rpc: async (method, params = {}) => {
       if (method === 'recycle/policies') {
-        const name = policies[reference];
-        await wait(slow[reference]);
-        return { policies: [{ name }], default: name };
+        const [robot] = reference.split('#'), names = policies[robot];
+        await wait(slow[robot]);
+        return { policies: names.map((name) => ({ name })), default: names[0] };
       }
       sent.push([method, ...Object.entries(params).filter(([key]) => ['x', 'skill', 'text', 'marker'].includes(key)).map(([key, value]) => key + '=' + (typeof value === 'number' ? Math.round(value * 100) / 100 : value))].join(' '));
+      if (['nav_cell/plan', 'nav_cell/preview'].includes(method)) await wait(late);
       return answers[method] ?? { ok: true };
     },
   };
@@ -92,6 +93,29 @@ const PAGE = async () => {
   }, 600);
   look('ant');
   await step('the same place on the first robot again', () => searched(2), 600);
+  await step('a place was typed for the robot before', () => { skills.querySelector('.goto').value = '1, 2'; look('bee'); press('goto'); });
+  look('ant');
+  await step('the paths of the robot before come late, the new one has a plan', async () => {
+    late = 400;
+    map.querySelector('.set-goal').click();
+    tap(200, 200);
+    tap(250, 200);
+    searched(3);
+    await wait(500);  // the preview was asked
+    map.querySelector('.preview-goal').click();
+    for (const x of [200, 250, 300, 350]) tap(x, 200);
+    map.querySelector('.set-goal').click();
+    tap(200, 200);
+    tap(250, 200);
+    look('bee');
+    plan = { poses: [] };
+    say('plan', plan);
+    await wait(700);
+    const { cellPlan, searchPreview, goalPreview, plan: shownPlan } = map.routes;
+    sent.push(...Object.entries({ cellPlan, searchPreview, goalPreview }).filter(([, path]) => path).map(([name]) => name + ' of the robot before'), shownPlan ? 'the plan is shown' : 'the plan is hidden');
+    late = 0;
+  });
+  look('ant');
 
   const recycle = await show(shown.recycle.menu);
   await step('recycle', () => recycle.querySelector('.go').click());
@@ -100,6 +124,10 @@ const PAGE = async () => {
   await step('another robot, its policies are not known yet', () => { slow.bee = 200; look('bee'); recycle.querySelector('.go').click(); });
   await step('its policies', () => recycle.querySelector('.go').click());
   await step('the answer of the robot before comes late', async () => { look('ant'); look('bee'); look('ant'); await wait(300); recycle.querySelector('.go').click(); });
+
+  await step('the same robot was started again: the chosen policy stays', async () => { recycle.querySelector('.policy').value = 'second'; look('ant#2'); await wait(100); recycle.querySelector('.go').click(); });
+  await step('and after its default was chosen, the default', async () => { recycle.querySelector('.policy').value = 'plain'; look('ant#3'); await wait(100); recycle.querySelector('.go').click(); });
+  await step('another robot that has the chosen name: its default', async () => { recycle.querySelector('.policy').value = 'second'; look('bee'); await wait(300); recycle.querySelector('.go').click(); });
 
   const [policy] = shown.rl.menu, panel = await show(policy), nav = panel.querySelector('.nav'), pick = panel.querySelector('.pick');
   await step('a switch the robot told nothing about', () => { nav.click(); pick.click(); });
@@ -138,12 +166,17 @@ assert.deepEqual(got, {
   'a goal and a search point': ['nav_cell/plan x=-2.24', 'nav_cell/preview'],
   'another robot is chosen while a goal is set and a route is due': [],
   'the same place on the first robot again': ['nav_cell/preview'],
+  'a place was typed for the robot before': [],
+  'the paths of the robot before come late, the new one has a plan': ['nav_cell/plan x=-2.24', 'nav_cell/preview', 'nav_cell/preview', 'nav_cell/plan x=-2.24', 'the plan is shown'],
   recycle: ['recycle/start text=분리수거해 policy=plain'],
   'back home': ['recycle/start text=중지하고 처음위치로 policy=plain'],
   'stop recycling': ['recycle/stop'],
   'another robot, its policies are not known yet': ['recycle/start text=분리수거해'],
-  'its policies': ['recycle/start text=분리수거해 policy=second'],
+  'its policies': ['recycle/start text=분리수거해 policy=other'],
   'the answer of the robot before comes late': ['recycle/start text=분리수거해 policy=plain'],
+  'the same robot was started again: the chosen policy stays': ['recycle/start text=분리수거해 policy=second'],
+  'and after its default was chosen, the default': ['recycle/start text=분리수거해 policy=plain'],
+  'another robot that has the chosen name: its default': ['recycle/start text=분리수거해 policy=other'],
   'a switch the robot told nothing about': [],
   'the policies are switched off': ['rl_controller_server {"FollowPath.enable":false}', 'rl_pick {"enable":false}'],
   'pressed again before the robot answers': ['rl_controller_server {"FollowPath.enable":false}'],

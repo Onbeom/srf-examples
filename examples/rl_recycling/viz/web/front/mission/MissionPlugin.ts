@@ -37,6 +37,7 @@ export class MissionPlugin implements SrfViz.PluginDefinition {
       book.take({ zones: [], markers: [] });
       routes.forget();
       map.forget();
+      skills.forget();
     });
     this.hearSkills(skills, runner);
   }

@@ -31,4 +31,4 @@ The other panels (map · SLAM · Navigation · MoveIt · Manipulator · Teleop �
 - The button text follows the state the robot reports, not what was pressed.
 - In the handover counts, "틱" (ticks) is the number of control cycles the base controller drove instead, and "번" (times) is how often the policy handed over.
 - Layers switched off in the mission-marker tab stay in `mission_layers` in the address.
-- Choosing another robot (★) forgets the goal that was set, the markers, the paths and the policy list of the robot before, and asks the new one. With no target in the address, the first App with a mission is chosen, once.
+- Choosing another robot (★) forgets the goal that was set or typed, the markers, the paths and the policy list of the robot before, and asks the new one. When the same robot was only started again, the policy that was picked stays picked. With no target in the address, the first App with a mission is chosen, once.

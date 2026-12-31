@@ -15,6 +15,8 @@ export interface Skills extends HTMLElement {
   book: MarkerBook;
   tell(text: SrfViz.Said, level?: string): void;
   show(status: SkillStatus): void;
+  /** another robot is looked at: the place that was typed is not for it */
+  forget(): void;
 }
 
 const BUSY = '사용중';  // 스킬이 보내는 상태의 말
@@ -99,6 +101,8 @@ export default (w: SrfViz.Host['window']) => {
     }
 
     tell(text: SrfViz.Said, level = '') { setLevel(this.reply, text, level); }
+
+    forget() { this.places.value = ''; }
 
     @eventClickDelegateLight('.stop-all')
     onStopAll() { this.runner.stopAll(); }

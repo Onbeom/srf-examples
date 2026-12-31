@@ -9,7 +9,10 @@ import type { RecycleMission } from './RecycleMission.ts';
 export interface Recycle extends HTMLElement {
   mission: RecycleMission;
   tell(text: SrfViz.Said, level: string): void;
-  showPolicies(policies: Policies): void;
+  /** chosen: taken instead of the default if it is in the list */
+  showPolicies(policies: Policies, chosen?: string): void;
+  /** the policy that was picked, '' = the default */
+  readonly chosen: string;
   hear(status: RecycleStatus): void;
   /** the robot sent something: it is there */
   alive(): void;
@@ -85,11 +88,13 @@ export default (w: SrfViz.Host['window']) => {
 
     tell(text: SrfViz.Said, level: string) { setLevel(this.reply, text, level); }
 
-    showPolicies(policies: Policies) {
+    get chosen() { return this.policy && this.policy.value !== this.policies?.default ? this.policy.value : ''; }
+
+    showPolicies(policies: Policies, chosen = '') {
       this.policies = policies;
       if (!this.policy) return;  // the panel was not opened yet: start() shows them
       this.policy.replaceChildren(...policies.policies.map(({ name }) => Object.assign(element('option', '', t((tr) => `${name}${name === policies.default ? ` · ${tr('rl_recycling.recycle.default')}` : ''}`)), { value: name })));
-      this.policy.value = policies.default;
+      this.policy.value = policies.policies.some(({ name }) => name === chosen) ? chosen : policies.default;
     }
 
     hear(status: RecycleStatus) {
