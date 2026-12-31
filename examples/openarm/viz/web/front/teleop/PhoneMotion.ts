@@ -34,7 +34,7 @@ export default (w: Window) => {
   class PhoneMotionImpl extends w.HTMLElement implements PhoneMotion {
     phone = '';
     arm: SrfViz.Said = '';
-    private readonly attitude = w.document.createElement('srf-attitude');
+    private readonly attitude = w.document.createElement('srf-viz-attitude');
     private readonly guide = w.document.createElement(defineCalibrationGuide(w)) as CalibrationGuide;
     private count = 0;
     private at = 0;
