@@ -44,6 +44,7 @@ SRF 위에 만든 프로젝트 3 의 미션 작업 폴더다. 로봇이 **막힌
 ```bash
 ./build.sh                       # mac: build-mac/, Linux: build/  (고를 수 있는 것: all real data-engine simulator tests viz-web data-maker tools)
 ./run-tests.sh                   # srf 와 이 폴더의 단위 시험
+node tests/test_web.mjs          # 웹 패널, Chrome 이 있어야 한다
 ./run-simulator-vizweb.sh        # 시뮬레이터 + 웹 Viz → http://localhost:8080/ (Ctrl-C 로 둘 다 끈다)
 ```
 

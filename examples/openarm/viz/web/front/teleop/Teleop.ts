@@ -1,5 +1,5 @@
 // <openarm-teleop>: the tab. Whether the arms follow the phones, the two buttons, and side by side the left phone, the arms and the right phone
-import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
+import { elementDefine, eventChangeDelegateLight, eventClickDelegateLight, eventInputDelegateLight, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
 import type { PhoneMotion } from './PhoneMotion.ts';
@@ -25,6 +25,8 @@ export interface Teleop extends HTMLElement {
   stop(): Promise<SrfViz.Said>;
   phones: PhoneMotion[];
   arms: HTMLElement;
+  /** another App was chosen: a slider that is still held does not set it when the hand lets go */
+  letGo(): void;
   /** on: do the arms follow? null = nobody says so. why: the reason they do not. arms: those that stand, and why */
   show(on: boolean | null, why: SrfViz.Said, arms?: Standing): void;
 }
@@ -45,6 +47,9 @@ export default (w: Window) => {
     /** what was asked and not done. It stays until the next press or until the arms begin or cease to follow; a stop that failed until the next press only: it may be the arms of another App */
     private failed: { by: 'start' | 'stop' | 'set'; problem: SrfViz.Said } | null = null;
     private said: boolean | null = null;  // the last that the node said
+    private shown: Parameters<Teleop['show']> = [null, ''];
+    private readonly dials = new Map<Dial, [value: number | null, most?: number]>();
+    private leaving = false;
     private held: Dial | null = null;  // on its way to the node: what the node says now is old
 
     @onConnectedBody
@@ -86,20 +91,13 @@ export default (w: Window) => {
       arms.append(this.arms);
       arms.before(first);
       arms.after(...others);
-      for (const { name } of DIALS) {
-        const slider = this.slider(name);
-        slider.addEventListener('input', () => this.write(name));
-        slider.addEventListener('change', async () => {
-          this.held = name;
-          const problem = await this.set(name, Number(slider.value));
-          if (this.failed?.by !== 'stop') this.fail('set', problem);
-          this.held = null;
-        });
-      }
-      this.show(null, '');
+      this.show(...this.shown);
+      for (const [name, values] of this.dials) this.dial(name, ...values);
     }
 
+    /** also what was said before there was a body: the tab was not open yet */
     show(on: boolean | null, why: SrfViz.Said, arms?: Standing) {
+      this.shown = [on, why, arms];
       this.on = on;
       if (on !== null) {
         if (this.said !== null && this.said !== on && this.failed?.by !== 'stop') this.failed = null;
@@ -114,6 +112,29 @@ export default (w: Window) => {
       this.querySelector<HTMLButtonElement>('.start')!.disabled = this.busy || on !== false;  // "stop" can always be pressed
     }
 
+    @eventInputDelegateLight('[type=range]')
+    onDrag(event: Event) { this.write((event.target as HTMLInputElement).name as Dial); }
+
+    @eventChangeDelegateLight('[type=range]')
+    async onDial(event: Event) {
+      if (this.leaving) return;
+      const { name, value } = event.target as HTMLInputElement;
+      this.held = name as Dial;
+      const problem = await this.set(this.held, Number(value));
+      if (this.failed?.by !== 'stop') this.fail('set', problem);
+      this.held = null;
+    }
+
+    letGo() {
+      this.leaving = true;  // Chrome says `change` of one that is taken off the page while it is held
+      for (const slider of this.querySelectorAll<HTMLInputElement>('[type=range]')) {  // the hand has one that is not on the page any more
+        const next = slider.cloneNode() as HTMLInputElement;
+        next.value = slider.value;
+        slider.replaceWith(next);
+      }
+      this.leaving = false;
+    }
+
     private slider(dial: Dial) { return this.querySelector<HTMLInputElement>(`[name=${dial}]`)!; }
     private write(dial: Dial) {
       const slider = this.slider(dial), { unit } = DIALS.find(({ name }) => name === dial)!;
@@ -121,7 +142,8 @@ export default (w: Window) => {
     }
     dial(dial: Dial, value: number | null, most?: number) {
       const slider = this.slider(dial);
-      if (!slider || this.held === dial || slider.matches(':active')) return;
+      if (!slider) return void this.dials.set(dial, [value, most]);
+      if (this.held === dial || slider.matches(':active')) return;
       slider.disabled = value === null;
       if (most) slider.max = String(most);
       if (value !== null) slider.value = String(value);

@@ -1,7 +1,7 @@
-// <multi-control-fleet>: the robots, the plan and the run, as index.ts hands them over. Plan, start, home and stop go out through call
+// <multi-control-ws-fleet>: the robots, the plan and the run, as FleetPlugin.ts hands them over. Plan, start, home and stop go out through call
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { element } from 'srf-viz/util';
+import { elementOf } from 'srf-viz/util';
 
 export interface Plan { policy: string; handoff: number; owner: string; predicted_last: number; jobs?: { order: string; robot: string; goal: string; release: number; predicted: number }[] }
 interface Traffic { at?: string; heading?: string; order?: string; goal?: string; waiting?: string; mutexes?: string[] }
@@ -22,8 +22,9 @@ const told = (text: string) => { const at = text.indexOf(': '); return at < 0 ? 
 const after = (seconds: number | undefined) => (seconds === undefined ? '-' : `+${Number(seconds).toFixed(1)}`);
 
 export default (w: Window) => {
-  const tagName = 'multi-control-fleet';
+  const tagName = 'multi-control-ws-fleet';
   if (w.customElements.get(tagName)) return tagName;
+  const element = elementOf(w.document);
 
   @elementDefine(tagName, { window: w })
   class FleetImpl extends w.HTMLElement implements Fleet {
@@ -40,17 +41,17 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          multi-control-fleet { display: block; overflow-wrap: anywhere; }  /* the folder of the record must not push the stop button out */
-          multi-control-fleet table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
-          multi-control-fleet th, multi-control-fleet td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
-          multi-control-fleet th { color: var(--muted); font-weight: 500; }
-          multi-control-fleet .ok { color: var(--ok, #4c9); }
-          multi-control-fleet .bad { color: var(--danger, #e66); }
-          multi-control-fleet .wait { color: var(--warn, #db4); }
-          multi-control-fleet .muted { color: var(--muted); font-size: 12px; }
-          multi-control-fleet .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
-          multi-control-fleet select, multi-control-fleet input { font: inherit; padding: 2px 4px; }
-          multi-control-fleet input { width: 56px; }
+          multi-control-ws-fleet { display: block; overflow-wrap: anywhere; }  /* the folder of the record must not push the stop button out */
+          multi-control-ws-fleet table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+          multi-control-ws-fleet th, multi-control-ws-fleet td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+          multi-control-ws-fleet th { color: var(--muted); font-weight: 500; }
+          multi-control-ws-fleet .ok { color: var(--ok, #4c9); }
+          multi-control-ws-fleet .bad { color: var(--danger, #e66); }
+          multi-control-ws-fleet .wait { color: var(--warn, #db4); }
+          multi-control-ws-fleet .muted { color: var(--muted); font-size: 12px; }
+          multi-control-ws-fleet .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+          multi-control-ws-fleet select, multi-control-ws-fleet input { font: inherit; padding: 2px 4px; }
+          multi-control-ws-fleet input { width: 56px; }
         </style>
         <div class="controls">
           <select class="policy"><option value="reassign"></option><option value="keep"></option></select>

@@ -51,4 +51,5 @@ Start it on the robot (the command is at the top of `deploy.sh`), then set its i
 
 ```bash
 ./build.sh tests && ./build/snake_formation_tests
+node tests/test_web.mjs   # the web screen, needs Chrome
 ```
