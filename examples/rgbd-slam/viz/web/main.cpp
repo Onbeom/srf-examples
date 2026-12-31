@@ -1,5 +1,5 @@
 // rgbd-slam ws 의 웹 Viz: 지도 · TF · SLAM 패널 · 지도 패널 (저장 · 불러오기) · 텔레옵 + 3D 지도 (map_surface) · 카메라 (컬러 영상 · 포인트 클라우드).
-//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.ts)
+//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map/surface/)
 #include <cstdio>
 #include <exception>
 #include <memory>
@@ -24,7 +24,7 @@
 #include "srf_viz/web/viz_web_plugins.hpp"
 
 namespace {
-// 테스트 패널 (index.ts): 실기 (rgbd_slam_real) 의 시작 · 끝 서비스를 부른다. 시뮬레이터에는 그 서비스가 없다 — --handheld 일 때만 붙인다
+// 테스트 패널 (HandheldPlugin.ts): 실기 (rgbd_slam_real) 의 시작 · 끝 서비스를 부른다. 시뮬레이터에는 그 서비스가 없다 — --handheld 일 때만 붙인다
 class HandheldWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
   HandheldWebPlugin() : VizWebPlugin({"handheld", "SLAM Test", "/rgbd_slam.js"}) {}

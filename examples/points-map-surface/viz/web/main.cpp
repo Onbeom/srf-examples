@@ -1,5 +1,5 @@
 // points-map-surface ws 의 웹 Viz: 지도 · TF · 로봇 · odom · SLAM · 지도 (저장) 패널 · Navigation (목표 찍기 · 경로 · costmap) · 텔레옵 + 3D 지도 (map_surface).
-//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map_surface.ts)
+//   map_surface 는 3D 탭에 색 점으로 그린다 (srf-map 의 Map 플러그인 — map/surface/)
 #include <cstdio>
 #include <string>
 #include <utility>
