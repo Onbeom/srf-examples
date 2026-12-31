@@ -9,7 +9,7 @@ English · [한국어](README_KO.md)
 
 ```mermaid
 flowchart LR
-  UI[viz web<br/>Recycle tab · mission panel] -->|RPC recycle/start| WEB[viz-web server]
+  UI[viz web<br/>Recycle tab · mission panel] -->|action recycle/start| WEB[viz-web server]
   WEB -->|action recycle| M[mission_manager]
   UI -->|service recycle/stop · skills/stop| M
   M -->|service object_detector/set_watch| D[object_detector<br/>its own program on the PC]
@@ -26,7 +26,7 @@ flowchart LR
 
 ### One "sort the recycling" command
 
-1. viz calls RPC `recycle/start {text}`, and the viz-web server sends a goal to action `recycle` (`viz/web/main.cpp`).
+1. viz sends the goal `recycle/start {text}` to the viz-web server, which sends it on to action `recycle` and gives its result back (`viz/web/main.cpp`).
 2. `mission_manager` maps the sentence to skill `recycle` and checks that no other skill is using the arm, wheels or gripper (`engine/nodes/mission/mission_manager_node.cpp`).
 3. It reloads the policy YAML, arm poses and gripper aiming offset (`mission_manager_node.cpp`).
 4. It turns detection on (`object_detector/set_watch`), turns once on the spot to look around, and picks the nearest `shape_*` marker whose type (from the detector) is still wanted. With no such marker it goes on to `search_11` → `search_12` → `search_13`.

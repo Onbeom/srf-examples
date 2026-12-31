@@ -13,6 +13,7 @@ translation:
   "rl_recycling.common.stopped": "stopped"
   "rl_recycling.common.unknown": "unknown"
   "rl_recycling.main.drive_pose": "Drive pose"
+  "rl_recycling.main.no_result": "No result: the robot was switched off, or the connection to it was lost"
   "rl_recycling.main.refused_another_skill_uses_the": "Refused: another skill uses the same resource (rejected in skills/status)"
   "rl_recycling.main.stow": "Stow"
   "rl_recycling.mission.a_box_click_two_corners": "A box: click two corners"

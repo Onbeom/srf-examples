@@ -66,7 +66,7 @@ The goal, feedback and result of `recycle` and `vla_pick` are all String (JSON o
 
 ### viz side (`viz/web/main.cpp`)
 
-The browser cannot call SRF directly, so it goes through viz-web server RPCs: `recycle/start` (→ action `recycle`), `recycle/stop`, `skills/stop`, `recycle/policies`, `nav_cell/*`, `object_detector/model`, `vla_pilot/model`. The UI subscribes to `recycle/status` · `skills/status` · `object_detector/seen` · `object_detector/status` · `vla_pilot/status` · `map_markers` (`viz/web/www/plugins/recycle.js` · `mission.js` · `manipulator.js`).
+The browser cannot call SRF directly, so it goes through the viz-web server: the action `recycle/start` (→ action `recycle`) and its cancel `recycle/stop` (→ the service of that name, all skills), the services `skills/stop`, `recycle/policies`, `nav_cell/*`, `object_detector/model`, `vla_pilot/model`. The UI subscribes to `recycle/status` · `skills/status` · `object_detector/seen` · `object_detector/status` · `vla_pilot/status` · `map_markers` (`viz/web/www/plugins/recycle.js` · `mission.js` · `manipulator.js`).
 
 ## Priority muxes — why
 

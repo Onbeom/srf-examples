@@ -1,5 +1,5 @@
 // <recycling-ws-recycle>: start · stop · stop and drive back, the mission policy, what a failed VLA pick does, and what the mission says (mission_manager, engine/nodes/mission/mission_manager_node.hpp, docs/mission.md)
-//   물체 검출은 PC 의 object-detector 가 한다. 브라우저는 srf action 을 직접 못 부르므로 viz-web RPC (recycle/start|stop) 를 거친다
+//   물체 검출은 PC 의 object-detector 가 한다. 시작과 중지는 액션 recycle/start 와 그 취소 recycle/stop 이다 (RecycleAction.ts)
 import { elementDefine, eventChangeDelegateLight, eventClickDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { elementOf } from 'srf-viz/util';

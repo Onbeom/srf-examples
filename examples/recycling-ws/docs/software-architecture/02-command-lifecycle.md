@@ -21,7 +21,7 @@ sequenceDiagram
   participant A as move_group (MoveIt)
 
   U->>W: Recycle button
-  W->>S: RPC recycle/start {text:"분리수거해"}
+  W->>S: action recycle/start {text:"분리수거해"}
   S->>M: action recycle goal (String)
   M->>M: goal callback: skill name · resource check (reject on overlap)
   S-->>W: {accepted, goal_id}
@@ -38,7 +38,7 @@ sequenceDiagram
 
 ## Step by step
 
-1. **Intake** — viz cannot call SRF actions directly, so it goes through the viz-web server's RPC `recycle/start`. If the body is `{skill, …}` it is sent as JSON as-is; otherwise `text` is sent as the goal (`viz/web/main.cpp`).
+1. **Intake** — viz cannot call SRF actions directly, so it goes through the viz-web server: `host.sendGoal('recycle/start', …)`. If the body is `{skill, …}` it is sent as JSON as-is; otherwise `text` is sent as the goal (`viz/web/main.cpp`). How it ended comes back as the result of the goal, and the panel shows it.
 2. **Goal callback (accept or not)** — sentence → skill name (`skill_of`, `mission_manager_node.cpp`). If another skill is using a resource this skill needs (arm, wheels, gripper), the goal is **rejected** and the reason is recorded under `rejected` in `skills/status`. `home` and unknown commands are accepted for now (`mission_manager_node.cpp`). Up to 5 goals can run at once (camera skills such as drive tracking run alongside arm skills).
 3. **Run (`run`)** — an unknown command ends as `failed`. `grip_check` · `drive_track` · `remember` hold neither arm nor wheels and run separately. `home` first stops whatever is running and waits up to 10 s for resources to be released. Everything else is marked in use by `skills_.start()` and goes to `run_skill()` (`mission_manager_node.cpp`).
 4. **Prepare (`run_skill`)** — increments `generation_` (a running run sees this number change and stops). Arm poses and actions (`manipulator.json`), the policy YAML, the gripper aiming offset (`artifacts/srf_recycling_ws/configs/offset/<real|sim>_vla_gripper_offset.json`) and the pick method (`model.json planner.mode`) are **reloaded on every command** (`mission_manager_node.cpp`). Precedence: policy file < model.json < command arguments.

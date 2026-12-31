@@ -1,6 +1,7 @@
 extends: ./default.yaml
 translation:
   "recycling-ws.main.mission_missing": "mission 없음: %s"
+  "recycling-ws.main.no_result": "결과를 못 받음: 로봇이 꺼졌거나 연결이 끊겼다"
   "recycling-ws.main.refused_another_skill_uses_the_same_resource": "거부 — 같은 자원을 다른 스킬이 쓰는 중 (skills/status 의 rejected)"
   "recycling-ws.main.service_missing": "%s 없음: %s"
   "recycling-ws.manipulator.10_s_later": "10 초 뒤"

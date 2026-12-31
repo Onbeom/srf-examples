@@ -8,7 +8,8 @@ const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/rl_rec
 
 // runs in the browser. sent = what would move the robot or stop it
 const PAGE = async () => {
-  const sent = [], topics = {}, references = [];
+  const sent = [], topics = {}, references = [], ends = [];  // ends: of the goals, by their order
+  let answerMs = 0;  // a goal is answered after
   let chosen = '', reference = 'ant', late = 0, plan;  // the targets in the address · the robot that is looked at · a path takes (ms) · the last plan of Nav2
   const policies = { ant: ['plain', 'second'], bee: ['other', 'second'] }, slow = { ant: 0, bee: 0 };  // of each robot, the default first · its answer takes (ms)
   const answers = { 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/preview': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
@@ -26,7 +27,7 @@ const PAGE = async () => {
       if (['nav_cell/plan', 'nav_cell/preview'].includes(method)) await wait(late);
       return answers[method] ?? { ok: true };
     },
-    cancelGoal: (action, params) => host.callService(action, params),
+    sendGoal: async (action, goal) => ({ ...(await wait(answerMs), await host.callService(action, goal)), result: new Promise((done, fail) => { ends.push({ done, fail }); }) }), cancelGoal: (action, params) => host.callService(action, params),
   };
   const say = (name, message, origin) => { for (const heard of topics[name] ?? []) heard(message, origin); }, text = (name, data) => say(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
   const diagnose = (enable) => say('diagnostics', { status: ['rl_controller_server: FollowPath', 'rl_pick: pick'].map((name) => ({ level: 0, name, message: '', values: [{ key: 'enable', value: enable }] })) });
@@ -63,6 +64,42 @@ const PAGE = async () => {
   await step('go nowhere', () => press('goto'));
   await step('go to a marker, the map was never open', () => { skills.querySelector('.goto').value = 'dock'; press('goto'); });
   await step('a skill', () => press('home'));
+  await step('how a goal ended', async () => {
+    const line = () => skills.innerText.match(/^home: .*/m)?.[0] ?? 'nothing', say = async (end) => { press('home'); await wait(50); sent.length = 0; end(ends.at(-1)); await wait(50); told.push(line()); }, told = [];
+    await say(({ done }) => done({ ok: true, state: 'done' }));
+    await say(({ fail }) => fail(new Error('the arm is stuck')));
+    await say(({ done }) => done({ ok: false, state: 'stopped' }));
+    await say(({ fail }) => fail(Object.assign(new Error('websocket closed'), { name: 'Disconnected' })));
+    await say(({ done }) => { look('bee'); done({ state: 'done' }); });
+    look('ant');
+    answerMs = 100;
+    press('home');
+    look('bee');  // before the answer
+    await wait(200);
+    ends.at(-1).done({ state: 'done' });
+    await wait(50);
+    told.push(line());
+    look('ant');
+    answerMs = 0;
+    press('home');
+    await wait(50);
+    const before = ends.at(-1);
+    press('home');
+    await wait(50);
+    before.done({ state: 'stopped' });
+    await wait(50);
+    told.push(line());
+    const running = ends.at(-1);
+    answers['recycle/start'] = { accepted: false };
+    press('home');
+    await wait(50);
+    answers['recycle/start'] = { accepted: true };
+    running.done({ state: 'stopped' });
+    await wait(50);
+    told.push(line());
+    sent.length = 0;
+    sent.push(...told);
+  });
   await step('stop a skill', () => skills.querySelector('.skill .danger').click());
   await step('stop all', () => skills.querySelector('.stop-all').click());
   const map = await show(mission.main, 'position: absolute; left: 0; top: 0; width: 1200px; height: 600px'), on = pointer(map.querySelector('canvas')), tap = (x, y) => { on('pointerdown', x, y); on('pointerup', x, y); };
@@ -142,6 +179,7 @@ assert.deepEqual(got, {
   'go nowhere': [],
   'go to a marker, the map was never open': ['recycle/start skill=goto marker=dock'],
   'a skill': ['recycle/start skill=home'],
+  'how a goal ended': ['home: rl_recycling.common.done', 'home: rl_recycling.mission.failed', 'home: rl_recycling.common.stopped', 'nothing', 'nothing', 'nothing', 'nothing', 'home: rl_recycling.common.stopped'],  // a lost connection, another robot (also one chosen before the answer) and a stop by the next goal say nothing, a refused goal is no next one
   'stop a skill': ['skills/stop skill=goto'],
   'stop all': ['recycle/stop'],
   'drive without a goal': [],

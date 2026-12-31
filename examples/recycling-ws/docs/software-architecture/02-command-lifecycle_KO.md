@@ -21,7 +21,7 @@ sequenceDiagram
   participant A as move_group (MoveIt)
 
   U->>W: 분리수거 단추
-  W->>S: RPC recycle/start {text:"분리수거해"}
+  W->>S: 액션 recycle/start {text:"분리수거해"}
   S->>M: 액션 recycle goal (String)
   M->>M: goal 콜백: 스킬 이름 · 자원 확인 (겹치면 거절)
   S-->>W: {accepted, goal_id}
@@ -38,7 +38,7 @@ sequenceDiagram
 
 ## 단계별로
 
-1. **받기** — viz 는 SRF 액션을 바로 못 부르므로 viz-web 서버의 RPC `recycle/start` 를 거친다. 본문이 `{skill, …}` 이면 JSON 그대로, 아니면 `text` 를 goal 로 보낸다 (`viz/web/main.cpp`).
+1. **받기** — viz 는 SRF 액션을 바로 못 부르므로 viz-web 서버를 거친다: `host.sendGoal('recycle/start', …)`. 본문이 `{skill, …}` 이면 JSON 그대로, 아니면 `text` 를 goal 로 보낸다 (`viz/web/main.cpp`). 어떻게 끝났는지는 그 목표의 결과로 돌아오고, 패널이 보인다.
 2. **goal 콜백 (받을지 말지)** — 문장 → 스킬 이름 (`skill_of`, `mission_manager_node.cpp`). 이 스킬이 쓸 자원 (팔, 바퀴, 그리퍼) 을 다른 스킬이 쓰고 있으면 goal 을 **거절** 하고 까닭을 `skills/status` 의 `rejected` 에 적는다. `home` 과 모르는 명령은 일단 받는다 (`mission_manager_node.cpp`). 한꺼번에 도는 goal 은 5 개까지 (가면서 보기 같은 카메라 스킬은 팔 스킬과 나란히 돈다).
 3. **실행 (`run`)** — 모르는 명령은 `failed` 로 끝난다. `grip_check` · `drive_track` · `remember` 는 팔도 바퀴도 잡지 않고 따로 돈다. `home` 은 먼저 하던 것을 멈추고 자원이 풀리기를 10 s 까지 기다린다. 나머지는 `skills_.start()` 가 사용중으로 적고 `run_skill()` 로 간다 (`mission_manager_node.cpp`).
 4. **준비 (`run_skill`)** — `generation_` 을 하나 올린다 (돌던 것은 이 숫자가 바뀐 것을 보고 멈춘다). 팔 자세와 동작 (`manipulator.json`), 정책 YAML, 그리퍼 겨냥 보정 (`artifacts/srf_recycling_ws/configs/offset/<real|sim>_vla_gripper_offset.json`), 집는 방법 (`model.json planner.mode`) 을 **명령마다 다시 읽는다** (`mission_manager_node.cpp`). 센 차례: 정책 파일 < model.json < 명령에 붙인 것.

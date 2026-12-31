@@ -1,7 +1,10 @@
 // rl_recycling 의 웹 Viz: 지도 · 주행 · 팔 · 드라이버 패널 + 분리수거 · 미션 · 학습 정책 · 검출 서버 (index.ts).
 //   examples/recycling-ws/viz/web 에서 왔다 (VLA 화면 없음). 이 PC 에서만 열린다 — 다른 기기에도 열려면 --bind 0.0.0.0 (PIN 을 넣는다)
+#include <any>
 #include <cstdio>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -45,25 +48,35 @@ void register_buzzer_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context
 }
 
 // 분리수거 탭: mission_manager 노드 (engine/nodes/mission/mission_manager_node.hpp).
-//   recycle/start {text} | {skill, …}  명령 문장 또는 스킬 → action recycle 에 goal (진행·결과는 recycle/status · skills/status 토픽)
-//   recycle/stop          하던 미션 (스킬 전부) 중지 · skills/stop {skill} 그 스킬만
+//   액션 recycle/start {text} | {skill, …}  명령 문장 또는 스킬 → 액션 recycle 에 goal, 결과는 그 결과 (진행은 recycle/status · skills/status 토픽)
+//   recycle/stop          그 취소: 하던 미션 (스킬 전부) 중지 · 서비스 skills/stop {skill} 그 스킬만
 using RecycleClient = srf_engine::ActionClient<srf_engine::msgs::String, srf_engine::msgs::String, srf_engine::msgs::String>;
+
+// 아직이면 nullopt. mission_manager 의 결과 {ok, state: done · stopped · failed · rejected, detail | error}: 끝났거나 멈췄으면 그대로, 안 됐으면 까닭을 던진다
+std::optional<srf_engine::Json> mission_end(const srf_engine::ActionResult& end) {
+  if (end.status == srf_engine::GoalStatus::Accepted) return std::nullopt;
+  const auto* said = std::any_cast<srf_engine::msgs::String>(&end.result);
+  const auto told = said != nullptr ? srf_engine::Json::parse(said->data).value_or(srf_engine::Json()) : srf_engine::Json();
+  if (told["ok"].as_bool() || told["state"].as_string() == "stopped") return told;
+  throw std::runtime_error(told["error"].is_string() ? told["error"].as_string() : srf_engine::i18n::text("rl_recycling.main.no_result"));
+}
 
 void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   rl_recycling::register_recycle_action_codec();
   auto client = std::make_shared<RecycleClient>(context, "recycle");
-  rpc.add_service("recycle/start", [client](const srf_engine::Json& params) {
+  rpc.add_action("recycle/start", [client](const srf_engine::Json& params, const srf_viz::web::WebRpc::Feedback&) -> srf_viz::web::WebRpc::Goal {
     srf_engine::Json result = srf_engine::Json::object();
     try {
       const auto handle = client->send_goal(srf_engine::msgs::String{params["skill"].is_string() ? params.dump() : params["text"].as_string()});
       result["accepted"] = handle->status() != srf_engine::GoalStatus::Rejected;
       result["goal_id"] = handle->goal_id();
-      if (!result["accepted"].as_bool()) result["error"] = srf_engine::i18n::english("rl_recycling.main.refused_another_skill_uses_the");
+      if (result["accepted"].as_bool()) return {result, [handle] { return mission_end(handle->result(0.0)); }};
+      result["error"] = srf_engine::i18n::english("rl_recycling.main.refused_another_skill_uses_the");
     } catch (const std::exception& error) {
       result["accepted"] = false;
       result["error"] = std::string("no mission: ") + error.what();
     }
-    return result;
+    return {result, {}};
   });
   // 셀 이동 (nav_cell_planner): {x, y, yaw?} → {ok, cells, gates, waypoints, accepted?} · 미션 정책 목록 (recycle/policies)
   for (const std::string service : {"nav_cell/plan", "nav_cell/goto", "nav_cell/preview", "nav_cell/cancel", "recycle/policies", "skills/stop"}) {

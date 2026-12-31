@@ -1,3 +1,4 @@
+import type { RecycleActionHost } from '../recycle/RecycleAction.ts';
 import type { CellPath, MapMarkers, Marker, Place, Zone } from './markers.ts';
 
 export interface Reply { ok: boolean; error?: { message?: string } }
@@ -17,9 +18,7 @@ export type MissionHost = {
   callService(name: 'markers/remove', request: { names: string[] }): Promise<Reply>;
   callService(name: 'nav_cell/plan' | 'nav_cell/goto', request: Place | { poses: Place[] }): Promise<CellPath>;
   callService(name: 'nav_cell/preview', request: { poses: Place[] } | { start: Place; goal: Place }): Promise<CellPath>;
-  callService(name: 'recycle/start', request: Goal): Promise<{ accepted: boolean; error?: string }>;
-  callService(name: 'recycle/stop', request: object): Promise<{ success: boolean; message?: string }>;
   callService(name: 'skills/stop', request: { skill: string }): Promise<{ ok: boolean; message?: string }>;
-} & SrfViz.Host;
+} & RecycleActionHost;
 /** the line under the buttons */
 export type Tell = (text: SrfViz.Said, level?: string) => void;

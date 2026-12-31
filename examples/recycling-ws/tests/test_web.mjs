@@ -9,7 +9,8 @@ const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/recycl
 
 // runs in the browser. sent = what would move the robot or stop it, joints of a move only by their count
 const PAGE = async () => {
-  const sent = [], topics = {};
+  const sent = [], topics = {}, ends = [];  // ends: of the goals, by their order
+  let answerMs = 0;  // a goal is answered after
   const note = (name) => (...what) => { sent.push([name, ...what].join(' ')); }, answers = { 'moveit/send_goal': { accepted: true, goal_id: 'g1' }, 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
   const tip = [{ name: 'end_effector_link', point: [0.2, 0, 0.15] }];
   let robot = 'one';
@@ -23,7 +24,7 @@ const PAGE = async () => {
       if (method !== 'recycle/policies') sent.push([method, ...Object.entries(params).filter(([key]) => ['plan_only', 'preset', 'x', 'skill', 'text', 'marker', 'mask'].includes(key)).map(([key, value]) => key + '=' + (typeof value === 'number' ? Math.round(value * 100) / 100 : value))].join(' '));
       return answers[method] ?? { ok: true };
     },
-    sendGoal: async (action, goal, { feedback }) => (setTimeout(feedback, 50, { state: 'executing', progress: 0.5 }), { ...await host.callService(action, goal), result: new Promise(() => {}) }), cancelGoal: (action, params) => host.callService(action, params),
+    sendGoal: async (action, goal, { feedback = () => {} } = {}) => (setTimeout(feedback, 50, { state: 'executing', progress: 0.5 }), { ...(await wait(answerMs), await host.callService(action, goal)), result: new Promise((done, fail) => { ends.push({ done, fail }); }) }), cancelGoal: (action, params) => host.callService(action, params),
   };
   const say = (name, message) => { for (const heard of topics[name] ?? []) heard(message); }, text = (name, data) => say(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
   const arm = (first) => say('joint_states', { names: ['joint1', 'joint2', 'joint3', 'joint4', 'gripper_left_joint'], positions: [first, 0, 0, 0, 0.01] });
@@ -90,6 +91,42 @@ const PAGE = async () => {
   await step('go nowhere', () => press('goto'));
   await step('go to a marker, the map was never open', () => { skills.querySelector('.goto').value = 'dock'; press('goto'); });
   await step('a skill', () => press('home'));
+  await step('how a goal ended', async () => {
+    const line = () => skills.innerText.match(/^home: .*/m)?.[0] ?? 'nothing', say = async (end) => { press('home'); await wait(50); sent.length = 0; end(ends.at(-1)); await wait(50); told.push(line()); }, told = [];
+    await say(({ done }) => done({ ok: true, state: 'done' }));
+    await say(({ fail }) => fail(new Error('the arm is stuck')));
+    await say(({ done }) => done({ ok: false, state: 'stopped' }));
+    await say(({ fail }) => fail(Object.assign(new Error('websocket closed'), { name: 'Disconnected' })));
+    await say(({ done }) => { choose('two'); done({ state: 'done' }); });
+    choose('one');
+    answerMs = 100;
+    press('home');
+    choose('two');  // before the answer
+    await wait(200);
+    ends.at(-1).done({ state: 'done' });
+    await wait(50);
+    told.push(line());
+    choose('one');
+    answerMs = 0;
+    press('home');
+    await wait(50);
+    const before = ends.at(-1);
+    press('home');
+    await wait(50);
+    before.done({ state: 'stopped' });
+    await wait(50);
+    told.push(line());
+    const running = ends.at(-1);
+    answers['recycle/start'] = { accepted: false };
+    press('home');
+    await wait(50);
+    answers['recycle/start'] = { accepted: true };
+    running.done({ state: 'stopped' });
+    await wait(50);
+    told.push(line());
+    sent.length = 0;
+    sent.push(...told);
+  });
   await step('stop a skill', () => skills.querySelector('.skill .danger').click());
   await step('stop all', () => skills.querySelector('.stop-all').click());
   const map = await show(mission.main, 'position: absolute; left: 0; top: 0; width: 1200px; height: 600px'), on = pointer(map.querySelector('canvas')), tap = (x, y) => { on('pointerdown', x, y); on('pointerup', x, y); };
@@ -134,6 +171,7 @@ assert.deepEqual(got, {
   'go nowhere': [],
   'go to a marker, the map was never open': ['recycle/start skill=goto marker=dock'],
   'a skill': ['recycle/start skill=home'],
+  'how a goal ended': ['home: recycling-ws.mission.done', 'home: recycling-ws.mission.failed — the arm is stuck', 'home: recycling-ws.recycle.stopped', 'nothing', 'nothing', 'nothing', 'nothing', 'home: recycling-ws.recycle.stopped'],  // a lost connection, another robot (also one chosen before the answer) and a stop by the next goal say nothing, a refused goal is no next one
   'stop a skill': ['skills/stop skill=goto'],
   'stop all': ['recycle/stop'],
   'drive without a goal': [],

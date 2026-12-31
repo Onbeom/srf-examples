@@ -66,7 +66,7 @@
 
 ### viz 쪽 (`viz/web/main.cpp`)
 
-브라우저는 SRF 를 바로 못 부르므로 viz-web 서버의 RPC 를 거친다: `recycle/start` (→ 액션 `recycle`), `recycle/stop`, `skills/stop`, `recycle/policies`, `nav_cell/*`, `object_detector/model`, `vla_pilot/model`. 화면은 `recycle/status` · `skills/status` · `object_detector/seen` · `object_detector/status` · `vla_pilot/status` · `map_markers` 를 받는다 (`viz/web/www/plugins/recycle.js` · `mission.js` · `manipulator.js`).
+브라우저는 SRF 를 바로 못 부르므로 viz-web 서버를 거친다: 액션 `recycle/start` (→ 액션 `recycle`) 와 그 취소 `recycle/stop` (→ 같은 이름의 서비스, 모든 스킬), 서비스 `skills/stop`, `recycle/policies`, `nav_cell/*`, `object_detector/model`, `vla_pilot/model`. 화면은 `recycle/status` · `skills/status` · `object_detector/seen` · `object_detector/status` · `vla_pilot/status` · `map_markers` 를 받는다 (`viz/web/www/plugins/recycle.js` · `mission.js` · `manipulator.js`).
 
 ## 우선순위 mux — 까닭
 

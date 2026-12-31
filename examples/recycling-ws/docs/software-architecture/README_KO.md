@@ -9,7 +9,7 @@
 
 ```mermaid
 flowchart LR
-  UI[viz 웹<br/>분리수거 탭 · 미션 패널] -->|RPC recycle/start| WEB[viz-web 서버]
+  UI[viz 웹<br/>분리수거 탭 · 미션 패널] -->|액션 recycle/start| WEB[viz-web 서버]
   WEB -->|액션 recycle| M[mission_manager]
   UI -->|서비스 recycle/stop · skills/stop| M
   M -->|서비스 object_detector/set_watch| D[object_detector<br/>PC 에서 따로 도는 프로그램]
@@ -26,7 +26,7 @@ flowchart LR
 
 ### "분리수거해" 명령 하나
 
-1. viz 가 RPC `recycle/start {text}` 를 부르고, viz-web 서버가 액션 `recycle` 에 goal 을 보낸다 (`viz/web/main.cpp`).
+1. viz 가 viz-web 서버에 목표 `recycle/start {text}` 를 보내고, 서버가 그것을 액션 `recycle` 에 보내고 결과를 돌려준다 (`viz/web/main.cpp`).
 2. `mission_manager` 가 문장을 스킬 `recycle` 로 바꾸고, 다른 스킬이 팔 · 바퀴 · 그리퍼를 쓰고 있지 않은지 본다 (`engine/nodes/mission/mission_manager_node.cpp`).
 3. 정책 YAML, 팔 자세, 그리퍼 겨냥 보정을 다시 읽는다 (`mission_manager_node.cpp`).
 4. 검출을 켜고 (`object_detector/set_watch`), 제자리에서 한 바퀴 돌며 둘러보고, 검출기가 준 종류가 아직 찾는 것인 `shape_*` 마커 가운데 가장 가까운 것을 고른다. 그런 마커가 없으면 `search_11` → `search_12` → `search_13` 으로 간다.
