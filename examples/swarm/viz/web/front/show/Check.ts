@@ -63,7 +63,7 @@ export class Check {
   flights(list: Flight[]) { this.flying = (this.plan?.seen && list.find((p) => p.id === this.plan!.id)) || null; if (this.flying) this.rewind(true); }
   launch() { if (this.ready && !this.flying) this.rewind(false), this.orders.order(this.plan!.order); }
   /** 멈춤 · 이어 하기 */
-  pause() { const f = this.flying; if (f) this.orders.tell('swarm/order', { [f.paused ? 'resume' : 'pause']: f.id }); }
+  pause() { const f = this.flying; if (f) this.orders.tell('swarm/order', { [f.paused ? 'resume' : 'pause']: f.id }, undefined, Boolean(f.paused)); }
   /** 점검한 쇼가 지나는 곳 */
   reach() { const { plan } = this; return plan?.seen ? plan.seen.legs.flatMap((l) => plan.order.scenes[l.scene].points) : []; }
 

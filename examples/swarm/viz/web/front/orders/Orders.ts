@@ -19,13 +19,13 @@ export class Orders {
   constructor(private readonly host: SwarmHost, private readonly fleet: Fleet) {}
 
   // 살아 있는 조장 모두에게, 정지는 아는 조장 모두에게: 잠깐 조용한 조장도 드론을 쥐고 있다 (위에서 고른 대상 ★ 하나에게만 가면, 그 조장이 죽었을 때 아무도 못 듣는다). 같은 명령은 조장들이 하나로 친다
-  tell(topic: string, json: object, leaders: Iterable<string> = this.fleet.alive()) {
+  tell(topic: string, json: object, leaders: Iterable<string> = this.fleet.alive(), moves = false) {
     const to = [...leaders].map((name) => this.fleet.leaders.get(name)!.origin).filter(Boolean);
     if (!to.length) return this.host.toast(t('swarm.order.no_leader'));
-    this.host.sendString([topic, ...to].join('\0'), JSON.stringify(json));
+    this.host.sendString([topic, ...to].join('\0'), JSON.stringify(json), { moves });
   }
   id() { return `${Date.now()}-${++this.count}-${Math.random().toString(36).slice(2, 7)}`; }
-  order(json: Order) { this.tell('swarm/order', json, json.freeze ? this.fleet.leaders.keys() : undefined); this.sent(json); }
+  order(json: Order) { this.tell('swarm/order', json, json.freeze ? this.fleet.leaders.keys() : undefined, !json.freeze); this.sent(json); }
   send(names: string[], scenes: Scene[], more: Partial<Order> = {}) {
     if (!names.length) return this.host.toast(t('swarm.order.choose_first'));
     this.order({ id: this.id(), units: names, scenes, ...more });

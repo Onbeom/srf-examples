@@ -15,6 +15,7 @@ import os
 import struct
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import websocket
@@ -27,8 +28,13 @@ rt.SRF = ROOT.parent / "srf" / "build" / "tools" / "srf" / "srf"
 VIZ = "ws://127.0.0.1:8080/ws"
 
 
+def connect(line):
+    """line: service · topic. 붙을 때마다 새 페이지"""
+    return websocket.create_connection(f"{VIZ}/{line}?page={uuid.uuid4().hex}", timeout=30)
+
+
 def rpc(method, params):
-    ws = websocket.create_connection(VIZ, timeout=30)
+    ws = connect("service")
     try:
         ws.send(json.dumps({"id": 1, "method": method, "params": params}))
         while True:
@@ -43,7 +49,7 @@ class Twist:
     """viz 웹소켓으로 cmd_vel_teleop (teleop.js 와 같은 바이너리)"""
 
     def __init__(self):
-        self.ws = websocket.create_connection(VIZ, timeout=30)
+        self.ws = connect("topic")
 
     def send(self, linear, angular):
         topic = b"cmd_vel_teleop"

@@ -22,7 +22,7 @@
 | TCP **9000** | 로봇 엔진 · 시뮬레이터 (SRF 서버) | 웹 viz 관문 · data-maker | `real/run.cpp` (`--port`, `SRF_RECYCLING_WS_SERVER_PORT`) · `simulator/main.cpp` |
 | TCP **9100** | 웹 viz 관문 | PC 의 `object-detector` · `run-cartographer.sh`, 그리고 `SRF_VIZ_SERVER` 로 켠 로봇 — 그러면 로봇은 PC 로 한 번만 보낸다 | `run-viz-web.sh` (`SRF_RECYCLING_WS_VIZ_PEER_PORT`, 0 = 끔) |
 | UDP **9099** | 로봇 엔진이 1 s 마다 알린다 (이름 · 포트) | `srf discover` · `--server auto` | `../../libs/srf-engine/include/srf_engine/net/net_peer.hpp` (`discovery_port`) · `--no-announce` 로 끈다 |
-| TCP **8080** | 웹 viz 관문 (`0.0.0.0`) — HTTP 와 WebSocket `/ws` 가 같은 포트 | 브라우저 | `run-viz-web.sh` · `../../libs/srf-viz/include/srf_viz/web/viz_web.hpp` |
+| TCP **8080** | 웹 viz 관문 (`0.0.0.0`) — HTTP 와 WebSocket 셋 (`/ws/topic` · `/ws/service` · `/ws/action`) 이 같은 포트 | 브라우저 | `run-viz-web.sh` · `../../libs/srf-viz/include/srf_viz/web/viz_web.hpp` |
 | TCP **8768** | 검출 서버 `tools/detect_server.py` (`0.0.0.0`) | `object-detector` (PC 프로그램) | `tools/run-detect.sh` · `object-detector/main.cpp` (`--detect-url`) |
 | TCP **8766** | VLA 서버 `tools/vla_server.py` (`0.0.0.0`) | 로봇 엔진의 `vla_pilot` 노드 | `tools/run-vla.sh` · 정책 `pick.vla.url` |
 | TCP **8769** | AI API 관문 `tools/cloude/cloude_ai_server.py` (PC) | `vla_pilot`, `/health` 를 보여 주려고만 (지금은 아무도 집기를 묻지 않는다) | `tools/run-cloude.sh` · 정책 `pick.planner.url` |

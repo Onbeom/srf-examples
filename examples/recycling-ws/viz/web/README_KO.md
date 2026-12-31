@@ -6,7 +6,7 @@
 PC 에서 관문 (`srf_recycling_ws_viz_web`) 이 로봇의 SRF 서버 (TCP 9000) 에 붙고, 브라우저는 이 관문에 HTTP + WebSocket 으로 붙는다.
 
 ```text
-브라우저 ──HTTP/WebSocket (:8080, /ws)── srf_recycling_ws_viz_web (PC) ──SRF (TCP :9000)── 로봇 엔진 (pak) / 시뮬레이터
+브라우저 ──HTTP/WebSocket (:8080, /ws/topic · service · action)── srf_recycling_ws_viz_web (PC) ──SRF (TCP :9000)── 로봇 엔진 (pak) / 시뮬레이터
 ```
 
 까닭: 로봇의 토픽은 SRF 바이너리 프레임이라 브라우저가 바로 못 읽는다. 관문이 토픽을 이어 주고 (프레임은 그대로 WebSocket 으로 넘긴다),

@@ -6,7 +6,7 @@ Goal: view and command the robot (real pak or simulator) **from a single browser
 On the PC, a gateway (`srf_recycling_ws_viz_web`) connects to the robot's SRF server (TCP 9000), and the browser connects to this gateway over HTTP + WebSocket.
 
 ```text
-browser ──HTTP/WebSocket (:8080, /ws)── srf_recycling_ws_viz_web (PC) ──SRF (TCP :9000)── robot engine (pak) / simulator
+browser ──HTTP/WebSocket (:8080, /ws/topic · service · action)── srf_recycling_ws_viz_web (PC) ──SRF (TCP :9000)── robot engine (pak) / simulator
 ```
 
 Why: robot topics are SRF binary frames that a browser cannot read directly. The gateway relays topics (frames passed through unchanged over WebSocket),

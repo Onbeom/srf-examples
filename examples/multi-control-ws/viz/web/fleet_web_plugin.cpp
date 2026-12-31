@@ -44,11 +44,11 @@ FleetWebPlugin::FleetWebPlugin(srf_engine::Context& context)
 
 void FleetWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   auto& rpc = host.rpc();
-  rpc.add("fleet/status", answer([fleet = fleet_](const Json&) { return fleet.status(); }));
+  rpc.add_query("fleet/status", answer([fleet = fleet_](const Json&) { return fleet.status(); }));
   rpc.add("fleet/plan", answer([fleet = fleet_](const Json& p) { return fleet.plan(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0)); }));
   rpc.add("fleet/run", answer([fleet = fleet_](const Json& p) { return told(fleet.run(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0))); }));
   rpc.add("fleet/home", answer([fleet = fleet_](const Json&) { return told(fleet.go_home()); }));
-  rpc.add("fleet/stop", answer([fleet = fleet_](const Json&) { return told(fleet.stop()); }));
+  rpc.add_stop("fleet/stop", answer([fleet = fleet_](const Json&) { return told(fleet.stop()); }));
 }
 
 }  // namespace multi_control

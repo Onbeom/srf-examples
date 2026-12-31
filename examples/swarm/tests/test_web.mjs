@@ -19,8 +19,9 @@ const PAGE = async () => {
   const say = (name, message, origin = 'leader1#1') => { for (const heard of topics[name] ?? []) heard({ data: JSON.stringify(message) }, origin); };
   const host = {
     window, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, toast() {}, view: () => ({ activate() {} }),
-    sendString(where, text) {
+    sendString(where, text, { moves = false } = {}) {
       const order = JSON.parse(text), [topic, ...to] = where.split('\0');
+      if (moves !== (topic === 'swarm/order' && !order.freeze && !order.pause)) sent.push('the wrong mark of what moves: ' + text);  // a marked one that comes after a stop is dropped
       if (topic === 'swarm/check') {
         const ends = order.scenes.map(({ points }) => points.flat());
         setTimeout(() => say('swarm/preview', { id: order.id, step: 1, duration: ends.length, legs: ends.map((_, scene) => ({ scene, depart: scene, arrive: scene + .5, leave: scene + 1 })), tracks: [...ends, ends[0]], nearest: [.6], fastest: [1] }));

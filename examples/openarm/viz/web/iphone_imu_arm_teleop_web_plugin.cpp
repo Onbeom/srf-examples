@@ -29,7 +29,7 @@ void IphoneImuArmTeleopWebPlugin::configure(srf_viz::web::VizWebHost& host) {
     host.add_topic({phone + "/target_joint_states", srf_engine::net::Kind::JointState, srf_engine::QOS_DEFAULT});
   }
   host.rpc().add("teleop/start", [this](const Json&, const Notify&) { return answer(teleop_.activate()); }, true);  // 멈추기가 기다리지 않게
-  host.rpc().add("teleop/stop", [this](const Json&, const Notify&) { return answer(teleop_.deactivate_everywhere()); });
+  host.rpc().add_stop("teleop/stop", [this](const Json&, const Notify&) { return answer(teleop_.deactivate_everywhere()); });
 }
 
 }  // namespace openarm

@@ -1,5 +1,7 @@
 
-const ws = new WebSocket('ws://127.0.0.1:' + (process.env.VIZ_PORT || 8080) + '/ws'); ws.binaryType = 'arraybuffer';
+const page = crypto.randomUUID().replaceAll('-', ''), connect = (line) => new WebSocket(`ws://127.0.0.1:${process.env.VIZ_PORT || 8080}/ws/${line}?page=${page}`);
+const services = connect('service'), ws = connect('topic'); ws.binaryType = 'arraybuffer';
+const opened = new Promise((r) => { services.onopen = r; });
 const NAMES = ['joint1','joint2','joint3','joint4','gripper_left_joint'];
 let cur = null;
 const te = new TextEncoder();
@@ -24,7 +26,8 @@ ws.onmessage = (e) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 ws.onopen = async () => {
-  ws.send(JSON.stringify({ id: 1, method: 'topic/subscribe', params: { name: 'joint_states' } }));
+  await opened;
+  services.send(JSON.stringify({ id: 1, method: 'topic/subscribe', params: { name: 'joint_states' } }));
   for (let i = 0; i < 40 && !cur; i++) await sleep(100);
   if (!cur) { console.log('no joint_states'); process.exit(2); }
   const arm = process.env.ARM ? JSON.parse(process.env.ARM) : NAMES.slice(0, 4).map((n) => cur[n]);  // ARM='[j1,j2,j3,j4]': 바닥이 보이게 팔을 앞으로

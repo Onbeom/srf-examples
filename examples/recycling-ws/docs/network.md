@@ -22,7 +22,7 @@ Goal: the robot (pak), GPU server (pa200) and development PC find each other by 
 | TCP **9000** | Robot engine · simulator (SRF server) | Web viz gateway · data-maker | `real/run.cpp` (`--port`, `SRF_RECYCLING_WS_SERVER_PORT`) · `simulator/main.cpp` |
 | TCP **9100** | Web viz gateway | `object-detector` · `run-cartographer.sh` on the PC, and robots started with `SRF_VIZ_SERVER` — the robot then sends to the PC only once | `run-viz-web.sh` (`SRF_RECYCLING_WS_VIZ_PEER_PORT`, 0 = off) |
 | UDP **9099** | Robot engine broadcasts every 1 s (name · port) | `srf discover` · `--server auto` | `../../libs/srf-engine/include/srf_engine/net/net_peer.hpp` (`discovery_port`) · disable with `--no-announce` |
-| TCP **8080** | Web viz gateway (`0.0.0.0`) — HTTP and WebSocket `/ws` on the same port | Browser | `run-viz-web.sh` · `../../libs/srf-viz/include/srf_viz/web/viz_web.hpp` |
+| TCP **8080** | Web viz gateway (`0.0.0.0`) — HTTP and three WebSockets (`/ws/topic`, `/ws/service`, `/ws/action`) on the same port | Browser | `run-viz-web.sh` · `../../libs/srf-viz/include/srf_viz/web/viz_web.hpp` |
 | TCP **8768** | Detector server `tools/detect_server.py` (`0.0.0.0`) | `object-detector` (PC program) | `tools/run-detect.sh` · `object-detector/main.cpp` (`--detect-url`) |
 | TCP **8766** | VLA server `tools/vla_server.py` (`0.0.0.0`) | Robot engine `vla_pilot` node | `tools/run-vla.sh` · policy `pick.vla.url` |
 | TCP **8769** | AI API gateway `tools/cloude/cloude_ai_server.py` (PC) | `vla_pilot`, only to show its `/health` (nothing asks it for a grasp now) | `tools/run-cloude.sh` · policy `pick.planner.url` |
