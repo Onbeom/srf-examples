@@ -19,8 +19,9 @@ BeltItem at(const char* name, double x, double time) {
 }  // namespace
 
 int main() {
-  SeenItems first("one", 0.0, 0.55, nullptr);
-  SeenItems second("two", 2.0, 0.55, &first);
+  const std::map<std::string, double> sure{{"metal", 0.7}, {"paper", 0.55}, {"plastic", 0.55}, {"other", 0.55}};
+  SeenItems first("one", 0.0, sure, nullptr);
+  SeenItems second("two", 2.0, sure, &first);
   for (const double t : {0.0, 5.0}) first.add(at("a", 0.1 * t, t), "metal", 0.9), first.add(at("b", 0.1 * t - 0.3, t), "plastic", 0.9);
   first.add(at("glimpse", 0.0, 5.0), "metal", 0.9);  // 빠르기를 모른다
   check(first.items({at("a", 0.5, 5.0), at("never", 0.0, 5.0)}, 5.0).size() == 1, "only what the camera saw");
@@ -38,12 +39,18 @@ int main() {
   second.in_picture(at("corner", 1.6, 17.0));
   check(second.report() == "items metal as other 1, never named 1, sure of 1 of 3, before the robot (medians): in the picture 0.40 m, named 0.25 m, sure 0.25 m, told by the robot before and met 1, another item taken for it 0", second.report().c_str());
 
-  SeenItems unsure("three", 0.0, 0.55, nullptr);
+  SeenItems unsure("three", 0.0, sure, nullptr);
   for (const double t : {0.0, 5.0}) unsure.add(at("c", 0.1 * t, t), "paper", 0.5);
   check(unsure.items({at("c", 0.5, 5.0)}, 5.0).empty() && unsure.passed_on(5.0).empty(), "seen but not sure: nobody goes for it");
   unsure.add(at("c", 0.5, 5.0), "metal", 0.9);
   check(unsure.items({at("c", 0.5, 5.0)}, 5.0).empty(), "sure once of another kind than the one said most does not count");
   unsure.add(at("c", 0.5, 5.0), "paper", 0.6);
   check(unsure.items({at("c", 0.5, 5.0)}, 5.0).size() == 1, "sure once is enough");
+  unsure.add(at("cup", 0.0, 5.0), "metal", 0.65);
+  check(unsure.items({at("cup", 0.0, 5.0)}, 5.0).empty(), "each kind has its own score");
+  unsure.add(at("cup", 0.0, 5.0), "metal", 0.75);
+  check(unsure.items({at("cup", 0.0, 5.0)}, 5.0).size() == 1, "metal is sure at its own score");
+  unsure.add(at("bulb", 0.0, 5.0), "bulb", 0.99);
+  check(unsure.items({at("bulb", 0.0, 5.0)}, 5.0).empty(), "a kind without a score is never picked");
   std::puts("ok");
 }

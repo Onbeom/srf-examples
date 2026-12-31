@@ -91,6 +91,12 @@ ArmPace BeltLine::pace() const {
   return out;
 }
 
+std::map<std::string, srf_manipulation::Joints> BeltLine::ready(const std::string& robot) const {
+  std::map<std::string, srf_manipulation::Joints> out;
+  for (const auto& [side, joints] : line_["ready"][robot].as_object()) for (const auto& q : joints.as_array()) out[side].push_back(q.as_double());
+  return out;
+}
+
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
   std::vector<std::string> fingers;  // 물건의 grip_stiffness 가 듣는 몸
@@ -110,10 +116,13 @@ void BeltLine::pick() {
     if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
     ItemSource* seen = &known_;
     if (!detector_.empty()) {
-      DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), line_["detector"]["grip"].as_double(), {}};
+      DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), {}, {}};
+      for (const auto& [kind, score] : line_["detector"]["grip"].as_object()) look.grip[kind] = score.as_double();
       if (const auto& light = settings().lighting; light.key) look.light.key = static_cast<float>(*light.key);
       if (const auto& light = settings().lighting; light.fill) look.light.fill = static_cast<float>(*light.fill);
-      detected_.push_back(std::make_unique<DetectedItems>(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"]["chest"]), known_, look, detected_.empty() ? nullptr : detected_.back().get()));  // 로봇은 벨트가 가는 차례로 적혀 있다
+      std::vector<LinkCamera> cameras;
+      for (const auto& name : line_["detector"]["cameras"].as_array()) cameras.emplace_back(line_["cameras"][name.as_string()]);
+      detected_.push_back(std::make_unique<DetectedItems>(simulator_, robots_, *robot, *figure_, std::move(cameras), known_, look, detected_.empty() ? nullptr : detected_.back().get()));  // 로봇은 벨트가 가는 차례로 적혀 있다
       detected_.back()->start();
       seen = detected_.back().get();
     }
@@ -122,13 +131,13 @@ void BeltLine::pick() {
     if (line_["wrist"].as_bool()) for (const std::string side : {"left", "right"}) eyes[side] = eyes_.emplace_back(std::make_unique<WristCamera>(SceneEye(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"][side + "_wrist"]), known_), "openarm_" + side + "_hand_tcp", line_["wrist_noise"].as_bool())).get();
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace()));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace(), ready(robot->body().name)));
     pickers_.back()->start();
   }
 }
 
 std::string BeltLine::report() {
-  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + load_.report() + times_.report() + hands_.report();
+  std::string out = counter_.report(feeder_.items()) + feeder_.report() + watch_.report() + gap_.report() + load_.report() + times_.report() + hands_.report();
   for (const auto& detected : detected_) out += detected->report();
   return out;
 }

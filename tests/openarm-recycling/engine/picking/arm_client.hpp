@@ -34,9 +34,11 @@ class ArmClient {
 
   // 처짐 = 시킨 자리 − 잰 자리. 길마다 자세에서 센 처짐을 미리 더 시키고, 여기서 잰 그 나머지 (쥔 물건 · 늦음) 를 뒤에 보내는 길이 더한다
   void measure_sag();
-  [[nodiscard]] bool late(double when) const;  // 그때 떠나라고 시키기에는 늦었다
+  [[nodiscard]] double soonest(double way = 0.0) const;  // s: way 초 걸리는 길을 지금 시키면 팔이 떠날 수 있는 가장 이른 때
+  [[nodiscard]] bool late(double when) const { return when < soonest(); }  // 그때 떠나라고 시키기에는 늦었다
+  [[nodiscard]] double left() const { return left_; }  // s: 마지막에 시킨 길을 팔이 정말 떠나는 때
   // 빈 글, 또는 가지 않은 까닭: 제어기가 거절했거나, 로봇이 섰다 (stopped)
-  // when: 팔이 motion 의 처음에 있을 때 (App 의 시계). 미리 보낼수록 제어기가 보는 동안의 늦음이 없다. 0 이면 받는 대로
+  // when: 팔이 motion 의 처음에 있을 때 (App 의 시계). 늦었으면 갈 수 있는 가장 이른 때 (left): 시킨 때보다 먼저 떠나지 않는다. 0 이면 받는 대로
   std::string move(const Motion& motion, double when = 0.0);
   // 로봇이 선 까닭 (E-STOP · 스스로 선 것 · 힘이 빠진 것), 또는 늦게 온 거절
   [[nodiscard]] const std::string& trouble();
@@ -56,6 +58,7 @@ class ArmClient {
   const std::vector<std::string> joints_;
   const std::string finger_;
   openarm_srf::ArmGoals arm_, gripper_;
+  double left_ = 0.0;
   double told_ = kOpen;  // m: 손가락에 마지막으로 시킨 자리
   std::string trouble_;
   bool refused_late_ = false;  // trouble_ 이 거절이다

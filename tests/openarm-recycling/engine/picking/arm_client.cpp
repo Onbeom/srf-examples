@@ -86,16 +86,17 @@ void ArmClient::measure_sag() {
   for (std::size_t j = 0; j < sag_.size(); ++j) sag_[j] -= known[j];
 }
 
-bool ArmClient::late(double when) const {
+double ArmClient::soonest(double way) const {
   constexpr double kCheck = 0.15;  // s: 제어기가 길을 보는 시간. 이보다 늦게 보내면 거절되어 1 초 넘게 선다
-  return when - lag() < context_.now() + kCheck;
+  constexpr double kLonger = 0.02;  // s: 길의 1 초마다 더 본다 (두 팔의 길을 함께 볼 때 잰 값의 위)
+  return context_.now() + kCheck + kLonger * way + lag();
 }
 
 std::string ArmClient::move(const Motion& motion, double when) {
   if (!trouble().empty()) return trouble_;  // 보내기 직전에 선 것을 버리지 않는다
   constexpr double kFirst = 0.15;  // s: 첫 점. 제어기는 시킨 자리에서 첫 점까지 곧게 잇는다
   constexpr double kBlend = 0.6;   // s: 새로 잰 처짐으로 옮겨 가는 시간
-  if (late(when)) when = 0.0;  // 이미 늦었다: 지금 있는 데서, 갈 수 있는 빠르기로
+  if (when > 0.0) when = std::max(when, soonest());
   auto from = motion.points.front();  // 첫 점까지의 빠르기를 셀 자리: 때를 정한 길은 앞의 길이 데려다 놓을 곳, 아니면 지금 잰 곳
   const auto begins = weight_(from);
   const auto measured = pose();
@@ -126,6 +127,7 @@ std::string ArmClient::move(const Motion& motion, double when) {
     else halt();                                                 // 로봇이 섰다. 그새 풀렸어도 이 길로 가지 않게
     return why;
   }
+  left_ = when > 0.0 ? when : context_.now();
   last_sag_ = sent_sag_;
   for (std::size_t j = 0; j < joints_.size(); ++j) sent_sag_[j] += (sag_[j] - sent_sag_[j]) * std::min(1.0, motion.end() / kBlend);
   return {};

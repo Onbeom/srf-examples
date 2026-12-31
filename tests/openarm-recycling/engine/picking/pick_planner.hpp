@@ -22,10 +22,10 @@ namespace openarm_recycling {
 
 class PickPlanner {
  public:
-  // map: scene 의 지도 (쥔 물건도 여기에 안 닿아야 한다), bins: 이 팔의 통들, along: 만나는 x 의 처음과 끝, now: 지금 자세. arm · check · scene 이 이것보다 오래 산다
-  PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const ArmPace& pace, const srf_manipulation::Pose& now);
+  // map: scene 의 지도 (쥔 물건도 여기에 안 닿아야 한다), bins: 이 팔의 통들, along: 만나는 x 의 처음과 끝, now: 지금 자세, ready: 서서 기다리는 자세 (비면 hub). arm · check · scene 이 이것보다 오래 산다
+  PickPlanner(const ArmModel& arm, const openarm_srf::ArmCheck& check, const srf_manipulation::PlanningScene& scene, srf_manipulation::PlanningScene::Map map, Belt belt, std::vector<Bin> bins, std::array<double, 2> along, const PickStyle& style, const ArmPace& pace, const srf_manipulation::Pose& now, const srf_manipulation::Joints& ready);
 
-  [[nodiscard]] const srf_manipulation::Joints& wait() const { return wait_; }
+  [[nodiscard]] const srf_manipulation::Joints& wait() const { return ready_; }
   [[nodiscard]] const Belt& belt() const { return belt_; }
   [[nodiscard]] double opens(const std::string& kind, const Motion& bring) const;  // s: bring 의 이때부터 손을 벌려도 그 종류의 통 안쪽에 떨어진다. 늦어도 다 간 때
   [[nodiscard]] bool takes(const std::string& kind) const;  // 이 팔이 맡은 종류
@@ -44,9 +44,9 @@ class PickPlanner {
   [[nodiscard]] std::optional<Pick> correct(const Pick& pick, const BeltItem& item, const srf_engine::msgs::Vector3& drift, double from, const srf_manipulation::Pose& now) const;
   // 떠나기 전의 pick 이 지금의 장면에서도 되나: 옮겨 간 물건 · 옆의 물건들 · 다른 팔의 자세로 처음부터 다시 본다. from 에 선 채여야 한다
   [[nodiscard]] std::optional<Pick> still(const Pick& pick, const std::vector<BeltItem>& all_items, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now) const;
-  // 쥔 물건을 from 에서 통 위로. 곧게 못 가면 기다리는 자세를 거쳐서
+  // 쥔 물건을 from 에서 통 위로. 곧게 못 가면 hub 를 거쳐서
   [[nodiscard]] std::optional<Motion> deliver(const Pick& pick, const srf_manipulation::Joints& from, const srf_manipulation::Pose& now) const;
-  [[nodiscard]] std::optional<Motion> go(const srf_manipulation::Joints& from, const srf_manipulation::Joints& to, const srf_manipulation::Pose& now) const;  // 빈손으로 곧게, 닿는 것이 없으면
+  [[nodiscard]] std::optional<Motion> back(const srf_manipulation::Joints& from, const srf_manipulation::Joints& ready, const srf_manipulation::Pose& now) const;  // 빈손으로 ready 로. 곧게 못 가면 hub 를 거쳐서
 
  private:
   [[nodiscard]] std::optional<Motion> go(const srf_manipulation::Joints& from, const srf_manipulation::Joints& to, const srf_manipulation::Pose& now, const Pace& pace) const;
@@ -63,7 +63,7 @@ class PickPlanner {
   [[nodiscard]] bool clear(const Motion& motion) const;
   [[nodiscard]] bool passes(const Motion& motion, double start, const std::vector<BeltItem>& items) const;  // start 에 떠난 손이 흘러가는 물건들을 안 건드린다
   [[nodiscard]] bool clear(const Motion& motion, const Held& held) const;
-  [[nodiscard]] srf_manipulation::Joints find_wait(const srf_manipulation::Pose& now) const;
+  [[nodiscard]] srf_manipulation::Joints find_hub(const srf_manipulation::Pose& now) const;
   [[nodiscard]] std::vector<srf_manipulation::Joints> find_drops(const Bin& bin, const srf_manipulation::Pose& now) const;
 
   const ArmModel& arm_;
@@ -75,7 +75,8 @@ class PickPlanner {
   const std::array<double, 2> along_;  // m: 이 팔은 제 쪽에서만 집는다: 두 팔이 서로의 자리에 안 든다
   const PickStyle style_;
   const ArmPace pace_;
-  const srf_manipulation::Joints wait_;
+  const srf_manipulation::Joints hub_;    // 벨트 위, 제 쪽의 가운데: 집는 자리와 통으로 가는 길이 여기서 갈린다
+  const srf_manipulation::Joints ready_;  // 일이 없을 때 서 있는 자세
   const GraspSeeds seeds_;
   std::vector<std::vector<srf_manipulation::Joints>> drops_;  // 통마다, 그 위에서 놓는 자세들
 };

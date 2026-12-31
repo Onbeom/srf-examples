@@ -84,11 +84,12 @@ int main(int argc, char** argv) {
   Person first(line.robots().at(0)->context()), second(line.robots().at(1)->context());
 
   line.start();
-  rest(1.0);
-  first.watch();
-  rest(1.0);
-  check(first.moved() < 0.01, "nothing has come yet: the robot stands");
-  first.press(), first.release();  // 아직 아무 물건도 안 와서 서 있다
+  for (int i = 0; i < 20; ++i) {  // 켜지면 먼저 기다리는 자세로 간다
+    first.watch(), rest(1.0);
+    if (first.moved() < 0.01) break;
+  }
+  check(first.moved() < 0.01, "the robot stands in the pose it waits in");
+  first.press(), first.release();  // 서 있다
   rest(1.0);
   first.watch(), second.watch();
   for (int i = 0; i < 90 && second.moved() < kGoes; ++i) rest(1.0);

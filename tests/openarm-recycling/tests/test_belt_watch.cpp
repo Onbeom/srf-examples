@@ -24,6 +24,6 @@ int main() {
     const bool touch = t < 3.0;
     watch.update(t, {at("flows", 0.1 * t, 0.9), at("rolls", 0.05 * t, 0.9), at("jams", 0.1 * std::min(t, 2.0), 0.9), at("held", 0.3, t < 1.0 ? 0.9 : 1.1)}, touch ? BeltWatch::Pairs{{"flows", "rolls"}} : BeltWatch::Pairs{});
   }
-  check(watch.report() == "belt: 4 items, stood still 1 (longest 6 s), against another item 2\n", watch.report().c_str());
+  check(watch.report() == "belt: 4 items, stood still 1 (longest 6 s, jams at x 0.20 y 0.00), against another item 2\n", watch.report().c_str());
   std::puts("ok");
 }
