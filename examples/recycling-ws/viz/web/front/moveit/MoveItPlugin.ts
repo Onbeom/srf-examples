@@ -21,7 +21,7 @@ export class MoveItPlugin implements SrfViz.PluginDefinition {
     const target = new Target((field) => panel.showField(field)), goals = new Goals(host, target, (text, level) => panel.tell('status', text, level));
     Object.assign(panel, { target, goals });
     const view = Object.assign(window.document.createElement(defineMoveItView(window)) as MoveItView, { host, target, goals, panel, armOrigin: host.urdfArmOrigin() });
-    this.main = { title: 'MoveIt', factory: view, connected: () => view.run(), disconnected: () => view.pause() };
+    this.main = { title: 'MoveIt', tools: true, factory: view, connected: () => view.run(), disconnected: () => view.pause() };
     this.menu = { title: 'MoveIt', factory: panel };
     this.listen(panel, target, goals);
   }
