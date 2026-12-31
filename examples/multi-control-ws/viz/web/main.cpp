@@ -128,7 +128,7 @@ int main(int argc, char** argv) {
 
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   // OpenCR 패널의 Beep: 보는 로봇의 buzzer 서비스 (rpc "app" → 그 로봇에게만, web_rpc)
-  web.rpc().add("buzzer", [&context = app.context()](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  web.rpc().add_service("buzzer", [&context = app.context()](const srf_engine::Json& params) {
     opencr_srf::BuzzerRequest request;
     request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
     request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));

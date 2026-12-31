@@ -15,15 +15,15 @@ const PAGE = async () => {
   let robot = 'one';
   const chosen = [], choose = (name) => { robot = name; for (const heard of chosen) heard(name); };
   const host = {
-    window, settings: {}, reference: () => robot, references: { subscribe: (heard) => { chosen.push(heard); } }, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: () => undefined, robotPose: () => null, toast() {},
+    window, settings: {}, reference: () => robot, references: { subscribe: (heard) => { chosen.push(heard); } }, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, subscribe: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: () => undefined, robotPose: () => null, toast() {},
     urdfArmOrigin: () => ({ x: 0, y: 0, z: 0.1 }), urdfLinkFrames: () => tip, urdfWorkspace: () => [], urdfPrimitives: () => [], urdfMeshItems: () => [], armPoints: () => [], isArmLink: () => false, urdfJointAxes: () => [],
     setArmTorque: note('torque'), resetArm: note('reset'), stopArm: note('stopArm'), beep() {},
-    sendJointState: (topic) => { if (!sent.includes(topic)) sent.push(topic); },
-    rpc: async (method, params = {}) => {
+    publishJointState: (topic) => { if (!sent.includes(topic)) sent.push(topic); },
+    callService: async (method, params = {}) => {
       if (method !== 'recycle/policies') sent.push([method, ...Object.entries(params).filter(([key]) => ['plan_only', 'preset', 'x', 'skill', 'text', 'marker', 'mask'].includes(key)).map(([key, value]) => key + '=' + (typeof value === 'number' ? Math.round(value * 100) / 100 : value))].join(' '));
       return answers[method] ?? { ok: true };
     },
-    sendGoal: async (action, goal, { feedback }) => (setTimeout(feedback, 50, { state: 'executing', progress: 0.5 }), { ...await host.rpc(action, goal), result: new Promise(() => {}) }), cancelGoal: (action, params) => host.rpc(action, params),
+    sendGoal: async (action, goal, { feedback }) => (setTimeout(feedback, 50, { state: 'executing', progress: 0.5 }), { ...await host.callService(action, goal), result: new Promise(() => {}) }), cancelGoal: (action, params) => host.callService(action, params),
   };
   const say = (name, message) => { for (const heard of topics[name] ?? []) heard(message); }, text = (name, data) => say(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
   const arm = (first) => say('joint_states', { names: ['joint1', 'joint2', 'joint3', 'joint4', 'gripper_left_joint'], positions: [first, 0, 0, 0, 0.01] });

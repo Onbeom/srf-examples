@@ -27,7 +27,7 @@ Json told(const srf_engine::msgs::TriggerResponse& reply) {
 // ask 의 답. 못 부르면 까닭
 template <class Ask>
 srf_viz::web::WebRpc::Handler answer(Ask ask) {
-  return [ask](const Json& params, const srf_viz::web::WebRpc::Notify&) {
+  return [ask](const Json& params) {
     try {
       return ask(params);
     } catch (const srf_engine::ServiceNotFoundError&) {
@@ -44,11 +44,11 @@ FleetWebPlugin::FleetWebPlugin(srf_engine::Context& context)
 
 void FleetWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   auto& rpc = host.rpc();
-  rpc.add_query("fleet/status", answer([fleet = fleet_](const Json&) { return fleet.status(); }));
-  rpc.add("fleet/plan", answer([fleet = fleet_](const Json& p) { return fleet.plan(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0)); }));
-  rpc.add("fleet/run", answer([fleet = fleet_](const Json& p) { return told(fleet.run(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0))); }));
-  rpc.add("fleet/home", answer([fleet = fleet_](const Json&) { return told(fleet.go_home()); }));
-  rpc.add_stop("fleet/stop", answer([fleet = fleet_](const Json&) { return told(fleet.stop()); }));
+  rpc.add_query_service("fleet/status", answer([fleet = fleet_](const Json&) { return fleet.status(); }));
+  rpc.add_service("fleet/plan", answer([fleet = fleet_](const Json& p) { return fleet.plan(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0)); }));
+  rpc.add_service("fleet/run", answer([fleet = fleet_](const Json& p) { return told(fleet.run(p["policy"].as_string("reassign"), p["handoff"].as_double(3.0))); }));
+  rpc.add_service("fleet/home", answer([fleet = fleet_](const Json&) { return told(fleet.go_home()); }));
+  rpc.add_stop_service("fleet/stop", answer([fleet = fleet_](const Json&) { return told(fleet.stop()); }));
 }
 
 }  // namespace multi_control

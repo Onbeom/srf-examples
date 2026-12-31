@@ -22,11 +22,11 @@ export class RecyclePlugin implements SrfViz.PluginDefinition {
     window.setInterval(() => { if (!this.known) this.loadPolicies(); }, 3000);
     this.loadPolicies();
     this.followMission();
-    host.onTopic('recycle/status', ({ data }) => {
+    host.subscribe('recycle/status', ({ data }) => {
       try { panel.hear(JSON.parse(data)); } catch { /* not JSON */ }
     });
     // 상태는 바뀔 때만 온다 → 살아 있는지는 그 로봇이 1 초마다 내는 diagnostics 로 안다
-    host.onTopic('diagnostics', () => panel.alive());
+    host.subscribe('diagnostics', () => panel.alive());
     host.references.subscribe((origin) => {
       const name = nameOf(origin);
       this.chosen = name === this.robot ? panel.chosen || this.chosen : '';
@@ -41,7 +41,7 @@ export class RecyclePlugin implements SrfViz.PluginDefinition {
   // 붙은 앱이 둘이라 (로봇 · object-detector) 먼저 온 쪽이 대상이 된다. 아무도 고르지 않았으면 미션을 가진 앱을 고른다. 처음 한 번만: 미션 중에 다른 로봇의 상태가 와도 [중지] 가 갈 곳은 그대로다
   private followMission() {
     const { host } = this;
-    host.onTopic('recycle/status', (_message, origin) => {
+    host.subscribe('recycle/status', (_message, origin) => {
       if (this.followed || !origin || host.router.getSearchParams().getAll('targets').length) return;
       this.followed = true;
       host.setReference(origin);
@@ -51,7 +51,7 @@ export class RecyclePlugin implements SrfViz.PluginDefinition {
 
   // configs/policy/mission/*.yaml: 로봇이 recycle/policies 로 알려 준다
   private async loadPolicies() {
-    const { host } = this, asked = host.reference(), reply = await host.rpc('recycle/policies', {}).catch(() => null);  // 로봇이 아직 안 붙었다 — 다음에 다시
+    const { host } = this, asked = host.reference(), reply = await host.callService('recycle/policies', {}).catch(() => null);  // 로봇이 아직 안 붙었다 — 다음에 다시
     if (host.reference() !== asked || !Array.isArray(reply?.policies)) return;  // 늦게 온 앞 로봇의 답은 버린다
     this.known = true;
     this.panel.showPolicies({ policies: reply.policies, default: reply.default ?? '' }, this.chosen);

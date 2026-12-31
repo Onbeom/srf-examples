@@ -44,7 +44,7 @@ export class PhoneTeleopPlugin implements SrfViz.PluginDefinition {
   /** what the buttons and the sliders of the tab do */
   private command() {
     const { host, teleop } = this;
-    const done = (method: 'teleop/start' | 'teleop/stop') => host.rpc(method).then(({ error }) => error ?? '', (error: Error) => error.message);
+    const done = (method: 'teleop/start' | 'teleop/stop') => host.callService(method).then(({ error }) => error ?? '', (error: Error) => error.message);
     teleop.start = async () => { const why = await done('teleop/start'); return why && t('teleop.not_started', why); };
     teleop.stop = async () => { const why = await done('teleop/stop'); return why && t('teleop.not_stopped', why); };
     teleop.set = async (dial, value) => {

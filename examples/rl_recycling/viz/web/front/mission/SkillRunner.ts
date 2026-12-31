@@ -15,17 +15,17 @@ export class SkillRunner {
   async start(goal: Goal | null, label: string) {
     if (!goal) return;
     this.tell(t('rl_recycling.common.sending', label), 'warn');
-    const { accepted, error } = await this.host.rpc('recycle/start', goal).catch((failed: Error) => ({ accepted: false, error: failed.message }));
+    const { accepted, error } = await this.host.callService('recycle/start', goal).catch((failed: Error) => ({ accepted: false, error: failed.message }));
     this.tell(accepted ? t('rl_recycling.mission.started', label) : t('rl_recycling.common.refused', this.skills.get(goal.skill)?.blocked || error || t('rl_recycling.common.unknown')), accepted ? 'ok' : 'bad');
   }
 
   async stop(skill: string) {
-    const { ok, message } = await this.host.rpc('skills/stop', { skill }).catch((failed: Error) => ({ ok: false, message: failed.message }));
+    const { ok, message } = await this.host.callService('skills/stop', { skill }).catch((failed: Error) => ({ ok: false, message: failed.message }));
     this.tell(message || t('rl_recycling.common.stop'), ok ? 'warn' : 'bad');
   }
 
   async stopAll() {
-    const { success, message } = await this.host.rpc('recycle/stop', {}).catch((failed: Error) => ({ success: false, message: failed.message }));
+    const { success, message } = await this.host.callService('recycle/stop', {}).catch((failed: Error) => ({ success: false, message: failed.message }));
     this.tell(success ? t('rl_recycling.mission.asked_all_to_stop') : t('rl_recycling.common.stop_2', message), success ? 'warn' : 'bad');
   }
 

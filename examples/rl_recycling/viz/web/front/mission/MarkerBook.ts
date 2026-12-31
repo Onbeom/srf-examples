@@ -19,14 +19,14 @@ export class MarkerBook {
 
   /** into markers.yaml of the map */
   async save() {
-    const { ok } = await this.host.rpc('markers/save', {}).catch(() => ({ ok: false }));
+    const { ok } = await this.host.callService('markers/save', {}).catch(() => ({ ok: false }));
     this.tell(ok ? t('rl_recycling.mission.saved_markers_yaml_of_the') : t('rl_recycling.mission.not_saved_load_a_map'), ok ? 'ok' : 'bad');
   }
 
   private reply({ ok, error }: Reply, done: SrfViz.Said) { this.tell(ok ? done : t('rl_recycling.mission.failed', error?.message || ''), ok ? 'ok' : 'bad'); }
 
   private async upsert(what: { markers?: NewMarker[]; zones?: NewZone[] }, done: SrfViz.Said) {
-    this.reply(await this.host.rpc('markers/upsert', what).catch((error: Error): Reply => ({ ok: false, error })), done);
+    this.reply(await this.host.callService('markers/upsert', what).catch((error: Error): Reply => ({ ok: false, error })), done);
   }
 
   saveBin(bin: Bin, a: Point, b: Point) {
@@ -58,6 +58,6 @@ export class MarkerBook {
   }
 
   async remove(names: string[], label: SrfViz.Said) {
-    this.reply(await this.host.rpc('markers/remove', { names }).catch((): Reply => ({ ok: false })), t('rl_recycling.mission.is_removed_press_save_to', label));
+    this.reply(await this.host.callService('markers/remove', { names }).catch((): Reply => ({ ok: false })), t('rl_recycling.mission.is_removed_press_save_to', label));
   }
 }

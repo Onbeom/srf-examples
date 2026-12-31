@@ -18,15 +18,15 @@ export class RecyclePlugin implements SrfViz.PluginDefinition {
     this.menu = { title: t('recycling-ws.recycle.recycling'), factory: panel };
     window.setInterval(() => { if (!this.known) this.loadPolicies(); }, 3000);
     this.loadPolicies();
-    host.onTopic('vla_pilot/status', ({ data }) => panel.hearVla(data));
-    host.onTopic('recycle/status', ({ data }) => {
+    host.subscribe('vla_pilot/status', ({ data }) => panel.hearVla(data));
+    host.subscribe('recycle/status', ({ data }) => {
       try { panel.showStatus(JSON.parse(data)); } catch { /* not JSON */ }
     });
   }
 
   // artifacts/srf_recycling_ws/configs/policy/mission/*.yaml: 로봇이 recycle/policies 로 알려 준다
   private async loadPolicies() {
-    const reply = await this.host.rpc('recycle/policies', {}).catch(() => null);  // 로봇이 아직 안 붙었다 — 다음에 다시
+    const reply = await this.host.callService('recycle/policies', {}).catch(() => null);  // 로봇이 아직 안 붙었다 — 다음에 다시
     if (!Array.isArray(reply?.policies)) return;
     this.known = reply.policies.length > 0;
     this.panel.showPolicies({ policies: reply.policies, default: reply.default ?? '' });

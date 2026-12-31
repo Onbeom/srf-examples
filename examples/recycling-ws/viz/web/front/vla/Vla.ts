@@ -119,7 +119,7 @@ export default (w: SrfViz.Host['window']) => {
     }
 
     private async save(change: Record<string, string>) {
-      const { ok, error } = await this.host.rpc('vla_pilot/model', change);
+      const { ok, error } = await this.host.callService('vla_pilot/model', change);
       if (!ok) throw new Error(error || '?');
     }
 

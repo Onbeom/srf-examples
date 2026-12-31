@@ -10,7 +10,7 @@ const js = process.argv[2] ?? fileURLToPath(new URL('../artifacts/viz/web/multi_
 const PAGE = async () => {
   const sent = [];
   let asked = 0;
-  const host = { window, rpc: async (method, params) => {
+  const host = { window, callService: async (method, params) => {
     if (method === 'fleet/status') { asked += 1; return { robots: [] }; }
     sent.push([method, params]);
     return { ok: true };

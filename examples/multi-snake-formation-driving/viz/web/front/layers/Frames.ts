@@ -5,7 +5,7 @@ export class Frames {
   private links = new Map<string, Pose & { parent: string }>();  // "<origin> <frame>" → where it is in its parent
 
   constructor(private host: SrfViz.Host) {
-    for (const topic of ['tf', 'tf_static']) host.onTopic(topic, (message, origin) => {
+    for (const topic of ['tf', 'tf_static']) host.subscribe(topic, (message, origin) => {
       for (const { header, child, translation, rotation } of (message as SrfViz.Messages[3]).transforms) this.links.set(`${origin} ${child}`, { parent: header.frame, x: translation.x, y: translation.y, yaw: host.yawOf(rotation) });
     }, { allOrigins: true });
   }

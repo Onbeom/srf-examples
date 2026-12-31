@@ -22,7 +22,7 @@ export class Orders {
   tell(topic: string, json: object, leaders: Iterable<string> = this.fleet.alive(), moves = false) {
     const to = [...leaders].map((name) => this.fleet.leaders.get(name)!.origin).filter(Boolean);
     if (!to.length) return this.host.toast(t('swarm.order.no_leader'));
-    this.host.sendString([topic, ...to].join('\0'), JSON.stringify(json), { moves });
+    this.host.publishString([topic, ...to].join('\0'), JSON.stringify(json), { moves });
   }
   id() { return `${Date.now()}-${++this.count}-${Math.random().toString(36).slice(2, 7)}`; }
   order(json: Order) { this.tell('swarm/order', json, json.freeze ? this.fleet.leaders.keys() : undefined, !json.freeze); this.sent(json); }

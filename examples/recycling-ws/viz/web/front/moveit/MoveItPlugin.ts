@@ -28,16 +28,16 @@ export class MoveItPlugin implements SrfViz.PluginDefinition {
 
   private listen(panel: MoveIt, target: Target, goals: Goals) {
     const { host } = this;
-    host.onTopic('moveit_status', ({ data }) => {
+    host.subscribe('moveit_status', ({ data }) => {
       const text = data || '-';
       // 위치는 가까운데 pitch만 안 맞는 경우가 많다 — 4DOF wrist 한계.
       const ik = /IK 도달 불가 \(pos err ([\d.]+) m, pitch err ([\d.]+)°\)/.exec(text);
       const close = ik && Number(ik[1]) < 0.06 && Number(ik[2]) > 1;
       panel.tell('status', t((tr) => `${text}${close ? ` — ${tr('recycling-ws.moveit.position_reached_pose_pitch_limit_lower_the_pitch_or_pick_a')}` : ''}`), /fail|error|reject|abort/i.test(text) ? 'bad' : /ok|done|succeed|ready|완료/i.test(text) ? 'ok' : 'warn');
     });
-    host.onTopic('moveit/planner_list', ({ data }) => { goals.planner.take(data); panel.showChoice('planner'); });
-    host.onTopic('moveit/controller_list', ({ data }) => { goals.controller.take(data); panel.showChoice('controller'); });
-    host.onTopic('moveit_state', ({ data }) => {
+    host.subscribe('moveit/planner_list', ({ data }) => { goals.planner.take(data); panel.showChoice('planner'); });
+    host.subscribe('moveit/controller_list', ({ data }) => { goals.controller.take(data); panel.showChoice('controller'); });
+    host.subscribe('moveit_state', ({ data }) => {
       const now = parseFields(data), tcp = now.get('tcp') || '-', pitch = now.get('pitch') || '-', grip = now.get('grip') || '-';
       const points = Number(now.get('points') || 0), executing = now.get('executing') === '1', planned = now.get('has_plan') === '1';
       panel.tell('state', `tcp ${tcp} · pitch ${pitch}° · grip ${grip} mm · points ${points}${executing ? ' · executing' : planned ? ' · plan ready' : ''}`, executing ? 'warn' : planned ? 'ok' : '');

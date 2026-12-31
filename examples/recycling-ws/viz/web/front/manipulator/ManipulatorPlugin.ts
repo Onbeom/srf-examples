@@ -23,7 +23,7 @@ export class ManipulatorPlugin implements SrfViz.PluginDefinition {
     Object.assign(panel, { control: this.control, torque, recording: this.recording });
     this.menu = { title: 'Manipulator', factory: panel };
     host.registerTopic({ name: 'skills/status', kind: 2, qos: 'latched', source: 'Manipulator' }).catch(() => {});
-    host.onTopic('skills/status', ({ data }) => {
+    host.subscribe('skills/status', ({ data }) => {
       let poses: { name: string; title?: string }[];
       try { ({ poses } = JSON.parse(data)); } catch { return; }
       panel.showPoses(Array.isArray(poses) ? poses : []);
@@ -32,8 +32,8 @@ export class ManipulatorPlugin implements SrfViz.PluginDefinition {
       this.control.release();
       panel.letGo();
     });
-    host.onTopic('joint_states', (message) => this.hearJoints(message));
-    host.onTopic('arm_status', (message) => {
+    host.subscribe('joint_states', (message) => this.hearJoints(message));
+    host.subscribe('arm_status', (message) => {
       const text = String(message?.data || ''), error = this.motors.hear(text);
       if (error) panel.tell(`ARM ERR ${error}  |  ${text}`, 'bad');
     });

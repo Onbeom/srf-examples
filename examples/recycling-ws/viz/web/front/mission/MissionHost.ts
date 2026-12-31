@@ -8,18 +8,18 @@ export type NewZone = Pick<Zone, 'name' | 'kind' | 'shape' | 'pose' | 'size' | '
 export type Goal = { skill: string } & Record<string, unknown>;
 
 export type MissionHost = {
-  onTopic(name: 'map_markers', callback: (message: MapMarkers | null) => void): () => void;
-  onTopic(name: 'skills/status', callback: (message: SrfViz.Messages[2]) => void, options: SrfViz.TopicOptions): () => void;
+  subscribe(name: 'map_markers', callback: (message: MapMarkers | null) => void): () => void;
+  subscribe(name: 'skills/status', callback: (message: SrfViz.Messages[2]) => void, options: SrfViz.TopicOptions): () => void;
   latest(name: 'map'): SrfViz.Messages[8] | undefined;
   latest(name: 'plan'): SrfViz.Messages[9] | undefined;
-  rpc(method: 'markers/save', params: object): Promise<{ ok: boolean }>;
-  rpc(method: 'markers/upsert', params: { markers?: NewMarker[]; zones?: NewZone[] }): Promise<Reply>;
-  rpc(method: 'markers/remove', params: { names: string[] }): Promise<Reply>;
-  rpc(method: 'nav_cell/plan' | 'nav_cell/goto', params: Place | { poses: Place[] }): Promise<CellPath>;
-  rpc(method: 'nav_cell/preview', params: { poses: Place[] } | { start: Place; goal: Place }): Promise<CellPath>;
-  rpc(method: 'recycle/start', params: Goal): Promise<{ accepted: boolean; error?: string }>;
-  rpc(method: 'recycle/stop', params: object): Promise<{ success: boolean; message?: string }>;
-  rpc(method: 'skills/stop', params: { skill: string }): Promise<{ ok: boolean; message?: string }>;
+  callService(name: 'markers/save', request: object): Promise<{ ok: boolean }>;
+  callService(name: 'markers/upsert', request: { markers?: NewMarker[]; zones?: NewZone[] }): Promise<Reply>;
+  callService(name: 'markers/remove', request: { names: string[] }): Promise<Reply>;
+  callService(name: 'nav_cell/plan' | 'nav_cell/goto', request: Place | { poses: Place[] }): Promise<CellPath>;
+  callService(name: 'nav_cell/preview', request: { poses: Place[] } | { start: Place; goal: Place }): Promise<CellPath>;
+  callService(name: 'recycle/start', request: Goal): Promise<{ accepted: boolean; error?: string }>;
+  callService(name: 'recycle/stop', request: object): Promise<{ success: boolean; message?: string }>;
+  callService(name: 'skills/stop', request: { skill: string }): Promise<{ ok: boolean; message?: string }>;
 } & SrfViz.Host;
 /** the line under the buttons */
 export type Tell = (text: SrfViz.Said, level?: string) => void;

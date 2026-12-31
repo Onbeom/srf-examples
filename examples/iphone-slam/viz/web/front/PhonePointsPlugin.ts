@@ -19,13 +19,13 @@ export class PhonePointsPlugin implements SrfViz.PluginDefinition {
     };
     this.overlays = [new PhonePoints(host)];
     host.registerTopic({ name: COLOR, kind: 17, qos: 'sensor', source: 'iPhone' }).catch(() => {});
-    host.onTopic(COLOR, (image) => phone.color(image));
-    host.onTopic(POINTS, (cloud) => phone.points(cloud), { kind: 21, qos: 'sensor' });
+    host.subscribe(COLOR, (image) => phone.color(image));
+    host.subscribe(POINTS, (cloud) => phone.points(cloud), { kind: 21, qos: 'sensor' });
   }
 
   /** 두 토픽을 받는다. 왼쪽 목록에서 앱별로 꺼 둔 것도 있을 수 있다 */
   private receive() {
     const { host } = this;
-    for (const name of [COLOR, POINTS]) for (const app of ['', ...(host.topicInfo(name)?.muted ?? [])]) host.rpc('topic/subscribe', app ? { name, app } : { name }).catch(() => {});
+    for (const name of [COLOR, POINTS]) for (const app of ['', ...(host.topicInfo(name)?.muted ?? [])]) host.callService('topic/subscribe', app ? { name, app } : { name }).catch(() => {});
   }
 }

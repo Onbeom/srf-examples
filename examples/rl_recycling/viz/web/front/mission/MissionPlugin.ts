@@ -23,10 +23,10 @@ export class MissionPlugin implements SrfViz.PluginDefinition {
     Object.assign(skills, { runner, book });
     this.main = { id: 'mission_marker', title: t('rl_recycling.mission.mission_markers'), factory: map };
     this.menu = { title: t('rl_recycling.mission.mission'), factory: skills };
-    host.onTopic('map', draw);
+    host.subscribe('map', draw);
     host.app.observeMessage('viz:lang-changed').subscribe(draw);  // 캔버스의 글
-    host.onTopic('plan', () => routes.heardPlan());
-    host.onTopic('map_markers', (message) => {
+    host.subscribe('plan', () => routes.heardPlan());
+    host.subscribe('map_markers', (message) => {
       if (!message) return;
       book.take(message);
       map.showBook();
@@ -44,7 +44,7 @@ export class MissionPlugin implements SrfViz.PluginDefinition {
 
   private hearSkills(skills: Skills, runner: SkillRunner) {
     this.host.registerTopic({ name: 'skills/status', kind: 2, qos: 'latched', source: 'Mission' }).catch(() => {});
-    this.host.onTopic('skills/status', ({ data }) => {
+    this.host.subscribe('skills/status', ({ data }) => {
       let status: SkillStatus;
       try { status = JSON.parse(data); } catch { return; }
       runner.hear(status);

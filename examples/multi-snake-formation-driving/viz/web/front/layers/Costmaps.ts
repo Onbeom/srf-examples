@@ -11,7 +11,7 @@ export class Costmaps {
   private readonly grids = new Map<string, SrfViz.Grid>();  // "<costmap> <origin>"
 
   constructor(private readonly host: FormationHost, private readonly frames: Frames) {
-    for (const name of Costmaps.NAMES) host.onTopic(`${name}/costmap`, (grid, origin) => { this.grids.set(`${name} ${origin}`, grid); }, { allOrigins: true });
+    for (const name of Costmaps.NAMES) host.subscribe(`${name}/costmap`, (grid, origin) => { this.grids.set(`${name} ${origin}`, grid); }, { allOrigins: true });
   }
 
   /** seen: the Apps whose costmap is drawn */

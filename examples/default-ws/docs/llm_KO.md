@@ -26,7 +26,7 @@
 
 ```text
 browser ai.js
-  host.rpc('llm/command', {text})
+  host.callService('llm/command', {text})
     → viz-web RPC
       context.services().call<String,String>('llm/command', text)
         → llm_input::handle_command

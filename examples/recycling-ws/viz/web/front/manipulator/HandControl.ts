@@ -111,7 +111,7 @@ export class HandControl {
     if (Date.now() < this.servoUntil) {
       // 닿으면 그만 보낸다 — arm_servo 가 서고 MoveIt 에 넘긴다
       if (measured.every((value, index) => Math.abs(value - target[index]) < 0.01)) this.servoUntil = 0;
-      else host.sendJointState('arm_servo/joint_target', NAMES.slice(0, GRIPPER), target.slice(0, GRIPPER));
+      else host.publishJointState('arm_servo/joint_target', NAMES.slice(0, GRIPPER), target.slice(0, GRIPPER));
     }
     if (!this.moving) return;
     let moved = false;
@@ -130,6 +130,6 @@ export class HandControl {
       this.moving = false;
       return;
     }
-    host.sendJointState('arm_joint_command_teleop', NAMES, output);
+    host.publishJointState('arm_joint_command_teleop', NAMES, output);
   }
 }

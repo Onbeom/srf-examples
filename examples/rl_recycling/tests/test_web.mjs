@@ -13,10 +13,10 @@ const PAGE = async () => {
   const policies = { ant: ['plain', 'second'], bee: ['other', 'second'] }, slow = { ant: 0, bee: 0 };  // of each robot, the default first · its answer takes (ms)
   const answers = { 'recycle/start': { accepted: true }, 'recycle/stop': { success: true }, 'nav_cell/plan': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/preview': { ok: true, cells: [], gates: [], waypoints: [] }, 'nav_cell/goto': { ok: true, accepted: true, cells: [], gates: [], waypoints: [] } };
   const host = {
-    window, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, onTopic: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: (name) => (name === 'plan' ? plan : undefined), robotPose: () => null, toast() {},
+    window, app: { observeMessage: () => ({ subscribe() {} }) }, registerTopic: async () => {}, subscribe: (name, heard) => { (topics[name] ??= []).push(heard); }, latest: (name) => (name === 'plan' ? plan : undefined), robotPose: () => null, toast() {},
     references: { subscribe: (heard) => { references.push(heard); } }, router: { getSearchParams: () => new URLSearchParams(chosen), replaceUpsertSearchParam() {} }, targets: () => ['ant', 'detector'], reference: () => reference, setReference: (origin) => sent.push('reference ' + origin), setTarget: (origin, on) => sent.push(`target ${origin} ${on}`), getParameters: async () => ({}),
     setParameters: async (node, values) => { sent.push([node, JSON.stringify(values)].join(' ')); return { results: [{ successful: true }] }; },
-    rpc: async (method, params = {}) => {
+    callService: async (method, params = {}) => {
       if (method === 'recycle/policies') {
         const [robot] = reference.split('#'), names = policies[robot];
         await wait(slow[robot]);
@@ -26,7 +26,7 @@ const PAGE = async () => {
       if (['nav_cell/plan', 'nav_cell/preview'].includes(method)) await wait(late);
       return answers[method] ?? { ok: true };
     },
-    cancelGoal: (action, params) => host.rpc(action, params),
+    cancelGoal: (action, params) => host.callService(action, params),
   };
   const say = (name, message, origin) => { for (const heard of topics[name] ?? []) heard(message, origin); }, text = (name, data) => say(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
   const diagnose = (enable) => say('diagnostics', { status: ['rl_controller_server: FollowPath', 'rl_pick: pick'].map((name) => ({ level: 0, name, message: '', values: [{ key: 'enable', value: enable }] })) });

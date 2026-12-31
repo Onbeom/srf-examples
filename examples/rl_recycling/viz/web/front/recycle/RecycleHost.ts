@@ -3,9 +3,9 @@ export interface RecycleStatus { state: string; command?: string; phase?: string
 /** the settings files of the mission (configs/policy/mission/*.yaml), and the one the robot starts with */
 export interface Policies { policies: { name: string }[]; default: string }
 export type RecycleHost = {
-  onTopic(name: 'recycle/status', callback: (message: SrfViz.Messages[2], origin: string) => void, options?: SrfViz.TopicOptions): () => void;
-  rpc(method: 'recycle/start', params: { text: string }): Promise<{ accepted: boolean; error?: string }>;
-  rpc(method: 'recycle/stop', params: object): Promise<{ success: boolean; message?: string }>;
-  rpc(method: 'recycle/policies', params: object): Promise<Partial<Policies>>;
+  subscribe(name: 'recycle/status', callback: (message: SrfViz.Messages[2], origin: string) => void, options?: SrfViz.TopicOptions): () => void;
+  callService(name: 'recycle/start', request: { text: string }): Promise<{ accepted: boolean; error?: string }>;
+  callService(name: 'recycle/stop', request: object): Promise<{ success: boolean; message?: string }>;
+  callService(name: 'recycle/policies', request: object): Promise<Partial<Policies>>;
   setTarget(origin: string, on: boolean): void;
 } & SrfViz.Host;

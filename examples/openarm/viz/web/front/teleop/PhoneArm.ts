@@ -19,9 +19,9 @@ export class PhoneArm {
     this.motion = host.window.document.createElement(definePhoneMotion(host.window)) as PhoneMotion;
     this.motion.phone = phone;
     this.motion.arm = t(`openarm-srf.arms.${this.side}`);
-    host.onTopic(`${phone}/target_pose`, ({ pose }) => { this.wanted = { pose, at: performance.now() }; });
-    host.onTopic(`${phone}/target_joint_states`, ({ names, positions }) => { this.target = { joints: new Map(names.map((name, i) => [name, positions[i]])), at: performance.now() }; });
-    host.onTopic(`${phone}/imu/data`, (message) => this.motion.imu(message));
+    host.subscribe(`${phone}/target_pose`, ({ pose }) => { this.wanted = { pose, at: performance.now() }; });
+    host.subscribe(`${phone}/target_joint_states`, ({ names, positions }) => { this.target = { joints: new Map(names.map((name, i) => [name, positions[i]])), at: performance.now() }; });
+    host.subscribe(`${phone}/imu/data`, (message) => this.motion.imu(message));
   }
 
   /** where the phone wants the hand, null = it does not say so now */

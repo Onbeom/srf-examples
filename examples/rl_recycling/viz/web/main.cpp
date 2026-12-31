@@ -29,8 +29,8 @@ namespace {
 
 // 부저 (host.beep) 는 OpenCR 의 것이라 앱이 붙인다. 팔 RPC (moveit/* · arm/*) 는 srf-manipulation 의 viz/web
 void register_buzzer_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
-  rpc.add("buzzer",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("buzzer",
+          [&context](const srf_engine::Json& params) {
             opencr_srf::BuzzerRequest request;
             request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
             request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
@@ -52,7 +52,7 @@ using RecycleClient = srf_engine::ActionClient<srf_engine::msgs::String, srf_eng
 void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   rl_recycling::register_recycle_action_codec();
   auto client = std::make_shared<RecycleClient>(context, "recycle");
-  rpc.add("recycle/start", [client](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("recycle/start", [client](const srf_engine::Json& params) {
     srf_engine::Json result = srf_engine::Json::object();
     try {
       const auto handle = client->send_goal(srf_engine::msgs::String{params["skill"].is_string() ? params.dump() : params["text"].as_string()});
@@ -67,7 +67,7 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
   });
   // 셀 이동 (nav_cell_planner): {x, y, yaw?} → {ok, cells, gates, waypoints, accepted?} · 미션 정책 목록 (recycle/policies)
   for (const std::string service : {"nav_cell/plan", "nav_cell/goto", "nav_cell/preview", "nav_cell/cancel", "recycle/policies", "skills/stop"}) {
-    const auto pass = [&context, service](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+    const auto pass = [&context, service](const srf_engine::Json& params) {
       try {
         const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::String>(service, srf_engine::msgs::String{params.dump()});
         return srf_engine::Json::parse(response.data).value_or(srf_engine::Json(response.data));
@@ -78,10 +78,10 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
         return result;
       }
     };
-    if (service.ends_with("/cancel") || service.ends_with("/stop")) rpc.add_stop(service, pass);
-    else rpc.add(service, pass);
+    if (service.ends_with("/cancel") || service.ends_with("/stop")) rpc.add_stop_service(service, pass);
+    else rpc.add_service(service, pass);
   }
-  rpc.add_stop("recycle/stop", [&context](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_action_cancel("recycle/stop", [&context](const srf_engine::Json&) {
     srf_engine::Json result = srf_engine::Json::object();
     try {
       const auto response = context.services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(

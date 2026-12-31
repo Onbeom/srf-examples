@@ -10,7 +10,7 @@ export class RecycleMission {
     const text = `${command}${policy ? ` policy=${policy}` : ''}`;
     this.tell(t('rl_recycling.common.sending', text), 'warn');
     try {
-      const { accepted, error } = await this.host.rpc('recycle/start', { text });
+      const { accepted, error } = await this.host.callService('recycle/start', { text });
       this.tell(accepted ? t('rl_recycling.recycle.accepted', text) : t('rl_recycling.common.refused', error || t('rl_recycling.common.unknown')), accepted ? 'ok' : 'bad');
     } catch (error) {
       this.gone(error);
@@ -19,7 +19,7 @@ export class RecycleMission {
 
   async stop() {
     try {
-      const { success, message } = await this.host.rpc('recycle/stop', {});
+      const { success, message } = await this.host.callService('recycle/stop', {});
       this.tell(success ? t('rl_recycling.recycle.asked_it_to_stop') : t('rl_recycling.common.stop_2', message), success ? 'warn' : 'bad');
     } catch (error) {
       this.gone(error);

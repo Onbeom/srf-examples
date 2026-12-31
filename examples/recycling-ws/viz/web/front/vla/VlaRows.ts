@@ -15,8 +15,8 @@ export interface VlaStatus {
   last?: { ok: boolean; reason: string; task: string; steps: number; requests: number; mean_ms: number; detail?: string };
 }
 export type VlaHost = {
-  onTopic(name: 'vla_pilot/status', callback: (message: SrfViz.Messages[2]) => void): () => void;
-  rpc(method: 'vla_pilot/model', params: Record<string, string>): Promise<{ ok: boolean; error?: string; loading?: string }>;
+  subscribe(name: 'vla_pilot/status', callback: (message: SrfViz.Messages[2]) => void): () => void;
+  callService(name: 'vla_pilot/model', request: Record<string, string>): Promise<{ ok: boolean; error?: string; loading?: string }>;
 } & SrfViz.Host;
 export interface VlaOptions {
   /** the server to show, null = none */
@@ -81,7 +81,7 @@ export class VlaRows {
       const url = options.url();
       if (!url) return;
       try {
-        const { ok, loading, error } = await host.rpc('vla_pilot/model', { url, name: this.model.value });
+        const { ok, loading, error } = await host.callService('vla_pilot/model', { url, name: this.model.value });
         host.toast(ok ? t((tr) => `${tr('recycling-ws.vla.vla_model')} → ${loading} ${tr('recycling-ws.vla.loading')}`) : t((tr) => `${tr('recycling-ws.vla.vla_model_failed')}: ${error || '?'}`));
       } catch (error) {
         host.toast(t((tr) => `${tr('recycling-ws.vla.vla_model_failed')}: ${(error as Error).message}`));

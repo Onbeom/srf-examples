@@ -4,8 +4,8 @@ import definePolicy, { NAV, PICK, type Diagnostics, type Policy } from './Policy
 import { PolicySwitch } from './PolicySwitch.ts';
 
 export type RlHost = {
-  onTopic(name: 'diagnostics', callback: (message: Diagnostics) => void): () => void;
-  onTopic(name: 'object_detector/status', callback: (message: SrfViz.Messages[2]) => void, options: SrfViz.TopicOptions): () => void;
+  subscribe(name: 'diagnostics', callback: (message: Diagnostics) => void): () => void;
+  subscribe(name: 'object_detector/status', callback: (message: SrfViz.Messages[2]) => void, options: SrfViz.TopicOptions): () => void;
 } & SrfViz.Host;
 
 /** 학습한 정책 (주행 · 집기) 과 검출 서버 */
@@ -22,10 +22,10 @@ export class RlPlugin implements SrfViz.PluginDefinition {
       { title: t('rl_recycling.rl.learned_policy_rl'), factory: policy, connected: () => policy.run(), disconnected: () => policy.pause() },
       { title: t('rl_recycling.rl.detection_server'), factory: detection, connected: () => detection.run(), disconnected: () => detection.pause() },
     ];
-    host.onTopic('diagnostics', (message) => policy.hear(message));
+    host.subscribe('diagnostics', (message) => policy.hear(message));
     host.references.subscribe(() => policy.forget());
     // 내는 쪽이 로봇이 아니라 object-detector 앱이라 보는 로봇으로 거르지 않는다
-    host.onTopic('object_detector/status', ({ data }) => detection.hear(data), { allOrigins: true });
+    host.subscribe('object_detector/status', ({ data }) => detection.hear(data), { allOrigins: true });
   }
 
   private async askFolder() {

@@ -78,7 +78,7 @@ export function init(host) {
     if (!text) return;
     setLevel(status, t('default-ws.ai.sending'), 'warn');
     try {
-      const response = await host.rpc('llm/command', { text });
+      const response = await host.callService('llm/command', { text });
       const result = response && response.raw ? JSON.parse(response.raw) : response;
       if (!result || result.accepted !== true) {
         setLevel(status, t('default-ws.ai.rejected', (result && result.error) || t('default-ws.ai.unknown')), 'bad');
@@ -90,7 +90,7 @@ export function init(host) {
     }
   };
   button(actions, t('default-ws.ai.send'), send, 'primary');
-  button(actions, t('default-ws.ai.stop'), () => host.rpc('llm/command', { text: 'stop' }).catch(() => {}), 'danger');
+  button(actions, t('default-ws.ai.stop'), () => host.callService('llm/command', { text: 'stop' }).catch(() => {}), 'danger');
   const fun = buttonRow(body);
   button(fun, 'Mario', () => {
     input.value = '마리오 죽을 때 효과음 내줘';
@@ -208,14 +208,14 @@ export function init(host) {
                entry && entry.enabled !== false ? (entry.ok ? 'ok' : 'bad') : '');
     }
   };
-  host.onTopic('ai_info', (message) => {
+  host.subscribe('ai_info', (message) => {
     try { aiInfo = JSON.parse(message.data); } catch { return; }
     renderServers();
   }, { kind: 2, qos: 'latched' });
 
   const format = (value, digits = 2) => Number.isFinite(Number(value))
     ? Number(value).toFixed(digits) : '-';
-  host.onTopic('robot_context', (message) => {
+  host.subscribe('robot_context', (message) => {
     let context;
     try { context = JSON.parse(message.data); } catch { return; }
     if (context.pose) {
@@ -262,7 +262,7 @@ export function init(host) {
     done: t('default-ws.ai.done'),
     error: t('default-ws.ai.error'),
   };
-  host.onTopic('llm/status', (message) => {
+  host.subscribe('llm/status', (message) => {
     let event;
     try {
       event = JSON.parse(message.data);
@@ -348,7 +348,7 @@ export function init(host) {
     }
   };
   const vlmStages = { querying: t('default-ws.ai.vlm_querying'), done: t('default-ws.ai.done'), error: t('default-ws.ai.error') };
-  host.onTopic('vlm/status', (message) => {
+  host.subscribe('vlm/status', (message) => {
     let event;
     try { event = JSON.parse(message.data); } catch { return; }
     const stage = vlmStages[event.stage] || event.stage || '-';
@@ -358,7 +358,7 @@ export function init(host) {
              event.stage === 'error' ? 'bad' : event.stage === 'done' ? 'ok' : 'warn');
     vlmStatus.title = detail;
   }, { kind: 2, qos: 'default' });
-  host.onTopic('pick/status', showArmStatus);
-  host.onTopic('vla/status', showArmStatus);
-  host.onTopic('nav/status', showArmStatus);
+  host.subscribe('pick/status', showArmStatus);
+  host.subscribe('vla/status', showArmStatus);
+  host.subscribe('nav/status', showArmStatus);
 }

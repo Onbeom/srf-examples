@@ -54,20 +54,20 @@ export class CellRoutes {
   async driveRoute() {
     const poses = this.route();
     if (!poses.length) return;
-    const reply = await this.host.rpc('nav_cell/goto', { poses }).catch(failed);
+    const reply = await this.host.callService('nav_cell/goto', { poses }).catch(failed);
     this.tell(!reply.ok ? t((tr) => `${tr('recycling-ws.mission.search_path_failed')}: ${reply.error}`) : reply.accepted ? t((tr) => `${tr('recycling-ws.mission.going_by_search_path')}${poses.length}${tr('recycling-ws.mission.places_2')}`) : t('recycling-ws.mission.bt_navigator_refused_it'), reply.ok && reply.accepted ? 'ok' : 'bad');
   }
 
   /** Nav2 와 셀 이동을 멈춘다 */
   stop() {
     this.host.cancelGoal('nav/cancel').catch(() => {});
-    this.host.rpc('nav_cell/cancel', {}).catch(() => {});
+    this.host.callService('nav_cell/cancel', {}).catch(() => {});
     this.tell(t('recycling-ws.mission.nav2_stopped'));
   }
 
   async drive() {
     if (!this.target) { this.tell(t('recycling-ws.mission.first_set_a_goal_with_set_goal'), 'warn'); return; }
-    const reply = await this.host.rpc('nav_cell/goto', this.target).catch(failed);
+    const reply = await this.host.callService('nav_cell/goto', this.target).catch(failed);
     if (reply.ok) this.cellPlan = reply;
     this.tell(reply.ok ? (reply.accepted ? t((tr) => `${tr('recycling-ws.mission.going_by_cell_path')}: ${reply.cells.join(' → ')}`) : t('recycling-ws.mission.nav2_refused_it')) : t((tr) => `${tr('recycling-ws.mission.cell_path_failed')}: ${reply.error}`), reply.ok && reply.accepted ? 'ok' : 'bad');
     this.changed();
@@ -89,7 +89,7 @@ export class CellRoutes {
   // 예상 경로는 bt_navigator 가 계산한다: 그동안 오는 plan 은 로봇의 것이 아니다 (끝난 뒤 늦게 오는 것까지)
   private async preview(what: { poses: Place[] } | { start: Place; goal: Place }) {
     this.quietUntil = Date.now() + 60000;
-    const reply = await this.host.rpc('nav_cell/preview', what).catch(failed);
+    const reply = await this.host.callService('nav_cell/preview', what).catch(failed);
     this.quietUntil = Date.now() + 1500;
     return reply;
   }
@@ -122,7 +122,7 @@ export class CellRoutes {
   // 목표 → 지나는 셀·게이트 · 웨이포인트. 가기는 노드가 navigate_through_poses 로 보낸다
   async planCells(target: Place) {
     this.target = target;
-    const reply = await this.host.rpc('nav_cell/plan', target).catch(failed);
+    const reply = await this.host.callService('nav_cell/plan', target).catch(failed);
     this.cellPlan = reply.ok ? reply : null;
     this.tell(reply.ok ? t((tr) => `${tr('recycling-ws.mission.cell_path')}: ${reply.cells.join(' → ')}${reply.gates.length ? ` ${tr('recycling-ws.mission.gate_3')} ${reply.gates.join(', ')})` : ''} — ${tr('recycling-ws.mission.go_by_cell_path')}`)
       : t((tr) => `${tr('recycling-ws.mission.cell_path_failed')}: ${reply.error}`), reply.ok ? 'ok' : 'bad');

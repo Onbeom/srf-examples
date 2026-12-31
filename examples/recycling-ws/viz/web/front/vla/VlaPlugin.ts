@@ -8,6 +8,6 @@ export class VlaPlugin implements SrfViz.PluginDefinition {
   constructor(host: VlaHost) {
     const panel = Object.assign(host.window.document.createElement(defineVla(host.window)) as Vla, { host });
     this.menu = { title: 'VLA', factory: panel };
-    host.onTopic('vla_pilot/status', ({ data }) => panel.hear(data));
+    host.subscribe('vla_pilot/status', ({ data }) => panel.hear(data));
   }
 }

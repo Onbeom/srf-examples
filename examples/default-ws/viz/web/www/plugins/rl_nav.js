@@ -44,7 +44,7 @@ export function init(host) {
   }, 'danger');
   button(buttons, 'Reload', async () => {
     try {
-      const response = await host.rpc('rl/reload', {});
+      const response = await host.callService('rl/reload', {});
       host.toast(`RL reload: ${response.message || (response.ok ? 'ok' : 'failed')}`);
     } catch (error) {
       host.toast(t('default-ws.rl_nav.reload_failed', error.message));
@@ -82,7 +82,7 @@ export function init(host) {
     }
   });
 
-  host.onTopic('rl_nav_model_list', (message) => {
+  host.subscribe('rl_nav_model_list', (message) => {
     const current = model.value;
     const names = String(message.data || '').split('\n').filter(Boolean);
     model.replaceChildren();
@@ -95,7 +95,7 @@ export function init(host) {
     if (names.includes(current)) model.value = current;
   });
 
-  host.onTopic('rl_nav_status', (message) => {
+  host.subscribe('rl_nav_status', (message) => {
     const values = parseFields(message.data);
     enabled = values.get('enable') === '1';
     updateToggle();

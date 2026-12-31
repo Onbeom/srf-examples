@@ -2,8 +2,8 @@ import { t } from 'srf-viz/i18n';
 import defineFleet, { type Fleet, type Reply, type Status } from './Fleet.ts';
 
 export type FleetHost = {
-  rpc(method: 'fleet/status', params: object): Promise<Status>;
-  rpc(method: `fleet/${string}`, params: object): Promise<Reply>;
+  callService(name: 'fleet/status', request: object): Promise<Status>;
+  callService(name: `fleet/${string}`, request: object): Promise<Reply>;
 } & SrfViz.Host;
 
 /**
@@ -17,7 +17,7 @@ export class FleetPlugin implements SrfViz.PluginDefinition {
 
   readonly menu: SrfViz.PluginMenu<Fleet> = {
     title: t('multi-control-ws.fleet.fleet_mission'), allApps: true,
-    factory: ({ window }) => Object.assign(window.document.createElement(defineFleet(window)) as Fleet, { call: (method: string, params: object = {}) => this.host.rpc(`fleet/${method}`, params) }),
+    factory: ({ window }) => Object.assign(window.document.createElement(defineFleet(window)) as Fleet, { call: (method: string, params: object = {}) => this.host.callService(`fleet/${method}`, params) }),
     connected: ({ window }, fleet) => {
       this.timer = window.setInterval(() => this.refresh(fleet), 500);
       this.refresh(fleet);
@@ -28,7 +28,7 @@ export class FleetPlugin implements SrfViz.PluginDefinition {
   constructor(private readonly host: FleetHost) {}
 
   private async refresh(fleet: Fleet) {
-    const status = await this.host.rpc('fleet/status', {}).catch(() => undefined);  // viz 가 다시 붙는 중
+    const status = await this.host.callService('fleet/status', {}).catch(() => undefined);  // viz 가 다시 붙는 중
     if (status !== undefined) fleet.show(status);
   }
 }

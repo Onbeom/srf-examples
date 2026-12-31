@@ -294,13 +294,13 @@ export function init(host) {
         `${width}×${height} · ${(message.data.length / 1024).toFixed(0)} KB`;
   }
 
-  host.onTopic(COLOR_TOPIC, (message) => {
+  host.subscribe(COLOR_TOPIC, (message) => {
     colorFrames += 1;
     lastColor = performance.now();
     setLink(t('default-ws.camera.connected'), 'ok');
     drawColor(message);
   });
-  host.onTopic(DEPTH_TOPIC, (message) => {
+  host.subscribe(DEPTH_TOPIC, (message) => {
     depthFrames += 1;
     lastDepth = performance.now();
     if (!lastColor || performance.now() - lastColor > 2500) setLink(t('default-ws.camera.connected'), 'ok');

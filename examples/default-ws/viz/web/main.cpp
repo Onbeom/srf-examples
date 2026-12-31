@@ -28,8 +28,8 @@ namespace {
 
 // 부저 (host.beep) 는 OpenCR 의 것이라 앱이 붙인다. 팔 RPC (moveit/* · arm/*) 는 srf-manipulation 의 viz/web
 void register_buzzer_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
-  rpc.add("buzzer",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("buzzer",
+          [&context](const srf_engine::Json& params) {
             opencr_srf::BuzzerRequest request;
             request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
             request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
@@ -44,8 +44,8 @@ void register_buzzer_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context
 }
 
 void register_llm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
-  rpc.add("llm/command",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("llm/command",
+          [&context](const srf_engine::Json& params) {
             srf_engine::Json result = srf_engine::Json::object();
             try {
               const auto response = context.services().call<srf_engine::msgs::String,

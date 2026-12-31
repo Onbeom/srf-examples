@@ -116,8 +116,8 @@ void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) 
             }};
           });
 
-  rpc.add_stop("moveit/cancel",
-          [state](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_action_cancel("moveit/cancel",
+          [state](const srf_engine::Json& params) {
             std::lock_guard<std::mutex> lock(state->mutex);
             std::string goal_id = params["goal_id"].as_string();
             if (goal_id.empty() && state->handle) {
@@ -131,8 +131,8 @@ void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) 
             return result;
           });
 
-  rpc.add("moveit/scrub",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("moveit/scrub",
+          [&context](const srf_engine::Json& params) {
             const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::Bool>(
                 "move_group/scrub",
                 srf_engine::msgs::String{std::to_string(params["index"].as_int())});
@@ -143,8 +143,8 @@ void register_move_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) 
 }
 
 void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
-  rpc.add("arm/set_torque",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("arm/set_torque",
+          [&context](const srf_engine::Json& params) {
             const auto response = context.services().call<srf_engine::msgs::SetBoolRequest,
                                                           srf_engine::msgs::SetBoolResponse>(
                 "arm/set_torque", srf_engine::msgs::SetBoolRequest{params["on"].as_bool()});
@@ -154,8 +154,8 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
             return result;
           });
 
-  rpc.add("arm/set_torque_joints",  // {mask: "1,0,,1,"} — joint1~4 · 그리퍼 (1 켬 · 0 끔 · 빈칸 그대로)
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("arm/set_torque_joints",  // {mask: "1,0,,1,"} — joint1~4 · 그리퍼 (1 켬 · 0 끔 · 빈칸 그대로)
+          [&context](const srf_engine::Json& params) {
             const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::TriggerResponse>(
                 "arm/set_torque_joints", srf_engine::msgs::String{params["mask"].as_string()});
             srf_engine::Json result = srf_engine::Json::object();
@@ -164,8 +164,8 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
             return result;
           });
 
-  rpc.add_stop("arm/stop",
-          [&context](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_stop_service("arm/stop",
+          [&context](const srf_engine::Json&) {
             const auto response = context.services().call<srf_engine::msgs::TriggerRequest,
                                                           srf_engine::msgs::TriggerResponse>(
                 "arm/stop", srf_engine::msgs::TriggerRequest{});
@@ -175,8 +175,8 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
             return result;
           });
 
-  rpc.add("arm/reset",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("arm/reset",
+          [&context](const srf_engine::Json& params) {
             const auto response = context.services().call<srf_manipulation::ArmResetRequest,
                                                           srf_manipulation::ArmResetResponse>(
                 "arm/reset",
@@ -187,8 +187,8 @@ void register_arm_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
             return result;
           });
 
-  rpc.add("buzzer",
-          [&context](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("buzzer",
+          [&context](const srf_engine::Json& params) {
             opencr_srf::BuzzerRequest request;
             request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
             request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
@@ -210,7 +210,7 @@ using RecycleClient = srf_engine::ActionClient<srf_engine::msgs::String, srf_eng
 void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
   srf_recycling_ws::register_recycle_action_codec();
   auto client = std::make_shared<RecycleClient>(context, "recycle");
-  rpc.add("recycle/start", [client](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_service("recycle/start", [client](const srf_engine::Json& params) {
     srf_engine::Json result = srf_engine::Json::object();
     try {
       const auto handle = client->send_goal(srf_engine::msgs::String{params["skill"].is_string() ? params.dump() : params["text"].as_string()});
@@ -225,7 +225,7 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
   });
   // 셀 이동 (nav_cell_planner): {x, y, yaw?} → {ok, cells, gates, waypoints, accepted?} · 미션 정책 목록 (recycle/policies)
   for (const std::string service : {"nav_cell/plan", "nav_cell/goto", "nav_cell/preview", "nav_cell/cancel", "recycle/policies", "skills/stop", "vla_pilot/model"}) {
-    const auto pass = [&context, service](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+    const auto pass = [&context, service](const srf_engine::Json& params) {
       try {
         const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::String>(service, srf_engine::msgs::String{params.dump()});
         return srf_engine::Json::parse(response.data).value_or(srf_engine::Json(response.data));
@@ -236,11 +236,11 @@ void register_recycle_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& contex
         return result;
       }
     };
-    if (service.ends_with("/cancel") || service.ends_with("/stop")) rpc.add_stop(service, pass);
-    else rpc.add(service, pass);
+    if (service.ends_with("/cancel") || service.ends_with("/stop")) rpc.add_stop_service(service, pass);
+    else rpc.add_service(service, pass);
   }
   for (const char* service : {"recycle/stop"}) {
-  rpc.add_stop(service, [&context, service](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+  rpc.add_action_cancel(service, [&context, service](const srf_engine::Json&) {
     srf_engine::Json result = srf_engine::Json::object();
     try {
       const auto response = context.services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(

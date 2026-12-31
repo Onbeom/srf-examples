@@ -16,7 +16,7 @@ export class Torque {
 
   one(index: number, on: boolean) {
     this.held[index] = on;
-    this.host.rpc('arm/set_torque_joints', { mask: this.held.map((_, k) => (k === index ? (on ? '1' : '0') : '')).join(',') }).catch(this.failed);
+    this.host.callService('arm/set_torque_joints', { mask: this.held.map((_, k) => (k === index ? (on ? '1' : '0') : '')).join(',') }).catch(this.failed);
     this.changed();
   }
 }

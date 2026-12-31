@@ -13,12 +13,12 @@ export class ControlRoom {
     this.host.window.setInterval(() => this.refresh(), 200);
   }
 
-  tell(method: string, params: object = {}): Promise<Reply> { return this.host.rpc(`formation/${method}`, params, 15000); }
+  tell(method: string, params: object = {}): Promise<Reply> { return this.host.callService(`formation/${method}`, params, { timeoutMs: 15000 }); }
 
   private async refresh() {
     try {
-      if (!this.hasMap) { this.heard.map(await this.host.rpc('formation/map', {})); this.hasMap = true; }
-      this.heard.status(await this.host.rpc('formation/status', {}));
+      if (!this.hasMap) { this.heard.map(await this.host.callService('formation/map', {})); this.hasMap = true; }
+      this.heard.status(await this.host.callService('formation/status', {}));
     } catch { /* the viewer is connecting again */ }
   }
 }

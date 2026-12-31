@@ -27,7 +27,7 @@ FormationWebPlugin::FormationWebPlugin(ControlRoomNode& room)
 void FormationWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   auto& rpc = host.rpc();
   const auto add = [&rpc](const char* name, auto handler) {
-    rpc.add(name, [handler](const Json& params, const srf_viz::web::WebRpc::Notify&) { return handler(params); });
+    rpc.add_service(name, [handler](const Json& params) { return handler(params); });
   };
   // The map shows what every robot sees, not only the Apps chosen at the top right
   using srf_engine::net::Kind;
@@ -35,10 +35,10 @@ void FormationWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_topic({"tf_static", Kind::TF, srf_engine::QOS_TF_STATIC, true});
   host.add_topic({"scan", Kind::Scan, srf_engine::QOS_SENSOR_DATA, true});
   for (const char* costmap : {"global_costmap/costmap", "local_costmap/costmap"}) host.add_topic({costmap, Kind::Grid, srf_engine::QOS_LATCHED, true});
-  rpc.add_query("formation/map", [this](const Json&, const srf_viz::web::WebRpc::Notify&) { return room_.map(); });
-  rpc.add_query("formation/status", [this](const Json&, const srf_viz::web::WebRpc::Notify&) { return room_.status(); });
+  rpc.add_query_service("formation/map", [this](const Json&) { return room_.map(); });
+  rpc.add_query_service("formation/status", [this](const Json&) { return room_.status(); });
   add("formation/start", [this](const Json&) { return told(room_.formation().start()); });
-  rpc.add_stop("formation/stop", [this](const Json&, const srf_viz::web::WebRpc::Notify&) { return told(room_.formation().stop()); });
+  rpc.add_stop_service("formation/stop", [this](const Json&) { return told(room_.formation().stop()); });
   add("formation/home", [this](const Json&) { return told(room_.formation().go_home()); });
   add("formation/number", [this](const Json& p) { return told(room_.formation().set_number(app_of(p), static_cast<int>(p["number"].as_int()))); });
   add("formation/gap", [this](const Json& p) { return told(room_.formation().set_gap(app_of(p), p["gap"].as_double())); });

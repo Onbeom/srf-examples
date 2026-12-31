@@ -33,7 +33,7 @@ class HandheldWebPlugin final : public srf_viz::web::VizWebPlugin {
     host.add_topic({"handheld/rates", srf_engine::net::Kind::String, srf_engine::QOS_DEFAULT});
     host.add_topic({"handheld/phone_align", srf_engine::net::Kind::String, srf_engine::QOS_LATCHED});
     for (const std::string service : {"handheld/start", "handheld/stop"})
-      host.rpc().add(service, [&context = host.context(), service](const srf_engine::Json&, const srf_viz::web::WebRpc::Notify&) {
+      host.rpc().add_service(service, [&context = host.context(), service](const srf_engine::Json&) {
         auto out = srf_engine::Json::object();
         try {
           const auto reply = context.services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(service, srf_engine::msgs::TriggerRequest{});

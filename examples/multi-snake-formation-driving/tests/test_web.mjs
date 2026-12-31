@@ -13,8 +13,8 @@ const PAGE = async () => {
   const robot = (id, name, number) => ({ app: id, name, number, map: true, pose: { x: 5, y: 5, yaw: 0 }, home: { x: 5, y: 5, yaw: 0 }, state: 'waiting', automatic: false });
   const status = { running: false, blocked: '', note: '', robots: [robot('1', 'ant', 1), robot('2', 'bee', 2)], chargers: [], map_errors: {}, batteries: {} };
   const host = {
-    window, router: { getSearchParams: () => new URLSearchParams(), replaceUpsertSearchParam() {} }, onTopic() {}, plugin: () => null, apps: () => [], view: () => null,
-    rpc: async (method, params) => {
+    window, router: { getSearchParams: () => new URLSearchParams(), replaceUpsertSearchParam() {} }, subscribe() {}, plugin: () => null, apps: () => [], view: () => null,
+    callService: async (method, params) => {
       if (method === 'formation/map') return lab;
       if (method === 'formation/status') return status;
       sent.push([method.slice('formation/'.length), params]);

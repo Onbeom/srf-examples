@@ -83,7 +83,7 @@ export class Goals {
     const { window } = this.host;
     window.clearTimeout(this.scrubTimer);
     this.scrubTimer = window.setTimeout(() => {
-      this.host.rpc('moveit/scrub', { index: index() }).catch((error: Error) => this.tell(t((tr) => `${tr(key('preview_failed'))}: ${error.message}`), 'bad'));
+      this.host.callService('moveit/scrub', { index: index() }).catch((error: Error) => this.tell(t((tr) => `${tr(key('preview_failed'))}: ${error.message}`), 'bad'));
     }, 60);
   }
 }

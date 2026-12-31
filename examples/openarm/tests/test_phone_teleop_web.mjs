@@ -15,8 +15,8 @@ const PAGE = async () => {
   let star = 'A';
   const host = {
     window, references, targetChanges: told(), reference: () => star, toast() {}, plugin: () => undefined,
-    onTopic: (name, callback) => { (topics[name] ??= []).push(callback); }, latest: () => undefined, urdfTransforms: () => null, urdfVisuals: () => [],
-    async rpc(method) { sent.push(method + ' ' + star); return {}; },
+    subscribe: (name, callback) => { (topics[name] ??= []).push(callback); }, latest: () => undefined, urdfTransforms: () => null, urdfVisuals: () => [],
+    async callService(method) { sent.push(method + ' ' + star); return {}; },
     async setParameters(node, values) { sent.push(JSON.stringify(values) + ' ' + star); return { results: [{ successful: true }] }; },
   };
   const { main } = (await import('/openarm.js')).default.iphone_imu_arm_teleop(host, { options: { left: 'left_controller', right: 'right_controller' } }), tab = main.factory;
