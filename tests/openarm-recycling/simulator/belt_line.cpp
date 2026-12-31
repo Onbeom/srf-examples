@@ -116,10 +116,13 @@ void BeltLine::pick() {
     if (!figure_) figure_ = std::make_unique<const RobotFigure>(config.object.urdf, config.object.packages);
     ItemSource* seen = &known_;
     if (!detector_.empty()) {
-      DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), line_["detector"]["grip"].as_double(), {}};
+      DetectedItems::Settings look{detector_, line_["detector"]["look"].as_double(), {}, {}};
+      for (const auto& [kind, score] : line_["detector"]["grip"].as_object()) look.grip[kind] = score.as_double();
       if (const auto& light = settings().lighting; light.key) look.light.key = static_cast<float>(*light.key);
       if (const auto& light = settings().lighting; light.fill) look.light.fill = static_cast<float>(*light.fill);
-      detected_.push_back(std::make_unique<DetectedItems>(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"]["chest"]), known_, look, detected_.empty() ? nullptr : detected_.back().get()));  // 로봇은 벨트가 가는 차례로 적혀 있다
+      std::vector<LinkCamera> cameras;
+      for (const auto& name : line_["detector"]["cameras"].as_array()) cameras.emplace_back(line_["cameras"][name.as_string()]);
+      detected_.push_back(std::make_unique<DetectedItems>(simulator_, robots_, *robot, *figure_, std::move(cameras), known_, look, detected_.empty() ? nullptr : detected_.back().get()));  // 로봇은 벨트가 가는 차례로 적혀 있다
       detected_.back()->start();
       seen = detected_.back().get();
     }

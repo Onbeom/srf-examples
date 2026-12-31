@@ -29,7 +29,10 @@ bins:                      # 종류 → 통 → 팔. 로봇마다 한 벌: 월�
   film_bin: {kinds: [film], arm: right, inside: [0.35, 0.35]}
   rest_bin: {kinds: [glass, styrofoam, other], inside: [0.47, 0.41]}   # 집지 않는다: 벨트 끝에서 떨어진다
 bin_top: 0.6
-detector: {look: 0.4, grip: 0.55}   # --detector 의 답: look 보다 낮으면 버리고, 한 번은 grip 보다 높게 들은 종류여야 집는다
+detector:                  # --detector 의 답
+  cameras: [chest]         # 보내는 cameras 의 것들
+  look: 0.4                # 이보다 낮은 답은 버린다
+  grip: {metal: 0.55, paper: 0.55, carton: 0.55, plastic: 0.55, film: 0.55, glass: 0.55, styrofoam: 0.55, other: 0.55}   # 한 번은 이보다 높게 들은 종류여야 집는다
 items: package://openarm_recycling/configs/items.yaml   # 검출기가 배우는 것과 같은 물건
 views:                     # 그림: 보는 자리 · 바라볼 점 · 가로 화각 (도)
   whole: {from: [-3.2, -3.9, 3.0], to: [0.15, -0.15, 0.62], fov: 52}
