@@ -16,7 +16,6 @@
 #include "srf_map/codecs.hpp"
 #include "srf_nav/codecs.hpp"
 #include "opencr_srf_web_plugin.hpp"
-#include "opencr_srf/buzzer.hpp"
 #include "picam_srf_web_plugin.hpp"
 #include "realsense_srf_web_plugin.hpp"
 #include "srf_engine/app.hpp"
@@ -84,7 +83,6 @@ int main(int argc, char** argv) {
   const auto config = options.config.empty() ? srf_engine::AppConfig() : srf_engine::AppConfig::load(options.config);
   app_options.packages = config.packages();     // --config: 로봇 URDF 메시 (/package/…)
   config.add_tool_network(app_options.network, options.peer_port != 0, options.security);  // network 절: 보안 · 열쇠 · 받는 App 의 목록 · 붙을 서버 (명령줄이 이긴다)
-  opencr_srf::register_buzzer_codecs();
   srf_nav::register_codecs();  // 교통 관제가 로봇의 navigate_to_pose 를 부른다
   srf_map::register_codecs();  // 배차가 로봇의 map_catalog 를 부른다
 
@@ -128,16 +126,7 @@ int main(int argc, char** argv) {
 
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
   // OpenCR 패널의 Beep: 보는 로봇의 buzzer 서비스 (rpc "app" → 그 로봇에게만, web_rpc)
-  web.rpc().add_service("buzzer", [&context = app.context()](const srf_engine::Json& params) {
-    opencr_srf::BuzzerRequest request;
-    request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
-    request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
-    const auto response = context.services().call<opencr_srf::BuzzerRequest, opencr_srf::BuzzerResponse>("buzzer", request);
-    srf_engine::Json result = srf_engine::Json::object();
-    result["success"] = response.success;
-    result["message"] = response.message;
-    return result;
-  });
+  opencr_srf::viz::add_buzzer_service(web.rpc(), app.context());
   if (!web.initialize(error)) {
     std::fprintf(stderr, "[viz-web] %s\n", error.c_str());
     return 1;

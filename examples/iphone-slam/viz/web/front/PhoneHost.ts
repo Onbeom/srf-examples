@@ -1,5 +1,4 @@
-import type { Cloud } from './cloud.ts';
-import type { Image } from './PhoneCamera.ts';
+import type { Cloud, Image } from './PhoneCamera.ts';
 
 export const COLOR = 'color_image/compressed', POINTS = 'pointcloud';
 

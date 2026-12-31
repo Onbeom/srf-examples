@@ -25,27 +25,9 @@
 #include "srf_nav_web_plugins.hpp"
 #include "lds03_srf_web_plugin.hpp"
 #include "opencr_srf_web_plugin.hpp"
-#include "opencr_srf/buzzer.hpp"
 #include "realsense_srf_web_plugin.hpp"
 
 namespace {
-
-// 부저 (host.beep) 는 OpenCR 의 것이라 앱이 붙인다. 팔 RPC (moveit/* · arm/*) 는 srf-manipulation 의 viz/web
-void register_buzzer_rpc(srf_viz::web::WebRpc& rpc, srf_engine::Context& context) {
-  rpc.add_service("buzzer",
-          [&context](const srf_engine::Json& params) {
-            opencr_srf::BuzzerRequest request;
-            request.frequency = static_cast<std::int32_t>(params["frequency"].as_int(2000));
-            request.duration = static_cast<std::int32_t>(params["duration"].as_int(150));
-            const auto response = context.services().call<opencr_srf::BuzzerRequest,
-                                                          opencr_srf::BuzzerResponse>(
-                "buzzer", request);
-            srf_engine::Json result = srf_engine::Json::object();
-            result["success"] = response.success;
-            result["message"] = response.message;
-            return result;
-          });
-}
 
 // 분리수거 탭: mission_manager 노드 (engine/nodes/mission/mission_manager_node.hpp).
 //   액션 recycle/start {text} | {skill, …}  명령 문장 또는 스킬 → 액션 recycle 에 goal, 결과는 그 결과 (진행은 recycle/status · skills/status 토픽)
@@ -179,9 +161,8 @@ int main(int argc, char** argv) {
   app_options.packages = config.packages();     // --config: /package/… 로봇 메시
   config.add_tool_network(app_options.network, options.peer_port != 0, options.security);  // network 절: 보안 · 열쇠 · 받는 App 의 목록 · 붙을 서버 (명령줄이 이긴다)
   srf_engine::App app(nullptr, app_options);
-  opencr_srf::register_buzzer_codecs();  // buzzer RPC
   srf_viz::web::VizWeb web(std::move(options), std::move(registry), app.context());
-  register_buzzer_rpc(web.rpc(), app.context());
+  opencr_srf::viz::add_buzzer_service(web.rpc(), app.context());
   register_recycle_rpc(web.rpc(), app.context());
   if (!web.initialize(error)) {
     std::fprintf(stderr, "[viz-web] %s\n", error.c_str());

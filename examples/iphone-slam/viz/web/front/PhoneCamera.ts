@@ -1,9 +1,10 @@
 // <iphone-slam-camera>: the picture and the point cloud next to each other (전면 카메라가 옆으로 누워 있어 둘 다 세워 그린다). The cloud turns by dragging
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { liveOf, type Cloud } from './cloud.ts';
+import { decodeCloud } from 'srf-viz/points3d';
 
 export type Image = SrfViz.Messages[17];
+export type Cloud = SrfViz.Messages[21];
 
 export interface PhoneCamera extends HTMLElement {
   /** its tab is the one in front */
@@ -100,23 +101,22 @@ export default (w: Window) => {
     // 카메라 축 (x 영상 오른쪽 · y 아래 · z 앞) → 세운 화면 (오른쪽 = −y, 아래 = x)
     private draw() {
       if (!this.last || !this.active()) return;
-      const live = liveOf(this.last), { orbit } = this;
-      if (!live) { say(this.pointsInfo, t('iphone-slam.phone_points.unknown_point_format')); return; }
+      const sets = decodeCloud(this.last), { orbit } = this;
+      if (!sets) { say(this.pointsInfo, t('iphone-slam.phone_points.unknown_point_format')); return; }
       const { width: W, height: H } = this.pointsCanvas, context = this.pointsCanvas.getContext('2d')!, image = context.createImageData(W, H);
       const px = new Uint32Array(image.data.buffer).fill(0xff000000), depth = new Float32Array(W * H).fill(Infinity);
       const cy = Math.cos(orbit.yaw), sy = Math.sin(orbit.yaw), cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch), focal = H * 0.9;
-      const { local, rgb8 } = live;
-      for (let i = 0; i < live.count * 3; i += 3) {
-        const x0 = -local[i + 1], y0 = local[i], z0 = local[i + 2] - HOME;
+      for (const { xyz, color, count } of sets) for (let i = 0; i < count * 3; i += 3) {
+        const x0 = -xyz[i + 1], y0 = xyz[i], z0 = xyz[i + 2] - HOME;
         const x = cy * x0 + sy * z0, z1 = cy * z0 - sy * x0, y = cp * y0 - sp * z1, z = sp * y0 + cp * z1 + orbit.distance;
         if (z < 0.05) continue;
         const u = (focal * x / z + W / 2) | 0, v = (focal * y / z + H / 2) | 0;
         if (u < 0 || v < 0 || u >= W - 1 || v >= H - 1) continue;
-        const c = 0xff000000 | rgb8[i + 2] << 16 | rgb8[i + 1] << 8 | rgb8[i];
+        const c = 0xff000000 | color[i + 2] << 16 | color[i + 1] << 8 | color[i];
         for (const at of [v * W + u, v * W + u + 1, v * W + W + u, v * W + W + u + 1]) if (z < depth[at]) depth[at] = z, px[at] = c;
       }
       context.putImageData(image, 0, 0);
-      say(this.pointsInfo, t('iphone-slam.phone_points.points', live.count.toLocaleString()));
+      say(this.pointsInfo, t('iphone-slam.phone_points.points', sets.reduce((all, { count }) => all + count, 0).toLocaleString()));
     }
   }
 
