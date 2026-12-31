@@ -55,7 +55,7 @@ class PickPlanner {
     double closing = 0.0, width = 0.0;
     std::size_t lean = 0;  // GraspSeeds::kLeans 의 번호
   };
-  [[nodiscard]] bool gathers(const BeltItem& item, double width) const;  // 폭이 width 인 쪽으로 닫을 때 눌러 모으나: 무른 종류, 또는 손보다 넓고 얇은 것 (종이인지 책인지는 집어 봐야 안다)
+  [[nodiscard]] bool gathers(const BeltItem& item, double width) const;  // 폭이 width 인 쪽으로 닫을 때 눌러 모으나: 무른 종류, 또는 (style 의 presses) 손보다 넓고 얇은 것: 종이인지 책인지는 집어 봐야 안다
   using Held = std::vector<srf_engine::msgs::Vector3>;  // 쥔 물건 위의 점들 (손끝 기준)
   [[nodiscard]] std::vector<Grasp> grasps(const BeltItem& item) const;
   std::vector<Grasp> aim(BeltItem& item, std::vector<BeltItem>& others) const;  // 몸통이 손보다 넓으면 item 을 그 목으로 바꾸고 몸통을 others 에 넣는다

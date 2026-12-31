@@ -16,6 +16,7 @@ struct PickStyle {
   bool thin;         // 손가락 끝에만 걸리는 납작한 것도
   double fast;       // m/s: 이보다 빠르게 구르는 것은 못 따라간다
   double falling;    // m/s: 위아래로 이보다 빠르면 아직 튀거나 떨어진다
+  bool presses = false;  // 손보다 넓고 얇은 것은 무른 종류가 아니어도 한 번 눌러 모아 본다 (configs/line.yaml 의 press_thin)
 
   static constexpr PickStyle careful() { return {0.0, false, false, false, false, false, 0.15, 0.02}; }  // 제 반쪽에서, 될 것만
   static constexpr PickStyle bold() { return {0.12, true, false, false, false, false, 0.25, 0.05}; }    // 가운데까지, 더 넓고 빠른 것도: 가장 많이 넣는다

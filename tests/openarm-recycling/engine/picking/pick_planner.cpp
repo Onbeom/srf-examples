@@ -116,7 +116,7 @@ bool PickPlanner::limp(const std::string& kind) const {
   return std::any_of(bins_.begin(), bins_.end(), [&](const Bin& bin) { return bin.gathers(kind); });
 }
 
-bool PickPlanner::gathers(const BeltItem& item, double width) const { return limp(item.kind) || (width > PickStyle::kWidest && 2 * half_extent(item, {0.0, 0.0, 1.0}) < kFlat); }
+bool PickPlanner::gathers(const BeltItem& item, double width) const { return limp(item.kind) || (style_.presses && width > PickStyle::kWidest && 2 * half_extent(item, {0.0, 0.0, 1.0}) < kFlat); }
 
 double PickPlanner::opens(const std::string& kind, const Motion& bring) const {
   constexpr double kEarly = 0.2, kStep = 0.02, kInside = 0.05, kFallen = 0.3;  // s, s, m: 통의 안벽에서, m: 통의 윗면에서 이만큼 더 내려갈 때까지
