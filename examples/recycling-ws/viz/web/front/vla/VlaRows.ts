@@ -1,8 +1,8 @@
 // What the VLA panel and the recycling panel say about a VLA server alike: picking or not · the server · its model · the last pick · requests · the reply
 //   vla_pilot (engine/nodes/vla/vla_pilot.hpp, server ml/vla/serve_smolvla.py) 가 정책 파일의 서버마다 3 s 마다 /health 로 잰 것: 브라우저는 서버에 직접 붙지 않는다
 import { say, t } from 'srf-viz/i18n';
-import { setLevel } from 'srf-viz/util';
-import { field } from './field.ts';
+import { elementOf, setLevel } from 'srf-viz/util';
+import { field } from '../field.ts';
 
 export interface Server { url?: string; name?: string; model?: string; models?: string[]; ok: boolean; error?: string; at: number; ms: number; loading?: string }
 export interface Stats { requests: number; responses: number; mean_ms: number }
@@ -50,7 +50,8 @@ export const ago = (at: number, ms: number) => (at > 0 ? t((tr) => `${time(at)} 
 /** Replaces the options only when they are others: an open list would close */
 export function fillSelect(select: HTMLSelectElement, options: readonly (readonly [value: string, label: SrfViz.Said])[]) {
   if (select.options.length === options.length && [...select.options].every((option, i) => option.value === options[i][0])) return;
-  select.replaceChildren(...options.map(([value, label]) => say(new Option('', value), label)));
+  const element = elementOf(select.ownerDocument);
+  select.replaceChildren(...options.map(([value, label]) => Object.assign(element('option', '', label), { value })));
 }
 
 export class VlaRows {
@@ -86,9 +87,11 @@ export class VlaRows {
         host.toast(t((tr) => `${tr('recycling-ws.vla.vla_model_failed')}: ${(error as Error).message}`));
       }
     });
-    host.onTopic('vla_pilot/status', ({ data }) => {
-      try { this.show(JSON.parse(data)); } catch { /* not JSON */ }
-    });
+  }
+
+  /** vla_pilot/status */
+  hear(data: string) {
+    try { this.show(JSON.parse(data)); } catch { /* not JSON */ }
   }
 
   private show(status: VlaStatus) {
@@ -130,8 +133,9 @@ export class VlaRows {
       + (loading ? ` · ${loading} ${tr('recycling-ws.vla.loading')}` : ok && error ? ` · ${tr('recycling-ws.vla.change_failed')}: ${error}` : '')), loading ? 'warn' : away ? '' : ok && !error ? 'ok' : 'bad');
     const names = Array.isArray(server.models) ? server.models : [];
     const want = names.includes(this.saved) ? this.saved : server.name ?? '';  // 저장된 모델 — 서버가 마지막에 올린 것 (server.name) 이 아니라
-    if (document.activeElement !== model && (model.options.length !== names.length || model.value !== want)) {
-      model.replaceChildren(...names.map((name) => new Option(name, name)));
+    if (model.ownerDocument.activeElement !== model && (model.options.length !== names.length || model.value !== want)) {
+      const element = elementOf(model.ownerDocument);
+      model.replaceChildren(...names.map((name) => Object.assign(element('option', '', name), { value: name })));
       model.value = want;
     }
   }

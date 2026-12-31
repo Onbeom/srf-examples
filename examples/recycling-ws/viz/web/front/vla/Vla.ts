@@ -1,11 +1,11 @@
-// <recycling-vla>: which server picks (the script, a VLA server or a cloude-ai server), its model or provider, and what vla_pilot says of it
+// <recycling-ws-vla>: which server picks (the script, a VLA server or a cloude-ai server), its model or provider, and what vla_pilot says of it
 //   서버 = 집기 방식 (사용자 2026-12-11): 스크립트 · VLA 서버 (정책 파일의 pick.vla.url) · <ip:port>-cloude-ai (tools/cloude/cloude_ai_server.py)
 //   VLA 서버면 아래에 VLA 모델, cloude-ai 면 모델 대신 제공자 (모델은 tools/cloude/.env 의 <PROVIDER>_VLA_MODEL, 글로만 보인다)
 //   고르면 로봇 model.json 에 남는다 (planner.mode · vla.url · planner.url) — 다시 켜도 그대로, 줍기 · 분리수거가 그것으로 (명령의 vla · planner 가 이긴다)
 import { elementDefine, eventChangeDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
-import { field } from './field.ts';
+import { field } from '../field.ts';
 import { ago, fillSelect, hostOf, pretty, statsText, vlaFields, VlaRows, type Stats, type VlaHost, type VlaStatus } from './VlaRows.ts';
 
 /** /health of a cloude-ai server. The server counts its requests itself, since it was started */
@@ -16,10 +16,14 @@ interface Ai {
 }
 interface Planner { mode?: string; /** <base>/<provider>/vla */ chosen?: string; servers?: Record<string, Ai> }
 
-export interface Vla extends HTMLElement { host: VlaHost }
+export interface Vla extends HTMLElement {
+  host: VlaHost;
+  /** vla_pilot/status */
+  hear(data: string): void;
+}
 
-export default (w: Window) => {
-  const tagName = 'recycling-vla';
+export default (w: SrfViz.Host['window']) => {
+  const tagName = 'recycling-ws-vla';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -28,7 +32,8 @@ export default (w: Window) => {
     @query('.server') private server!: HTMLSelectElement;
     @query('.provider') private provider!: HTMLSelectElement;
     @query('.provider-model') private providerModel!: HTMLElement;
-    private rows!: VlaRows;
+    private rows: VlaRows | null = null;
+    private heard = '';
     private planner: Planner = {};
     private pending = '';  // 막 고른 제공자 — 로봇 model.json 이 그것이 될 때까지
 
@@ -36,8 +41,8 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          recycling-vla { display: contents; }
-          recycling-vla .provider-model { margin-left: 8px; }
+          recycling-ws-vla { display: contents; }
+          recycling-ws-vla .provider-model { margin-left: 8px; }
         </style>
         ${field('', t('recycling-ws.vla.server'), '-<select class="server"></select>')}
         ${vlaFields()}
@@ -49,9 +54,15 @@ export default (w: Window) => {
     start() {
       say(this.server, t('recycling-ws.vla.pick_method_vla_server_cloude_ai_server_vla_pilot_checks_hea'), 'title');
       this.rows = new VlaRows(this, this.host, { url: () => this.chosen('vla'), idle: () => [t('recycling-ws.recycle.idle'), ''], off: () => !this.chosen('vla') });
-      this.host.onTopic('vla_pilot/status', ({ data }) => {
-        try { this.show(JSON.parse(data)); } catch { /* not JSON */ }
-      });
+      if (this.heard) this.hear(this.heard);
+    }
+
+    hear(data: string) {
+      const { rows } = this;
+      this.heard = data;
+      if (!rows) return;  // the panel was not opened yet: start() shows it
+      rows.hear(data);
+      try { this.show(JSON.parse(data), rows); } catch { /* not JSON */ }
     }
 
     /** the address of the chosen server when it is of this kind */
@@ -63,26 +74,26 @@ export default (w: Window) => {
       return base ? { base, provider } : null;
     }
 
-    private show(status: VlaStatus & { planner?: Planner; chosen?: string }) {
+    private show(status: VlaStatus & { planner?: Planner; chosen?: string }, rows: VlaRows) {
       this.planner = status.planner && typeof status.planner === 'object' ? status.planner : {};
       const { ai } = this, { mode, servers = {} } = this.planner;
       const options: [string, SrfViz.Said][] = [['', t('recycling-ws.recycle.as_the_policy_says')], ['script', t('recycling-ws.vla.script_no_server')]];
-      for (const url of Object.keys(this.rows.servers)) options.push([`vla|${url}`, `${hostOf(url)} · VLA`]);
+      for (const url of Object.keys(rows.servers)) options.push([`vla|${url}`, `${hostOf(url)} · VLA`]);
       for (const base of new Set([...Object.keys(servers), ...(ai ? [ai.base] : [])])) options.push([`ai|${base}`, `${hostOf(base)}-cloude-ai`]);  // 지금은 안 닿아도 고른 것은 보인다
       let origin = '';
       try { origin = status.chosen ? new URL(status.chosen).origin : ''; } catch { /* no address */ }
       const vla = options.find(([value]) => value === `vla|${origin}`) ?? options.find(([value]) => value.startsWith('vla|'));
-      if (document.activeElement !== this.server) {
+      if (w.document.activeElement !== this.server) {
         fillSelect(this.server, options);
         this.server.value = mode === 'vla' ? vla?.[0] ?? '' : mode === 'claude' && ai ? `ai|${ai.base}` : mode === 'script' || mode === 'claude' ? mode : '';
       }
       this.fillProviders();
-      this.rows.refresh();
+      rows.refresh();
     }
 
     /** 고른 cloude-ai 서버의 제공자들 (키 · VLA 모델이 있는 것). 고른 값은 로봇 status 가 따라올 때까지 지킨다 */
     private fillProviders() {
-      const { ai, provider, rows } = this, base = this.chosen('ai');
+      const { ai, provider } = this, rows = this.rows!, base = this.chosen('ai');
       rows.model.closest<HTMLElement>('.field')!.style.display = this.chosen('vla') ? '' : 'none';
       provider.closest<HTMLElement>('.field')!.style.display = base ? '' : 'none';
       if (!base) return;
@@ -91,7 +102,7 @@ export default (w: Window) => {
       if (this.pending && ai?.base === base && ai.provider === this.pending) this.pending = '';
       const want = this.pending || (ai?.base === base ? ai.provider : provider.value) || names[0] || '';
       if (want && !names.includes(want)) names.unshift(want);
-      if (document.activeElement !== provider) {
+      if (w.document.activeElement !== provider) {
         fillSelect(provider, names.map((name) => [name, name]));
         provider.value = want;
       }
@@ -104,7 +115,7 @@ export default (w: Window) => {
       setLevel(rows.request, call ? t((tr) => `${call.provider}/${call.use} ${tr(ago(call.at, call.ms))}`) : '-');
       if (call) setLevel(rows.last, t((tr) => `${call.model} · ${call.status}${call.in_tokens != null ? ` · ${tr('recycling-ws.vla.tokens')} ${call.in_tokens} → ${call.out_tokens}` : ''}${call.error ? ` · ${call.error}` : ''}`), call.status === 200 ? 'ok' : 'bad');
       const reply = call ? (call.text ? pretty(call.text) : call.error || '') : '';
-      if (document.activeElement !== rows.reply && rows.reply.value !== reply) rows.reply.value = reply;
+      if (w.document.activeElement !== rows.reply && rows.reply.value !== reply) rows.reply.value = reply;
     }
 
     private async save(change: Record<string, string>) {
@@ -137,7 +148,7 @@ export default (w: Window) => {
     async onServer() {
       const { value, selectedOptions } = this.server, vla = this.chosen('vla'), name = selectedOptions[0]?.text || value;
       this.fillProviders();
-      this.rows.refresh();
+      this.rows!.refresh();
       try {
         if (vla) {
           await this.save({ url: `${vla}/act` });

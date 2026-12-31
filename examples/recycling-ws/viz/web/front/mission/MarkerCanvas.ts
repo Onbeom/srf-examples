@@ -1,22 +1,18 @@
-// The map of the mission-marker editor on its canvas. MissionMap.ts holds what is drawn (Scene) and handles the clicks
+// The map of the mission-marker editor on its canvas. MissionMap.ts says what is drawn (Scene) and handles the clicks
 import { t, tr } from 'srf-viz/i18n';
-import { AREAS, BINS, SPOTS, areaOf, searchPoints, towards, yawOf, zoneName, type CellPath, type Marker, type Picking, type Place, type Point, type Preview, type Zone } from './markers.ts';
+import type { CellRoutes } from './CellRoutes.ts';
+import type { Layers } from './Layers.ts';
+import type { MarkerBook } from './MarkerBook.ts';
+import { AREAS, BINS, SPOTS, areaOf, searchPoints, towards, yawOf, zoneName, type Picking, type Point, type Preview, type Zone } from './markers.ts';
 
 type Grid = SrfViz.Messages[8];
 export interface Scene {
-  zones: Zone[];
-  markers: Marker[];
-  picking: Picking | null;
-  hover: Point | null;
-  cellPlan: CellPath | null;
-  /** 탐색 점을 도는 길 */
-  searchPreview: Preview | null;
-  /** 내가 찍은 시작 → 끝 */
-  goalPreview: Preview | null;
-  on(layer: string): boolean;
+  readonly book: MarkerBook;
+  readonly routes: CellRoutes;
+  readonly layers: Layers;
+  readonly picking: Picking | null;
+  readonly hover: Point | null;
   grid(): Grid | undefined;
-  /** Nav2 planner 가 마지막으로 낸 경로, 지웠으면 없다 */
-  plan(): SrfViz.Messages[9] | undefined;
   robot(): Point | null | undefined;
 }
 
@@ -52,14 +48,14 @@ export class MarkerCanvas {
     this.drawAreas();
     this.drawBins();
     this.drawSearch();
-    this.drawPreview(scene.searchPreview, 'search', 'rgba(80, 220, 140, 0.95)', '#ff7ab6');
-    this.drawPreview(scene.goalPreview, 'goal', 'rgba(34, 211, 238, 0.95)', '#a5f3fc');
+    this.drawPreview(scene.routes.searchPreview, 'search', 'rgba(80, 220, 140, 0.95)', '#ff7ab6');
+    this.drawPreview(scene.routes.goalPreview, 'goal', 'rgba(34, 211, 238, 0.95)', '#a5f3fc');
     this.drawCellPlan();
     this.drawPlan();
     this.drawRobot();
     for (const spot of SPOTS) {
-      const marker = spot.find(scene.markers);
-      if (marker && scene.on(spot.key === 'start' ? 'start' : 'approach')) this.arrow(marker.pose.position, yawOf(marker.pose.orientation), spot.color, marker.name);
+      const marker = spot.find(scene.book.markers);
+      if (marker && scene.layers.on(spot.key === 'start' ? 'start' : 'approach')) this.arrow(marker.pose.position, yawOf(marker.pose.orientation), spot.color, marker.name);
     }
     this.drawPicking();
   }
@@ -107,7 +103,7 @@ export class MarkerCanvas {
 
   private gridImage(grid: Grid) {
     if (this.imageOf === grid) return this.image!;
-    const image = document.createElement('canvas');
+    const image = this.canvas.ownerDocument.createElement('canvas');
     image.width = grid.width;
     image.height = grid.height;
     const context = image.getContext('2d')!, pixels = context.createImageData(grid.width, grid.height);
@@ -148,8 +144,8 @@ export class MarkerCanvas {
   }
 
   private drawAreas() {
-    for (const zone of this.scene.zones) {
-      if (!this.scene.on(zone.kind)) continue;
+    for (const zone of this.scene.book.zones) {
+      if (!this.scene.layers.on(zone.kind)) continue;
       if (zone.kind === 'gate' && zone.shape === 'path' && zone.polygon?.length >= 2) {  // 게이트 선: 두 점 + 선
         const ends = [zone.polygon[0], zone.polygon[zone.polygon.length - 1]], [a, b] = ends.map((end) => this.at(end));
         this.line(ends, AREAS.gate.stroke, 3);
@@ -168,8 +164,8 @@ export class MarkerCanvas {
   }
 
   private drawBins() {
-    if (!this.scene.on('bin')) return;
-    for (const zone of this.scene.zones) {
+    if (!this.scene.layers.on('bin')) return;
+    for (const zone of this.scene.book.zones) {
       if (zone.kind !== 'bin') continue;
       const { x, y } = this.box(zone, 'rgba(92, 200, 120, 0.95)', 'rgba(92, 200, 120, 0.25)', 2), bin = BINS.find((one) => zoneName(one) === zone.name);
       this.context.fillStyle = '#e8edf5';
@@ -180,7 +176,7 @@ export class MarkerCanvas {
 
   // 탐색 점을 번호 순으로 잇고, 점마다 번호 · 바라볼 쪽
   private drawSearch() {
-    const points = this.scene.on('search') ? searchPoints(this.scene.markers) : [];
+    const points = this.scene.layers.on('search') ? searchPoints(this.scene.book.markers) : [];
     if (points.length > 1) this.line(points.map(({ pose }) => pose.position), 'rgba(195, 139, 255, 0.7)', 2, [4, 4]);
     points.forEach(({ pose }, i) => this.arrow(pose.position, yawOf(pose.orientation), '#c38bff', String(i + 1)));
   }
@@ -188,7 +184,7 @@ export class MarkerCanvas {
   // 예상 경로: bt_navigator 진짜 경로 (선) + 보낸 웨이포인트 (화살표) + 막힌 구간 (빨강 점선)
   private drawPreview(preview: Preview | null, layer: 'search' | 'goal', pathColor: string, pointColor: string) {
     if (!preview) return;
-    const { on } = this.scene, { start, waypoints, path, blocked } = preview;
+    const { on } = this.scene.layers, { start, waypoints, path, blocked } = preview;
     if (path?.length && on(`${layer}_path`)) this.line(path.map(([x, y]) => ({ x, y })), pathColor, 3);
     if (blocked && on('blocked')) {
       const points = [start, ...waypoints], ends = [points[blocked.from + 1], points[blocked.to + 1]], [a, b] = ends.map((end) => this.at(end));
@@ -204,7 +200,7 @@ export class MarkerCanvas {
 
   // nav_cell_planner 웨이포인트 (게이트 가운데들 → 목표): 로봇 자리부터 점선
   private drawCellPlan() {
-    const { cellPlan, on } = this.scene, robot = this.scene.robot();
+    const { routes: { cellPlan }, layers: { on } } = this.scene, robot = this.scene.robot();
     if (!cellPlan || !on('goal_wp')) return;
     const { waypoints } = cellPlan;
     this.line([...(robot ? [robot] : []), ...waypoints], '#ff7ab6', 2.5, [8, 5]);
@@ -213,8 +209,8 @@ export class MarkerCanvas {
 
   // 주황빨강 — 지도 화면 Plan 과 같은 색
   private drawPlan() {
-    const plan = this.scene.plan();
-    if (plan?.poses?.length && this.scene.on('plan')) this.line(plan.poses.map(({ pose }) => pose.position), '#ff3d00', 2);
+    const plan = this.scene.routes.plan;
+    if (plan?.poses?.length && this.scene.layers.on('plan')) this.line(plan.poses.map(({ pose }) => pose.position), '#ff3d00', 2);
   }
 
   // 로봇 중심 (base_link = 두 바퀴 축 가운데 · 제자리 회전 중심) — 몸통 상자 가운데는 6.4 cm 뒤
