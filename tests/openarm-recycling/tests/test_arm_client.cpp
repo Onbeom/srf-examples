@@ -77,6 +77,9 @@ int main() {
   wait("a late refusal is told", [&] { return arm.trouble() == "too far"; });
   check(arm.refused_late() && arm.resume() == srf_manipulation::Joints{0.0} && arm.trouble().empty() && !arm.refused_late(), "after a late refusal the arm goes on from where it is told to be");
   check(arm.move(Motion::straight({0.0}, {0.4}, kPace)).empty(), "the arm goes on after a late refusal");
+  const double soon = arm.now() + 0.05, far = arm.now() + 5.0;
+  check(arm.move(Motion::straight({0.0}, {0.4}, kPace), far).empty() && arm.left() == far, "a path sent in time leaves when it was told");
+  check(arm.move(Motion::straight({0.0}, {0.4}, kPace), soon).empty() && arm.left() > soon && arm.left() < soon + 0.5, "a path sent late never leaves before it was told, and says when");
   stop = true;
   wait("a path that is stopped on its way says why", [&] { return arm.trouble() == "the E-STOP is on"; });
   stop = false;

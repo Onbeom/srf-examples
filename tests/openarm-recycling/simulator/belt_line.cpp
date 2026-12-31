@@ -91,6 +91,12 @@ ArmPace BeltLine::pace() const {
   return out;
 }
 
+std::map<std::string, srf_manipulation::Joints> BeltLine::ready(const std::string& robot) const {
+  std::map<std::string, srf_manipulation::Joints> out;
+  for (const auto& [side, joints] : line_["ready"][robot].as_object()) for (const auto& q : joints.as_array()) out[side].push_back(q.as_double());
+  return out;
+}
+
 void BeltLine::pick() {
   simulator_.runner().step_once();  // 물리의 모델은 첫 걸음에 생긴다: 장애물 지도가 거기서 나온다
   std::vector<std::string> fingers;  // 물건의 grip_stiffness 가 듣는 몸
@@ -122,13 +128,13 @@ void BeltLine::pick() {
     if (line_["wrist"].as_bool()) for (const std::string side : {"left", "right"}) eyes[side] = eyes_.emplace_back(std::make_unique<WristCamera>(SceneEye(simulator_, robots_, *robot, *figure_, LinkCamera(line_["cameras"][side + "_wrist"]), known_), "openarm_" + side + "_hand_tcp", line_["wrist_noise"].as_bool())).get();
     std::map<std::string, double> gains;
     for (const auto& [joint, motor] : config.arm.value().joints) gains[joint] = motor.gain;
-    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace()));
+    pickers_.push_back(std::make_unique<RobotPicker>(robot->context(), arms_, *check_, srf_engine::msgs::Transform{{at.x, at.y, robot->body().z}, srf_engine::math::from_yaw(at.theta)}, obstacle_map(world_, at), robot->body().joint_positions(), belt(), bins[robot->body().name], *seen, eyes, gains, PickStyle::named(line_["picking"].as_string()), pace(), ready(robot->body().name)));
     pickers_.back()->start();
   }
 }
 
 std::string BeltLine::report() {
-  std::string out = counter_.report(feeder_.items()) + watch_.report() + gap_.report() + load_.report() + times_.report() + hands_.report();
+  std::string out = counter_.report(feeder_.items()) + feeder_.report() + watch_.report() + gap_.report() + load_.report() + times_.report() + hands_.report();
   for (const auto& detected : detected_) out += detected->report();
   return out;
 }

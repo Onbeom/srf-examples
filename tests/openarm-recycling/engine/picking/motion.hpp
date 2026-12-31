@@ -12,6 +12,7 @@ struct Motion {
   std::vector<double> times;  // s: 보낸 때부터
   std::vector<srf_manipulation::Joints> points;
 
+  void then(const Motion& next);  // 이어서
   void add(double time, srf_manipulation::Joints q) { times.push_back(time), points.push_back(std::move(q)); }
   [[nodiscard]] double end() const { return times.empty() ? 0.0 : times.back(); }
   [[nodiscard]] srf_manipulation::Joints at(double time) const;  // 그 앞에는 처음에, 뒤에는 끝에
