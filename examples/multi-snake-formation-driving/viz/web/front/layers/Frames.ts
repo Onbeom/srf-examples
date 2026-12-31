@@ -1,4 +1,4 @@
-import type { Pose } from './types.ts';
+import type { Pose } from '../types.ts';
 
 /** Where the frames of every robot are in the map, from its own tf */
 export class Frames {

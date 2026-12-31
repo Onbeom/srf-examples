@@ -51,4 +51,5 @@ CONTROL_ROOM=<이 PC 의 주소>:9100 ./deploy.sh user@robot  # ~/khh/multi-snak
 
 ```bash
 ./build.sh tests && ./build/snake_formation_tests
+node tests/test_web.mjs   # 웹 화면, Chrome 이 있어야 한다
 ```

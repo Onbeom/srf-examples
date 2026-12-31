@@ -1,4 +1,4 @@
-// <snake-formation-layers>: what to draw over the map, at its lower left as in the 2D map. A row for every robot, a column for every layer, and a row for all of them
+// <multi-snake-formation-driving-layers>: what to draw over the map, at its lower left as in the 2D map. A row for every robot, a column for every layer, and a row for all of them
 import { elementDefine, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t, type Said } from 'srf-viz/i18n';
 
@@ -13,7 +13,7 @@ export interface FormationLayers extends HTMLElement {
 }
 
 export default (w: Window) => {
-  const tagName = 'snake-formation-layers';
+  const tagName = 'multi-snake-formation-driving-layers';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -21,7 +21,7 @@ export default (w: Window) => {
     layers!: FormationLayers['layers'];
     on!: FormationLayers['on'];
     changed!: FormationLayers['changed'];
-    @query('table') private table!: HTMLTableElement;
+    @query('table') private table!: HTMLTableElement | null;
     private robots: string[] = [];
     private colors: string[] = [];
 
@@ -29,9 +29,9 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          snake-formation-layers { position: absolute; left: 8px; bottom: 8px; z-index: 4; padding: 6px 8px; max-width: calc(100% - 32px); max-height: 45%; overflow: auto; border-radius: 6px; background: rgba(8, 11, 16, .82); border: 1px solid var(--line); font-size: 12px; }
-          snake-formation-layers:has(tbody:empty) { display: none; }
-          snake-formation-layers td:first-child { text-align: left; }
+          multi-snake-formation-driving-layers { position: absolute; left: 8px; bottom: 8px; z-index: 4; padding: 6px 8px; max-width: calc(100% - 32px); max-height: 45%; overflow: auto; border-radius: 6px; background: rgba(8, 11, 16, .82); border: 1px solid var(--line); font-size: 12px; }
+          multi-snake-formation-driving-layers:has(tbody:empty) { display: none; }
+          multi-snake-formation-driving-layers td:first-child { text-align: left; }
         </style>
         <table class="view-app-table"><thead></thead><tbody></tbody></table>
       `;
@@ -39,12 +39,13 @@ export default (w: Window) => {
 
     @onConnectedAfter
     start() {
-      this.table.addEventListener('change', ({ target }) => {
+      this.table!.addEventListener('change', ({ target }) => {
         const { robot, layer } = (target as HTMLInputElement).dataset, on = (target as HTMLInputElement).checked;
         for (const name of robot ? [robot] : this.robots) this.on[on ? 'add' : 'delete'](`${name}.${layer}`);
         this.draw();
         this.changed();
       });
+      this.draw();  // also when it was told before there was a body
     }
 
     show(robots: string[], colors: string[]) {
@@ -55,6 +56,7 @@ export default (w: Window) => {
     }
 
     private draw() {
+      if (!this.table) return;
       const keys = Object.keys(this.layers), head = this.table.tHead!, body = this.table.tBodies[0];
       const title = (text: Said) => { const cell = w.document.createElement('th'); say(cell, text); return cell; };
       const row = (first: HTMLElement, robots: string[], robot = '') => {

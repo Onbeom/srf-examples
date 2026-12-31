@@ -1,6 +1,5 @@
+import type { Point } from '../types.ts';
 import type { Frames } from './Frames.ts';
-
-type Point = { x: number; y: number };
 
 /** The last scan of every robot, as points in the map */
 export class Scans {

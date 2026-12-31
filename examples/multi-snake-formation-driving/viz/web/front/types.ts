@@ -1,5 +1,6 @@
 // What formation/map and formation/status answer (viz/nodes/control_room_node.cpp, viz/formation/formation.cpp)
-export interface Pose { x: number; y: number; yaw: number }
+export interface Point { x: number; y: number }
+export interface Pose extends Point { yaw: number }
 export interface LabMap {
   name: string; width: number; height: number; resolution: number; x: number; y: number;
   /** [value, how many cells, …] from the bottom left, row by row */
@@ -30,6 +31,11 @@ export interface Status { running: boolean; blocked: string; note: string; robot
   batteries: Record<string, number>;
 }
 export interface Reply { ok: boolean; error: string }
+
+/** corner = the lower left corner in the map */
+export interface Costmap { image: HTMLCanvasElement; corner: Pose; resolution: number; alpha: number }
+/** points: where the lidar of a robot hits something, in the map */
+export interface Scan { points: Point[]; color: string }
 
 /** the same steps as the OpenCR panel */
 export const batteryColor = (percent: number) => (percent >= 50 ? '#54d18c' : percent >= 25 ? '#ffb36b' : '#ff6b6b');
