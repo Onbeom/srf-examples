@@ -105,7 +105,7 @@ The robots that receive commands are chosen in one place, **Targets** at the top
 | **Map markers · zones** panel | Markers · zones of the reference robot (place · edit · save). In 2D · 3D each robot's own are drawn |
 | **Teleop** panel | The same command to all targets. The stop-all button goes to every connected robot |
 | **Fleet · mission** panel (web · Qt) | Dispatch and traffic ([below](#mission-dispatch-and-traffic)) |
-| **RTS** panel | Choose several robots on the 2D map and send them with a right click ([below](#driving-several-robots-rts)) |
+| **RTS** panel · **Group** panel | Choose several robots on the 2D map and send them with a right click ([below](#driving-several-robots-rts)) |
 
 ![3D map: the same mission, the 3D surface and the path each robot built up](docs/images/multi-3d.png)
 
@@ -130,8 +130,9 @@ Turn on `RTS` above the 2D map. The robots must be on the same map.
 | Right click · right drag | The chosen robots gather around that point, 0.6 m apart, in free cells of the map · drag = the direction they face |
 | Shift + right click | Add a stop on the way |
 | `S` · `Esc` | Stop the chosen · stop every RTS goal and the mission |
+| Shift + 1–9 · 1–9 | Save a group · choose it. The Group panel does the same, and every page shows the same groups (topic `group`) |
 
-- The node is `viz/nodes/rts` (goals, places to gather). Each robot drives there on its own with `navigate_to_pose`: the vertices and shared sections of the mission are not looked at.
+- The nodes are `viz/nodes/rts` (goals, places to gather) and `viz/nodes/group`. Each robot drives there on its own with `navigate_to_pose`: the vertices and shared sections of the mission are not looked at.
 - A robot that a mission drives is refused. A robot sent off the graph gives its vertex back, and takes one again when it stops within 0.25 m of a free vertex.
 
 ## Mission: dispatch and traffic

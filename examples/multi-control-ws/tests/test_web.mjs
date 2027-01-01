@@ -37,7 +37,7 @@ const RTS = async () => {
     addMapTool: (one) => { tool = one; }, subscribe: (name, run) => { heard[name] = run; }, drawingApp: () => ({ origin: drawing }), robotPose: () => poses[drawing],
     callService: async (method, params, { app } = {}) => { if (!method.endsWith('/status')) sent.push([method, params, app]); return method.endsWith('/status') ? {} : { ok: true, placed: 1, map: true }; },
   };
-  const { overlays, menu } = (await import('/panel.js')).default.rts(host), at = (x, y) => ({ clientX: x * 100, clientY: 400 - y * 100 });
+  const plugins = (await import('/panel.js')).default, { overlays, menu, api } = plugins.rts(host), at = (x, y) => ({ clientX: x * 100, clientY: 400 - y * 100 });
   const view = { scale: 100, worldToScreen: (x, y) => ({ x: x * 100, y: 400 - y * 100 }), screenToWorld: (x, y) => ({ x: x / 100, y: (400 - y) / 100 }) };
   for (const origin of origins) heard['srf/apps']({ data: JSON.stringify({ app: origin }) }, origin);
   for (drawing of origins) overlays[0].draw2d(canvas.getContext('2d'), view);
@@ -55,11 +55,13 @@ const RTS = async () => {
   await step('box, a direction', () => right([3, 2], [3, 3]));
   await step('s', () => key('s'));
   await step('escape', () => key('Escape'));
-  const panel = menu.factory(host);
-  document.body.append(panel);
-  menu.connected(host, panel);
-  await wait(700);
-  got.panel = panel.querySelector('.chosen').textContent;
+  for (const one of [menu, plugins.group(Object.assign(host, { plugin: () => ({ api }) })).menu]) {
+    const panel = one.factory(host);
+    document.body.append(panel);
+    one.connected(host, panel);
+    await wait(700);
+    got[panel.localName] = panel.querySelector('.chosen').textContent;
+  }
   return got;
 };
 const page = await playPage({ '/panel.js': js });
@@ -83,6 +85,6 @@ assert.deepEqual(rts, {
   'box, a direction': [['rts/go', { append: false, gather: { x: 3, y: 2, yaw: Math.PI / 2 }, robots: [a, b] }, '']],
   s: [['rts/stop', { apps: ['a#1', 'b#2'] }, '']],
   escape: [['rts/stop_all', {}, '']],
-  panel: 'multi-control-ws.rts.chosen_right_click_the_map',
+  'multi-control-ws-rts': 'multi-control-ws.rts.chosen_right_click_the_map', 'multi-control-ws-group': 'multi-control-ws.group.chosen_in_rts',
 });
 console.log('ok');

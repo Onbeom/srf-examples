@@ -11,15 +11,24 @@ interface Drive { state: string; why?: string; queue?: Pose[] }
 /** error = 멈추라는 말이 안 닿은 로봇 */
 interface Stopped { ok?: boolean; error?: string }
 
-// app '' = 이 viz 에게. 안 적으면 기준 ★ 의 것이 된다
+// app '' = 이 viz 에게. 안 적으면 기준 ★ 의 것이 되어, 노드가 내는 토픽 (group) 도 그 로봇에게만 간다
 type Mine = SrfViz.CallOptions & { app: '' };
 export type RtsHost = {
   callService(name: 'rts/go', request: object, options: Mine): Promise<{ refused?: Record<string, string>; placed?: number; map?: boolean }>;
   callService(name: 'rts/stop' | 'rts/stop_all', request: object, options: Mine): Promise<Stopped>;
   callService(name: 'rts/status', request: object, options: Mine): Promise<Record<string, Drive>>;
+  callService(name: 'group/status', request: object, options: Mine): Promise<Record<string, string[]>>;
+  callService(name: 'group/save', request: object, options: Mine): Promise<{ ok?: boolean; error?: string }>;
   subscribe(name: 'srf/apps', callback: (message: { data: string }, origin: string) => void, options?: SrfViz.TopicOptions): () => void;
   selectAllTargets(): void;
 } & SrfViz.Host;
+
+/** 다른 플러그인 (GroupPlugin.ts) 이 쓰는 것. 로봇은 이름으로 */
+export interface RtsApi {
+  chosen(): string[];
+  choose(names: string[], what: SrfViz.Said): void;
+  stop(names: string[]): void;
+}
 
 const LIVE_MS = 5000;  // srf/apps 소식이 이만큼 없으면 끊긴 로봇 (srf-viz Apps 탭과 같다)
 const PICK_PX = 14;    // 클릭이 로봇에서 이만큼 (화면 px) 안이면 그 로봇
@@ -36,8 +45,10 @@ const STATE: Record<string, (drive: Drive) => SrfViz.Said> = {
   taken: () => t('multi-control-ws.rts.a_mission_took_it_over'),
 };
 
+const nameOf = (tag: string) => tag.split('#')[0];
+
 /** srf/apps 로 소식이 오는 로봇: 꼬리표 "이름#id" → 마지막 소식 (이 viz 는 뺀다) */
-class Heard {
+export class Heard {
   private readonly at = new Map<string, number>();
 
   constructor(host: Pick<RtsHost, 'subscribe'>) {
@@ -51,13 +62,22 @@ class Heard {
 
   has(tag: string) { return this.at.has(tag); }
   live(tag: string) { return Date.now() - (this.at.get(tag) ?? 0) < LIVE_MS; }
+  /** 이름 → 지금 붙어 있는 꼬리표: 다시 켠 로봇은 id 가 바뀌어 옛 꼬리표가 남는다. 가장 최근 것 */
+  tagsOf(names: string[]) {
+    const best = new Map<string, string>();
+    for (const [tag, at] of this.at) {
+      const name = nameOf(tag);
+      if (names.includes(name) && this.live(tag) && (this.at.get(best.get(name) ?? '') ?? 0) < at) best.set(name, tag);
+    }
+    return [...best.values()];
+  }
 }
 
 /**
  * RTS 조작 (2D 지도, 여러 로봇): 지도 위쪽 "RTS" 단추로 켠다. 목표는 viz 중앙 서버의 RtsNode (viz/nodes/rts) 가 로봇마다 navigate_to_pose 로 보낸다.
  *   왼쪽 클릭 = 로봇 고르기 (빈 곳 = 풀기) · 왼쪽 끌기 = 상자 안 로봇 · Shift = 더하기 · 빼기
  *   오른쪽 클릭 = 고른 로봇들이 그 점 둘레에 살짝 떨어져 모인다 (자리는 서버가 지도 빈 칸 · 다른 로봇을 피해 정한다) · 끌기 = 도착 방향 · Shift = 경유지 이어 붙이기
- *   S = 고른 로봇 정지 · Esc = 전체 정지 (RTS 목표 모두 + 미션)
+ *   S = 고른 로봇 정지 · Esc = 전체 정지 (RTS 목표 모두 + 미션) · Shift+숫자 = 무리 저장 · 숫자 = 무리 고르기 (무리는 서버의 GroupNode 가 가진다)
  *   고른 로봇 하나 (마지막에 고른 것) 를 기준 ★ 으로 한다: 다른 패널이 그 로봇을 보인다. 사람이 ★ 을 바꾸면 그 로봇을 고른다.
  *   켜져 있는 동안 왼쪽 끌기는 상자 고르기라, 지도 옮기기는 가운데 단추 끌기.
  *   로봇들이 같은 지도 (Fleet 의 공유 지도) 위에 있다고 본다. 로봇마다 다른 지도면 같은 점이 다른 곳이다.
@@ -68,6 +88,7 @@ export class RtsPlugin implements SrfViz.PluginDefinition {
   private readonly heard: Heard;
   private primary = '';                              // 고른 것 가운데 기준 ★ 으로 하는 것
   private syncing = false;                           // ★ 을 이쪽에서 바꾸는 중
+  private groups: Record<string, string[]> = {};
   private drives: Record<string, Drive> = {};
   private view: SrfViz.View2d | null = null;         // 마지막 2D 그리기의 것
   private box: Drag | null = null;                   // 왼쪽 끌기
@@ -90,6 +111,19 @@ export class RtsPlugin implements SrfViz.PluginDefinition {
     { key: 'rts', label: t('multi-control-ws.rts.rts_several_apps'), tool: 'RTS', visible: false, order: 90, draw2d: (context, view) => this.drawRobot(context, view) },
     { once: true, order: 91, draw2d: (context, view) => this.drawDrag(context, view) },
   ];
+
+  readonly api: RtsApi = {
+    chosen: () => (this.on() ? [...this.chosen].map(nameOf) : []),
+    choose: (names, what) => {
+      if (this.turnOn()) this.choose(names, what);
+      else this.answer(t('multi-control-ws.rts.open_the_2d_map_and'), true);
+    },
+    stop: (names) => {
+      const tags = this.heard.tagsOf(names);
+      if (tags.length) void this.stop(tags);
+      else this.answer(t('multi-control-ws.rts.no_app_of_it_is'), true);
+    },
+  };
 
   constructor(private readonly host: RtsHost) {
     this.heard = new Heard(host);
@@ -116,6 +150,7 @@ export class RtsPlugin implements SrfViz.PluginDefinition {
     for (const tag of [...this.chosen]) if (!this.heard.has(tag)) this.chosen.delete(tag);
     const { host } = this;
     this.drives = await host.callService('rts/status', {}, { timeoutMs: 3000, app: '' }).catch(() => null) ?? this.drives;  // viz 가 다시 붙는 중이면 다음 번에
+    this.groups = await host.callService('group/status', {}, { timeoutMs: 3000, app: '' }).catch(() => null) ?? this.groups;
     this.show();
   }
 
@@ -170,6 +205,21 @@ export class RtsPlugin implements SrfViz.PluginDefinition {
     for (const tag of hits) if (shift && click && chosen.has(tag)) chosen.delete(tag); else chosen.add(tag);  // Shift+클릭 = 빼기
     if (click && hits.length && chosen.has(hits[0])) [this.primary] = hits;  // 상자면 앞의 ★ 그대로
     this.show();
+  }
+
+  private choose(names: string[], what: SrfViz.Said) {
+    const { chosen } = this;
+    chosen.clear();
+    for (const tag of this.heard.tagsOf(names)) chosen.add(tag);
+    this.primary = [...chosen][0] ?? '';
+    const missing = names.length - chosen.size;
+    this.answer(t('multi-control-ws.rts.chosen_apps_left_out', what, chosen.size, missing), missing > 0);
+  }
+
+  // shortcut: 꺼져 있으면 2D 지도 위쪽 RTS 단추를 대신 누른다 (코어에 표시를 켜는 플러그인 API 가 없다)
+  private turnOn() {
+    if (!this.on()) this.host.window.document.querySelector<HTMLElement>('[data-setting="rts"]')?.click();
+    return this.on();
   }
 
   // ---- 오른쪽 클릭 · 끌기 = 이동 ----
@@ -252,7 +302,19 @@ export class RtsPlugin implements SrfViz.PluginDefinition {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) void this.stopChosen();
+      return;
     }
+    const id = /^Digit([1-9])$/.exec(event.code)?.[1];
+    if (!id) return;
+    if (event.shiftKey) void this.save(id);  // shortcut: Ctrl+숫자는 브라우저가 탭 옮기기로 먼저 가져간다
+    else if (this.groups[id]) this.choose(this.groups[id], t('multi-control-ws.group.group', id));
+  }
+
+  private async save(id: string) {
+    const robots = [...new Set([...this.chosen].map(nameOf))];
+    const reply = await this.host.callService('group/save', { id: Number(id), robots }, { timeoutMs: 5000, app: '' }).catch((error: Error) => ({ ok: false, error: error.message }));
+    if (!reply.ok) this.answer(reply.error ? told(reply.error) : t('multi-control-ws.group.not_saved'), true);
+    else this.answer(robots.length ? t('multi-control-ws.group.group_is_now', id, robots.join(', ')) : t('multi-control-ws.group.group_is_empty_now', id));
   }
 
   // ---- 그리기 ----
