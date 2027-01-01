@@ -44,7 +44,7 @@ struct Robot {
   srf_engine::Context context;
   srf_engine::Node node;
   std::atomic<bool> on{false}, arrives{false};
-  std::atomic<int> goals{0}, cleared{0};
+  std::atomic<int> goals{0}, cleared{0}, reset{0};
   srf_engine::ActionServer<srf_nav::NavigateToPoseGoal, srf_nav::NavigateToPoseFeedback, srf_nav::NavigateToPoseResult> drive;
   Robot(const std::string& name, std::uint16_t port)
       : context(options(name, port)), node(context, "robot"), drive(node, srf_nav::NAVIGATE_TO_POSE_ACTION, [this](auto& handle) -> srf_nav::NavigateToPoseResult {
@@ -56,6 +56,7 @@ struct Robot {
     node.create_service<srf_map::PutMapFileRequest, srf_map::PutMapFileResponse>("map_catalog/put_map_file", [](const srf_map::PutMapFileRequest&) { return srf_map::PutMapFileResponse{true, ""}; });
     node.create_service<srf_map::LoadMapRequest, srf_map::LoadMapResponse>("map_catalog/load_map", [](const srf_map::LoadMapRequest&) { return srf_map::LoadMapResponse{srf_map::LoadMapResponse::RESULT_SUCCESS}; });
     node.create_service<msgs::TriggerRequest, msgs::TriggerResponse>("global_costmap/clear_entirely_global_costmap", [this](const msgs::TriggerRequest&) { return ++cleared, msgs::TriggerResponse{true, ""}; });
+    node.create_service<msgs::TriggerRequest, msgs::TriggerResponse>("point_cloud_reconstruction/reset", [this](const msgs::TriggerRequest&) { return ++reset, msgs::TriggerResponse{true, ""}; });
     node.create_timer(0.1, [this] { node.publish("hardware/e_stop", msgs::Bool{on}, srf_engine::QOS_LATCHED); });
   }
 };
@@ -105,7 +106,7 @@ SRF_TEST(e_stop_of_one_robot_ends_the_mission_and_the_reset_starts_nothing) {
   };
   CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 2 && started(); }));
   CHECK(wait_for([&] { return pak.goals > 0 && pa23.goals > 0; }));
-  CHECK(wait_for([&] { return pak.cleared > 2 && pa23.cleared > 2; }));  // 지도를 받은 로봇은 자리를 잡기 전에 찍힌 장애물을 지운다
+  CHECK(wait_for([&] { return pak.cleared > 2 && pa23.cleared > 2 && pak.reset > 2 && pa23.reset > 2; }));  // 지도를 받은 로봇은 자리를 잡기 전에 찍힌 장애물을 지운다
 
   press_and_reset();
   int before = pak.goals;

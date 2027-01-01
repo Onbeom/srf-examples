@@ -197,13 +197,14 @@ void DispatcherNode::setup(Robot& robot) {
 }
 
 // 자리를 잡기 전에 찍힌 장애물은 벽 뒤에 있으면 라이다가 닿지 않아 남고, 지도에 없는 벽으로 길을 막는다
-void DispatcherNode::clear_costmap(const std::string& name) {
-  try {
-    const auto reply = context().services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>("global_costmap/clear_entirely_global_costmap", {}, srf_engine::net::app_named(name));
-    if (!reply.success) throw std::runtime_error(reply.message);
-  } catch (const std::exception& error) {
-    logger().warn("%s did not clear its costmap: %s", name.c_str(), error.what());
-  }
+//   카메라로 쌓은 3D 지도부터: costmap 은 그것을 읽어 다시 채운다. 불러온 지도는 둘 다 남는다
+void DispatcherNode::forget_obstacles(const std::string& name) {
+  for (const char* service : {"point_cloud_reconstruction/reset", "global_costmap/clear_entirely_global_costmap"}) try {
+      const auto reply = context().services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>(service, {}, srf_engine::net::app_named(name));
+      if (!reply.success) throw std::runtime_error(reply.message);
+    } catch (const std::exception& error) {
+      logger().warn("%s: %s: %s", name.c_str(), service, error.what());
+    }
 }
 
 std::vector<fleet::Job> DispatcherNode::due_jobs_locked() {
@@ -291,7 +292,7 @@ void DispatcherNode::loop() {
       }
       for (const auto& job : due) release(job);
     }
-    for (const auto& name : clear) clear_costmap(name);
+    for (const auto& name : clear) forget_obstacles(name);
     for (const auto& name : todo) {  // 지도 배포 · 불러오기 (잠금 밖 — 서비스 호출이 몇 초 걸린다)
       Robot copy;
       {
