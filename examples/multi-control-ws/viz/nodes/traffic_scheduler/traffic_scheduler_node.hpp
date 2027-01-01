@@ -27,7 +27,7 @@ class TrafficSchedulerNode final : public srf_engine::Node {
   TrafficSchedulerNode(srf_engine::Context& context, fleet::Graph graph);
   ~TrafficSchedulerNode() override;
 
-  // 로봇을 정점에 둔다 (출발점 — 그 정점과 공용 구간을 잡는다). 이미 있으면 그대로
+  // 로봇을 정점에 둔다 (출발점 — 그 정점과 공용 구간을 잡는다). 앞에 알던 자리는 잊는다
   void place(const std::string& robot, const std::string& vertex);
   // 목적지로 보낸다. 다 가면 done (스레드: 이 노드의 걸음). 가는 중이면 false
   bool assign(const std::string& robot, const std::string& goal, const std::string& order, std::function<void()> done);
@@ -35,7 +35,9 @@ class TrafficSchedulerNode final : public srf_engine::Node {
   // cancel_all 을 이 노드의 스레드가 곧 (0.2 초 안에, 다음 구간을 보내기 전에) 하게 한다. 기다리지 않으니 받은 메시지의 콜백에서 불러도 된다 — cancel_all 은 답을 그 스레드로 받아야 해서 거기서는 막힌다
   void halt() { ++halts_; }
   [[nodiscard]] unsigned halts() const { return halts_; }  // 지금까지 몇 번
-  void remove(const std::string& robot);  // 연결이 끊긴 로봇을 잊는다 (잡은 정점 · 공용 구간을 놓는다 — 다시 붙으면 place 부터)
+  // 연결이 끊겼다: 맡은 일은 버리고 자리는 막아 둔다. 로봇은 거기 서 있거나, 받은 목표까지 마저 간다 → 떠난 정점, 가던 정점, 공용 구간 모두
+  //   같은 App 이 다시 붙으면 거기서 이어 간다. 새로 켠 App 이면 place
+  void disconnected(const std::string& robot);
   [[nodiscard]] srf_engine::Json status() const;  // 로봇마다 정점 · 다음 정점 · 기다림 · 잡은 공용 구간
   [[nodiscard]] const fleet::Graph& graph() const { return graph_; }
 
@@ -45,6 +47,7 @@ class TrafficSchedulerNode final : public srf_engine::Node {
     int at = -1;                 // 서 있는 정점 (가는 중이면 떠난 정점)
     std::vector<int> path;       // 남은 정점 (다음부터)
     int heading = -1;            // 가는 정점 (-1 = 서 있다)
+    int toward = -1;             // 가다가 연결이 끊긴 정점: at 과 이것 사이 어딘가에 있다. 닿을 때까지 둘 다 막고, 다음 길은 여기부터
     std::string order, goal, waiting;  // 맡은 주문 · 목적지 · 기다리는 까닭
     std::shared_ptr<srf_engine::ClientGoalHandle<srf_nav::NavigateToPoseGoal, srf_nav::NavigateToPoseFeedback, srf_nav::NavigateToPoseResult>> handle;
     bool unsure = false;         // 목표를 보냈는데 답이 없었다: 로봇이 받았을 수도 있다

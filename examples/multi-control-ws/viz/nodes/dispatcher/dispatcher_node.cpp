@@ -173,7 +173,7 @@ std::string DispatcherNode::stop() {
 
 void DispatcherNode::reset_robot(const std::string& name) {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (auto it = robots_.find(name); it != robots_.end()) it->second.state = "waiting", it->second.next_try = 0.0;
+  if (auto it = robots_.find(name); it != robots_.end()) it->second.state = "waiting", it->second.next_try = 0.0, it->second.app = 0;
 }
 
 void DispatcherNode::setup(Robot& robot) {
@@ -262,27 +262,32 @@ void DispatcherNode::finish_run_locked() {
 
 void DispatcherNode::loop() {
   while (!stop_) {
-    std::vector<std::string> connected;
+    std::map<std::string, std::uint64_t> connected;  // 이름 → App id
     if (const auto* network = context().peer_network()) {
-      for (const auto& peer : network->peers()) connected.push_back(peer.name);
+      for (const auto& peer : network->peers()) connected[peer.name] = peer.id;
     }
     std::vector<std::string> todo, gone, clear;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       const double t = now_wall();
       for (auto& [name, robot] : robots_) {
-        const bool here = std::find(connected.begin(), connected.end(), name) != connected.end();
+        const auto app = connected.find(name);
+        const bool here = app != connected.end() && (robot.state != "ready" || robot.app == app->second);  // 그새 다시 켠 것도 끊긴 것이다
         if (!here) {
           if (robot.state != "waiting") robot.state = "waiting", robot.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_disconnected"), gone.push_back(name);
           robot.clear_at.clear();
           continue;
         }
         if (!robot.clear_at.empty() && t >= robot.clear_at.front()) robot.clear_at.erase(robot.clear_at.begin()), clear.push_back(name);
+        if (robot.state == "waiting" && robot.app == app->second) {  // 연결만 끊겼던 로봇: 지도도 제 자리도 알고 있다 (지도를 다시 넣으면 출발점에 있는 줄 안다)
+          robot.state = "ready", robot.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.connected_again_where_it_is");
+          continue;
+        }
         if ((robot.state == "waiting" || robot.state == "error") && t >= robot.next_try) robot.state = "map", todo.push_back(name);
       }
       if (!gone.empty() && run_ && !run_->finished) run_->finished = true;  // 미션 중에 로봇이 빠지면 멈춘다
     }
-    for (const auto& name : gone) traffic_.remove(name);
+    for (const auto& name : gone) traffic_.disconnected(name);
     {
       std::lock_guard<std::mutex> command(commands_);
       std::vector<fleet::Job> due;
@@ -311,6 +316,7 @@ void DispatcherNode::loop() {
       robot.state = error.empty() ? "ready" : "error";
       robot.detail = error.empty() ? std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.shared_map_and_start")) + ": " + mission_.map + " · " + copy.spec.home : error;
       robot.next_try = now_wall() + 5.0;
+      if (error.empty()) robot.app = connected.at(name);
       if (error.empty()) robot.clear_at = {now_wall() + 1.0, now_wall() + 2.0, now_wall() + 4.0};  // 자리를 잡는 데 걸리는 시간이 저마다 다르다
       std::printf("[dispatcher] %s: %s\n", name.c_str(), robot.detail.c_str());
     }

@@ -1,6 +1,7 @@
 // 배차 · 교통 관제: 로봇의 E-STOP 이 미션을 끝낸다. 풀어도 저절로 다시 가지 않는다
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -44,7 +45,7 @@ struct Robot {
   srf_engine::Context context;
   srf_engine::Node node;
   std::atomic<bool> on{false}, arrives{false};
-  std::atomic<int> goals{0}, cleared{0}, reset{0};
+  std::atomic<int> goals{0}, cleared{0}, reset{0}, loaded{0};
   srf_engine::ActionServer<srf_nav::NavigateToPoseGoal, srf_nav::NavigateToPoseFeedback, srf_nav::NavigateToPoseResult> drive;
   Robot(const std::string& name, std::uint16_t port)
       : context(options(name, port)), node(context, "robot"), drive(node, srf_nav::NAVIGATE_TO_POSE_ACTION, [this](auto& handle) -> srf_nav::NavigateToPoseResult {
@@ -54,7 +55,7 @@ struct Robot {
           return {};
         }) {
     node.create_service<srf_map::PutMapFileRequest, srf_map::PutMapFileResponse>("map_catalog/put_map_file", [](const srf_map::PutMapFileRequest&) { return srf_map::PutMapFileResponse{true, ""}; });
-    node.create_service<srf_map::LoadMapRequest, srf_map::LoadMapResponse>("map_catalog/load_map", [](const srf_map::LoadMapRequest&) { return srf_map::LoadMapResponse{srf_map::LoadMapResponse::RESULT_SUCCESS}; });
+    node.create_service<srf_map::LoadMapRequest, srf_map::LoadMapResponse>("map_catalog/load_map", [this](const srf_map::LoadMapRequest&) { return ++loaded, srf_map::LoadMapResponse{srf_map::LoadMapResponse::RESULT_SUCCESS}; });
     node.create_service<msgs::TriggerRequest, msgs::TriggerResponse>("global_costmap/clear_entirely_global_costmap", [this](const msgs::TriggerRequest&) { return ++cleared, msgs::TriggerResponse{true, ""}; });
     node.create_service<msgs::TriggerRequest, msgs::TriggerResponse>("point_cloud_reconstruction/reset", [this](const msgs::TriggerRequest&) { return ++reset, msgs::TriggerResponse{true, ""}; });
     node.create_timer(0.1, [this] { node.publish("hardware/e_stop", msgs::Bool{on}, srf_engine::QOS_LATCHED); });
@@ -223,4 +224,60 @@ SRF_TEST(a_stop_during_go_home_leaves_no_robot_on_its_way) {
     dispatcher.stop();
   }
   CHECK(sent > 100);
+}
+
+// 끊긴 로봇은 아직 거기 있다: 그 자리와 가던 정점으로 다른 로봇을 보내지 않는다. 연결만 끊겼던 로봇은 있던 자리에서 이어 간다
+SRF_TEST(the_place_of_a_robot_that_disconnected_stays_closed) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  auto pak = std::make_unique<Robot>("pak", 9667);
+  Robot pa23("pa23", 9668);
+  auto center = options("viz", 9669);
+  for (const int port : {9667, 9668}) center.network.add_server("127.0.0.1", static_cast<std::uint16_t>(port));
+  srf_engine::Context viz(center);
+  const std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS;
+  auto mission = fleet::Mission::load(artifacts + "/fleet/mission.json");
+  for (auto& robot : mission.robots) {
+    robot.backlog = robot.name == "pak" ? 0.0 : 1000.0;  // pa23 의 주문은 보내지 않는다
+    if (robot.name == "pa23") robot.home = "goal2";     // pak 이 가던 nw 의 옆
+  }
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(artifacts + "/fleet/" + mission.graph));
+  DispatcherNode dispatcher(viz, traffic, mission, artifacts);
+  const auto state = [&] { return dispatcher.status()["robots"].as_array().at(0)["state"].as_string(); };
+  const auto at = [&](const char* what) { return traffic.status()["pak"][what].as_string(); };
+  CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 2 && dispatcher.run("keep", 0.0).empty(); }));
+  CHECK(wait_for([&] { return pak->goals > 0; }));  // home1 을 떠나 nw 로 간다
+
+  auto* network = viz.peer_network();
+  network->remove_server("127.0.0.1:9667");  // 연결만 끊긴다: 로봇은 nw 로 계속 간다
+  CHECK(wait_for([&] { return state() == "waiting"; }));
+  CHECK_EQ(std::string("home1"), at("at"));
+  CHECK_EQ(std::string("nw"), at("heading"));
+  CHECK(traffic.assign("pa23", "nw", "order", nullptr));
+  std::this_thread::sleep_for(2s);
+  CHECK_EQ(0, pa23.goals.load());  // 기다린다
+
+  const int goals = pak->goals, loaded = pak->loaded;
+  network->add_server(srf_engine::net::PeerServer("127.0.0.1:9667"));
+  CHECK(wait_for([&] { return state() == "ready"; }));
+  std::this_thread::sleep_for(2s);
+  CHECK_EQ(loaded, pak->loaded.load());  // 지도를 다시 넣으면 로봇은 출발점에 있는 줄 안다
+  CHECK_EQ(goals, pak->goals.load());    // 저절로 가지 않는다
+  CHECK_EQ(0, pa23.goals.load());
+  CHECK(!dispatcher.run("keep", 0.0).empty());  // 출발점에 없다
+
+  (void)dispatcher.stop();
+  pak->arrives = true;
+  CHECK(wait_for([&] { return dispatcher.go_home().empty(); }));
+  CHECK(wait_for([&] { return at("at") == "home1" && at("heading").empty(); }));
+  CHECK_EQ(goals + 2, pak->goals.load());  // 가던 nw 에 닿은 다음에 돌아온다
+
+  CHECK(traffic.assign("pa23", "nw", "order", nullptr));
+  CHECK(wait_for([&] { return pa23.goals > 0; }));  // 풀렸다
+
+  pak.reset();
+  CHECK(wait_for([&] { return state() == "waiting"; }));
+  CHECK_EQ(std::string("home1"), at("at"));
+  pak = std::make_unique<Robot>("pak", 9667);  // 새로 켠 App: 처음처럼
+  CHECK(wait_for([&] { return state() == "ready"; }));
+  CHECK_EQ(1, pak->loaded.load());
 }

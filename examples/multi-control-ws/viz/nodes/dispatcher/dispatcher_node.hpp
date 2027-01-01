@@ -10,6 +10,7 @@
 //     run · go_home · stop 은 한 줄에서 온 차례대로 돈다: 밀려 있던 run 이 stop 뒤에 시작하지 않게 (stop 만 Reentrant 로 빼지 않는다). 웹은 제 스레드에서 부르므로 commands_ 가 한 번에 하나로 막는다
 //   걸음은 자기 스레드 (2 Hz) — 로봇에 보내는 서비스 호출 (지도 파일 · 불러오기) 이 viz 의 다른 일을 막지 않게.
 #include <atomic>
+#include <cstdint>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -44,6 +45,7 @@ class DispatcherNode final : public srf_engine::Node {
     std::string state = "waiting";  // waiting (안 붙음) → map (지도 넣는 중) → ready (지도 위 · 출발점) · error
     std::string detail;
     double next_try = 0.0;
+    std::uint64_t app = 0;  // 지도를 넣은 App 의 id (켤 때마다 새것): 같으면 연결만 끊겼던 것이다
     std::vector<double> clear_at;  // 이때마다 전역 costmap 의 센서 자국을 지운다 (벽시계, 지도를 넣은 뒤)
   };
   struct Run {

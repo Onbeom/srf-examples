@@ -25,8 +25,7 @@ TrafficSchedulerNode::~TrafficSchedulerNode() {
 
 void TrafficSchedulerNode::place(const std::string& name, const std::string& vertex) {
   std::lock_guard<std::mutex> lock(mutex_);
-  auto& robot = robots_[name];
-  if (robot.at >= 0) return;
+  auto& robot = robots_[name] = {};
   robot.at = graph_.find(vertex);
   robot.mutexes = mutexes_for(robot.at, -1);
 }
@@ -36,9 +35,9 @@ bool TrafficSchedulerNode::assign(const std::string& name, const std::string& go
     std::lock_guard<std::mutex> lock(mutex_);
     auto& robot = robots_[name];
     if (robot.at < 0 || robot.heading >= 0 || !robot.path.empty()) return false;
-    auto path = graph_.path(robot.at, graph_.find(goal));
+    auto path = graph_.path(robot.toward >= 0 ? robot.toward : robot.at, graph_.find(goal));
     if (path.empty()) return false;
-    path.erase(path.begin());  // 지금 정점
+    if (robot.toward < 0) path.erase(path.begin());  // 지금 정점
     if (!path.empty()) {
       robot.path = std::move(path), robot.order = order, robot.goal = goal, robot.done = std::move(done), robot.waiting.clear();
       return true;
@@ -68,9 +67,15 @@ std::string TrafficSchedulerNode::cancel_all() {
   return failed;
 }
 
-void TrafficSchedulerNode::remove(const std::string& name) {
+void TrafficSchedulerNode::disconnected(const std::string& name) {
   std::lock_guard<std::mutex> lock(mutex_);
-  robots_.erase(name);
+  const auto it = robots_.find(name);
+  if (it == robots_.end()) return;
+  Robot& robot = it->second;
+  robot.path.clear(), robot.done = nullptr, robot.order.clear(), robot.goal.clear(), robot.waiting.clear();
+  if (robot.heading >= 0) robot.toward = robot.heading, robot.heading = -1;
+  robot.handle.reset();
+  robot.unsure = robot.toward >= 0;  // 아직 가고 있을 수 있다: 멈추기는 다시 붙은 뒤에도 이 로봇에게 말한다
 }
 
 std::set<std::string> TrafficSchedulerNode::mutexes_for(int vertex, int from) const {
@@ -82,7 +87,7 @@ std::set<std::string> TrafficSchedulerNode::mutexes_for(int vertex, int from) co
 
 bool TrafficSchedulerNode::vertex_free(const std::string& name, int vertex) const {
   for (const auto& [other, robot] : robots_) {
-    if (other != name && (robot.at == vertex || robot.heading == vertex)) return false;
+    if (other != name && (robot.at == vertex || robot.heading == vertex || robot.toward == vertex)) return false;
   }
   return true;
 }
@@ -112,7 +117,7 @@ bool TrafficSchedulerNode::send_segment(const std::string& name, Robot& robot, i
     return false;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", srf_engine::i18n::text("multi-control-ws.traffic_scheduler.traffic_scheduler_not_sent", name.c_str(), to.name.c_str(), error.what()).c_str());
-    robot.unsure = true;
+    robot.unsure = true, robot.toward = next;
     robot.handle.reset();
     return false;
   }
@@ -136,7 +141,7 @@ void TrafficSchedulerNode::step() {
         }
       }
       if (status == srf_engine::GoalStatus::Succeeded) {
-        robot.at = robot.heading, robot.heading = -1, robot.handle.reset();
+        robot.at = robot.heading, robot.heading = robot.toward = -1, robot.handle.reset();
         robot.mutexes = mutexes_for(robot.at, -1);  // 떠난 정점 · 차선의 공용 구간을 놓고, 선 정점의 것만 남긴다
         if (!robot.path.empty()) robot.path.erase(robot.path.begin());
         if (robot.path.empty()) {
@@ -146,6 +151,7 @@ void TrafficSchedulerNode::step() {
         }
       } else if (status == srf_engine::GoalStatus::Aborted || status == srf_engine::GoalStatus::Rejected || status == srf_engine::GoalStatus::Canceled ||
                  status == srf_engine::GoalStatus::Unknown) {
+        if (status == srf_engine::GoalStatus::Unknown) robot.toward = robot.heading;  // 끊겼다: 로봇은 계속 간다
         robot.heading = -1, robot.handle.reset(), robot.retry_at = t + 1.0;  // 다시 보낸다 (잡은 것은 그대로)
         if (!robot.path.empty()) {  // 비었으면 cancel_all 이 멈춘 것이다: 다시 보낼 것이 없다
           robot.waiting = status == srf_engine::GoalStatus::Unknown ? srf_engine::i18n::english("multi-control-ws.traffic_scheduler.disconnected_sent_again_when_it") : srf_engine::i18n::english("multi-control-ws.traffic_scheduler.the_drive_failed_sending_again");
@@ -197,7 +203,7 @@ srf_engine::Json TrafficSchedulerNode::status() const {
   for (const auto& [name, robot] : robots_) {
     srf_engine::Json r = srf_engine::Json::object();
     r["at"] = vname(robot.at);
-    r["heading"] = vname(robot.heading);
+    r["heading"] = vname(robot.heading >= 0 ? robot.heading : robot.toward);
     r["order"] = robot.order;
     r["goal"] = robot.goal;
     r["waiting"] = robot.waiting;
