@@ -20,6 +20,8 @@ const STATE: Record<string, SrfViz.Said> = { waiting: t('multi-control-ws.fleet.
 // 노드가 주는 까닭은 영어 "글: 값" 이다: 글만 번역한다
 const told = (text: string) => { const at = text.indexOf(': '); return at < 0 ? t(text) : t((tr) => tr(text.slice(0, at)) + text.slice(at)); };
 const after = (seconds: number | undefined) => (seconds === undefined ? '-' : `+${Number(seconds).toFixed(1)}`);
+// 미션에 있다가 끊겼다: 그 자리를 아직 막아 두고 있다. 한 번도 안 붙은 로봇은 자리가 없다
+const lost = ({ state, traffic }: Robot) => state === 'waiting' && !!traffic?.at;
 
 export default (w: Window) => {
   const tagName = 'multi-control-ws-fleet';
@@ -48,6 +50,7 @@ export default (w: Window) => {
           multi-control-ws-fleet .ok { color: var(--ok, #4c9); }
           multi-control-ws-fleet .bad { color: var(--danger, #e66); }
           multi-control-ws-fleet .wait { color: var(--warn, #db4); }
+          multi-control-ws-fleet tr.lost { outline: 2px solid var(--danger, #e66); outline-offset: -2px; }
           multi-control-ws-fleet .muted { color: var(--muted); font-size: 12px; }
           multi-control-ws-fleet .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
           multi-control-ws-fleet select, multi-control-ws-fleet input { font: inherit; padding: 2px 4px; }
@@ -145,6 +148,7 @@ export default (w: Window) => {
             [waiting ? told(waiting) : mutexes?.length ? t('multi-control-ws.fleet.shared', mutexes.join(' ')) : '', waiting ? 'wait' : 'muted'],
           ];
         }));
+      robots.forEach((robot, at) => this.robots.rows[at + 1].classList.toggle('lost', lost(robot)));
     }
 
     private showPlan(plan: Plan, run?: Run) {
