@@ -78,6 +78,13 @@ void TrafficSchedulerNode::disconnected(const std::string& name) {
   robot.unsure = robot.toward >= 0;  // 아직 가고 있을 수 있다: 멈추기는 다시 붙은 뒤에도 이 로봇에게 말한다
 }
 
+void TrafficSchedulerNode::remove(const std::string& name) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  robots_.erase(name);
+}
+
+void TrafficSchedulerNode::cancel_goals(const std::string& name) { nav_.cancel_all_goals(srf_engine::net::app_named(name)); }
+
 std::set<std::string> TrafficSchedulerNode::mutexes_for(int vertex, int from) const {
   std::set<std::string> out;
   if (vertex >= 0 && !graph_.vertices()[static_cast<std::size_t>(vertex)].mutex.empty()) out.insert(graph_.vertices()[static_cast<std::size_t>(vertex)].mutex);

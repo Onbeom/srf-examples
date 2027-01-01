@@ -1,6 +1,6 @@
 // <multi-control-ws-fleet>: the robots, the plan and the run, as FleetPlugin.ts hands them over. Plan, start, home and stop go out through call
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
-import { say, t } from 'srf-viz/i18n';
+import { say, t, tr } from 'srf-viz/i18n';
 import { elementOf } from 'srf-viz/util';
 
 export interface Plan { policy: string; handoff: number; owner: string; predicted_last: number; jobs?: { order: string; robot: string; goal: string; release: number; predicted: number }[] }
@@ -38,6 +38,7 @@ export default (w: Window) => {
     @query('.plan-title') private planTitle!: HTMLElement;
     @query('.jobs') private jobs!: HTMLTableElement;
     @query('.run') private run!: HTMLElement;
+    private drawn = '';
 
     @onConnectedBody
     render() {
@@ -116,6 +117,15 @@ export default (w: Window) => {
       this.answer(reply?.ok ? t('multi-control-ws.fleet.stopped_the_orders_left_are') : reply?.error ? told(reply.error) : t('multi-control-ws.fleet.not_stopped'), !reply?.ok);
     }
 
+    // 사람이 경기장에서 들어냈을 때만. 아직 서 있으면 다른 로봇이 그리로 간다
+    @eventClickDelegateLight('.clear')
+    async onClear(event: MouseEvent) {
+      const robot = (event.target as HTMLElement).closest<HTMLElement>('.clear')!.dataset.robot!;
+      if (!w.confirm(tr('multi-control-ws.fleet.is_it_out_of_the', robot))) return;
+      const reply = await this.call('clear', { robot });
+      this.answer(reply?.ok ? t('multi-control-ws.fleet.its_place_is_free', robot) : told(reply?.error ?? ''), !reply?.ok);
+    }
+
     show(status: Status | null) {
       if (status?.error) { this.answer(told(status.error), true); return; }
       this.showRobots(status?.robots ?? []);
@@ -137,6 +147,8 @@ export default (w: Window) => {
     }
 
     private showRobots(robots: Robot[]) {
+      const drawn = JSON.stringify(robots);
+      if (drawn === this.drawn) return;  // 0.5 초마다 새로 그리면 누르는 사이에 단추가 바뀐다
       this.fill(this.robots, [t('multi-control-ws.fleet.robot'), t('multi-control-ws.fleet.state'), t('multi-control-ws.fleet.vertex_next'), t('multi-control-ws.fleet.order'), t('multi-control-ws.fleet.traffic')],
         robots.map(({ key, name, state, detail, traffic }) => {
           const { at, heading, order, goal, waiting, mutexes } = traffic ?? {};
@@ -148,7 +160,14 @@ export default (w: Window) => {
             [waiting ? told(waiting) : mutexes?.length ? t('multi-control-ws.fleet.shared', mutexes.join(' ')) : '', waiting ? 'wait' : 'muted'],
           ];
         }));
-      robots.forEach((robot, at) => this.robots.rows[at + 1].classList.toggle('lost', lost(robot)));
+      robots.forEach((robot, at) => {
+        if (!lost(robot)) return;
+        const row = this.robots.rows[at + 1], clear = element('button', 'clear', t('multi-control-ws.fleet.taken_away_free_its_place'));
+        row.className = 'lost';
+        clear.type = 'button', clear.dataset.robot = robot.name;
+        row.cells[4].append(clear);
+      });
+      this.drawn = drawn;  // 맨 끝: 그리다 실패하면 다음에 다시
     }
 
     private showPlan(plan: Plan, run?: Run) {

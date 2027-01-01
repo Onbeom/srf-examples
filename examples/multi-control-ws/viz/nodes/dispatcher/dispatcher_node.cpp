@@ -84,6 +84,7 @@ void DispatcherNode::create_services() {
   });
   create_service<msgs::TriggerRequest, msgs::TriggerResponse>("dispatcher/go_home", [this, told](const msgs::TriggerRequest&) { return told(go_home()); });
   create_service<msgs::TriggerRequest, msgs::TriggerResponse>("dispatcher/stop", [this, told](const msgs::TriggerRequest&) { return told(stop()); });
+  create_service<msgs::String, msgs::TriggerResponse>("dispatcher/clear", [this, told](const msgs::String& request) { return told(clear(request.data)); });
 }
 
 DispatcherNode::~DispatcherNode() {
@@ -171,6 +172,16 @@ std::string DispatcherNode::stop() {
   return failed.empty() ? std::string{} : std::string(srf_engine::i18n::english("multi-control-ws.fleet.not_stopped")) + ": " + failed;
 }
 
+std::string DispatcherNode::clear(const std::string& name) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = robots_.find(name);
+  if (it == robots_.end() || it->second.state != "waiting") return std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.only_a_disconnected_app_can")) + ": " + name;
+  it->second.app = 0;  // 같은 App 이 다시 붙어도 지도부터: 사람이 옮겼으니 있던 자리에 없다
+  it->second.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.taken_away_put_it_at");
+  traffic_.remove(name);
+  return {};
+}
+
 void DispatcherNode::reset_robot(const std::string& name) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (auto it = robots_.find(name); it != robots_.end()) it->second.state = "waiting", it->second.next_try = 0.0, it->second.app = 0;
@@ -187,6 +198,7 @@ void DispatcherNode::setup(Robot& robot) {
     const auto reply = context().services().call<srf_map::PutMapFileRequest, srf_map::PutMapFileResponse>("map_catalog/put_map_file", {mission_.map, file, std::move(data)}, to);
     if (!reply.result) throw std::runtime_error(std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_did_not_take")) + ": " + file + " (" + reply.message + ")");
   };
+  traffic_.cancel_goals(name);  // 치웠다가 돌아온 같은 App 은 옛 목표를 갖고 있다: 출발점에 놓자마자 떠나지 않게
   for (const char* file : {"map.yaml", "map.pgm", "map.id"}) put(file, read_file(folder + "/" + file));
   const std::string markers = robot_markers(graph.vertices()[static_cast<std::size_t>(home)], robot.spec.yaw, graph.vertices());
   put("markers.yaml", std::vector<std::uint8_t>(markers.begin(), markers.end()));

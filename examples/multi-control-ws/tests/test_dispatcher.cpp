@@ -44,13 +44,14 @@ bool wait_for(Done done) {
 struct Robot {
   srf_engine::Context context;
   srf_engine::Node node;
-  std::atomic<bool> on{false}, arrives{false};
+  std::atomic<bool> on{false}, arrives{false}, dropped{false};
   std::atomic<int> goals{0}, cleared{0}, reset{0}, loaded{0};
   srf_engine::ActionServer<srf_nav::NavigateToPoseGoal, srf_nav::NavigateToPoseFeedback, srf_nav::NavigateToPoseResult> drive;
   Robot(const std::string& name, std::uint16_t port)
       : context(options(name, port)), node(context, "robot"), drive(node, srf_nav::NAVIGATE_TO_POSE_ACTION, [this](auto& handle) -> srf_nav::NavigateToPoseResult {
           ++goals;
           while (!on && !arrives && !handle.is_cancel_requested()) std::this_thread::sleep_for(5ms);
+          if (handle.is_cancel_requested()) dropped = true;
           if (on || handle.is_cancel_requested()) throw std::runtime_error("stopped");  // 돌려주면 도착이 된다
           return {};
         }) {
@@ -280,4 +281,42 @@ SRF_TEST(the_place_of_a_robot_that_disconnected_stays_closed) {
   pak = std::make_unique<Robot>("pak", 9667);  // 새로 켠 App: 처음처럼
   CHECK(wait_for([&] { return state() == "ready"; }));
   CHECK_EQ(1, pak->loaded.load());
+}
+
+// 사람이 치운 로봇: 자리가 풀린다. 같은 App 이 다시 붙어도 지도부터 받고, 하던 주행은 거둔다
+SRF_TEST(a_robot_that_was_taken_away_frees_its_place_and_drops_its_old_goal) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  Robot pak("pak", 9664), pa23("pa23", 9665);
+  auto center = options("viz", 9666);
+  for (const int port : {9664, 9665}) center.network.add_server("127.0.0.1", static_cast<std::uint16_t>(port));
+  srf_engine::Context viz(center);
+  const std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS;
+  auto mission = fleet::Mission::load(artifacts + "/fleet/mission.json");
+  for (auto& robot : mission.robots) {
+    robot.backlog = robot.name == "pak" ? 0.0 : 1000.0;
+    if (robot.name == "pa23") robot.home = "goal2";  // pak 이 가던 nw 의 옆
+  }
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(artifacts + "/fleet/" + mission.graph));
+  DispatcherNode dispatcher(viz, traffic, mission, artifacts);
+  const auto state = [&] { return dispatcher.status()["robots"].as_array().at(0)["state"].as_string(); };
+  CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 2 && dispatcher.run("keep", 0.0).empty(); }));
+  CHECK(wait_for([&] { return pak.goals > 0; }));
+  CHECK(!dispatcher.clear("pak").empty());      // 붙어 있다
+  CHECK(!dispatcher.clear("nobody").empty());
+
+  auto* network = viz.peer_network();
+  network->remove_server("127.0.0.1:9664");  // 로봇은 nw 로 계속 간다
+  CHECK(wait_for([&] { return state() == "waiting" && traffic.status()["pak"]["heading"].as_string() == "nw"; }));
+  CHECK(traffic.assign("pa23", "nw", "order", nullptr));
+  CHECK_EQ(std::string(), dispatcher.clear("pak"));
+  CHECK(wait_for([&] { return pa23.goals > 0; }));  // 풀렸다
+
+  const int goals = pak.goals;
+  CHECK(!pak.dropped);
+  network->add_server(srf_engine::net::PeerServer("127.0.0.1:9664"));
+  CHECK(wait_for([&] { return state() == "ready"; }));
+  CHECK_EQ(2, pak.loaded.load());
+  CHECK(wait_for([&] { return pak.dropped.load(); }));  // 옛 목표로 떠나지 않는다
+  CHECK_EQ(std::string("home1"), traffic.status()["pak"]["at"].as_string());
+  CHECK_EQ(goals, pak.goals.load());
 }

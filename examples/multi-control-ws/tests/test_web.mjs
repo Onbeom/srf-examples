@@ -22,7 +22,8 @@ const PAGE = async () => {
   got.lost = [...fleet.querySelectorAll('.robots .lost')].map((row) => row.cells[0].textContent);  // 붉은 테두리
   fleet.querySelector('.policy').value = 'keep';
   fleet.querySelector('.handoff').value = '7';
-  for (const button of ['show-plan', 'start', 'home', 'stop']) await step(button, () => fleet.querySelector('.' + button).click());
+  window.confirm = () => true;
+  for (const button of ['show-plan', 'start', 'home', 'stop', 'clear']) await step(button, () => fleet.querySelector('.' + button).click());
   await step('left', () => menu.disconnected(host, fleet));
   await step('back', () => menu.connected(host, fleet));
   return got;
@@ -38,6 +39,7 @@ assert.deepEqual(got, {
   start: { sent: [['fleet/run', chosen]], asked: true },
   home: { sent: [['fleet/home', {}]], asked: true },
   stop: { sent: [['fleet/stop', {}]], asked: true },
+  clear: { sent: [['fleet/clear', { robot: 'pak' }]], asked: true },
   left: { sent: [], asked: false },
   back: { sent: [], asked: true },
 });
