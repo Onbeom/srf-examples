@@ -196,6 +196,16 @@ void DispatcherNode::setup(Robot& robot) {
   if (loaded.result != srf_map::LoadMapResponse::RESULT_SUCCESS) throw std::runtime_error(std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_did_not_load")) + ": " + std::to_string(loaded.result));
 }
 
+// 자리를 잡기 전에 찍힌 장애물은 벽 뒤에 있으면 라이다가 닿지 않아 남고, 지도에 없는 벽으로 길을 막는다
+void DispatcherNode::clear_costmap(const std::string& name) {
+  try {
+    const auto reply = context().services().call<srf_engine::msgs::TriggerRequest, srf_engine::msgs::TriggerResponse>("global_costmap/clear_entirely_global_costmap", {}, srf_engine::net::app_named(name));
+    if (!reply.success) throw std::runtime_error(reply.message);
+  } catch (const std::exception& error) {
+    logger().warn("%s did not clear its costmap: %s", name.c_str(), error.what());
+  }
+}
+
 std::vector<fleet::Job> DispatcherNode::due_jobs_locked() {
   std::vector<fleet::Job> due;
   if (run_ && run_->halts != traffic_.halts()) run_->finished = true;
@@ -255,7 +265,7 @@ void DispatcherNode::loop() {
     if (const auto* network = context().peer_network()) {
       for (const auto& peer : network->peers()) connected.push_back(peer.name);
     }
-    std::vector<std::string> todo, gone;
+    std::vector<std::string> todo, gone, clear;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       const double t = now_wall();
@@ -263,8 +273,10 @@ void DispatcherNode::loop() {
         const bool here = std::find(connected.begin(), connected.end(), name) != connected.end();
         if (!here) {
           if (robot.state != "waiting") robot.state = "waiting", robot.detail = srf_engine::i18n::english("multi-control-ws.dispatcher.the_robot_disconnected"), gone.push_back(name);
+          robot.clear_at.clear();
           continue;
         }
+        if (!robot.clear_at.empty() && t >= robot.clear_at.front()) robot.clear_at.erase(robot.clear_at.begin()), clear.push_back(name);
         if ((robot.state == "waiting" || robot.state == "error") && t >= robot.next_try) robot.state = "map", todo.push_back(name);
       }
       if (!gone.empty() && run_ && !run_->finished) run_->finished = true;  // 미션 중에 로봇이 빠지면 멈춘다
@@ -279,6 +291,7 @@ void DispatcherNode::loop() {
       }
       for (const auto& job : due) release(job);
     }
+    for (const auto& name : clear) clear_costmap(name);
     for (const auto& name : todo) {  // 지도 배포 · 불러오기 (잠금 밖 — 서비스 호출이 몇 초 걸린다)
       Robot copy;
       {
@@ -297,6 +310,7 @@ void DispatcherNode::loop() {
       robot.state = error.empty() ? "ready" : "error";
       robot.detail = error.empty() ? std::string(srf_engine::i18n::english("multi-control-ws.dispatcher.shared_map_and_start")) + ": " + mission_.map + " · " + copy.spec.home : error;
       robot.next_try = now_wall() + 5.0;
+      if (error.empty()) robot.clear_at = {now_wall() + 1.0, now_wall() + 2.0, now_wall() + 4.0};  // 자리를 잡는 데 걸리는 시간이 저마다 다르다
       std::printf("[dispatcher] %s: %s\n", name.c_str(), robot.detail.c_str());
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(500));

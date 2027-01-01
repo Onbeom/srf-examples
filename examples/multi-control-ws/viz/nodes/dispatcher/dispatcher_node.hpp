@@ -44,6 +44,7 @@ class DispatcherNode final : public srf_engine::Node {
     std::string state = "waiting";  // waiting (안 붙음) → map (지도 넣는 중) → ready (지도 위 · 출발점) · error
     std::string detail;
     double next_try = 0.0;
+    std::vector<double> clear_at;  // 이때마다 전역 costmap 의 센서 자국을 지운다 (벽시계, 지도를 넣은 뒤)
   };
   struct Run {
     fleet::Plan plan;
@@ -57,6 +58,7 @@ class DispatcherNode final : public srf_engine::Node {
   void create_services();
   void loop();
   void setup(Robot& robot);  // 지도 배포 + 불러오기 (자기 스레드)
+  void clear_costmap(const std::string& name);  // 자리를 잡기 전에 찍힌 장애물을 지운다 (nav2 의 서비스)
   std::vector<fleet::Job> due_jobs_locked();  // 보낼 시각이 된 주문 (잠금 안에서 고른다)
   void release(const fleet::Job& job);        // 교통 관제에 넘긴다 (잠금 밖)
   void finish_run_locked();
