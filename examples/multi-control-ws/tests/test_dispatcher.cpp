@@ -320,3 +320,132 @@ SRF_TEST(a_robot_that_was_taken_away_frees_its_place_and_drops_its_old_goal) {
   CHECK_EQ(std::string("home1"), traffic.status()["pak"]["at"].as_string());
   CHECK_EQ(goals, pak.goals.load());
 }
+
+// 미션 중에 로봇이 끊겨도 미션은 이어진다: 그 주문은 제 주문을 끝낸 다른 로봇이 한다. 다시 붙은 로봇은 저절로 떠나지 않는다
+SRF_TEST(the_order_of_a_robot_that_disconnected_goes_to_another_robot) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  Robot pak("pak", 9661), pa23("pa23", 9662);
+  pa23.arrives = true;
+  auto center = options("viz", 9663);
+  for (const int port : {9661, 9662}) center.network.add_server("127.0.0.1", static_cast<std::uint16_t>(port));
+  srf_engine::Context viz(center);
+  const std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS;
+  auto mission = fleet::Mission::load(artifacts + "/fleet/mission.json");
+  for (auto& robot : mission.robots) {
+    robot.backlog = 0.0;
+    if (robot.name == "pak") robot.goal = "goal2";  // nw 를 지나야 갈 수 있다
+  }
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(artifacts + "/fleet/" + mission.graph));
+  DispatcherNode dispatcher(viz, traffic, mission, artifacts);
+  const auto run = [&] { return dispatcher.status()["run"]; };
+  const auto state = [&] { return dispatcher.status()["robots"].as_array().at(0)["state"].as_string(); };
+  CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 2 && dispatcher.run("keep", 0.0).empty(); }));
+  CHECK(wait_for([&] { return pak.goals > 0; }));  // nw 로 간다
+
+  auto* network = viz.peer_network();
+  network->remove_server("127.0.0.1:9661");
+  CHECK(wait_for([&] { return state() == "waiting" && traffic.status()["pa23"]["at"].as_string() == "goal3" && !run()["waiting"]["J17"].as_string().empty(); }));
+  const int goals = pak.goals, others = pa23.goals;
+  network->add_server(srf_engine::net::PeerServer("127.0.0.1:9661"));
+  CHECK(wait_for([&] { return state() == "ready"; }));
+  std::this_thread::sleep_for(2s);
+  CHECK_EQ(goals, pak.goals.load());
+  CHECK_EQ(others, pa23.goals.load());  // pak 이 nw 에 있다: 길로 들어가 기다리지 않는다
+  CHECK(!run()["finished"].as_bool());
+
+  network->remove_server("127.0.0.1:9661");
+  CHECK(wait_for([&] { return state() == "waiting"; }));
+  CHECK_EQ(std::string(), dispatcher.clear("pak"));
+  CHECK(wait_for([&] { return run()["finished"].as_bool(); }));
+  CHECK_EQ(std::string("goal2"), traffic.status()["pa23"]["at"].as_string());
+  CHECK_EQ(std::string("pak"), run()["handed"]["J17"].as_string());
+  CHECK_EQ(std::size_t{2}, run()["arrived"].as_object().size());
+}
+
+// 끊긴 로봇에게는 정지가 닿지 않는다: 멈췄다고 하지 않고, 다시 붙은 뒤의 정지는 닿는다
+SRF_TEST(a_stop_does_not_claim_a_disconnected_robot) {
+  srf_nav::register_codecs();
+  Robot pak("pak", 9659);
+  auto center = options("viz", 9660);
+  center.network.add_server("127.0.0.1", 9659);
+  srf_engine::Context viz(center);
+  const std::string fleet_folder = std::string(MULTI_CONTROL_VIZ_ARTIFACTS) + "/fleet/";
+  const auto mission = fleet::Mission::load(fleet_folder + "mission.json");
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(fleet_folder + mission.graph));
+  traffic.place("pak", "home1");
+  CHECK(traffic.assign("pak", "goal1", "order", nullptr));
+  CHECK(wait_for([&] { return pak.goals > 0; }));
+  auto* network = viz.peer_network();
+  network->remove_server("127.0.0.1:9659");
+  CHECK(wait_for([&] { return network->peers().empty(); }));
+  CHECK_EQ(std::string("pak"), traffic.cancel_all());
+  traffic.disconnected("pak");
+  CHECK_EQ(std::string("pak"), traffic.cancel_all());
+  CHECK(!pak.dropped);
+  network->add_server(srf_engine::net::PeerServer("127.0.0.1:9659"));
+  CHECK(wait_for([&] { return traffic.cancel_all().empty(); }));
+  CHECK(wait_for([&] { return pak.dropped.load(); }));
+}
+
+// 주문을 끝낸 로봇도 끊겼다가 다시 붙으면 이 미션의 주문을 더 받지 않는다: 저절로 떠나지 않는다
+SRF_TEST(a_robot_that_came_back_takes_no_order_of_the_mission) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  Robot pak("pak", 9656), pa23("pa23", 9657);
+  pa23.arrives = true;
+  auto center = options("viz", 9658);
+  for (const int port : {9656, 9657}) center.network.add_server("127.0.0.1", static_cast<std::uint16_t>(port));
+  srf_engine::Context viz(center);
+  const std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS;
+  auto mission = fleet::Mission::load(artifacts + "/fleet/mission.json");
+  for (auto& robot : mission.robots) robot.backlog = 0.0;
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(artifacts + "/fleet/" + mission.graph));
+  DispatcherNode dispatcher(viz, traffic, mission, artifacts);
+  const auto state = [&](std::size_t robot) { return dispatcher.status()["robots"].as_array().at(robot)["state"].as_string(); };
+  CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 2 && dispatcher.run("keep", 0.0).empty(); }));
+  CHECK(wait_for([&] { return pak.goals > 0 && traffic.status()["pa23"]["at"].as_string() == "goal3"; }));
+  auto* network = viz.peer_network();
+  network->remove_server("127.0.0.1:9657");
+  CHECK(wait_for([&] { return state(1) == "waiting"; }));
+  network->add_server(srf_engine::net::PeerServer("127.0.0.1:9657"));
+  CHECK(wait_for([&] { return state(1) == "ready"; }));
+  const int goals = pa23.goals;
+  network->remove_server("127.0.0.1:9656");
+  CHECK(wait_for([&] { return state(0) == "waiting"; }));
+  CHECK_EQ(std::string(), dispatcher.clear("pak"));  // 길은 비었다
+  std::this_thread::sleep_for(2s);
+  CHECK_EQ(goals, pa23.goals.load());
+  CHECK(!dispatcher.status()["run"]["waiting"]["J17"].as_string().empty());
+  CHECK(dispatcher.status()["run"]["handed"].as_object().empty());
+}
+
+// 미션을 시작하기 전에 끊긴 로봇의 자리도 막혀 있다: 그리로 지나야 하면 주문을 넘기지 않고, 치웠다고 하면 넘긴다
+SRF_TEST(a_place_closed_before_the_mission_also_holds_the_order) {
+  srf_nav::register_codecs(), srf_map::register_codecs();
+  Robot pak("pak", 9641), pa23("pa23", 9642), sikpi("sikpi", 9643);
+  pa23.arrives = true;
+  auto center = options("viz", 9644);
+  for (const int port : {9641, 9642, 9643}) center.network.add_server("127.0.0.1", static_cast<std::uint16_t>(port));
+  srf_engine::Context viz(center);
+  const std::string artifacts = MULTI_CONTROL_VIZ_ARTIFACTS;
+  auto mission = fleet::Mission::load(artifacts + "/fleet/mission.json");
+  for (auto& robot : mission.robots) {
+    robot.backlog = 0.0;
+    if (robot.name == "pak") robot.goal = "goal2";  // nw 를 지나야 한다
+    if (robot.name == "sikpi") robot.home = "nw";
+  }
+  TrafficSchedulerNode traffic(viz, fleet::Graph::load(artifacts + "/fleet/" + mission.graph));
+  DispatcherNode dispatcher(viz, traffic, mission, artifacts);
+  const auto state = [&](std::size_t robot) { return dispatcher.status()["robots"].as_array().at(robot)["state"].as_string(); };
+  CHECK(wait_for([&] { return dispatcher.present_mission().robots.size() == 3 && state(0) == "ready" && state(1) == "ready" && state(2) == "ready"; }));
+  auto* network = viz.peer_network();
+  network->remove_server("127.0.0.1:9643");
+  CHECK(wait_for([&] { return state(2) == "waiting"; }));
+  CHECK_EQ(std::string(), dispatcher.run("keep", 0.0));
+  CHECK(wait_for([&] { return traffic.status()["pa23"]["at"].as_string() == "goal3"; }));
+  const int others = pa23.goals;
+  network->remove_server("127.0.0.1:9641");
+  CHECK(wait_for([&] { return !dispatcher.status()["run"]["waiting"]["J17"].as_string().empty(); }));
+  CHECK_EQ(others, pa23.goals.load());
+  CHECK_EQ(std::string(), dispatcher.clear("sikpi"));
+  CHECK(wait_for([&] { return dispatcher.status()["run"]["finished"].as_bool(); }));
+}

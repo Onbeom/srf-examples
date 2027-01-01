@@ -6,7 +6,7 @@ import { elementOf } from 'srf-viz/util';
 export interface Plan { policy: string; handoff: number; owner: string; predicted_last: number; jobs?: { order: string; robot: string; goal: string; release: number; predicted: number }[] }
 interface Traffic { at?: string; heading?: string; order?: string; goal?: string; waiting?: string; mutexes?: string[] }
 interface Robot { key: string; name: string; state: string; detail?: string; traffic?: Traffic | null }  // null: 아직 안 붙었다
-interface Run { plan: Plan; sent?: Record<string, number>; arrived?: Record<string, number>; finished: boolean; elapsed: number; folder: string }
+interface Run { plan: Plan; sent?: Record<string, number>; arrived?: Record<string, number>; waiting?: Record<string, string>; handed?: Record<string, string>; finished: boolean; elapsed: number; folder: string }
 export interface Status { error?: string; robots?: Robot[]; run?: Run }
 export interface Reply extends Partial<Plan> { ok?: boolean; error?: string }
 
@@ -174,8 +174,8 @@ export default (w: Window) => {
       say(this.planTitle, t('multi-control-ws.fleet.plan_handover_s_j17_last', plan.policy, plan.handoff, plan.owner, Number(plan.predicted_last).toFixed(1)));
       this.fill(this.jobs, [t('multi-control-ws.fleet.order'), t('multi-control-ws.fleet.robot'), t('multi-control-ws.fleet.destination'), t('multi-control-ws.fleet.sent_plan_real'), t('multi-control-ws.fleet.arrived_expected_real')],
         (plan.jobs ?? []).map(({ order, robot, goal, release, predicted }) => {
-          const arrived = run?.arrived?.[order];
-          return [[order], [robot], [goal], [`+${release} · ${after(run?.sent?.[order])}`], [`+${Number(predicted).toFixed(1)} · ${after(arrived)}`, arrived === undefined ? '' : 'ok']];
+          const arrived = run?.arrived?.[order], waiting = run?.waiting?.[order], from = run?.handed?.[order];
+          return [[order], waiting ? [t((tr) => `${robot}: ${tr(waiting)}`), 'bad'] : from ? [`${robot} ← ${from}`, 'wait'] : [robot], [goal], [`+${release} · ${after(run?.sent?.[order])}`], [`+${Number(predicted).toFixed(1)} · ${after(arrived)}`, arrived === undefined ? '' : 'ok']];
         }));
     }
   }
