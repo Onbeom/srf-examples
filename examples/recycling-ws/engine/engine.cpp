@@ -457,6 +457,8 @@ Engine::Engine(srf_engine::Context& context, opencr_srf::OpenCrBaseHardware& ope
           {"FollowPath.min_approach_linear_velocity", 0.08},
           {"cmd_vel_topic", std::string("cmd_vel_nav")},
           {"controller_frequency", 50.0},
+          // 앞이 막혀 보이면 이만큼은 서서 다시 본다 (rl_recycling 과 같다). 0 (기본) 이면 뎁스 카메라가 가까운 그리퍼 옆에 잘못 찍은 헛점 한 장에도 경로를 바로 포기했다 (시뮬: 회수통까지 8 번 중 0 번)
+          {"failure_tolerance", 3.0},
           // 가는 길의 물체를 mission_manager 가 팔로 치우는 동안 (~10 s) 경로를 끊지 않게 (취소 없이 mux 로 바닥만 잠깐 가져간다)
           {"progress_checker.movement_time_allowance", 60.0},  // 30 s 는 두 번 치우면 넘었다
           {"general_goal_checker.xy_goal_tolerance", 0.20},
